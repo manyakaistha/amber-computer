@@ -41,3 +41,24 @@ class ParseCache:
         tmp.write_text(rid)
         os.replace(tmp, p)
         return rid
+
+    # --- "latest variant" pointer: get_block carries no hints, so it resolves ids against the parse most recently
+    #     RETURNED for this artifact (block numbering differs between hint variants).
+    def _latest(self, artifact_id: str) -> Path:
+        return self.dir / "latest" / artifact_id.removeprefix("sha256:")
+
+    def set_latest(self, artifact_id: str, version: str | None) -> None:
+        p = self._latest(artifact_id)
+        if version is None:
+            p.unlink(missing_ok=True)
+            return
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(f".tmp{os.getpid()}")
+        tmp.write_text(version)
+        os.replace(tmp, p)
+
+    def latest_version(self, artifact_id: str) -> str | None:
+        try:
+            return self._latest(artifact_id).read_text()
+        except FileNotFoundError:
+            return None

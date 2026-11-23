@@ -87,8 +87,7 @@ def test_vb_rev_a_xlsx_and_rev_b_pdf(parse):
     items = items_from_tables(x)
     assert items == [(i, d, a) for i, d, a in expected("V-B")]
     assert sum(a for *_, a in items) == V["V-B"]["quote"]["printed_total"] == 1241750
-    cells = {s["name"]: s["cells"] for s in x["sheets"]}
-    assert cells["Pricing"]["D13"] == "$1,241,750"
+    assert printed_total(x) == 1241750          # same `Total $N` reader as the PDFs: the xlsx total is one text cell
     rb = parse("quote_VB_revB.pdf", "pdf")
     rb_items = items_from_tables(rb)
     assert rb_items == expected("V-B", rev_b=True)

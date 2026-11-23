@@ -35,5 +35,9 @@ Bboxes are PDF points, top-left origin. Table rows additionally carry `cell_bbox
   below 0.80 adds `LOW_OCR_CONFIDENCE` (the Claude vision fallback is Wave 3).
 * Cache: `(sha256, parser_version[, hints])` -> parsed record stored as a blob; the pointer lives under
   `<AMBER_BLOB_DIR>/_idx/doc_parser/`. Degraded results are never cached.
+* `get_block` carries no hints, so it resolves ids against the parse most recently RETURNED for that artifact
+  (a `latest` pointer under `_idx/doc_parser/`); block numbering differs between `hints` variants. A degraded
+  (uncached) parse clears the pointer and `get_block` re-derives the default parse.
+* Stitch rule "page bottom" = `page height - 50 pt` (top of the footer band), not the physical page edge.
 * Docling is optional and only import-probed (`pdfparse.docling_available()`); pdfplumber is the engine.
 * PyMuPDF/fitz is banned (AGPL).

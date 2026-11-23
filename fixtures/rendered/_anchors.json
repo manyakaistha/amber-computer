@@ -31,12 +31,12 @@
      "trap": "exclusion:rigging_offload_set"
     },
     {
-     "cell": "D13",
+     "cell": "B13",
      "doc": "VB_pricing.xlsx",
      "id": "VB.pricing.total",
      "kind": "xlsx_cell",
      "sheet": "Pricing",
-     "text": "$1,241,750",
+     "text": "Total $1,241,750",
      "trap": "printed_total:V-B"
     }
    ],
@@ -351,14 +351,14 @@
      "bbox": [
       54.0,
       642.89,
-      343.0,
+      419.48,
       650.89
      ],
      "doc": "quote_VA_northline.pdf",
      "id": "VA.footnote1",
      "kind": "footnote",
      "page": 14,
-     "text": "1. Prices are in US dollars and exclude all applicable sales, use and similar taxes."
+     "text": "1. Prices are in US dollars; applicable sales, use and similar taxes are shown separately on the invoice."
     },
     {
      "bbox": [

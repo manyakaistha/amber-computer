@@ -115,7 +115,7 @@ def test_cache_hit_by_sha_and_version_and_wrong_kind_is_rejected(blobs):
     aid = put(blobs, "spec_26_23_00.pdf")
     first, second = load(svc, aid, "pdf"), load(Service(blobs), aid, "pdf")
     assert first.cached is False and second.cached is True and first.record == second.record
-    ptrs = [p for p in (blobs.root / "_idx" / "doc_parser").rglob("*") if p.is_file()]
+    ptrs = [p for p in (blobs.root / "_idx" / "doc_parser").rglob("*") if p.is_file() and p.parent.name != "latest"]
     assert len(ptrs) == 1 and ptrs[0].name == aid.removeprefix("sha256:")
     assert blobs.exists(ptrs[0].read_text().strip())                           # the cache entry IS a blob
     with pytest.raises(ToolFailure) as e:
@@ -227,3 +227,79 @@ def test_expect_tables_false_keeps_table_words_as_blocks(blobs):
     on = asyncio.run(svc.load(aid, "pdf", "auto", True)).record["parsed"]
     assert off["tables"] == [] and any("distribution switchgear lineup" in b["text"] for b in off["blocks"])
     assert on["tables"] and not any("distribution switchgear lineup" in b["text"] for b in on["blocks"])
+
+
+def all_ids(kind: str, rec: dict) -> list[tuple[str, str]]:
+    p = rec["parsed"]
+    if kind == "eml":
+        return [(b["block_id"], b["text"]) for b in p["body_blocks"]]
+    out = [(b["block_id"], b["text"]) for b in p["blocks"]]
+    for t in p["tables"]:
+        for r in t["rows"]:
+            out.append((f"{t['table_id']}.r{r['row_index']}", " ".join(r["cells"][c] for c in t["columns"] if r["cells"].get(c))))
+            out += [(f"{t['table_id']}.r{r['row_index']}.c{i}", r["cells"][c]) for i, c in enumerate(t["columns"], 1) if c in r["cells"]]
+    return out
+
+
+HAVE_TESS = shutil.which("tesseract") is not None
+VARIANTS = [("auto", True), ("off", True), ("auto", False), ("off", False)] + \
+           ([("force", True), ("force", False)] if HAVE_TESS else [])
+
+
+@pytest.mark.parametrize("name", ["drawing_equipment_schedule.pdf", "quote_VB_revB.pdf"])
+def test_get_block_resolves_ids_of_whatever_hint_variant_was_last_returned(blobs, name):
+    aid = put(blobs, name)
+    for ocr, tables in VARIANTS:
+        ld = asyncio.run(Service(blobs).load(aid, "pdf", ocr, tables))                # parse with hints ...
+        ids = all_ids("pdf", ld.record)
+        assert ids
+        cold = Service(blobs)                                                          # ... then a cold get_block
+        latest = asyncio.run(cold.load_latest(aid))
+        for bid, text in ids:
+            got = Service.resolve(aid, latest.kind, latest.record, bid)
+            assert got["text"] == text, (ocr, tables, bid)
+    if HAVE_TESS:   # force OCR on native text really ran OCR: per-block confidence and method=ocr
+        f = asyncio.run(Service(blobs).load(aid, "pdf", "force", True)).record
+        assert f["parsed"]["extraction"]["method"] == "ocr" and all("ocr_conf" in b for b in f["parsed"]["blocks"])
+        assert f["ocr_pages"] == list(range(1, f["parsed"]["page_count"] + 1))
+
+
+@pytest.mark.skipif(not HAVE_TESS, reason="tesseract not installed")
+def test_mixed_document_native_page_plus_scanned_page(blobs, tmp_path):
+    """Page 1 has a text layer, page 2 is a raster of V-A page 3: only page 2 goes through OCR (skip_text)."""
+    import io
+    import pypdfium2 as pdfium
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen.canvas import Canvas
+    img = pdfium.PdfDocument((RENDERED / "quote_VA_northline.pdf").read_bytes())[2].render(scale=200 / 72).to_pil().convert("L")
+    png = io.BytesIO()
+    img.save(png, format="PNG")
+    c = Canvas(str(tmp_path / "mixed.pdf"), pagesize=(595.28, 841.89), invariant=1)
+    c.setFont("Helvetica", 12)
+    c.drawString(72, 700, "Native page one. Total native $42")
+    c.showPage()
+    c.drawImage(ImageReader(io.BytesIO(png.getvalue())), 0, 0, width=595.28, height=841.89)
+    c.showPage()
+    c.save()
+    aid = blobs.put_bytes((tmp_path / "mixed.pdf").read_bytes())[0]
+    rec = asyncio.run(Service(blobs).load(aid, "pdf")).record
+    assert rec["ocr_pages"] == [2] and rec["missing_text_pages"] == [2] and not rec["degraded"]
+    b1 = [b for b in rec["parsed"]["blocks"] if b["page"] == 1 and b["kind"] != "footer"]
+    b2 = [b for b in rec["parsed"]["blocks"] if b["page"] == 2]
+    assert [b["text"] for b in b1] == ["Native page one. Total native $42"] and "ocr_conf" not in b1[0]
+    assert any(b["text"] == "Total $1,128,400" and "ocr_conf" in b for b in b2), [b["text"] for b in b2]
+    assert rec["parsed"]["extraction"]["method"] == "ocr" and rec["extraction"] <= pdfparse.NATIVE_EXTRACTION
+
+
+def test_degraded_mixed_document_keeps_native_pages_and_warns(blobs, tmp_path, monkeypatch):
+    from reportlab.pdfgen.canvas import Canvas
+    c = Canvas(str(tmp_path / "m.pdf"), pagesize=(595.28, 841.89), invariant=1)
+    c.drawString(72, 700, "Native page one with enough text here")
+    c.showPage()
+    c.showPage()    # blank page without any text layer or image
+    c.save()
+    monkeypatch.setenv("PATH", str(tmp_path))
+    aid = blobs.put_bytes((tmp_path / "m.pdf").read_bytes())[0]
+    rec = asyncio.run(Service(blobs).load(aid, "pdf")).record
+    assert rec["degraded"] and rec["extraction"] < 0.80 and any(b["page"] == 1 for b in rec["parsed"]["blocks"])
+    assert any("OCR_UNAVAILABLE" in w and "2" in w for w in rec["warnings"])

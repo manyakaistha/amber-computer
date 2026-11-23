@@ -412,8 +412,8 @@ def build_va() -> tuple[bytes, list[dict[str, Any]]]:
             "Standard production tests are performed on every breaker and section before shipment.",
             "Factory witness test: see footnote 6 on page 14."]),
         ("8.  SCOPE OF SUPPLY", [
-            "Supply includes the equipment listed in the pricing table, standard drawings for approval and the operation and "
-            "maintenance manuals. Items not listed are not included."]),
+            "Supply consists of the equipment listed in the pricing table, standard drawings for approval and the operation and "
+            "maintenance manuals."]),
     ]
     fi = 0
     for page_no, (title, paras) in zip(range(4, 9), tech):
@@ -465,7 +465,7 @@ def build_va() -> tuple[bytes, list[dict[str, Any]]]:
     d.para("The footnotes below form part of this quotation and qualify the prices in the line-item table on pages 2 and 3.",
            after=8)
     fns = [
-        (1, "Prices are in US dollars and exclude all applicable sales, use and similar taxes.", None),
+        (1, "Prices are in US dollars; applicable sales, use and similar taxes are shown separately on the invoice.", None),
         (2, "This quotation is valid for 30 days from its date, subject to the copper escalation clause on page 15.", None),
         (3, "Prices FOB factory; freight, offloading and rigging by others.", "exclusion:freight_to_jobsite+rigging_offload_set"),
         (4, "Approval drawings are issued within the submittal preparation period stated on page 11.", None),
@@ -716,8 +716,8 @@ def build_vb_xlsx() -> tuple[bytes, list[dict[str, Any]]]:
         r = 7 + i
         amt = money(it["amount"]) if it["amount"] else "$0 - included"
         ws[f"A{r}"], ws[f"B{r}"], ws[f"D{r}"] = it["line"], it["desc"], amt
-    ws["B13"], ws["D13"] = "Total", money(v["quote"]["printed_total"])
-    ws["B13"].font = ws["D13"].font = Font(bold=True)
+    ws["B13"] = f"Total {money(v['quote']['printed_total'])}"       # ONE text cell, like the PDFs' 'Total $N' line
+    ws["B13"].font = Font(bold=True)
     ws.oddFooter.center.text = "SYNTHETIC"
     for col, wd in zip("ABCD", (8, 52, 4, 20)):
         ws.column_dimensions[col].width = wd
@@ -748,8 +748,8 @@ def build_vb_xlsx() -> tuple[bytes, list[dict[str, Any]]]:
          "text": "65kAIC @ 480V frames", "trap": "evidence_conflict:kaic"},
         {"id": "VB.clar.rigging", "doc": "VB_pricing.xlsx", "kind": "xlsx_cell", "sheet": "Clarifications", "cell": "B12",
          "text": "Rigging and setting by electrical contractor", "trap": "exclusion:rigging_offload_set"},
-        {"id": "VB.pricing.total", "doc": "VB_pricing.xlsx", "kind": "xlsx_cell", "sheet": "Pricing", "cell": "D13",
-         "text": money(v["quote"]["printed_total"]), "trap": "printed_total:V-B"},
+        {"id": "VB.pricing.total", "doc": "VB_pricing.xlsx", "kind": "xlsx_cell", "sheet": "Pricing", "cell": "B13",
+         "text": f"Total {money(v['quote']['printed_total'])}", "trap": "printed_total:V-B"},
     ]
     return _save_xlsx(wb), anchors
 

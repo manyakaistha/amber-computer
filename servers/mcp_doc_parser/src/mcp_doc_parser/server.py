@@ -40,7 +40,7 @@ def build_server(blob_dir: str | Path | None = None) -> MCPServer:
         return ToolOutcome(result=ld.record["parsed"], status=status, confidence=conf, warnings=warns)
 
     async def get_block(a: dict[str, Any]) -> ToolOutcome:
-        ld = await svc.load(a["artifact_id"], None)
+        ld = await svc.load_latest(a["artifact_id"])
         return ToolOutcome(result=svc.resolve(a["artifact_id"], ld.kind, ld.record, a["block_id"]))
 
     register_tool(s, server_name=SERVER, tool="parse_document", fn=parse_document, annotations=IDEMPOTENT,

@@ -63,7 +63,8 @@ class Service:
         except FileNotFoundError as e:
             raise ToolFailure("NOT_FOUND", f"artifact {artifact_id} is not in the blob store") from e
 
-    async def load(self, artifact_id: str, want: str | None, ocr_mode: str = "auto", detect_tables: bool = True) -> Loaded:
+    async def load(self, artifact_id: str, want: str | None, ocr_mode: str = "auto", detect_tables: bool = True,
+                   touch: bool = True) -> Loaded:
         data = self._read(artifact_id)
         kind = sniff(data)
         if kind not in PARSER_VERSIONS:
@@ -77,6 +78,8 @@ class Service:
         rec = self.cache.get(artifact_id, version)
         if rec is not None and (kind != "eml" or all(self.blobs.exists(a["artifact_id"])
                                                       for a in rec["parsed"]["attachments"])):
+            if touch:
+                self.cache.set_latest(artifact_id, version)
             return Loaded(kind, rec, True)
         if kind == "pdf":
             res = await asyncio.to_thread(pdfparse.parse_pdf, data, ocr_mode=ocr_mode, detect_tables=detect_tables)
@@ -89,7 +92,18 @@ class Service:
             rec = {"kind": kind, "parser_version": version, "degraded": False, "warnings": [], "extraction": 1.0, **res}
         if not rec["degraded"]:
             self.cache.put(artifact_id, version, rec)
+        if touch:   # a degraded (uncached) parse clears the pointer: get_block then re-derives the default parse
+            self.cache.set_latest(artifact_id, None if rec["degraded"] else version)
         return Loaded(kind, rec, False)
+
+    async def load_latest(self, artifact_id: str) -> Loaded:
+        """Parse most recently returned for this artifact (any hint variant), else the default parse."""
+        data = self._read(artifact_id)
+        ver = self.cache.latest_version(artifact_id)
+        rec = self.cache.get(artifact_id, ver) if ver else None
+        if rec is not None:
+            return Loaded(sniff(data), rec, True)
+        return await self.load(artifact_id, None, touch=False)
 
     @staticmethod
     def doc_result(artifact_id: str, rec: dict[str, Any]) -> dict[str, Any]:
