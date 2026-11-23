@@ -177,3 +177,15 @@ class SourceSet:
             if u.text.strip():
                 return self.cite(u.uid, u.text[:80])
         return None
+
+
+def render_units(src: SourceSet, max_chars: int = 400_000) -> str:
+    """The prompt view of the documents: ``[unit_id pPAGE] text`` per block / row / cell (block-IDed text, 4.5)."""
+    out: list[str] = []
+    for u in src.units:
+        tag = u.uid + (f" p{u.page}" if u.page else "")
+        out.append(f"[{tag}] {u.text}")
+    text = "\n".join(out)
+    if len(text) > max_chars:
+        raise ValueError(f"documents render to {len(text)} chars (> {max_chars}); chunk them upstream rather than truncating")
+    return text

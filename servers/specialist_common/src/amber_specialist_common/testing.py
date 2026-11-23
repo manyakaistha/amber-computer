@@ -289,3 +289,68 @@ def spec_doc(sc: dict[str, Any] | None = None, revision: str = "A") -> dict[str,
                 "warranty_months": f"{v} months minimum"}.get(r["param"], str(v))
         d.block(2, f"{r['clause']} {REQ_LABEL[r['param']]}: {text} [{r['req_id']}]")
     return d.build()
+
+
+# ----------------------------------------------------------------------------------------------- e2e helpers
+async def call_checked(client: Any, server: str, tool: str, args: dict[str, Any], *, expect_error: str | None = None) -> dict[str, Any]:
+    """Call a tool and assert the response contract: structuredContent == text block, passes ``validate_boundary``
+    with no unexpected nulls, ``isError`` mirrors ``status``. Returns the envelope."""
+    from amber_schemas.testing import unexpected_nulls
+    from amber_schemas.validate import validate_boundary
+
+    r = await client.call_tool(tool, args, read_timeout_seconds=60)
+    env = r.structured_content
+    assert env is not None, (tool, r.content)
+    validate_boundary(server, tool, env)
+    assert unexpected_nulls(env) == [], (tool, unexpected_nulls(env))
+    assert json.loads(r.content[0].text) == env
+    assert r.is_error == (env["status"] == "ERROR")
+    if expect_error:
+        assert env["status"] == "ERROR" and env["error"]["code"] == expect_error, env
+    else:
+        assert env["status"] != "ERROR", env
+    return env
+
+
+class ServerProc:
+    """A specialist as a real subprocess on an ephemeral free port (never the fixed 87xx ports)."""
+
+    def __init__(self, module: str, tmp: Path, env: dict[str, str] | None = None) -> None:
+        import socket
+
+        self.module, self.tmp, self.extra_env, self.proc = module, tmp, env or {}, None
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.port = s.getsockname()[1]
+        self.url = f"http://127.0.0.1:{self.port}/mcp"
+        self.blob_dir = tmp / "blobs"
+
+    def start(self) -> ServerProc:
+        import socket
+        import subprocess
+        import sys
+        import time
+
+        env = {k: v for k, v in os.environ.items() if not k.startswith("AMBER_") and k != "ANTHROPIC_API_KEY"}
+        env.update({"AMBER_BLOB_DIR": str(self.blob_dir), "AMBER_CONFIG_DIR": str(repo_root() / "config"), **self.extra_env})
+        self.log = open(self.tmp / f"{self.module}.log", "ab")
+        self.proc = subprocess.Popen([sys.executable, "-m", self.module, "--port", str(self.port)], stdout=self.log,
+                                     stderr=self.log, env=env, cwd=str(repo_root()))
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            assert self.proc.poll() is None, (self.tmp / f"{self.module}.log").read_text()[-3000:]
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                return self
+            except OSError:
+                time.sleep(0.1)
+        raise TimeoutError(f"{self.module} did not come up")
+
+    def stop(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except Exception:
+                self.proc.kill()
+        self.log.close()

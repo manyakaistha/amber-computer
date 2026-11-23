@@ -13,6 +13,7 @@ from amber_connectors_sdk.tools import ToolFailure, ToolOutcome
 from amber_schemas.models import tools as T
 from amber_specialist_common import confidence as conf
 from amber_specialist_common.blobio import load_parsed_document
+from amber_specialist_common.guard import corpus_of, unseen_entities
 from amber_specialist_common.llm import LlmUsage, Pricing
 from amber_specialist_common.sources import SourceSet
 from amber_specialist_common.tech import merge_hits
@@ -171,6 +172,10 @@ async def build_quote(src: SourceSet, req: ExtractRequest, extractor: Extractor)
         "package_alias": {"text": alias[0], "citation_id": ac},
         "line_items": li, "printed_total": {"amount": tot[0], "citation_id": tc}, "scope": scope,
         "lead_time": lt, "tech": tech}
+    invented = unseen_entities({"alias": alias[0], "lines": [x["desc"] for x in li], "tech": {k: v["value"] for k, v in tech.items()},
+                                "lead": lt["raw"]}, corpus_of(src.docs), allow=[req.package_id, req.vendor_id])
+    if invented:
+        raise ToolFailure("UPSTREAM_ERROR", f"output guard: entities not present in any input document: {invented}")
     try:
         T.QuoteExtraction.model_validate(result)  # Pydantic re-validation of whatever the extractor produced
     except ValidationError as e:
