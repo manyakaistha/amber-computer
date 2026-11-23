@@ -857,7 +857,7 @@
      "id": "R-10",
      "kind": "list_item",
      "page": 2,
-     "text": "1.8.A Manufacturer's warranty: not less than 24 months from the date of Substantial Completion, covering defects in materials and workmanship.",
+     "text": "1.8.A Manufacturer's warranty: not less than 24 months from the date of Substantial Completion, covering defects in materials and workmanship. [R-10]",
      "trap": "spec_clause:warranty_months"
     },
     {
@@ -872,7 +872,7 @@
      "id": "R-01",
      "kind": "list_item",
      "page": 9,
-     "text": "2.1.A Switchgear shall comply with UL 1558 / ANSI C37.20.1 for metal-enclosed drawout low-voltage power circuit breaker switchgear.",
+     "text": "2.1.A Switchgear shall comply with UL 1558 / ANSI C37.20.1 for metal-enclosed drawout low-voltage power circuit breaker switchgear. [R-01]",
      "trap": "spec_clause:standard"
     },
     {
@@ -887,14 +887,14 @@
      "id": "R-02",
      "kind": "list_item",
      "page": 9,
-     "text": "2.2.B Interrupting rating: not less than 100 kAIC symmetrical at 480 V for every breaker and for the bus bracing.",
+     "text": "2.2.B Interrupting rating: not less than 100 kAIC symmetrical at 480 V for every breaker and for the bus bracing. [R-02]",
      "trap": "spec_clause:interrupting_rating_kA_480V"
     },
     {
      "bbox": [
       78.0,
       197.0,
-      287.55,
+      317.56,
       207.0
      ],
      "clause": "2.2.C",
@@ -902,14 +902,14 @@
      "id": "R-03",
      "kind": "list_item",
      "page": 9,
-     "text": "2.2.C Main bus ampacity: not less than 5000 A.",
+     "text": "2.2.C Main bus ampacity: not less than 5000 A. [R-03]",
      "trap": "spec_clause:main_bus_ampacity_A"
     },
     {
      "bbox": [
       78.0,
       214.0,
-      371.46,
+      401.47,
       224.0
      ],
      "clause": "2.2.D",
@@ -917,7 +917,7 @@
      "id": "R-04",
      "kind": "list_item",
      "page": 9,
-     "text": "2.2.D Bus material: copper, silver-plated at joints and connections.",
+     "text": "2.2.D Bus material: copper, silver-plated at joints and connections. [R-04]",
      "trap": "spec_clause:bus_material"
     },
     {
@@ -932,7 +932,7 @@
      "id": "R-05",
      "kind": "list_item",
      "page": 9,
-     "text": "2.3.A Breakers: drawout ANSI power circuit breaker, LSIG trip (long-time, short-time, instantaneous and ground-fault functions).",
+     "text": "2.3.A Breakers: drawout ANSI power circuit breaker, LSIG trip (long-time, short-time, instantaneous and ground-fault functions). [R-05]",
      "trap": "spec_clause:breaker_type"
     },
     {
@@ -947,7 +947,7 @@
      "id": "R-06",
      "kind": "list_item",
      "page": 9,
-     "text": "2.3.F Arc-flash mitigation: provide a maintenance mode switch (ERMS) on each main and feeder breaker.",
+     "text": "2.3.F Arc-flash mitigation: provide a maintenance mode switch (ERMS) on each main and feeder breaker. [R-06]",
      "trap": "spec_clause:arc_flash_mitigation"
     },
     {
@@ -962,14 +962,14 @@
      "id": "R-07",
      "kind": "list_item",
      "page": 9,
-     "text": "2.5.A Seismic qualification: equipment shall be IBC certified, Sds=1.0, with certification documentation and anchorage calculations.",
+     "text": "2.5.A Seismic qualification: equipment shall be IBC certified, Sds=1.0, with certification documentation and anchorage calculations. [R-07]",
      "trap": "spec_clause:seismic_certification"
     },
     {
      "bbox": [
       78.0,
       465.0,
-      432.59,
+      462.6,
       475.0
      ],
      "clause": "2.6.B",
@@ -977,14 +977,14 @@
      "id": "R-09",
      "kind": "list_item",
      "page": 9,
-     "text": "2.6.B Finish: ANSI 61 light gray, applied over a corrosion-resistant pretreatment.",
+     "text": "2.6.B Finish: ANSI 61 light gray, applied over a corrosion-resistant pretreatment. [R-09]",
      "trap": "spec_clause:finish"
     },
     {
      "bbox": [
       78.0,
       105.0,
-      505.13,
+      535.14,
       115.0
      ],
      "clause": "3.2.A",
@@ -992,7 +992,7 @@
      "id": "R-08",
      "kind": "list_item",
      "page": 19,
-     "text": "3.2.A Factory witness test: owner witness test, 2 attendees. Give 14 days' notice of the test date.",
+     "text": "3.2.A Factory witness test: owner witness test, 2 attendees. Give 14 days' notice of the test date. [R-08]",
      "trap": "spec_clause:factory_witness_test"
     }
    ],

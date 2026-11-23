@@ -264,7 +264,8 @@ def build_spec() -> tuple[bytes, list[dict[str, Any]]]:
         d.heading(title, size=15, after=12)
 
     def clause(key: str | None, number: str, text: str, **kw: Any) -> None:
-        d.para(f"{number}  {text}", x=ML + 24, after=7, key=key, kind="list_item", **kw)
+        label = f" [{key}]" if key else ""
+        d.para(f"{number}  {text}{label}", x=ML + 24, after=7, key=key, kind="list_item", **kw)
 
     sec_prefix, sec_base = [1], [9]
     # ---- PART 1 (pages 2-8)
@@ -735,10 +736,12 @@ def build_vb_xlsx() -> tuple[bytes, list[dict[str, Any]]]:
                9: ("Finish", "ANSI 61 light gray"),
                10: ("Warranty", f"{t['warranty_months']} months"),
                11: ("Lead time and validity", v["quote"]["lead_time"]["raw"] + "; valid 60 days"),
-               12: ("Rigging", "Rigging and setting by electrical contractor")}
+               12: ("Rigging", "Rigging and setting by electrical contractor"),
+               13: ("Standard", t["standard"]),
+               14: ("Factory witness test", t["factory_witness_test"])}
     for r, (a, b) in entries.items():
         cl[f"A{r}"], cl[f"B{r}"] = a, b
-    cl["A14"] = "SYNTHETIC - fictional fixture workbook (Amber Alpha pack)"
+    cl["A16"] = "SYNTHETIC - fictional fixture workbook (Amber Alpha pack)"
     cl.oddFooter.center.text = "SYNTHETIC"
     cl.column_dimensions["A"].width, cl.column_dimensions["B"].width = 26, 70
     anchors += [

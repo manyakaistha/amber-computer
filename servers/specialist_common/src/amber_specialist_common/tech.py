@@ -26,11 +26,11 @@ LABELS: dict[str, re.Pattern[str]] = {
     "seismic_certification": re.compile(r"^seismic(?: certification| qualification| rating)?$", re.I),
     "factory_witness_test": re.compile(r"^(?:factory )?witness(?: test(?:ing)?)?$", re.I),
     "finish": re.compile(r"^(?:finish|paint|paint finish|enclosure finish)$", re.I),
-    "warranty_months": re.compile(r"^warranty(?: period| term)?$", re.I),
+    "warranty_months": re.compile(r"^(?:manufacturer['’]s )?warranty(?: period| term)?$", re.I),
 }
 NUMERIC = {"interrupting_rating_kA_480V", "main_bus_ampacity_A", "warranty_months"}
 
-_LINE_LABEL = re.compile(r"^\s*(?:[\d.]+\s+)?(?P<label>[A-Za-z][A-Za-z /&@-]{2,40}?)\s*:\s*(?P<value>\S.*?)\s*$")
+_LINE_LABEL = re.compile(r"^\s*(?:[\d.]+\s+)?(?P<label>[A-Za-z][A-Za-z /&@’'-]{2,40}?)\s*:\s*(?P<value>\S.*?)\s*$")
 _EXCL = re.compile(r"not included|exclud|by others|additional cost|n/a", re.I)
 _KAIC = re.compile(r"(\d+(?:\.\d+)?)\s*kAIC", re.I)
 _KA_INT = re.compile(r"(?:interrupting|AIC|short[- ]circuit)[^.;\n]{0,40}?(\d+(?:\.\d+)?)\s*kA|(\d+(?:\.\d+)?)\s*kA\s+(?:interrupting|AIC|short[- ]circuit)", re.I)
@@ -38,9 +38,20 @@ _BUS_AMP = re.compile(r"(\d{3,5})\s*A(?:mps?)?\b[^.;\n]{0,20}\bbus\b|\bbus\b[^.;
 _BUS_MAT = re.compile(r"\b(copper|aluminum|aluminium)\s+bus\b|\bbus\b[^.;\n]{0,20}\b(copper|aluminum|aluminium)\b", re.I)
 _WITNESS_COST = re.compile(r"witness[^.;\n]{0,40}\b(available at additional cost|at additional cost|optional)\b", re.I)
 _SEISMIC = re.compile(r"IBC[ -]certified,?\s*Sds\s*=\s*[\d.]+", re.I)
+_STANDARD = re.compile(r"\bUL\s*\d{3,5}(?:\s*/\s*ANSI\s+[A-Z]\d+(?:\.\d+)*)?", re.I)
+_TERMS = {
+    "standard": _STANDARD,
+    "breaker_type": re.compile(r"^[^(]+?(?=\s*\(|\s+-\s+|$)", re.I),
+    "arc_flash_mitigation": re.compile(r"^(?:provide (?:an? )?)?(?P<term>.+?\(ERMS\))", re.I),
+    "seismic_certification": re.compile(
+        rf"^(?:(?:the )?equipment (?:is|shall be) )?(?P<term>{_SEISMIC.pattern})", re.I),
+    "factory_witness_test": re.compile(r"^[^.]+?(?=\. |\s+-\s+|$)", re.I),
+    "finish": re.compile(r"^ANSI\s+\d+\s+[^,;.]+?(?=\s+-\s+|[,;.]|$)", re.I),
+}
+_SENTENCE_END = re.compile(r"(?<=[a-z)])\.\s+(?=[A-Z])")
 _BLANKET = re.compile(
     r"(?:fully\s+)?(?:(?:in\s+)?compl\w+|conform\w*|as\s+per|per|in\s+accordance\s+with)\s+(?:with\s+)?(?:the\s+)?"
-    r"(?:project\s+)?(?:plans?\s*(?:and|&)\s*)?spec(?:s|ification|ifications)?\b", re.I)
+    r"(?:project\s+)?(?:plans?\s*(?:and|&)\s*)?spec(?:s|ification|ifications)?\b(?!\s+(?:clause|section)\b)", re.I)
 
 
 @dataclass(frozen=True)
@@ -76,7 +87,7 @@ def param_for_label(label: str) -> str | None:
 def interpret(param: str, value_text: str) -> tuple[Any, str] | None:
     """Typed value + the exact substring to cite, for a ``Label: value`` hit."""
     v = value_text.strip().rstrip(".").strip()
-    if not v or _EXCL.search(v):
+    if not v or _EXCL.search(v) or re.match(r"(?:see|refer to)\b", v, re.I):
         return None
     if param == "interrupting_rating_kA_480V":
         m = re.search(r"(\d+(?:\.\d+)?)\s*k\s*A", v, re.I)
@@ -93,6 +104,9 @@ def interpret(param: str, value_text: str) -> tuple[Any, str] | None:
     if param == "bus_material":
         m = re.search(r"\b(copper|aluminum|aluminium)\b", v, re.I)
         return (m.group(1).lower(), m.group(0)) if m else None
+    if (rx := _TERMS.get(param)) and (match := rx.search(v)):
+        value = match.groupdict().get("term") or match.group(0)
+        return value.strip(), value.strip()
     return v, v
 
 
@@ -110,7 +124,8 @@ def _pattern_hits(text: str) -> list[tuple[str, Any, str]]:
     for m in _WITNESS_COST.finditer(text):
         out.append(("factory_witness_test", "available at additional cost", m.group(0)))
     for m in _SEISMIC.finditer(text):
-        out.append(("seismic_certification", m.group(0), m.group(0)))
+        if not re.search(r"\b(?:not|non[- ]?)\s*$", text[:m.start()], re.I):
+            out.append(("seismic_certification", m.group(0), m.group(0)))
     for m in _BLANKET.finditer(text):
         out.append((BLANKET, m.group(0), m.group(0)))
     return out
@@ -127,16 +142,25 @@ def tech_hits(src: SourceSet) -> list[TechHit]:
             seen.add(k)
             hits.append(TechHit(p, v, u.uid, quote, col))
 
+    def add_label(param: str, value: str, unit: Unit) -> None:
+        params = [param, "bus_material"] if param == "main_bus_ampacity_A" else [param]
+        for p in params:
+            if got := interpret(p, value):
+                add(p, got[0], unit, got[1])
+
     for u in src.units:
+        if src.docs[u.doc].get("sheets") and u.kind != "cell":
+            continue
         if u.kind == "block":
             for line in u.text.splitlines() or [u.text]:
-                m = _LINE_LABEL.match(line)
-                if m and (p := param_for_label(m["label"])):
-                    got = interpret(p, m["value"])
-                    if got:
-                        add(p, got[0], u, got[1])
-                for p, v, q in _pattern_hits(line):
-                    add(p, v, u, q)
+                for statement in _SENTENCE_END.split(line):
+                    m = _LINE_LABEL.match(statement)
+                    if m and (p := param_for_label(m["label"])):
+                        add_label(p, m["value"], u)
+                    if re.search(r"\bcomplies? with\s+UL\b", statement, re.I) and (match := _STANDARD.search(statement)):
+                        add("standard", match.group(0), u, match.group(0))
+                    for p, v, q in _pattern_hits(statement):
+                        add(p, v, u, q)
         elif u.kind == "row":
             for col, txt in u.cells.items():
                 for p, v, q in _pattern_hits(txt):
@@ -146,13 +170,11 @@ def tech_hits(src: SourceSet) -> list[TechHit]:
                 add(p, v, u, q)
     # xlsx label/value rows: "Interrupting rating | 65kAIC @ 480V frames" -> cite the VALUE cell
     for di in range(len(src.docs)):
-        for sheet, rows in src.sheet_rows(di).items():
-            for rownum, cols in rows.items():
+        for rows in src.sheet_rows(di).values():
+            for cols in rows.values():
                 ordered = [cols[c] for c in sorted(cols)]
                 if len(ordered) >= 2 and (p := param_for_label(ordered[0].text)):
-                    got = interpret(p, ordered[1].text)
-                    if got:
-                        add(p, got[0], ordered[1], got[1])
+                    add_label(p, ordered[1].text, ordered[1])
     return hits
 
 

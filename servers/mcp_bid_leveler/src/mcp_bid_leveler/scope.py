@@ -29,6 +29,7 @@ ITEM_KEYWORDS: dict[str, str] = {
     "factory_witness_test": r"witness|\bFAT\b|factory\s+(?:acceptance\s+)?test\w*",
     "startup_field_service": r"start-?\s?up|commissioning|field\s+service",
 }
+_INCLUSION_LIST = re.compile(r"\b(?:price|quote|proposal|bid|scope)\s+includes?\b", re.I)
 _STOP = {"to", "of", "and", "the", "for", "a", "in"}
 
 
@@ -39,21 +40,20 @@ def keywords_for(item: str) -> re.Pattern[str]:
     return re.compile("|".join(rf"\b{re.escape(t)}\w*" for t in toks) or re.escape(item), re.I)
 
 
-def _clauses(text: str) -> list[str]:
+def _clauses(text: str) -> list[tuple[str, str | None]]:
+    """Return each clause and any explicit inclusion list that governs it."""
     out = []
-    for line in text.splitlines() or [text]:
-        for part in re.split(r"[;]|(?<=[a-z\)])\.\s+(?=[A-Z])", line):
-            part = part.strip()
-            if part:
-                out.append(part)
+    for line in text.splitlines():
+        for sentence in re.split(r"(?<=[a-z\)])\.\s+(?=[A-Z])", line):
+            parts = sentence.split(";")
+            included = bool(_INCLUSION_LIST.search(parts[0]) and not EXCLUSION_CUES.search(sentence))
+            out.extend((part.strip(), sentence.strip() if included else None) for part in parts if part.strip())
     return out
 
 
-def unit_clauses(u: Unit) -> list[tuple[str | None, str]]:
-    """``(column, clause)`` pairs of a unit; clauses are substrings of the unit/cell text (citable verbatim)."""
-    if u.kind == "row":
-        return [(c, cl) for c, t in u.cells.items() for cl in _clauses(t)]
-    return [(None, cl) for cl in _clauses(u.text)]
+def unit_clauses(u: Unit) -> list[tuple[str | None, str, str | None]]:
+    texts = u.cells.items() if u.kind == "row" else [(None, u.text)]
+    return [(column, clause, included) for column, text in texts for clause, included in _clauses(text)]
 
 
 @dataclass
@@ -73,7 +73,7 @@ def sweep_scope(src: SourceSet, scope_items: list[str], lines: list[LineDraft]) 
     incl: dict[str, list[Ref]] = {i: [] for i in scope_items}
     res = SweepResult(scope={})
     for u in src.units:
-        for col, clause in unit_clauses(u):
+        for col, clause, included in unit_clauses(u):
             ref = Ref(u.uid, clause, col)
             hit_items = [i for i in scope_items if kw[i].search(clause)]
             if EXCLUSION_CUES.search(clause):
@@ -82,9 +82,9 @@ def sweep_scope(src: SourceSet, scope_items: list[str], lines: list[LineDraft]) 
                     res.unmapped.append(ref)
                 for i in hit_items:
                     excl[i].append(ref)
-            elif INCLUSION_CUES.search(clause):
+            elif included or INCLUSION_CUES.search(clause):
                 for i in hit_items:
-                    incl[i].append(ref)
+                    incl[i].append(Ref(u.uid, included or clause, col))
     for i in scope_items:
         line_hit = next((ln for ln in lines if kw[i].search(_first_words(ln.desc))), None)
         text_hits = [r for r in incl[i] if not (line_hit and r.uid == line_hit.ref.uid)]

@@ -31,7 +31,7 @@ UNITS = {"interrupting_rating_kA_480V": "kA", "main_bus_ampacity_A": "A", "warra
 CLAUSE = re.compile(r"^\s*(?P<clause>\d+(?:\.\d+)+(?:\.[A-Z])?)\s+(?P<body>\S.*?)\s*$")
 TAG = re.compile(r"\[(R-\d+)\]")
 SEV = re.compile(r"\[(CRITICAL|MINOR)\]", re.I)
-LABELED = re.compile(r"^(?P<label>[A-Za-z][A-Za-z /&@-]{2,40}?)\s*:\s*(?P<value>\S.*)$")
+LABELED = re.compile(r"^(?P<label>[A-Za-z][A-Za-z /&@’'-]{2,40}?)\s*:\s*(?P<value>\S.*)$")
 SECTION = re.compile(r"\b(\d{2}\s\d{2}\s\d{2})\b")
 REVISION = re.compile(r"\b(?:Revision|Rev\.?|Addendum)\s+([A-Za-z0-9]+)\b")
 
@@ -79,7 +79,7 @@ def detect_section_revision(src: SourceSet) -> tuple[str, str]:
 class ClauseRequirementsExtractor:
     name = "clause"
     deterministic = True
-    cache_id = "clause-v1"
+    cache_id = "clause-v2"
 
     async def extract(self, src: SourceSet) -> RequirementsDraft:
         section, revision = detect_section_revision(src)
@@ -98,12 +98,15 @@ class ClauseRequirementsExtractor:
                 body = SEV.sub("", TAG.sub("", body)).strip()
                 lm = LABELED.match(body)
                 param = param_for_label(lm["label"]) if lm else None
-                got = interpret(param, lm["value"]) if param and lm else None
+                value_text = lm["value"] if lm else body
+                if not lm and re.search(r"\bshall comply with\s+UL\b", body, re.I):
+                    param = "standard"
+                got = interpret(param, value_text) if param else None
                 if not (param and got):
                     unmapped.append(line.strip()[:120])
                     continue
                 value, _ = got
-                low = lm["value"].lower()
+                low = value_text.lower()
                 op = "=="
                 if param in NUMERIC:
                     op = "<=" if re.search(r"\bmaximum\b|not\s+(?:more|greater)\s+than|\bat\s+most\b", low) else ">="
