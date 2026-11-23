@@ -93,10 +93,8 @@ class Engine:
                                                         max_usd=max_usd))
 
     async def submit_plan(self, job_id: str, plan: dict[str, Any], *, if_absent: bool = False) -> list[str]:
-        if if_absent and await self.store.read(
-                lambda c: c.execute("SELECT 1 FROM dag_nodes WHERE job_id=? LIMIT 1", (job_id,)).fetchone()):
-            return []
-        return await self._tx(lambda c: core.submit_plan(c, job_id, plan, set(self.handlers), self.side_effecting_types()))
+        return await self._tx(lambda c: core.submit_plan(c, job_id, plan, set(self.handlers),
+                                                         self.side_effecting_types(), if_absent=if_absent))
 
     def _artifact_rows(self, artifacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rows = []
@@ -240,8 +238,15 @@ class Engine:
                                                                 lease_until=lease_until))
         for cl in claims:
             k = (cl["job_id"], cl["node_id"])
-            self._running[k] = asyncio.create_task(self._run_node(cl), name=f"node:{cl['node_id']}")
+            task = asyncio.create_task(self._run_node(cl), name=f"node:{cl['node_id']}")
+            task.add_done_callback(self._log_task_failure)
+            self._running[k] = task
         return len(claims)
+
+    @staticmethod
+    def _log_task_failure(t: asyncio.Task[None]) -> None:
+        if not t.cancelled() and t.exception() is not None:
+            log.error("node task %s crashed: %r", t.get_name(), t.exception())
 
     async def run_until_quiescent(self, *, timeout: float = 60.0, max_sleep: float = 2.0) -> None:
         """Run until no node is READY/RUNNING. Sleeps (real time) only for retries due within ``max_sleep``."""

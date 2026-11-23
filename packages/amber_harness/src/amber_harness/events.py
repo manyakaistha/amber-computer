@@ -169,6 +169,9 @@ def fold(events: list[tuple[int, str]], base: dict[str, Any] | None = None) -> d
 
 def normalize(state: dict[str, Any]) -> dict[str, Any]:
     state["edges"] = sorted(state["edges"])
+    for n in state["nodes"].values():  # no nulls in the canonical state (it is served over MCP)
+        if n.get("output_ref") is None:
+            n.pop("output_ref", None)
     state["job"]["status"] = derive_job_status(state)
     return state
 

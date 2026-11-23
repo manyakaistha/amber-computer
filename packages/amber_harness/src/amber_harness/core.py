@@ -65,9 +65,11 @@ def create_job(c: sqlite3.Connection, *, job_id: str, goal_text: str, goal_spec:
 
 
 def submit_plan(c: sqlite3.Connection, job_id: str, plan: dict[str, Any], known_types: set[str],
-                side_effecting_types: set[str]) -> list[str]:
+                side_effecting_types: set[str], if_absent: bool = False) -> list[str]:
     job_row(c, job_id)
     if c.execute("SELECT 1 FROM dag_nodes WHERE job_id=? LIMIT 1", (job_id,)).fetchone():
+        if if_absent:  # checked inside the same tx: concurrent duplicate creates cannot double-plan
+            return []
         raise EngineError("CONFLICT", f"job {job_id} already has a plan")
     nodes = plan["nodes"]
     edges = [tuple(e) for e in plan.get("edges", [])]

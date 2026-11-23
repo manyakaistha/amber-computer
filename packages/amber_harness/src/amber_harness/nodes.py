@@ -41,6 +41,24 @@ class ArtifactRead(_Base):
                 "byte_size": len(a.data)}
 
 
+class ArtifactCollect(_Base):
+    """Read every listed artifact that exists (missing ones are skipped, not guessed)."""
+
+    node_type = "artifact.collect"
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        from amber_harness.core import EngineError
+        await ctx.inputs()
+        got: dict[str, str] = {}
+        for name in params["logical_names"]:
+            try:
+                got[name] = (await ctx.read_artifact(name)).artifact_id
+            except EngineError as e:
+                if e.code != "NOT_FOUND":
+                    raise
+        return {"collected": got, "missing": sorted(set(params["logical_names"]) - set(got))}
+
+
 class HitlApproval(_Base):
     node_type = "hitl.approval"
 
@@ -97,4 +115,4 @@ class WaitEvent(_Base):
         return {"status": res["status"], "matched": sorted(canonical(e) for e in res["events"])}
 
 
-BUILTIN_HANDLERS = {h.node_type: h for h in (Derive(), ArtifactRead(), HitlApproval(), EmailSend(), WaitEvent())}
+BUILTIN_HANDLERS = {h.node_type: h for h in (Derive(), ArtifactRead(), ArtifactCollect(), HitlApproval(), EmailSend(), WaitEvent())}
