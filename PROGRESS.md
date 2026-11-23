@@ -8,19 +8,31 @@ Coordinator-only file: updated once per slice, after that slice's `make verify` 
 | W1.2 Durable engine + invalidator | `slice/2-engine` | DONE (2026-11-24) | `make verify`: pytest 27 passed. Gate T-01 real SIGKILL x2 windows: 1 mail/vendor, resume reconciles; gate T-03 Rev B: 8 re-run / 3 satisfied / 3 pending / 20 untouched == oracle, stale nonce -> STALE_NONCE, seq unchanged. Gates 10/10 repeat runs green. **DBOS fallback NOT triggered.** |
 | W1.3 Inbound amber-computer MCP | `slice/3-inbound-mcp` | DONE (2026-11-24) | `make verify`: blueprint 8/8 PASS, codegen OK, lint OK, pytest 32 passed. e2e: real `mcp` Client over Streamable HTTP vs `amberd` subprocess (SIGKILL + restart between duplicate creates); 9 tools advertise exact contract in/out schemas; every OK+ERROR response passes `validate_boundary` with 0 unexpected nulls. |
 | W1.4 Hardening (advisor review) | `slice/w1-hardening`, `slice/w1-freeze-surfaces` | DONE (2026-11-24) | Fixed a race in which a node invalidated mid-run committed its stale result (commit-time read validation plus claim-attempt checks); the regression test fails on the old code and passes now. `register_tool` proven on all 46 tools; shared `BlobStore` frozen; `servers/` collected. |
-| W2 three worktrees | see `docs/wave2/` | ready to launch | base tag `wave1-done` |
+| W2.1 Rendered fixtures and document parser | [#1](https://github.com/manyakaistha/amber-computer/issues/1) | Done at `8594a1f` | `make verify` passed with 82 tests. |
+| W2.2 Bid leveling and compliance | [#2](https://github.com/manyakaistha/amber-computer/issues/2) | Done at `cdfd225` | `make verify` passed with 199 tests and 4 live tests deselected. |
+| W2.3 Schedule risk and stateful connectors | [#3](https://github.com/manyakaistha/amber-computer/issues/3) | Done at `dc5b4a6` | `make verify` passed with 265 tests and 4 live tests deselected. |
+| Rendered document integration | [#8](https://github.com/manyakaistha/amber-computer/issues/8) | Done at `6b20f90` | `make verify` passed with 266 tests and 4 live tests deselected. The rendered specialist test matches the leveling, compliance, and schedule oracles. |
+| Permanent connector refusal | [#6](https://github.com/manyakaistha/amber-computer/issues/6) | Done at `84f95c0` | `make verify` passed with 267 tests and 4 live tests deselected. Replaying a refused key makes no lookup or send. |
+| W2.4 Cross-server procurement and contract pinning | [#4](https://github.com/manyakaistha/amber-computer/issues/4) | Done at `c38c139`, tagged `wave2-done` | `uv lock && uv sync --all-packages && make verify` passed. Pytest reported `269 passed, 4 deselected in 115.84s (0:01:55)`. |
 
-## Wave 1 known gaps (deliberate, typed, tested)
+## Wave 2 procurement
 
-- No LLM goal parser/planner yet: unknown job types stay `PLANNING` with `unresolved_fields=["job_type"]`; one deterministic template (`config/templates/rfq_round.yaml`).
-- `steer_job` -> `UPSTREAM_ERROR` (needs the Sonnet steering parser, Wave 3); `get_verified_report` -> `NOT_FOUND` (report builders, Wave 3).
-- `submit_external_event.artifact_refs` need mcp-vault (Wave 2); inline `payload.artifacts` work.
-- No outbound MCP client pool yet (contract pinning, breaker): `list_capabilities` reports every specialist/connector `healthy=false`.
-- Static bearer auth on the inbound server is not wired yet.
-- **"Never invent vendors" is unenforced in Wave 1:** `rfq_round` mails any `vendor_pool` id at a sandbox `.invalid` address. It is the acceptance test of Wave 2 brief 3 (recipients must resolve to ERP rows).
-- `IRREVERSIBLE_ACTION` tickets from invalidation are record-only: nothing waits on them, compensation is not run, and a job can read SUCCEEDED while one is open.
-- `artifact.collect` records no read for a missing artifact, so the first late arrival does not dirty it (only a revision does).
-- Claim scope:
-  - `state_hash` covers nodes, edges, tickets and waits, not the ledger, `node_reads` or artifacts;
-  - T-03 proves the invalidation split, not the V-C → V-B recommendation flip (that needs Wave 2 specialists);
-  - "completed nodes not repeated" in T-01 is exercised on the 2 nodes completed before the RFQ fan-out.
+Enable the seven endpoints named in [servers.yaml](config/servers.yaml) to use [procure_package](config/templates/procure_package.yaml). Run the endpoints and `amberd` against the same blob directory. Configure the email connector to use the ERP directory.
+
+Create a `procure_package` job with a package ID, spec section, budget cap, and vendor pool. Submit a `document_uploaded` event with `payload.kind=procurement_context` and three inline artifacts named `procurement_context`, `specification`, and `allowances`. The first contains JSON fields `award_date`, `erp_item_id`, `budget_code`, and `scope_items`. Submit each rendered response as a `vendor_email` event with `payload.kind=vendor_response` and an EML artifact named `quote:<vendor_id>`. Use the same logical name and a new revision for a superseding quote.
+
+Run `.venv/bin/python -m pytest -q evals/test_wave2_procurement_e2e.py` to exercise this path. The test observes V-C Rev A, then V-B Rev B at $1,318,350. The old nonce returns `STALE_NONCE`. Four RFQs go to ERP recipients, and approval creates one ERP PO draft. A second test tampers with an advertised schema and observes a blocking ticket.
+
+## Wave 3 backlog
+
+| Issue | Scope |
+|---|---|
+| [#5](https://github.com/manyakaistha/amber-computer/issues/5) | Provider-pluggable extractor and live replay cache. The Wave 2 runtime had no Groq or Anthropic key. |
+| [#7](https://github.com/manyakaistha/amber-computer/issues/7) | Frozen connector contract requests, including ERP lookup and PO draft compensation. |
+| [#9](https://github.com/manyakaistha/amber-computer/issues/9) | Outbound `mcp_pool`, circuit breaker, and T-12 outage recovery. |
+| [#10](https://github.com/manyakaistha/amber-computer/issues/10) | LLM goal planner, `steer_job`, and `get_verified_report`. |
+| [#11](https://github.com/manyakaistha/amber-computer/issues/11) | Job Type #2, chase late submittals. |
+| [#12](https://github.com/manyakaistha/amber-computer/issues/12) | Static bearer authentication for `amberd`. |
+| [#13](https://github.com/manyakaistha/amber-computer/issues/13) | Live T-17 economics and latency telemetry. |
+
+The Wave 2 test submits rendered mail directly through the job API. Connector-driven reply routing and automated clarifications and reminders remain follow-up work. The `artifact_refs` input still needs vault resolution. The `rfq_round` template remains the Wave 1 sandbox path when outbound endpoints are disabled.
