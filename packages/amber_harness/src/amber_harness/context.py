@@ -73,6 +73,12 @@ class NodeContext:
         return ArtifactView(row["artifact_id"], logical_name, row["revision"], row["kind"], json.loads(row["meta"]),
                             self.engine.store.blobs.get(row["artifact_id"]))
 
+    async def predecessor_id(self, artifact: ArtifactView) -> str | None:
+        """The predecessor of this recorded artifact is immutable."""
+        return await self.engine.store.read(lambda c: c.execute(
+            "SELECT supersedes FROM artifacts WHERE artifact_id=? AND job_id=?",
+            (artifact.artifact_id, self.job_id)).fetchone()[0])
+
     async def constraint(self, key: str) -> Any:
         gs = await self.engine.store.read(lambda c: json.loads(core.job_row(c, self.job_id)["goal_spec"]))
         val = gs.get(key)

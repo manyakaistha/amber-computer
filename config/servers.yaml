@@ -1,5 +1,5 @@
-# Outbound MCP servers amberd connects to (blueprint E-40). Wave 1 runs none of them: the sandbox
-# mail system of record is linked in-process. Wave 2 worktrees flip `enabled` and fill `url`.
+# amberd pins each enabled endpoint on startup. Enable the four specialists, email, ERP,
+# and schedule together to run the procure_package template with the shared blob directory.
 servers:
   - {server: mcp-doc-parser,      kind: specialist, enabled: false, url: "http://127.0.0.1:8711/mcp"}
   - {server: mcp-bid-leveler,     kind: specialist, enabled: false, url: "http://127.0.0.1:8712/mcp"}

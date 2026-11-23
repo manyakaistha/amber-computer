@@ -21,6 +21,7 @@ from amber_connectors_sdk.tools import ToolFailure, ToolOutcome, register_tool
 from amber_harness.engine import Engine
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for
+from amber_harness.outbound import McpEndpoint
 from amber_harness.templates import Template, TemplateError, compile_template
 from amber_schemas.validate import contract_hash, registry
 from mcp.server import MCPServer
@@ -45,7 +46,8 @@ def _hitl_trigger(open_hitl: list[dict[str, Any]]) -> dict[str, Any] | None:
                          "citation_ids": t.get("citation_ids", [])} for t in open_hitl]}
 
 
-def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg: list[dict[str, Any]]) -> MCPServer:
+def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg: list[dict[str, Any]],
+                 endpoints: dict[str, McpEndpoint] | None = None) -> MCPServer:
     s = MCPServer(name=SERVER, version=VERSION, instructions=INSTRUCTIONS)
 
     async def goal_spec_of(job_id: str) -> dict[str, Any]:
@@ -146,16 +148,17 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     # ------------------------------------------------------------------ list_capabilities
     async def list_capabilities(a: dict[str, Any]) -> ToolOutcome:
         reg = registry()
+        outbound = endpoints or {}
         servers = []
         for sc in servers_cfg:
             tools = sorted(reg.get(sc["server"], {}))
             servers.append({"server": sc["server"], "kind": sc["kind"], "tools": tools,
-                            "healthy": False,  # Wave 1: no outbound MCP clients are connected yet
+                            "healthy": sc["server"] in outbound and outbound[sc["server"]].pinned,
                             "contract_hash": sha256_hex(canonical({t: contract_hash(sc["server"], t) for t in tools}))})
         jt = [{"job_type": t.job_type, "description": t.description, "params": t.params} for t in templates.values()]
-        return ToolOutcome(result={"job_templates": jt, "servers": servers},
-                           warnings=[{"code": "SPECIALISTS_OFFLINE",
-                                      "message": "Specialist/connector MCP servers are not connected in Wave 1."}])
+        warnings = None if any(s["healthy"] for s in servers) else [
+            {"code": "SPECIALISTS_OFFLINE", "message": "No specialist or connector endpoint is pinned."}]
+        return ToolOutcome(result={"job_templates": jt, "servers": servers}, warnings=warnings)
 
     for name, fn, ann, desc in [
         ("create_procurement_job", create_procurement_job, IDEMPOTENT,

@@ -13,9 +13,14 @@ import logging
 import sys
 from pathlib import Path
 
+from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
+from amber_harness.outbound import (
+    PROCUREMENT_SERVERS, ContractMismatch, McpEndpoint, McpErpConnector, McpLedgeredConnector,
+    endpoints_from_config, outbound_handlers,
+)
 from amber_harness.store import HarnessStore
 from amber_harness.telemetry import Pricing
 from amber_harness.templates import load_templates
@@ -27,15 +32,31 @@ log = logging.getLogger("amberd")
 
 async def serve(a: argparse.Namespace) -> None:
     cfg = Path(a.config)
-    store = HarnessStore(a.db)
-    mail = SandboxMail(a.mail_db)
-    engine = Engine(store, handlers=BUILTIN_HANDLERS, connectors={"email": mail},
+    servers = load_servers_cfg(cfg / "servers.yaml")
+    endpoints = endpoints_from_config(servers)
+
+    async def pin(endpoint: McpEndpoint) -> None:
+        try:
+            hashes = await endpoint.pin()
+            log.info("Pinned %s (%d tools)", endpoint.server, len(hashes))
+        except (ConnectorUnavailable, ContractMismatch) as exc:
+            log.warning("Outbound MCP %s unavailable: %s", endpoint.server, exc)
+
+    await asyncio.gather(*(pin(endpoint) for endpoint in endpoints.values()))
+    store = HarnessStore(a.db, blob_dir=a.blob_dir)
+    mail = None if "mcp-email" in endpoints else SandboxMail(a.mail_db)
+    connectors = {"email": mail if mail is not None else McpLedgeredConnector(endpoints["mcp-email"])}
+    if "mcp-erp" in endpoints:
+        connectors["erp"] = McpErpConnector(endpoints["mcp-erp"])
+    engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
                     pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
     boot = await engine.start()
     log.warning("amberd up: owner=%s reclaimed=%d verified_jobs=%d", engine.owner, len(boot["reclaimed"]),
                 len(boot["verified_jobs"]))
-    server = build_server(engine, templates=load_templates(cfg / "templates"),
-                          servers_cfg=load_servers_cfg(cfg / "servers.yaml"))
+    templates = load_templates(cfg / "templates")
+    if not PROCUREMENT_SERVERS <= endpoints.keys():
+        templates.pop("procure_package", None)
+    server = build_server(engine, templates=templates, servers_cfg=servers, endpoints=endpoints)
     stop = asyncio.Event()
     runner = asyncio.create_task(engine.run_forever(stop), name="scheduler")
     try:
@@ -47,7 +68,8 @@ async def serve(a: argparse.Namespace) -> None:
         stop.set()
         await asyncio.wait([runner], timeout=5)
         await engine.close()
-        mail.close()
+        if mail is not None:
+            mail.close()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve")
     s.add_argument("--db", default="var/harness.db")
+    s.add_argument("--blob-dir", help="Blob directory shared by the configured MCP servers")
     s.add_argument("--mail-db", default="var/mail.db")
     s.add_argument("--config", default="config")
     s.add_argument("--host", default="127.0.0.1")
