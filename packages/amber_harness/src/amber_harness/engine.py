@@ -16,7 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from amber_harness import core
+from amber_harness import core, ledger
 from amber_harness.clock import Clock, SystemClock, iso, parse_iso
 from amber_harness.context import NodeContext, NodeHandler, NodeRejected, Suspend
 from amber_harness.core import EngineError
@@ -307,8 +307,9 @@ class Engine:
                         wake_at=s.wake_at, reads=ctx.reads_list(), hitl=s.ticket, attempt=cl["attempt"]))
                     return
                 except Exception as e:
-                    retryable = not isinstance(e, (NodeRejected,)) and not (isinstance(e, EngineError) and not e.retryable
-                                                                            and e.code in ("INVALID_INPUT", "SCHEMA_VALIDATION_FAILED"))
+                    invalid_request = (isinstance(e, EngineError) and not e.retryable
+                                       and e.code in ("INVALID_INPUT", "SCHEMA_VALIDATION_FAILED"))
+                    retryable = not (invalid_request or isinstance(e, (NodeRejected, ledger.PermanentRefusal)))
                     retry_at = None
                     if retryable and cl["attempt"] < cl["max_attempts"]:
                         backoff = min(self.retry_max, self.retry_base * 2 ** (cl["attempt"] - 1))

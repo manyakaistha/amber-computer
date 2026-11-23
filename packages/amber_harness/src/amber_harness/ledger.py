@@ -7,6 +7,7 @@
 
     on (re)run: COMMITTED -> stored response, no call
                 PREPARED  -> connector.lookup(key) first; found -> COMMITTED (via reconcile); else act()
+                FAILED    -> the provider permanently refused this request: raise, never re-send (#6)
                 same key, different request_hash -> refuse (programming error; never re-send)
 """
 from __future__ import annotations
@@ -21,6 +22,10 @@ from amber_harness.core import EngineError
 from amber_harness.events import DuplicateEvent, canonical, emit, sha256_hex
 
 
+class PermanentRefusal(EngineError):
+    """The provider rejected an effect and the ledger recorded it as terminal."""
+
+
 def idem_key(job_id: str, node_id: str, action: str, args: dict[str, Any]) -> str:
     return sha256_hex(f"{job_id}|{node_id}|{action}|{canonical(args)}")
 
@@ -33,6 +38,8 @@ def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, act
             raise EngineError("INTERNAL", f"idempotency key {key[:12]} reused with a different request")
         if r["status"] in ("COMMITTED", "COMPENSATED"):
             return "COMMITTED", json.loads(r["response_json"]) if r["response_json"] else {}
+        if r["status"] == "FAILED":  # terminal: the provider permanently refused this exact request (#6)
+            return "FAILED", json.loads(r["response_json"]) if r["response_json"] else {}
         return "RECONCILE", None
     c.execute("INSERT INTO idempotency_ledger(idem_key,job_id,node_id,connector,action,request_hash,mode,status,compensation)"
               " VALUES (?,?,?,?,?,?,?,'PREPARED',?)",
@@ -41,6 +48,12 @@ def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, act
     emit(c, job_id, "SIDE_EFFECT_PREPARED", node_id=node_id,
          payload={"key": key, "connector": connector, "action": action, "mode": mode}, dedupe_key=f"prepare:{key}")
     return "NEW", None
+
+
+def _fail(c: Any, *, key: str, error: dict[str, Any]) -> None:
+    """Permanent (non-retryable) refusal: terminal FAILED row, so a re-run never re-sends (#6)."""
+    c.execute("UPDATE idempotency_ledger SET status='FAILED', response_json=? WHERE idem_key=? AND status='PREPARED'",
+              (canonical({"error": error}), key))
 
 
 def _commit(c: Any, *, key: str, job_id: str, node_id: str, response: dict[str, Any], via: str) -> None:
@@ -69,6 +82,10 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
         mode=mode, compensation=compensation))
     if state == "COMMITTED":
         return dict(stored or {})
+    if state == "FAILED":
+        err = (stored or {}).get("error", {})
+        raise PermanentRefusal(err.get("code", "UPSTREAM_ERROR"),
+                               f"{connector}/{action} was refused earlier: {err.get('message', '')}")
     async with engine.spans.span(job_id, "CONNECTOR", f"{connector}/{action}", node_id=node_id,
                                  parent_span_id=parent_span_id, attrs={"idem_key": key, "mode": mode}) as sp:
         if state == "RECONCILE":
@@ -79,7 +96,13 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
                                                        via="reconcile"))
                 return found
         chaos.maybe_kill("after_prepare", node_id)
-        resp = await conn.act(action, args, idempotency_key=key, mode=mode)
+        try:
+            resp = await conn.act(action, args, idempotency_key=key, mode=mode)
+        except EngineError as e:
+            if e.retryable:
+                raise  # PREPARED stays: the retry reconciles with the SAME key
+            await engine.store.tx(lambda c: _fail(c, key=key, error={"code": e.code, "message": e.message}))
+            raise PermanentRefusal(e.code, e.message) from e
         chaos.maybe_kill("after_send", node_id)
         sp.attrs["via"] = "act"
         await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=resp, via="act"))

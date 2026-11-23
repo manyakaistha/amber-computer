@@ -23,6 +23,7 @@ import pytest
 from amber_connectors_sdk.protocols import ConnectorUnavailable, LedgeredConnector
 from amber_harness import ledger
 from amber_harness.clock import SimClock
+from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.store import HarnessStore
@@ -41,19 +42,15 @@ ERP_REF = {"create_po_draft": "po_number", "void_po": "po_number", "create_rfq":
            "update_submittal": "submittal_id"}
 
 
-class ToolError(RuntimeError):
-    def __init__(self, code: str, message: str):
-        super().__init__(f"{code}: {message}")
-        self.code = code
-
-
 class HttpConnector:
     """Reference ``LedgeredConnector`` over Streamable HTTP (one short-lived client per call: survives server restarts)."""
 
     def __init__(self, name: str, proc: ServerProc, server: str) -> None:
         self.name, self.proc, self.server = name, proc, server
+        self.calls = []
 
     async def _call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+        self.calls.append(tool)
         async with Client(self.proc.url) as c:
             r = await c.call_tool(tool, args, read_timeout_seconds=30)
         sc = r.structured_content
@@ -62,7 +59,7 @@ class HttpConnector:
             err = sc["error"]
             if err.get("retryable"):
                 raise ConnectorUnavailable(err["message"])
-            raise ToolError(err["code"], err["message"])
+            raise EngineError(err["code"], err["message"])
         return sc["result"]
 
     async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
@@ -153,12 +150,19 @@ async def test_email_over_http_through_the_real_ledger_incl_503_crash_and_refusa
     assert vias(tmp)[-1] == "reconcile" and q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(3,)]
 
     # never invent vendors, through the ledger: refused (non-retryable), nothing sent, ledger entry never COMMITTED
-    with pytest.raises(ToolError) as e:
-        await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-X", connector="email", action="send_rfq",
-                                 args={**RFQ, "to_addrs": ["rfq@apex-gear-partners.sandbox.invalid"]})
+    refused = {"job_id": job, "node_id": "rfq_send:V-X", "connector": "email", "action": "send_rfq",
+               "args": {**RFQ, "to_addrs": ["rfq@apex-gear-partners.sandbox.invalid"]}}
+    with pytest.raises(ledger.PermanentRefusal) as e:
+        await ledger.side_effect(eng, **refused)
     assert e.value.code == "INVALID_INPUT" and "RECIPIENT_NOT_AN_ERP_VENDOR" in str(e.value)
     assert q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(3,)]
-    assert q(tmp / "harness.db", "SELECT COUNT(*) FROM idempotency_ledger WHERE node_id='rfq_send:V-X' AND status='COMMITTED'") == [(0,)]
+    [(status, response)] = q(tmp / "harness.db", "SELECT status, response_json FROM idempotency_ledger WHERE node_id='rfq_send:V-X'")
+    assert status == "FAILED" and json.loads(response)["error"]["code"] == "INVALID_INPUT"
+    calls = list(eng.connectors["email"].calls)
+    with pytest.raises(ledger.PermanentRefusal, match="was refused earlier"):
+        await ledger.side_effect(eng, **refused)
+    assert eng.connectors["email"].calls == calls  # no lookup and no second send over HTTP
+    assert q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(3,)]
 
 
 async def test_erp_over_http_through_the_real_ledger_lookup_free_reconcile_is_still_one_po(world):
@@ -178,7 +182,7 @@ async def test_erp_over_http_through_the_real_ledger_lookup_free_reconcile_is_st
     assert q(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status='ISSUED'") == [(0,)]
 
     # a V-X award is refused by the ERP itself (typed, non-retryable) and leaves no row
-    with pytest.raises(ToolError) as e:
+    with pytest.raises(ledger.PermanentRefusal) as e:
         await ledger.side_effect(eng, job_id=job, node_id="po_x", connector="erp", action="create_po_draft",
                                  args={**PO, "vendor_id": "V-X"}, mode="DRAFT")
     assert e.value.code == "NOT_FOUND" and q(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders") == [(2,)]
