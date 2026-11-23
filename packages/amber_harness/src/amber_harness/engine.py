@@ -234,8 +234,9 @@ class Engine:
         if free <= 0:
             return 0
         lease_until = iso(self.clock.now() + timedelta(seconds=self.lease_seconds))
+        busy = set(self._running)
         claims = await self.store.tx(lambda c: core.claim_ready(c, now=now, limit=free, owner=self.owner,
-                                                                lease_until=lease_until))
+                                                                lease_until=lease_until, exclude=busy))
         for cl in claims:
             k = (cl["job_id"], cl["node_id"])
             task = asyncio.create_task(self._run_node(cl), name=f"node:{cl['node_id']}")
@@ -303,7 +304,7 @@ class Engine:
                     sp.attrs["outcome"] = "WAITING"
                     await self._tx(lambda c: core.suspend_on_wait(
                         c, job_id, node_id, wait_id=s.wait_id, kind=s.kind, spec=s.spec, quorum_n=s.quorum_n,
-                        wake_at=s.wake_at, reads=ctx.reads_list(), hitl=s.ticket))
+                        wake_at=s.wake_at, reads=ctx.reads_list(), hitl=s.ticket, attempt=cl["attempt"]))
                     return
                 except Exception as e:
                     retryable = not isinstance(e, (NodeRejected,)) and not (isinstance(e, EngineError) and not e.retryable
@@ -316,7 +317,8 @@ class Engine:
                     sp.attrs["outcome"] = "RETRY" if retry_at else "FAILED"
                     sp.status = "ERROR"
                     await self._tx(lambda c: core.fail_node(c, job_id, node_id, error=f"{type(e).__name__}: {e}",
-                                                            retry_at=retry_at, reads=ctx.reads_list()))
+                                                            retry_at=retry_at, reads=ctx.reads_list(),
+                                                            attempt=cl["attempt"]))
                     return
                 aid = "sha256:" + sha256_hex(data)
                 p = self.store.blobs.put(aid, data)
@@ -326,10 +328,12 @@ class Engine:
                     core.ingest_artifact(c, job_id=job_id, artifact_id=aid, logical_name=f"node:{node_id}",
                                          kind="NODE_OUTPUT", mime_type="application/json", byte_size=len(data),
                                          uri=p.as_uri())
-                    return core.complete_node(c, job_id, node_id, output_ref=aid, reads=ctx.reads_list())
+                    return core.complete_node(c, job_id, node_id, output_ref=aid, reads=ctx.reads_list(),
+                                              attempt=cl["attempt"])
                 await self._tx(_done)
         finally:
-            self._running.pop((job_id, node_id), None)
+            if self._running.get((job_id, node_id)) is asyncio.current_task():
+                del self._running[(job_id, node_id)]
             self._wake.set()
 
     async def close(self) -> None:

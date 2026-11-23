@@ -108,17 +108,20 @@ def promote_ready(c: sqlite3.Connection, job_id: str, dag: Dag | None = None) ->
 
 
 def claim_ready(c: sqlite3.Connection, *, now: str, limit: int, owner: str, lease_until: str,
-                job_id: str | None = None) -> list[dict[str, Any]]:
+                job_id: str | None = None, exclude: set[tuple[str, str]] | None = None) -> list[dict[str, Any]]:
     q = ("SELECT job_id, node_id, node_type, params, attempt, max_attempts FROM dag_nodes WHERE status='READY'"
          " AND (next_attempt_at IS NULL OR next_attempt_at<=?)")
     args: list[Any] = [now]
     if job_id:
         q += " AND job_id=?"
         args.append(job_id)
-    q += " ORDER BY job_id, updated_at, node_id LIMIT ?"
-    args.append(limit)
-    claimed = []
+    q += " ORDER BY job_id, updated_at, node_id"
+    claimed: list[dict[str, Any]] = []
     for r in c.execute(q, args).fetchall():
+        if len(claimed) >= limit:
+            break
+        if exclude and (r["job_id"], r["node_id"]) in exclude:  # old task still finishing: claim it later
+            continue
         attempt = r["attempt"] + 1
         c.execute("UPDATE dag_nodes SET attempt=?, lease_owner=?, lease_expires_at=?, next_attempt_at=NULL"
                   " WHERE job_id=? AND node_id=?", (attempt, owner, lease_until, r["job_id"], r["node_id"]))
@@ -173,13 +176,39 @@ def reads_current(c: sqlite3.Connection, job_id: str, node_id: str) -> bool:
 
 
 # ------------------------------------------------------------------------------------ completion
+def _claim_current(row: sqlite3.Row, attempt: int | None) -> bool:
+    """The result belongs to the live claim: still RUNNING and the same attempt that was claimed."""
+    return row["status"] == "RUNNING" and (attempt is None or row["attempt"] == attempt)
+
+
+def stale_reads(c: sqlite3.Connection, job_id: str, reads: list[dict[str, str]]) -> list[dict[str, str]]:
+    return [r for r in reads if current_version(c, job_id, r["kind"], r["key"]) != r["version"]]
+
+
+def _requeue_stale_run(c: sqlite3.Connection, job_id: str, node_id: str, stale: list[dict[str, str]]) -> None:
+    """Optimistic validation failed: an input this run read changed while it was running (in-flight reads
+    are not in node_reads yet, so invalidation could not see them). Discard and re-run on fresh inputs."""
+    supersede_node_tickets(c, job_id, node_id, None)
+    c.execute("UPDATE dag_nodes SET lease_owner=NULL, lease_expires_at=NULL WHERE job_id=? AND node_id=?",
+              (job_id, node_id))
+    emit(c, job_id, "NODE_INVALIDATED", node_id=node_id,
+         payload={"node_status": "STALE", "prev_status": "RUNNING", "reason": "stale_read_at_commit",
+                  "stale_reads": stale}, proj=[{"t": "node", "id": node_id, "status": "STALE"}])
+
+
 def complete_node(c: sqlite3.Connection, job_id: str, node_id: str, *, output_ref: str,
-                  reads: list[dict[str, str]]) -> dict[str, Any]:
+                  reads: list[dict[str, str]], attempt: int | None = None) -> dict[str, Any]:
     row = _node(c, job_id, node_id)
-    if row["status"] != "RUNNING":  # invalidated or cancelled while running: discard this result
+    if not _claim_current(row, attempt):  # invalidated/cancelled/re-claimed while running: discard
         promote_ready(c, job_id)
         refresh_job_status(c, job_id)
         return {"discarded": True, "status": row["status"]}
+    stale = stale_reads(c, job_id, reads)
+    if stale:
+        _requeue_stale_run(c, job_id, node_id, stale)
+        promote_ready(c, job_id)
+        refresh_job_status(c, job_id)
+        return {"discarded": True, "status": "STALE", "reason": "stale_read_at_commit"}
     prev = row["output_ref"]
     write_reads(c, job_id, node_id, reads)
     c.execute("UPDATE dag_nodes SET lease_owner=NULL, lease_expires_at=NULL, last_error=NULL WHERE job_id=? AND node_id=?",
@@ -223,9 +252,9 @@ def early_cutoff(c: sqlite3.Connection, job_id: str, node_id: str, dag: Dag) -> 
 
 
 def fail_node(c: sqlite3.Connection, job_id: str, node_id: str, *, error: str, retry_at: str | None,
-              reads: list[dict[str, str]]) -> str:
+              reads: list[dict[str, str]], attempt: int | None = None) -> str:
     row = _node(c, job_id, node_id)
-    if row["status"] != "RUNNING":
+    if not _claim_current(row, attempt):
         return row["status"]
     write_reads(c, job_id, node_id, reads)
     c.execute("UPDATE dag_nodes SET last_error=?, lease_owner=NULL, lease_expires_at=NULL, next_attempt_at=?"
@@ -286,12 +315,21 @@ def wait_result(c: sqlite3.Connection, job_id: str, wait_id: str) -> dict[str, A
 
 def suspend_on_wait(c: sqlite3.Connection, job_id: str, node_id: str, *, wait_id: str, kind: str,
                     spec: dict[str, Any], quorum_n: int | None, wake_at: str | None,
-                    reads: list[dict[str, str]], hitl: dict[str, Any] | None = None) -> str:
+                    reads: list[dict[str, str]], hitl: dict[str, Any] | None = None,
+                    attempt: int | None = None) -> str:
     """Persist the wait (and ticket) and park the node. Re-checks the log atomically, so an event that
-    arrived while the node was running is never lost: then the node goes straight back to READY."""
+    arrived while the node was running is never lost: then the node goes straight back to READY.
+    A ticket is never opened on inputs that changed mid-run (same optimistic validation as completion)."""
     row = _node(c, job_id, node_id)
-    if row["status"] != "RUNNING":
+    if not _claim_current(row, attempt):
+        promote_ready(c, job_id)
         return row["status"]
+    stale = stale_reads(c, job_id, reads)
+    if stale:
+        _requeue_stale_run(c, job_id, node_id, stale)
+        promote_ready(c, job_id)
+        refresh_job_status(c, job_id)
+        return "STALE"
     write_reads(c, job_id, node_id, reads)
     c.execute("UPDATE dag_nodes SET lease_owner=NULL, lease_expires_at=NULL WHERE job_id=? AND node_id=?",
               (job_id, node_id))

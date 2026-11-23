@@ -210,6 +210,12 @@ async def test_rev_b_reruns_exactly_the_dirty_nodes(world):
     assert untouched == ORACLE["untouched_nodes"] and len(untouched) == 20
     assert all(now[n] == expect[n] for n in untouched)
 
+    # ---- get_job_state_out has no SATISFIED key: the outward view must still satisfy the contract
+    from amber_schemas.validate import validate_tool_result
+    mid = await eng.job_state(job_id)
+    validate_tool_result("amber-computer", "get_job_state", mid)
+    assert "SATISFIED" not in mid["node_counts"] and "3 SATISFIED" in mid["summary"]
+
     # ---- the stale approval is refused with NO state change
     db = sqlite3.connect(tmp / "harness.db")
     assert db.execute("SELECT status FROM hitl_requests WHERE hitl_id=?", (old["hitl_id"],)).fetchone() == ("SUPERSEDED",)
