@@ -50,6 +50,7 @@ name = "amber-harness"
 version = "0.1.0"
 source = { editable = "packages/amber_harness" }
 dependencies = [
+    { name = "amber-connectors-sdk" },
     { name = "amber-schemas" },
     { name = "networkx" },
     { name = "pyyaml" },
@@ -57,6 +58,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
     { name = "amber-schemas", editable = "packages/amber_schemas" },
     { name = "networkx", specifier = "==3.7" },
     { name = "pyyaml", specifier = ">=6" },
