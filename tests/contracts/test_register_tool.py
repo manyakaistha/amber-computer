@@ -67,3 +67,17 @@ async def test_all_46_registry_tools_register_and_advertise_typed_contracts():
             assert t.output_schema == contract_output_schema(server_name, tool)
             total += 1
     assert total == 46
+
+
+def test_shared_blob_layout_is_content_addressed_and_verified(tmp_path):
+    from amber_connectors_sdk.blobs import BlobIntegrityError, BlobStore
+    from amber_harness.store import BlobStore as HarnessBlobs
+    assert HarnessBlobs is BlobStore  # one layout for amberd, mcp-vault and every specialist
+    b = BlobStore(tmp_path)
+    aid, p = b.put_bytes(b"SYNTHETIC quote")
+    assert p == tmp_path / aid[7:9] / aid[7:] and b.get(aid) == b"SYNTHETIC quote"
+    with pytest.raises(BlobIntegrityError):
+        b.put(aid, b"different bytes")
+    p.write_bytes(b"tampered")
+    with pytest.raises(BlobIntegrityError):
+        b.get(aid)
