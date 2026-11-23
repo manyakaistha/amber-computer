@@ -281,3 +281,78 @@ async def test_plan_validation_rejects_cycles_and_unknown_types(env):
     with pytest.raises(EngineError) as e:
         await eng.submit_plan(j, {"nodes": [{"id": "a", "type": "nope"}]})
     assert e.value.code == "INVALID_INPUT"
+
+
+# --------------------------------------------------------------------------- mid-run invalidation races
+class SlowRead:
+    """Reads an artifact, then blocks on a test-controlled gate before returning what it read."""
+
+    node_type, version, side_effecting = "test.slow_read", "0", False
+
+    def __init__(self):
+        import asyncio
+        self.entered, self.gate = asyncio.Event(), asyncio.Event()
+
+    async def run(self, ctx, params):
+        a = await ctx.read_artifact("doc")
+        self.entered.set()
+        await self.gate.wait()
+        return {"content": a.data.decode()}
+
+
+async def _blocked(slow, timeout=5):
+    import asyncio
+    await asyncio.wait_for(slow.entered.wait(), timeout)
+    slow.entered.clear()
+
+
+@pytest.mark.anyio
+async def test_result_of_a_run_whose_inputs_changed_mid_flight_is_never_committed(tmp_path):
+    import asyncio
+    import json as _json
+    slow = SlowRead()
+    eng = Engine(HarnessStore(tmp_path / "harness.db"), handlers={**HANDLERS, "test.slow_read": slow},
+                 clock=SimClock())
+    await eng.start()
+    try:
+        plan = {"nodes": [{"id": "wait_doc", "type": "wait.event", "params": {"where": {"kind": "doc"}}},
+                          {"id": "reader", "type": "test.slow_read"}, {"id": "after", "type": "derive"}],
+                "edges": [["wait_doc", "reader"], ["reader", "after"]]}
+        j = await new_job(eng, plan)
+        await eng.run_until_quiescent()
+
+        async def output():
+            ref = await eng.store.read(lambda c: c.execute(
+                "SELECT output_ref FROM dag_nodes WHERE node_id='reader'").fetchone()[0])
+            return _json.loads(eng.store.blobs.get(ref))["content"]
+
+        # (a) first run: its reads are only in memory when rev B supersedes rev A
+        await eng.submit_external_event(job_id=j, event_kind="document_uploaded", dedupe_key="d:A",
+                                        payload={"kind": "doc"}, artifacts=[art("doc", "rev A")])
+        run = asyncio.create_task(eng.run_until_quiescent())
+        await _blocked(slow)
+        r = await eng.submit_external_event(job_id=j, event_kind="document_uploaded", dedupe_key="d:B",
+                                            payload={"kind": "x"}, artifacts=[art("doc", "rev B")])
+        assert r["invalidated_nodes"] == []  # invisible to node_reads: only commit-time validation can catch it
+        slow.gate.set()
+        await run
+        assert await output() == "rev B"
+        assert starts(tmp_path)["reader"] == 2
+
+        # (b) re-run while RUNNING with persisted reads: STALE -> READY while the old task is still alive
+        slow.gate.clear()
+        slow.entered.clear()
+        await eng.submit_external_event(job_id=j, event_kind="document_uploaded", dedupe_key="d:C",
+                                        payload={"kind": "x"}, artifacts=[art("doc", "rev C")])
+        run = asyncio.create_task(eng.run_until_quiescent())
+        await _blocked(slow)
+        r = await eng.submit_external_event(job_id=j, event_kind="document_uploaded", dedupe_key="d:D",
+                                            payload={"kind": "x"}, artifacts=[art("doc", "rev D")])
+        assert "reader" in r["invalidated_nodes"], r["_invalidation"]
+        slow.gate.set()
+        await run
+        assert await output() == "rev D"
+        assert (await eng.job_state(j))["status"] == "SUCCEEDED"
+        assert_fold_matches(tmp_path, j)
+    finally:
+        await eng.close()

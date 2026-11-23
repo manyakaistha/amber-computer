@@ -44,3 +44,26 @@ async def test_handler_result_that_breaks_out_contract_becomes_typed_error():
         r = await c.call_tool("list_capabilities", {})
     assert r.is_error and r.structured_content["error"]["code"] == "SCHEMA_VALIDATION_FAILED"
     validate_boundary("amber-computer", "list_capabilities", r.structured_content)
+
+
+@pytest.mark.anyio
+async def test_all_46_registry_tools_register_and_advertise_typed_contracts():
+    """register_tool is frozen for Wave 2: prove it works for every tool on every server, not just the 9."""
+    from amber_connectors_sdk.tools import contract_input_schema, typed_envelope_model
+    from amber_schemas.models import envelope as E
+    total = 0
+    for server_name, tools in registry().items():
+        s = MCPServer(name=server_name)
+        for tool in tools:
+            async def fn(args):  # noqa: ANN001
+                return ToolOutcome(result={})
+            register_tool(s, server_name=server_name, tool=tool, fn=fn, description=tool)
+            assert typed_envelope_model(server_name, tool) is not E.AmberEnvelope, f"{server_name}/{tool} untyped"
+        async with Client(s) as c:
+            listed = {t.name: t for t in (await c.list_tools()).tools}
+        assert set(listed) == set(tools)
+        for tool, t in listed.items():
+            assert t.input_schema == contract_input_schema(server_name, tool)
+            assert t.output_schema == contract_output_schema(server_name, tool)
+            total += 1
+    assert total == 46
