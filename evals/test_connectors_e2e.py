@@ -209,3 +209,19 @@ async def test_vendor_intel_over_http_returns_only_sourced_records(tmp_path):
 def BlobStoreExists(blobs: Path, artifact_id: str) -> bool:  # noqa: N802 - tiny local helper
     from amber_connectors_sdk.blobs import BlobStore
     return BlobStore(blobs).exists(artifact_id)
+
+
+# =============================================================================================== seeds via each server's own CLI
+@pytest.mark.parametrize("module,extra", [("mcp_erp", []), ("mcp_schedule", []), ("mcp_vault", [])])
+def test_seed_cli_is_byte_identical_and_a_noop_on_rerun(tmp_path, module, extra):
+    import hashlib
+    import subprocess
+
+    def seed(db: Path) -> str:
+        out = subprocess.run([sys.executable, "-m", module, "seed", "--db", str(db), *extra], capture_output=True, text=True, check=True)
+        return out.stderr.strip()
+    a, b = tmp_path / "a" / "x.db", tmp_path / "b" / "x.db"
+    assert seed(a) == "seeded=True" and seed(b) == "seeded=True"
+    h = [hashlib.sha256(p.read_bytes()).hexdigest() for p in (a, b)]
+    assert h[0] == h[1]
+    assert seed(a) == "seeded=False" and hashlib.sha256(a.read_bytes()).hexdigest() == h[0]

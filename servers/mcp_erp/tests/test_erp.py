@@ -255,3 +255,24 @@ async def test_ledgered_connector_act_then_lookup_survives_restart(tmp_path):
             await fresh.act("issue", {}, idempotency_key=K[0], mode="COMMIT")
     finally:
         fresh.close()
+
+
+async def test_void_po_compensation_by_the_create_key(tmp_path):
+    """Saga form: the compensation is stored at PREPARE (before the PO number exists) and names the create key."""
+    db = tmp_path / "erp.db"
+    seed_database(db)
+    conn = ErpConnector(ErpStore(db, blob_dir=tmp_path / "blobs"))
+    try:
+        args = {"vendor_id": "V-B", "erp_item_id": ITEM, "budget_code": BUDGET, "amount_usd": 1_294_350, "terms": {},
+                "hitl_approval_id": "hitl_1"}
+        po = await conn.act("create_po_draft", args, idempotency_key=K[0], mode="DRAFT")
+        comp = {"create_idempotency_key": K[0], "reason": "job cancelled"}
+        v1 = await conn.act("void_po", comp, idempotency_key=K[1], mode="COMMIT")
+        v2 = await conn.act("void_po", comp, idempotency_key=K[1], mode="COMMIT")
+        assert v1 == v2 == {"po_number": po["po_number"], "status": "VOID", "external_ref": po["po_number"]}
+        assert rows(db, "SELECT status FROM purchase_orders") == [("VOID",)] and rows(db, "SELECT reason FROM po_voids") == [("job cancelled",)]
+        from amber_connectors_sdk.tools import ToolFailure
+        with pytest.raises(ToolFailure):
+            await conn.act("void_po", {"create_idempotency_key": K[9]}, idempotency_key=K[2], mode="COMMIT")
+    finally:
+        conn.close()
