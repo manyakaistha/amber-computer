@@ -123,3 +123,21 @@ async def test_every_finding_is_dual_cited_and_telemetry_is_zero_without_an_llm(
             assert all(cits[c]["verified"] for c in f["vendor_citation_ids"])
         assert env["telemetry"]["llm_calls"] == 0 and env["telemetry"]["cost_usd"] == 0
         assert env["confidence"]["band"] in ("HIGH", "MEDIUM")
+
+
+async def test_v_b_conflict_reproduces_when_the_cover_email_arrives_as_parse_email_output(pipe):
+    """parse_email returns the ParsedEmail contract (Message-ID + body blocks); the EVIDENCE_CONFLICT must not depend on
+    the email being a ParsedDocument. The claim is then an EMAIL_SPAN citation anchored to the real Message-ID."""
+    store = pipe["store"]
+    async with Client(build_leveler(store=store)) as lv:
+        mail = T.vb_email_parsed()
+        q = await T.call_checked(lv, LEVELER, "extract_quote", {
+            "parsed_doc_refs": [put_json(store, mail), put_json(store, T.vb_pricing())], "vendor_id": "V-B", "package_id": PKG,
+            "scope_items": ITEMS})
+    env = await T.call_checked(pipe["cp"], COMPLIANCE, "check_compliance", {"spec_ref": pipe["spec"], "quote_ref": put_json(store, q)})
+    assert got_findings(env) == oracle_findings(P1["compliance_findings"]["V-B"])
+    assert {r["trigger_type"] for r in env["hitl"]["reasons"]} == {"CRITICAL_NON_COMPLIANCE", "EVIDENCE_CONFLICT"}
+    cits = {c["citation_id"]: c for c in env["citations"]}
+    f = next(x for x in env["result"]["findings"] if x["req_id"] == "R-02")
+    email_cites = [cits[c] for c in f["vendor_citation_ids"] if cits[c]["anchor_type"] == "EMAIL_SPAN"]
+    assert email_cites and email_cites[0]["email_id"] == mail["message_id"] and "per plans and specs" in email_cites[0]["quoted_text"]

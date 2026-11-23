@@ -25,7 +25,9 @@ from mcp_bid_leveler.lead_time import CONTEXT, parse_lead_time
 from mcp_bid_leveler.scope import sweep_scope
 
 TEXT_LINE = re.compile(r"^(\d+)\s+(.+?)\s+\$?(\d[\d,]*)$")
-TOTAL_LINE = re.compile(r"^\s*(?:grand\s+)?total(?:\s+(?:price|bid|amount))?\s*[:\-]?\s*\$?\s*(\d[\d,]*)(?:\s*(?:USD|US\$))?\s*$", re.I)
+TOTAL_LINE = re.compile(
+    r"(?<![A-Za-z])(?<!sub )(?<!sub-)(?:grand\s+|quote\s+|bid\s+|lump\s*sum\s+)?total\b(?:\s*\(?(?:usd|us\$|price|amount|bid)\)?)*\s*[:\-]?\s*"
+    r"\$?\s*(\d[\d,]*)\s*(?:USD)?\s*$", re.I)
 TOTAL_DESC = re.compile(r"^\s*(?:grand\s+|sub\s*)?total\b", re.I)
 ALIAS_LABEL = re.compile(r"^\s*(?:equipment|item|package|reference|offered equipment)\s*:\s*(?P<a>\S.*?)\s*$", re.I)
 ITEM_TOKEN = re.compile(r"\bItem\s*#\s*[\w.-]+", re.I)
@@ -117,7 +119,7 @@ class TableExtractor:
                 if m and parse_money(m.group(3)) is not None:
                     lines.append(LineDraft(int(m.group(1)), m.group(2).strip(), parse_money(m.group(3)) or 0, Ref(u.uid, s)))
                     continue
-                m = TOTAL_LINE.match(s)
+                m = TOTAL_LINE.search(s)
                 if m and total is None:
                     total = (parse_money(m.group(1)) or 0, Ref(u.uid, s))
         return lines, total

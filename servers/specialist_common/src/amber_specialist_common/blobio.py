@@ -29,8 +29,25 @@ def put_json(store: BlobStore, obj: Any) -> str:
     return store.put_bytes(data)[0]
 
 
+def email_as_document(email: dict[str, Any], ref: str) -> dict[str, Any]:
+    """A ``ParsedEmail`` (parse_email output) viewed as a ParsedDocument: body blocks become units that keep their
+    ``(message_id, char_start, char_end)`` so citations are real EMAIL_SPAN anchors. The parsed blob's own ref stands in
+    for ``artifact_id`` (``ParsedEmail`` carries none)."""
+    blocks = [{"block_id": b["block_id"], "page": 1, "bbox": [0.0, 0.0, 0.0, 0.0], "kind": "paragraph", "text": b["text"],
+               "email": {"message_id": email["message_id"], "char_start": b["char_start"], "char_end": b["char_end"]}}
+              for b in email["body_blocks"]]
+    return {"artifact_id": ref, "page_count": 1, "blocks": blocks, "tables": [], "extraction": {"method": "email_mime"}}
+
+
 def load_parsed_document(store: BlobStore, ref: str) -> dict[str, Any]:
+    """A ``ParsedDocument`` or a ``ParsedEmail`` blob, validated against its contract, as one document shape."""
     doc = get_json(store, ref, "parsed document")
+    if isinstance(doc, dict) and "body_blocks" in doc and "message_id" in doc:
+        try:
+            _def_validator("ParsedEmail").validate(doc)
+        except ValidationError as e:
+            raise ToolFailure("INVALID_INPUT", f"{ref} is not a ParsedEmail: {e.message}") from None
+        return email_as_document(doc, ref)
     try:
         _def_validator("ParsedDocument").validate(doc)
     except ValidationError as e:

@@ -166,6 +166,19 @@ def vb_email(sc: dict[str, Any] | None = None, rev: str = "A") -> dict[str, Any]
     return d.build()
 
 
+def vb_email_parsed(sc: dict[str, Any] | None = None, rev: str = "A") -> dict[str, Any]:
+    """The same cover email as ``vb_email`` but in the ``ParsedEmail`` contract (what ``parse_email`` returns)."""
+    doc = vb_email(sc, rev)
+    off, blocks = 0, []
+    for i, b in enumerate(doc["blocks"]):
+        blocks.append({"block_id": f"e{i}", "char_start": off, "char_end": off + len(b["text"]), "text": b["text"]})
+        off += len(b["text"]) + 1
+    return {"message_id": f"<vb-quote-rev{rev}@meridian.example.invalid>", "in_reply_to": None, "thread_id": "thr-vb-rfq",
+            "from_addr": "quotes@meridian.example.invalid", "to_addrs": ["procurement@owner.example.invalid"],
+            "subject": f"RE: RFQ SWG-480V-DC02 - Meridian quotation Rev {rev}", "date": "2026-12-07T09:00:00Z", "body_blocks": blocks,
+            "attachments": [], "referenced_but_missing_attachments": []}
+
+
 def vb_pricing(sc: dict[str, Any] | None = None, rev: str = "A", shape: str = "xlsx") -> dict[str, Any]:
     sc = sc or scenario()
     v = next(x for x in sc["vendors"] if x["vendor_id"] == "V-B")

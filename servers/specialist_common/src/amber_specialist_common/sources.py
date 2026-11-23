@@ -43,6 +43,9 @@ class Unit:
     sheet: str | None = None
     cell_ref: str | None = None                                                       # "Pricing!D8"
     block_kind: str | None = None
+    email_id: str | None = None          # ParsedEmail body block: RFC 5322 Message-ID + char range of the block
+    char_start: int | None = None
+    char_end: int | None = None
 
     @property
     def is_ocr(self) -> bool:
@@ -114,7 +117,8 @@ class SourceSet:
         for b in d.get("blocks", []):
             self._add(Unit(uid=f"d{i}/{b['block_id']}", doc=i, kind="block", text=b["text"], page=b["page"],
                            bbox=tuple(b["bbox"]), ocr_conf=b.get("ocr_conf"), block_id=b["block_id"],
-                           block_kind=b["kind"]))
+                           block_kind=b["kind"], email_id=(b.get("email") or {}).get("message_id"),
+                           char_start=(b.get("email") or {}).get("char_start"), char_end=(b.get("email") or {}).get("char_end")))
         for t in d.get("tables", []):
             for r in t["rows"]:
                 cells = {k: cell_text(v) for k, v in r["cells"].items()}
@@ -155,8 +159,13 @@ class SourceSet:
         if not ok:
             return None
         art = self.docs[u.doc]["artifact_id"]
-        if u.kind == "block":
-            anchor: dict[str, Any] = {"anchor_type": "PDF_SPAN", "page": u.page, "bbox": list(u.bbox or ())}
+        if u.kind == "block" and u.email_id is not None:
+            at = u.text.find(quote)
+            lo = (u.char_start or 0) + (at if at >= 0 else 0)
+            hi = lo + len(quote) if at >= 0 else (u.char_end or lo)
+            anchor: dict[str, Any] = {"anchor_type": "EMAIL_SPAN", "email_id": u.email_id, "char_start": lo, "char_end": hi}
+        elif u.kind == "block":
+            anchor = {"anchor_type": "PDF_SPAN", "page": u.page, "bbox": list(u.bbox or ())}
         elif u.kind == "row":
             anchor = {"anchor_type": "PDF_TABLE_CELL", "page": u.page, "table_id": u.table_id,
                       "row_index": u.row_index, "col_key": col}

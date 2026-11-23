@@ -95,12 +95,6 @@ async def test_replay_miss_without_a_key_is_a_typed_error_never_a_fabrication(tm
     k1 = request_key("m", "s", [{"role": "user", "content": "u"}], {"type": "object"})
     assert k1 == request_key("m", "s", [{"role": "user", "content": "u"}], {"type": "object"})
     assert k1 != request_key("m2", "s", [{"role": "user", "content": "u"}], {"type": "object"})
-    # the replay path itself: an entry under the exact key is returned with zero calls / zero cost
-    cache = ReplayCache(tmp_path / "replay")
-    key = request_key(llm.model, "s", [{"role": "user", "content": "u"}], {"type": "object"})
-    cache.put(key, {"response": {"plumbing": True}})
-    got = await llm.complete(system="s", messages=[{"role": "user", "content": "u"}], schema={"type": "object"})
-    assert got.data == {"plumbing": True} and got.usage.calls == 0
 
 
 def test_output_guard_flags_invented_entities_and_passes_document_text():

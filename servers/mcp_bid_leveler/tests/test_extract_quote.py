@@ -122,3 +122,29 @@ async def test_missing_inputs_are_typed_errors_not_guesses(store: BlobStore, cli
                                                            "scope_items": ITEMS}, expect_error="INVALID_INPUT")
     assert "printed total" in e2["error"]["message"] and "line items" in e3["error"]["message"]
     assert all(e["result"] == {} for e in (e1, e2, e3, e4, e5))
+
+
+@pytest.mark.parametrize("line,total", [("Total $1,128,400", 1128400), ("Total (USD) $1,128,400", 1128400), ("Quote Total: 1,128,400", 1128400),
+                                        ("GRAND TOTAL USD 12,000", 12000), ("Total price $5", 5)])
+async def test_printed_total_forms(line, total):
+    d = await draft([T.Doc("t").block(1, "1 Switchgear $1").block(1, line).build()])
+    assert d.printed_total[0] == total
+
+
+async def test_a_subtotal_is_not_the_printed_total():
+    doc = T.Doc("t").block(1, "1 Switchgear $10").block(1, "Subtotal $10").block(1, "Sub total $10").build()
+    assert (await draft([doc])).printed_total is None
+
+
+async def test_parsed_email_contract_is_accepted_and_cited_as_email_span(extract):
+    """parse_email returns ParsedEmail (body_blocks + Message-ID), not ParsedDocument: both must work as inputs."""
+    env_doc = await extract([T.vb_email(), T.vb_pricing()], "V-B")
+    env_eml = await extract([T.vb_email_parsed(), T.vb_pricing()], "V-B")
+    a, b = env_doc["result"], env_eml["result"]
+    assert a["line_items"] == b["line_items"] and b["lead_time"]["raw"] == a["lead_time"]["raw"] and b["package_alias"]["text"] == "Item #26-04"
+    claim = b["tech"]["blanket_compliance_statement"]
+    cit = next(c for c in env_eml["citations"] if c["citation_id"] == claim["citation_ids"][0])
+    mail = T.vb_email_parsed()
+    assert cit["anchor_type"] == "EMAIL_SPAN" and cit["email_id"] == mail["message_id"] and cit["quoted_text"] == "fully per plans and specs"
+    body = next(x for x in mail["body_blocks"] if cit["char_start"] >= x["char_start"] and cit["char_end"] <= x["char_end"])
+    assert body["text"][cit["char_start"] - body["char_start"]:cit["char_end"] - body["char_start"]] == "fully per plans and specs"

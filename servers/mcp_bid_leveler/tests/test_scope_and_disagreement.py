@@ -121,7 +121,7 @@ async def test_tech_value_disagreement_becomes_a_cited_conflict(store):
             TechHit("interrupting_rating_kA_480V", 65, u.uid, "100 kAIC")]
     env = await run(store, [T.va_quote()], FakeExtractor(edit))
     t = env["result"]["tech"]["interrupting_rating_kA_480V"]
-    assert t["conflict"] is True and t["value"] == [100, 65] or t["value"] == [65, 100]
+    assert t["conflict"] is True and sorted(t["value"]) == [65, 100]
     assert any(w["code"] == "TECH_CONFLICT" for w in env["warnings"])
 
 
@@ -158,7 +158,8 @@ async def test_claude_extractor_without_a_key_or_cache_hit_is_a_typed_error(stor
 
 
 def test_claude_response_guard_parses_numbers_in_python_and_drops_unanchored_claims():
-    """Tests the Python side of the live path (verification + parsing). It says nothing about model quality."""
+    """Feeds a hand-made payload to the Python side of the live path (anchor verification + number parsing). This is NOT a
+    recorded model response and says nothing about model quality; it proves unanchored claims cannot get through."""
     src = SourceSet([T.va_quote()])
     row = "d0/t1.r1"
     data = {"package_alias": [], "printed_total": [{"unit_id": "d0/b9", "amount_quote": "$1"}], "lead_time": [], "scope": [],
