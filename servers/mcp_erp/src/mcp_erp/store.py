@@ -28,6 +28,7 @@ from mcp_erp.ddl import erp_ddl
 SUBMITTAL_STATUSES = frozenset({"NOT_SUBMITTED", "SUBMITTED", "IN_REVIEW", "APPROVED", "APPROVED_AS_NOTED",
                                 "REVISE_RESUBMIT", "REJECTED"})
 BALL_IN_COURT = frozenset({"VENDOR", "GC", "ARCHITECT", "ENGINEER", "OWNER"})
+PATCHABLE_COLUMNS = frozenset({"status", "ball_in_court", "last_activity_at"})
 PO_SEQ_START = 123
 
 
@@ -273,6 +274,10 @@ class ErpStore:
                                mode: str) -> dict[str, Any]:
         if not patch:
             raise ToolFailure("INVALID_INPUT", "patch is empty")
+        if set(patch) - PATCHABLE_COLUMNS:  # the SQL below interpolates column names: only these three may ever reach it
+            raise ToolFailure("INVALID_INPUT", f"patch may only set {sorted(PATCHABLE_COLUMNS)}, got {sorted(set(patch) - PATCHABLE_COLUMNS)}")
+        if "last_activity_at" in patch and not isinstance(patch["last_activity_at"], str):
+            raise ToolFailure("INVALID_INPUT", "last_activity_at must be a string timestamp")
         if "status" in patch and patch["status"] not in SUBMITTAL_STATUSES:
             raise ToolFailure("INVALID_INPUT", f"unknown submittal status {patch['status']!r}")
         if "ball_in_court" in patch and patch["ball_in_court"] not in BALL_IN_COURT:

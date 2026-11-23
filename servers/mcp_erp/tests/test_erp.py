@@ -98,6 +98,11 @@ async def test_vendors_budget_and_submittal_log(erp):
                                                      "due_before": cutoff}))["submittals"]
         assert len(overdue) == 9
         assert len({party_of(s["responsible_vendor_id"], s["ball_in_court"]) for s in overdue}) == 5
+        assert len({s["ball_in_court"] for s in overdue}) == 5  # blueprint 2.3 groups by ball-in-court
+        assert len({s["responsible_vendor_id"] or s["ball_in_court"] if s["ball_in_court"] == "VENDOR" else s["ball_in_court"]
+                    for s in overdue}) == 5
+        vendors_with_overdue = {s["responsible_vendor_id"] for s in overdue if s["responsible_vendor_id"]}
+        assert vendors_with_overdue == {"V-A"}  # V-B..V-D have nothing overdue: they must receive no chase email
         assert all(s["status"] not in ("APPROVED", "APPROVED_AS_NOTED") for s in overdue)
         # boundary decoys: exactly-7-days-late and closed-but-late rows exist and are excluded
         assert any(s["due_date"] == cutoff and s["status"] == "NOT_SUBMITTED" for s in everything)
@@ -215,6 +220,11 @@ async def test_update_submittal_draft_then_commit(erp):
         assert await call(c, "update_submittal", {"idempotency_key": K[1], "submittal_id": sid, "patch": patch, "mode": "COMMIT"}) == done
         await call(c, "update_submittal", {"idempotency_key": K[2], "submittal_id": sid, "patch": {"status": "BOGUS"}, "mode": "COMMIT"}, error="INVALID_INPUT")
         await call(c, "update_submittal", {"idempotency_key": K[2], "submittal_id": sid, "patch": {}, "mode": "COMMIT"}, error="INVALID_INPUT")
+    # the in-process adapter path has no JSON-schema guard: column names are whitelisted in the store itself
+    with pytest.raises(Exception, match="patch may only set"):
+        await store.update_submittal(idempotency_key=K[3], submittal_id=sid, patch={"title": "x', status='APPROVED"}, mode="COMMIT")
+    assert rows(db, "SELECT title FROM submittals WHERE submittal_id=?", sid) != [("x', status='APPROVED",)]
+    async with Client(build_server(store)) as c:
         await call(c, "update_submittal", {"idempotency_key": K[2], "submittal_id": "nope", "patch": {"status": "APPROVED"}, "mode": "COMMIT"}, error="NOT_FOUND")
         await call(c, "update_submittal", {"idempotency_key": K[1], "submittal_id": sid, "patch": {"status": "APPROVED"}, "mode": "COMMIT"}, error="CONFLICT")
 

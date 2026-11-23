@@ -45,13 +45,13 @@ def party_of(responsible_vendor_id: str | None, ball_in_court: str) -> str:
 _OVERDUE_OPEN = [
     ("26 23 00", "Switchgear product data", "V-A", "VENDOR", 21, "NOT_SUBMITTED", 40),
     ("26 23 00", "Switchgear shop drawings", "V-A", "VENDOR", 12, "REVISE_RESUBMIT", 20),
-    ("26 23 00", "Short-circuit and coordination study inputs", "V-B", "VENDOR", 30, "NOT_SUBMITTED", 45),
-    ("26 23 00", "Seismic anchorage calculations", "V-B", "ARCHITECT", 9, "IN_REVIEW", 9),
-    ("26 23 00", "Factory test procedures", "V-C", "VENDOR", 15, "NOT_SUBMITTED", 30),
-    ("26 23 00", "Warranty and O&M documentation", "V-C", "GC", 8, "SUBMITTED", 8),
-    ("26 24 13", "Switchboard prequalification data package", "V-D", "VENDOR", 40, "NOT_SUBMITTED", 60),
+    ("26 23 00", "Short-circuit and coordination study inputs", "V-A", "VENDOR", 30, "NOT_SUBMITTED", 45),
+    ("26 23 00", "Warranty and O&M documentation", None, "GC", 8, "SUBMITTED", 8),
+    ("26 23 00", "Factory test procedures review", None, "GC", 15, "IN_REVIEW", 15),
     ("26 05 26", "Grounding layout drawings", None, "ARCHITECT", 10, "IN_REVIEW", 10),
     ("26 05 33", "Raceway routing coordination drawings", None, "ARCHITECT", 25, "REVISE_RESUBMIT", 25),
+    ("26 23 00", "Seismic anchorage calculations", None, "ENGINEER", 9, "IN_REVIEW", 9),
+    ("26 24 13", "Switchboard prequalification data package", None, "OWNER", 40, "SUBMITTED", 40),
 ]
 # boundary decoys: NOT part of the 9
 _DECOYS = [

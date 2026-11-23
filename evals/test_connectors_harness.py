@@ -55,7 +55,10 @@ class ServerProc:
                     break  # died (port stolen?) -> retry on a new port
                 try:
                     socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
-                    return
+                    time.sleep(0.15)  # the answer must come from OUR process, not one that stole the probed port
+                    if self.proc.poll() is None:
+                        return
+                    break
                 except OSError:
                     time.sleep(0.1)
             if self.proc.poll() is None:
