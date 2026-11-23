@@ -21,7 +21,7 @@ RO = ToolAnnotations(readOnlyHint=True, idempotentHint=True, destructiveHint=Fal
 INSTRUCTIONS = ("Bid leveling specialist. extract_quote reads parsed documents (sha256 refs) into a cited QuoteExtraction; "
                 "level_bids sums, adds cited allowances for excluded/missing scope and ranks in integer USD; "
                 "diff_revisions lists cited changes between two revisions. Store the full extract_quote ENVELOPE as the "
-                "quote blob (see mcp_bid_leveler.records).")
+                "quote blob (see amber_specialist_common.records).")
 
 
 def select_extractor(name: str | None = None) -> Extractor:

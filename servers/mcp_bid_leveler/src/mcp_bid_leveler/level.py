@@ -8,7 +8,7 @@ from amber_connectors_sdk.tools import ToolFailure, ToolOutcome
 from amber_specialist_common import confidence as conf
 
 from mcp_bid_leveler.allowances import load_allowances
-from mcp_bid_leveler.records import QuoteRecord, load_quote_record
+from amber_specialist_common.records import QuoteRecord, load_quote_record
 
 
 def _reason(trigger: str, severity: str, message: str, cids: list[str]) -> dict[str, Any]:
