@@ -10,40 +10,13 @@ import fcntl
 import os
 from pathlib import Path
 
+from amber_connectors_sdk.blobs import BlobStore
 from amber_connectors_sdk.sqlite_actor import SqliteActor
 from amber_schemas.validate import contract_text
 
 
 class StoreLocked(RuntimeError):
     pass
-
-
-class BlobStore:
-    """Content-addressed bytes at ``<root>/<hex[:2]>/<hex>`` (artifact_id = 'sha256:<hex>')."""
-
-    def __init__(self, root: str | Path) -> None:
-        self.root = Path(root)
-        self.root.mkdir(parents=True, exist_ok=True)
-
-    def path_for(self, artifact_id: str) -> Path:
-        hx = artifact_id.removeprefix("sha256:")
-        return self.root / hx[:2] / hx
-
-    def put(self, artifact_id: str, data: bytes) -> Path:
-        p = self.path_for(artifact_id)
-        if p.exists():
-            return p
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(f".tmp{os.getpid()}")
-        with open(tmp, "wb") as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, p)
-        return p
-
-    def get(self, artifact_id: str) -> bytes:
-        return self.path_for(artifact_id).read_bytes()
 
 
 class HarnessStore(SqliteActor):
