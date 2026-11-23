@@ -150,7 +150,13 @@ async def build_quote(src: SourceSet, req: ExtractRequest, extractor: Extractor)
     scope: dict[str, Any] = {}
     for item in req.scope_items:
         compared += 1
-        sd, dis = _combine_scope(det.scope[item], primary.scope.get(item) if primary is not det else None)
+        other = primary.scope.get(item) if primary is not det else None
+        if other is not None and other.status != "MISSING":
+            other = ScopeDraft(other.status, [r for r in other.refs if src.cite(r.uid, r.quote, r.col)], other.amount, other.note)
+            if not other.refs:                       # an unanchored claim is no claim: it cannot even create a disagreement
+                dropped += 1
+                other = None
+        sd, dis = _combine_scope(det.scope[item], other)
         cids = []
         for r in sd.refs:
             c = cid(r)

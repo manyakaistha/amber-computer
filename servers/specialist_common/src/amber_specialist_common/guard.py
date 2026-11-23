@@ -10,7 +10,7 @@ _SUFFIX = (r"Co\.?|Inc\.?|LLC|Ltd\.?|Corp\.?|Corporation|Company|Systems|Electri
            r"Manufacturing|Switchgear|Gear|Industries|Technologies")
 ENTITY = re.compile(
     rf"\b(?:[A-Z][A-Za-z&.]+\s+){{1,4}}(?:{_SUFFIX})(?=\W|$)"          # Northline Electrical Supply, Cobalt Switchgear Co.
-    r"|\b[A-Z][A-Za-z]{2,}\s+[A-Z][A-Za-z]*\s*\d[\w.-]*\b"             # Eaton Magnum DS 100 style
+    r"|\b(?:[A-Z][A-Za-z]{2,}\s+){1,3}[A-Z]{1,4}[A-Za-z]*\s*\d[\w.-]*\b"    # Eaton Magnum DS 100 style
     r"|\b[A-Z]{2,}[A-Z0-9]*-\d[\w.-]*\b|\bItem\s*#\s*[\w.-]+")        # model / tag numbers: MSG-2, SWG-480V-DC02, Item #26-04
 _TOK = re.compile(r"[a-z0-9]+")
 
