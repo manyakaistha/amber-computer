@@ -1,0 +1,333 @@
+"""Engine: async orchestration over the single-owner store (blueprint 4.2).
+
+One asyncio scheduler loop: expire timers -> claim READY nodes (fan-out capped) -> run handlers ->
+write outputs/reads/events in one tx -> wake. No polling: ``run_forever`` sleeps until the next
+``wake_at``/``next_attempt_at`` or until a public API call sets the wake event.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import logging
+import os
+import random
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from amber_harness import core
+from amber_harness.clock import Clock, SystemClock, iso, parse_iso
+from amber_harness.context import NodeContext, NodeHandler, NodeRejected, Suspend
+from amber_harness.core import EngineError
+from amber_harness.events import DONE, canonical, sha256_hex
+from amber_harness.ids import new_job_id, ulid
+from amber_harness.store import HarnessStore
+from amber_harness.telemetry import Pricing, SpanRecorder, job_economics
+
+log = logging.getLogger("amber.engine")
+INBOUND_NODE_COUNT_KEYS = ("PENDING", "READY", "RUNNING", "WAITING", "SUCCEEDED", "FAILED", "STALE", "SKIPPED",
+                           "CANCELLED")
+
+
+def default_config_dir() -> Path | None:
+    env = os.environ.get("AMBER_CONFIG_DIR")
+    if env:
+        return Path(env)
+    for p in [Path.cwd(), *Path.cwd().parents, *Path(__file__).resolve().parents]:
+        if (p / "config" / "pricing.yaml").exists():
+            return p / "config"
+    return None
+
+
+class Engine:
+    def __init__(self, store: HarnessStore, *, handlers: dict[str, NodeHandler], connectors: dict[str, Any] | None = None,
+                 clock: Clock | None = None, pricing: Pricing | None = None, fanout: int = 4, lease_seconds: int = 300,
+                 retry_base_seconds: float = 2.0, retry_max_seconds: float = 60.0) -> None:
+        self.store = store
+        self.handlers = dict(handlers)
+        self.connectors = dict(connectors or {})
+        self.clock = clock or SystemClock()
+        if pricing is None and (cfg := default_config_dir()) is not None:
+            pricing = Pricing.load(cfg / "pricing.yaml")
+        self.pricing = pricing
+        self.spans = SpanRecorder(store, pricing)
+        self.fanout = fanout
+        self.lease_seconds = lease_seconds
+        self.retry_base, self.retry_max = retry_base_seconds, retry_max_seconds
+        self.owner = f"amberd:{os.getpid()}:{ulid()[-6:]}"
+        self._wake = asyncio.Event()
+        self._running: dict[tuple[str, str], asyncio.Task[None]] = {}
+        self.started = False
+
+    # ------------------------------------------------------------------ lifecycle
+    def side_effecting_types(self) -> set[str]:
+        return {t for t, h in self.handlers.items() if getattr(h, "side_effecting", False)}
+
+    async def start(self) -> dict[str, Any]:
+        """Resume after a crash/restart: void dead leases, verify checkpoint+replay == projections."""
+        reclaimed = await self.store.tx(core.reclaim_running)
+        jobs = await self.store.read(lambda c: [r[0] for r in c.execute(
+            "SELECT job_id FROM jobs WHERE status NOT IN ('SUCCEEDED','CANCELLED')")])
+        hashes = {}
+        for j in jobs:
+            hashes[j] = await self.store.read(lambda c, j=j: core.verify_resume(c, j))
+        self.started = True
+        self._wake.set()
+        return {"reclaimed": reclaimed, "verified_jobs": hashes}
+
+    def wake(self) -> None:
+        self._wake.set()
+
+    async def _tx(self, fn: Any) -> Any:
+        out = await self.store.tx(fn)
+        self._wake.set()
+        return out
+
+    # ------------------------------------------------------------------ public API
+    async def create_job(self, *, goal_text: str, client_request_id: str, goal_spec: dict[str, Any],
+                         max_usd: float = 5.0, tenant_id: str = "default") -> tuple[str, bool]:
+        jid = new_job_id()
+        return await self._tx(lambda c: core.create_job(c, job_id=jid, goal_text=goal_text, goal_spec=goal_spec,
+                                                        client_request_id=client_request_id, tenant_id=tenant_id,
+                                                        max_usd=max_usd))
+
+    async def submit_plan(self, job_id: str, plan: dict[str, Any], *, if_absent: bool = False) -> list[str]:
+        if if_absent and await self.store.read(
+                lambda c: c.execute("SELECT 1 FROM dag_nodes WHERE job_id=? LIMIT 1", (job_id,)).fetchone()):
+            return []
+        return await self._tx(lambda c: core.submit_plan(c, job_id, plan, set(self.handlers), self.side_effecting_types()))
+
+    def _artifact_rows(self, artifacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        rows = []
+        for a in artifacts:
+            data = base64.b64decode(a["content_b64"]) if "content_b64" in a else a["content"].encode()
+            aid = "sha256:" + sha256_hex(data)
+            p = self.store.blobs.put(aid, data)
+            rows.append({"artifact_id": aid, "logical_name": a["logical_name"], "kind": a.get("kind", "SOURCE_EMAIL"),
+                         "mime_type": a.get("mime_type", "text/plain"), "byte_size": len(data), "uri": p.as_uri(),
+                         "revision": a.get("revision", "A"), "source_ref": a.get("source_ref"), "meta": a.get("meta", {})})
+        return rows
+
+    async def submit_external_event(self, *, event_kind: str, dedupe_key: str, payload: dict[str, Any],
+                                    job_id: str | None = None, artifacts: list[dict[str, Any]] | None = None,
+                                    actor: str = "external") -> dict[str, Any]:
+        rows = self._artifact_rows(artifacts or [])  # blobs are content-addressed: safe to write before the tx
+        return await self._tx(lambda c: core.submit_external_event(
+            c, job_id=job_id, event_kind=event_kind, dedupe_key=dedupe_key, payload=payload, artifacts=rows, actor=actor))
+
+    async def resolve_hitl(self, **kw: Any) -> dict[str, Any]:
+        return await self._tx(lambda c: core.resolve_hitl(c, **kw))
+
+    async def cancel_job(self, job_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:
+        def _tx(c: Any) -> dict[str, Any]:
+            core.job_row(c, job_id)
+            proj: list[dict[str, Any]] = [{"t": "job", "cancelled": True}]
+            for r in c.execute("SELECT node_id, status FROM dag_nodes WHERE job_id=?", (job_id,)):
+                if r[1] not in DONE and r[1] not in ("FAILED", "CANCELLED"):
+                    proj.append({"t": "node", "id": r[0], "status": "CANCELLED"})
+            for r in c.execute("SELECT wait_id FROM waits WHERE job_id=? AND status='OPEN'", (job_id,)):
+                proj.append({"t": "wait", "id": r[0], "status": "CANCELLED"})
+            for r in c.execute("SELECT hitl_id FROM hitl_requests WHERE job_id=? AND status='OPEN'", (job_id,)):
+                proj.append({"t": "hitl", "id": r[0], "status": "CANCELLED"})
+            drafts = [dict(r) for r in c.execute("SELECT idem_key, external_ref, compensation FROM idempotency_ledger"
+                                                 " WHERE job_id=? AND mode='DRAFT' AND status='COMMITTED'", (job_id,))]
+            core.emit(c, job_id, "JOB_CANCELLED", payload={"reason": reason, "requested_by": requested_by,
+                                                            "draft_keys": [d["idem_key"] for d in drafts]},
+                      proj=proj, actor=f"human:{requested_by}", dedupe_key=f"cancel:{job_id}")
+            return {"drafts": drafts}
+        try:
+            out = await self._tx(_tx)
+        except core.DuplicateEvent:
+            out = {"drafts": []}
+        voided, comps = [], []
+        for d in out["drafts"]:  # compensate DRAFT effects through the ledger (idempotent on its own key)
+            comp = json.loads(d["compensation"]) if d["compensation"] else None
+            if comp and comp.get("connector") in self.connectors:
+                await self.connectors[comp["connector"]].act(comp["action"], comp.get("args", {}),
+                                                             idempotency_key=sha256_hex(d["idem_key"] + "|compensate"),
+                                                             mode="COMMIT")
+
+            def _mark(c: Any, d: dict[str, Any] = d) -> None:
+                c.execute("UPDATE idempotency_ledger SET status='COMPENSATED' WHERE idem_key=?", (d["idem_key"],))
+                core.emit(c, job_id, "SIDE_EFFECT_COMPENSATED", payload={"key": d["idem_key"]},
+                          dedupe_key=f"compensate:{d['idem_key']}")
+            try:
+                await self._tx(_mark)
+            except core.DuplicateEvent:
+                pass
+            voided.append(d["external_ref"] or d["idem_key"])
+            comps.append(d["idem_key"])
+        return {"job_id": job_id, "status": "CANCELLED", "drafts_voided": voided, "compensations_run": comps}
+
+    async def job_state(self, job_id: str, include: list[str] | None = None) -> dict[str, Any]:
+        """Shape of tools.schema.json#/$defs/get_job_state_out (SATISFIED is reported as SUCCEEDED there)."""
+        include = include or ["hitl", "economics"]
+
+        def _r(c: Any) -> dict[str, Any]:
+            j = core.job_row(c, job_id)
+            counts: dict[str, int] = {}
+            satisfied = 0
+            for status, n in c.execute("SELECT status, COUNT(*) FROM dag_nodes WHERE job_id=? GROUP BY status", (job_id,)):
+                if status == "SATISFIED":
+                    satisfied += n
+                    status = "SUCCEEDED"
+                counts[status] = counts.get(status, 0) + n
+            waiting = []
+            for r in c.execute("SELECT w.node_id, w.wait_kind, w.wake_at FROM waits w JOIN dag_nodes n ON n.job_id=w.job_id"
+                               " AND n.node_id=w.node_id WHERE w.job_id=? AND w.status='OPEN' AND n.status='WAITING'"
+                               " ORDER BY w.node_id", (job_id,)):
+                item = {"node_id": r[0], "wait_kind": r[1]}
+                if r[2]:
+                    item["wake_at"] = r[2]
+                waiting.append(item)
+            open_hitl = []
+            for t in c.execute("SELECT * FROM hitl_requests WHERE job_id=? AND status='OPEN' ORDER BY created_at, hitl_id",
+                               (job_id,)):
+                open_hitl.append({"hitl_id": t["hitl_id"], "trigger_type": t["trigger_type"], "severity": t["severity"],
+                                  "title": t["title"], "question": t["question"], "decision_nonce": t["decision_nonce"],
+                                  "options": json.loads(t["options"]), "citation_ids": json.loads(t["citation_ids"])})
+            out: dict[str, Any] = {"job_id": job_id, "status": j["status"], "plan_version": j["plan_version"],
+                                   "node_counts": counts, "waiting_on": waiting, "open_hitl": open_hitl,
+                                   "last_event_seq": j["last_event_seq"]}
+            if "economics" in include:
+                out["economics"] = job_economics(c, job_id)
+            total = sum(counts.values())
+            out["summary"] = (f"{j['status']}: {total} nodes; " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
+                              + (f" ({satisfied} SATISFIED by a causal reply, counted as SUCCEEDED)" if satisfied else "")
+                              + f"; {len(open_hitl)} open HITL; waiting on {len(waiting)}")[:1200]
+            return out
+        return await self.store.read(_r)
+
+    async def audit_trace(self, job_id: str, *, from_seq: int = 0, to_seq: int | None = None,
+                          as_of_seq: int | None = None, limit: int = 100) -> dict[str, Any]:
+        def _r(c: Any) -> dict[str, Any]:
+            core.job_row(c, job_id)
+            q, a = "SELECT seq, event_type, node_id, actor, created_at, payload FROM event_log WHERE job_id=? AND seq>=?", [job_id, from_seq]
+            if to_seq is not None:
+                q += " AND seq<=?"
+                a.append(to_seq)
+            rows = c.execute(q + " ORDER BY seq LIMIT ?", (*a, limit + 1)).fetchall()
+            events = []
+            for r in rows[:limit]:
+                body = json.loads(r["payload"])
+                body.pop("_proj", None)
+                ev = {"seq": r["seq"], "event_type": r["event_type"], "actor": r["actor"], "created_at": r["created_at"],
+                      "summary": canonical(body)[:300]}
+                if r["node_id"] is not None:
+                    ev["node_id"] = r["node_id"]
+                events.append(ev)
+            out: dict[str, Any] = {"events": events, "next_seq": rows[limit]["seq"] if len(rows) > limit else None}
+            if as_of_seq is not None:
+                st = core.state_as_of(c, job_id, as_of_seq)
+                out["state_as_of"] = st
+                out["state_hash"] = sha256_hex(canonical(st))
+            return out
+        return await self.store.read(_r)
+
+    # ------------------------------------------------------------------ scheduler
+    def _now(self) -> str:
+        return iso(self.clock.now())
+
+    async def _tick(self) -> int:
+        now = self._now()
+        await self.store.tx(lambda c: core.expire_timers(c, now))
+        free = self.fanout - len(self._running)
+        if free <= 0:
+            return 0
+        lease_until = iso(self.clock.now() + timedelta(seconds=self.lease_seconds))
+        claims = await self.store.tx(lambda c: core.claim_ready(c, now=now, limit=free, owner=self.owner,
+                                                                lease_until=lease_until))
+        for cl in claims:
+            k = (cl["job_id"], cl["node_id"])
+            self._running[k] = asyncio.create_task(self._run_node(cl), name=f"node:{cl['node_id']}")
+        return len(claims)
+
+    async def run_until_quiescent(self, *, timeout: float = 60.0, max_sleep: float = 2.0) -> None:
+        """Run until no node is READY/RUNNING. Sleeps (real time) only for retries due within ``max_sleep``."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while True:
+            if loop.time() > deadline:
+                raise TimeoutError("engine did not quiesce")
+            await self._tick()
+            if self._running:
+                done, _ = await asyncio.wait(list(self._running.values()), return_when=asyncio.FIRST_COMPLETED)
+                for t in done:
+                    t.result()
+                continue
+            nxt = await self.store.read(core.next_wake_at)
+            if nxt is None:
+                return
+            delay = (parse_iso(nxt) - self.clock.now()).total_seconds()
+            if delay <= 0:
+                continue
+            if delay > max_sleep or not isinstance(self.clock, SystemClock):
+                return
+            await asyncio.sleep(delay)
+
+    async def run_forever(self, stop: asyncio.Event) -> None:
+        while not stop.is_set():
+            self._wake.clear()
+            await self._tick()
+            nxt = await self.store.read(core.next_wake_at)
+            timeout = None
+            if nxt is not None:
+                timeout = max(0.0, (parse_iso(nxt) - self.clock.now()).total_seconds())
+                if not isinstance(self.clock, SystemClock):
+                    timeout = min(timeout, 0.5)
+            waiters = [asyncio.create_task(self._wake.wait()), asyncio.create_task(stop.wait()),
+                       *self._running.values()]
+            await asyncio.wait(waiters, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+            for w in waiters[:2]:
+                w.cancel()
+
+    async def _run_node(self, cl: dict[str, Any]) -> None:
+        job_id, node_id, ntype = cl["job_id"], cl["node_id"], cl["node_type"]
+        try:
+            handler = self.handlers[ntype]
+            async with self.spans.span(job_id, "NODE", ntype, node_id=node_id, attrs={"attempt": cl["attempt"]}) as sp:
+                ctx = NodeContext(self, job_id=job_id, node_id=node_id, node_type=ntype, params=cl["params"],
+                                  attempt=cl["attempt"], span=sp)
+                try:
+                    out = await handler.run(ctx, cl["params"])
+                    if not isinstance(out, dict):
+                        raise EngineError("SCHEMA_VALIDATION_FAILED", f"{ntype} returned {type(out).__name__}, not an object")
+                    data = canonical(out).encode()
+                except Suspend as s:
+                    sp.attrs["outcome"] = "WAITING"
+                    await self._tx(lambda c: core.suspend_on_wait(
+                        c, job_id, node_id, wait_id=s.wait_id, kind=s.kind, spec=s.spec, quorum_n=s.quorum_n,
+                        wake_at=s.wake_at, reads=ctx.reads_list(), hitl=s.ticket))
+                    return
+                except Exception as e:
+                    retryable = not isinstance(e, (NodeRejected,)) and not (isinstance(e, EngineError) and not e.retryable
+                                                                            and e.code in ("INVALID_INPUT", "SCHEMA_VALIDATION_FAILED"))
+                    retry_at = None
+                    if retryable and cl["attempt"] < cl["max_attempts"]:
+                        backoff = min(self.retry_max, self.retry_base * 2 ** (cl["attempt"] - 1))
+                        backoff *= 1 + random.Random(f"{job_id}|{node_id}|{cl['attempt']}").uniform(0, 0.2)
+                        retry_at = iso(self.clock.now() + timedelta(seconds=backoff))
+                    sp.attrs["outcome"] = "RETRY" if retry_at else "FAILED"
+                    sp.status = "ERROR"
+                    await self._tx(lambda c: core.fail_node(c, job_id, node_id, error=f"{type(e).__name__}: {e}",
+                                                            retry_at=retry_at, reads=ctx.reads_list()))
+                    return
+                aid = "sha256:" + sha256_hex(data)
+                p = self.store.blobs.put(aid, data)
+                sp.attrs["outcome"] = "SUCCEEDED"
+
+                def _done(c: Any) -> dict[str, Any]:
+                    core.ingest_artifact(c, job_id=job_id, artifact_id=aid, logical_name=f"node:{node_id}",
+                                         kind="NODE_OUTPUT", mime_type="application/json", byte_size=len(data),
+                                         uri=p.as_uri())
+                    return core.complete_node(c, job_id, node_id, output_ref=aid, reads=ctx.reads_list())
+                await self._tx(_done)
+        finally:
+            self._running.pop((job_id, node_id), None)
+            self._wake.set()
+
+    async def close(self) -> None:
+        for t in list(self._running.values()):
+            t.cancel()
+        self.store.close()

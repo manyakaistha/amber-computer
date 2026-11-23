@@ -1,0 +1,86 @@
+"""Idempotent side-effect ledger (blueprint 4.3; protocol proven by tools/proto_idempotent_send.py).
+
+    key = sha256(job_id | node_id | action | canonical_json(args))
+    tx: INSERT ledger PREPARED + SIDE_EFFECT_PREPARED          (durable BEFORE acting)
+    connector.act(args, idempotency_key=key, mode)               (provider dedupes on key)
+    tx: UPDATE ledger COMMITTED + SIDE_EFFECT_COMMITTED
+
+    on (re)run: COMMITTED -> stored response, no call
+                PREPARED  -> connector.lookup(key) first; found -> COMMITTED (via reconcile); else act()
+                same key, different request_hash -> refuse (programming error; never re-send)
+"""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from amber_connectors_sdk.protocols import LedgeredConnector
+
+from amber_harness import chaos
+from amber_harness.core import EngineError
+from amber_harness.events import DuplicateEvent, canonical, emit, sha256_hex
+
+
+def idem_key(job_id: str, node_id: str, action: str, args: dict[str, Any]) -> str:
+    return sha256_hex(f"{job_id}|{node_id}|{action}|{canonical(args)}")
+
+
+def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, action: str, request_hash: str,
+             mode: str, compensation: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
+    r = c.execute("SELECT status, request_hash, response_json FROM idempotency_ledger WHERE idem_key=?", (key,)).fetchone()
+    if r is not None:
+        if r["request_hash"] != request_hash:
+            raise EngineError("INTERNAL", f"idempotency key {key[:12]} reused with a different request")
+        if r["status"] in ("COMMITTED", "COMPENSATED"):
+            return "COMMITTED", json.loads(r["response_json"]) if r["response_json"] else {}
+        return "RECONCILE", None
+    c.execute("INSERT INTO idempotency_ledger(idem_key,job_id,node_id,connector,action,request_hash,mode,status,compensation)"
+              " VALUES (?,?,?,?,?,?,?,'PREPARED',?)",
+              (key, job_id, node_id, connector, action, request_hash, mode,
+               canonical(compensation) if compensation is not None else None))
+    emit(c, job_id, "SIDE_EFFECT_PREPARED", node_id=node_id,
+         payload={"key": key, "connector": connector, "action": action, "mode": mode}, dedupe_key=f"prepare:{key}")
+    return "NEW", None
+
+
+def _commit(c: Any, *, key: str, job_id: str, node_id: str, response: dict[str, Any], via: str) -> None:
+    c.execute("UPDATE idempotency_ledger SET status='COMMITTED', external_ref=?, response_json=?,"
+              " committed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE idem_key=? AND status='PREPARED'",
+              (response.get("external_ref"), canonical(response), key))
+    try:
+        emit(c, job_id, "SIDE_EFFECT_COMMITTED", node_id=node_id,
+             payload={"key": key, "external_ref": response.get("external_ref"), "via": via}, dedupe_key=f"commit:{key}")
+    except DuplicateEvent:
+        pass
+
+
+async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str, action: str, args: dict[str, Any],
+                      mode: str = "COMMIT", compensation: dict[str, Any] | None = None,
+                      parent_span_id: str | None = None) -> dict[str, Any]:
+    if mode not in ("DRAFT", "COMMIT"):
+        raise EngineError("INVALID_INPUT", f"mode must be DRAFT or COMMIT, got {mode}")
+    conn: LedgeredConnector = engine.connectors.get(connector)
+    if conn is None:
+        raise EngineError("UPSTREAM_ERROR", f"no connector named {connector!r}")
+    key = idem_key(job_id, node_id, action, args)
+    request_hash = sha256_hex(canonical({"connector": connector, "action": action, "args": args, "mode": mode}))
+    state, stored = await engine.store.tx(lambda c: _prepare(
+        c, key=key, job_id=job_id, node_id=node_id, connector=connector, action=action, request_hash=request_hash,
+        mode=mode, compensation=compensation))
+    if state == "COMMITTED":
+        return dict(stored or {})
+    async with engine.spans.span(job_id, "CONNECTOR", f"{connector}/{action}", node_id=node_id,
+                                 parent_span_id=parent_span_id, attrs={"idem_key": key, "mode": mode}) as sp:
+        if state == "RECONCILE":
+            found = await conn.lookup(action, idempotency_key=key)
+            if found is not None:
+                sp.attrs["via"] = "reconcile"
+                await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=found,
+                                                       via="reconcile"))
+                return found
+        chaos.maybe_kill("after_prepare", node_id)
+        resp = await conn.act(action, args, idempotency_key=key, mode=mode)
+        chaos.maybe_kill("after_send", node_id)
+        sp.attrs["via"] = "act"
+        await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=resp, via="act"))
+        return resp
