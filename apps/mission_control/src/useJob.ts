@@ -22,21 +22,25 @@ const EMPTY: Omit<JobData, "live" | "error" | "refresh"> = {
 /** Loads every panel's data for one job, then keeps it live from the job's SSE stream. */
 export function useJob(jobId: string | null, onJobChange: () => void): JobData {
   const [data, setData] = useState(EMPTY);
+  const [loadedJob, setLoadedJob] = useState<string | null>(null);
+  const latestLoad = useRef(0);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const current = useRef<string | null>(null);
 
   const load = useCallback(async (id: string) => {
+    const generation = ++latestLoad.current;
     try {
       const [dag, tickets, ledger, citations, events, tel] = await Promise.all([
         api.dag(id), api.hitl(id), api.ledger(id), api.citations(id), api.events(id), api.telemetry(id),
       ]);
-      if (current.current !== id) return;
+      if (current.current !== id || generation !== latestLoad.current) return;
       setData({ dag, tickets, ledger, citations, events, spans: tel.spans, economics: tel.economics });
+      setLoadedJob(id);
       setError(null);
     } catch (e) {
-      if (current.current === id) setError(e instanceof Error ? e.message : String(e));
+      if (current.current === id && generation === latestLoad.current) setError(e instanceof Error ? e.message : String(e));
     }
   }, []);
 
@@ -48,6 +52,8 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
   useEffect(() => {
     current.current = jobId;
     setData(EMPTY);
+    setLoadedJob(null);
+    setError(null);
     setLive(false);
     if (!jobId) return;
     void load(jobId);
@@ -67,8 +73,9 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
         onJobChange();
       }
     }, setLive);
-    return () => { close(); window.clearTimeout(timer.current); };
+    return () => { current.current = null; latestLoad.current++; close(); window.clearTimeout(timer.current); };
   }, [jobId, load, refresh, onJobChange]);
 
-  return { ...data, live, error, refresh };
+  const matching = loadedJob === jobId;
+  return { ...(matching ? data : EMPTY), live: matching && live, error: current.current === jobId ? error : null, refresh };
 }

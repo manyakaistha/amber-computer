@@ -4,7 +4,7 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { Citation, Dag, DagNode, NodeDetail, NodeStatus } from "../types";
-import { Json, StatusPill } from "../ui";
+import { Json, STEP_STATUS, stepLabel } from "../ui";
 
 type FlowData = { node: DagNode; selected: boolean };
 type StatusFlowNode = Node<FlowData, "status">;
@@ -51,10 +51,10 @@ function StatusNodeView({ data }: NodeProps<StatusFlowNode>) {
   return (
     <div className={`dag-node st-${node.status}${selected ? " is-selected" : ""}`} style={{ width: W, height: H }}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      <div className="dag-node-id" title={node.node_id}>{node.node_id}</div>
+      <div className="dag-node-id" title={node.node_id}>{stepLabel(node.node_id)}</div>
       <div className="dag-node-meta">
-        <span className="mono">{node.node_type}</span>
-        <span className="dag-node-status">{node.status}{node.side_effecting ? " · effect" : ""}</span>
+        <span className="mono">{node.node_id}</span>
+        <span className="dag-node-status">{STEP_STATUS[node.status]}</span>
       </div>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
@@ -66,6 +66,7 @@ const nodeTypes = { status: StatusNodeView };
 export const STATUS_ORDER: NodeStatus[] = ["RUNNING", "READY", "WAITING", "PENDING", "STALE", "FAILED", "SUCCEEDED", "SATISFIED", "SKIPPED", "CANCELLED"];
 
 export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: Dag | null; onOpenCitation: (c: Citation) => void }) {
+  const [graphOpen, setGraphOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => setSelected(null), [jobId]);
 
@@ -92,11 +93,50 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
     return STATUS_ORDER.filter((s) => c.has(s)).map((s) => [s, c.get(s)!] as const);
   }, [dag]);
 
+  const phases = [
+    { title: "Prepare", ids: /^(await_context|directory|need_date|allowances|spec|project_context|hitl_plan|window|late|parties)$/ },
+    { title: "Gather quotes", ids: /^(rfq_send|await_quote)$/ },
+    { title: "Compare bids", ids: /^(quote|schedule_risk|level_bids|recommend)$/ },
+    { title: "Decide and act", ids: /./ },
+  ];
+  const groups = phases.map((phase, index) => ({
+    ...phase,
+    steps: dag?.nodes.filter((node) => phases.findIndex((group) => group.ids.test(node.node_id.split(":")[0])) === index) ?? [],
+  })).filter((group) => group.steps.length);
+
   return (
     <div className={`dag-wrap${selected ? " has-drawer" : ""}`}>
-      <div className="dag-canvas">
+      <section className="workflow glass-surface">
+        <header className="workflow-head">
+          <div><h2>Live workflow</h2><p className="muted">Expand a phase to see its steps and inspect their evidence.</p></div>
+          <span className="pill st-SUCCEEDED">{(dag?.nodes ?? []).filter((n) => ["SUCCEEDED", "SATISFIED"].includes(n.status)).length} of {dag?.nodes.length ?? 0} done</span>
+        </header>
+        {!groups.length && <p className="muted">{dag ? "Amber has not created a plan yet." : "Loading workflow…"}</p>}
+        <div className="phase-grid">
+          {groups.map(({ title, steps }) => (
+            <details className="phase" key={title}>
+              <summary>
+                <strong>{title}</strong>
+                <span className="muted">{steps.length} steps</span>
+                <span className="phase-state">{steps.some((n) => n.status === "STALE") ? "Needs recheck" :
+                  steps.some((n) => n.status === "FAILED") ? "Failed" :
+                  steps.every((n) => ["SUCCEEDED", "SATISFIED", "SKIPPED"].includes(n.status)) ? "Done" :
+                  steps.some((n) => n.status === "RUNNING") ? "Running" :
+                  steps.some((n) => n.status === "WAITING") ? "Waiting" : "Upcoming"}</span>
+              </summary>
+              <ul className="plain">
+                {steps.map((n) => <li key={n.node_id}><button className={`step-btn st-${n.status}`} aria-pressed={selected === n.node_id} onClick={() => setSelected(n.node_id)}>
+                  {stepLabel(n.node_id)} <span>{STEP_STATUS[n.status]}</span>
+                </button></li>)}
+              </ul>
+            </details>
+          ))}
+        </div>
+        <details className="graph-details" onToggle={(event) => setGraphOpen(event.currentTarget.open)}>
+          <summary>Dependency graph</summary>
+          {graphOpen && <div className="dag-canvas">
         <div className="dag-legend" role="list" aria-label="Node status counts">
-          {counts.map(([s, n]) => <span role="listitem" key={s} className={`legend st-${s}`}>{s} <b className="num">{n}</b></span>)}
+          {counts.map(([s, n]) => <span role="listitem" key={s} className={`legend st-${s}`}>{STEP_STATUS[s]} <b className="num">{n}</b></span>)}
         </div>
         {dag && dag.nodes.length === 0 && <p className="empty">This job has no plan yet.</p>}
         <ReactFlow
@@ -107,7 +147,9 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
           <Background gap={28} color="rgba(255,255,255,0.05)" />
           <Controls showInteractive={false} />
         </ReactFlow>
-      </div>
+          </div>}
+        </details>
+      </section>
       {selected && <NodeDrawer jobId={jobId} nodeId={selected} status={dag?.nodes.find((n) => n.node_id === selected)?.status} onClose={() => setSelected(null)} onOpenCitation={onOpenCitation} />}
     </div>
   );
@@ -130,48 +172,38 @@ function NodeDrawer({ jobId, nodeId, status, onClose, onOpenCitation }: {
     <aside className="drawer" aria-label={`Node ${nodeId}`}>
       <header className="drawer-head">
         <div>
-          <h3 className="mono" title={nodeId}>{nodeId}</h3>
-          <div className="muted mono">{detail?.node.node_type}</div>
+          <h3>{stepLabel(nodeId)}</h3>
+          <div className="muted mono">{nodeId}</div>
         </div>
-        <div className="row">{status && <StatusPill status={status} />}<button className="btn ghost" onClick={onClose} aria-label="Close node drawer">Close</button></div>
+        <div className="row">{status && <span className={`pill st-${status}`}>{STEP_STATUS[status]}</span>}<button className="btn ghost" onClick={onClose} aria-label="Close node drawer">Close</button></div>
       </header>
       <div className="drawer-body">
         {err && <p className="error">{err}</p>}
-        {!detail && !err && <p className="muted">Loading node envelope…</p>}
+        {!detail && !err && <p className="muted">Loading step details…</p>}
         {detail && (
           <>
             {detail.node.last_error && <p className="error mono">{detail.node.last_error}</p>}
-            <dl className="kv">
-              <dt>attempt</dt><dd className="num">{detail.node.attempt} / {detail.node.max_attempts}</dd>
-              <dt>fingerprint</dt><dd className="mono">{detail.node.input_fingerprint?.slice(0, 16) ?? "-"}</dd>
-              <dt>output</dt><dd className="mono">{detail.node.output_ref?.slice(0, 23) ?? "none yet"}</dd>
-            </dl>
             <h4>Citations <span className="num muted">{detail.citations.length}</span></h4>
             {detail.citations.length === 0 && <p className="muted">No citations on this node.</p>}
             <ul className="cite-list">
               {detail.citations.map((c) => (
                 <li key={c.citation_id}>
                   <button className="cite-btn" onClick={() => onOpenCitation(c)}>
-                    <span className="mono">{c.anchor_type}{c.page ? ` p${c.page}` : ""}{c.sheet_cell ? ` ${c.sheet_cell}` : ""}</span>
+                    <span className="mono">{c.page ? `p. ${c.page} · ` : ""}Open source ↗</span>
                     <span className="cite-quote">{c.quoted_text}</span>
                     <span className={c.verified ? "ok" : "warn"}>{c.verified ? "verified" : "unverified"}</span>
                   </button>
                 </li>
               ))}
             </ul>
-            <h4>Spans <span className="num muted">{detail.spans.length}</span></h4>
-            <table className="grid">
-              <thead><tr><th>kind</th><th>name</th><th className="r">ms</th><th className="r">USD</th><th>status</th></tr></thead>
-              <tbody>{detail.spans.map((s) => (
-                <tr key={s.span_id}><td>{s.span_kind}</td><td className="mono clip" title={s.name}>{s.name}</td>
-                  <td className="r num">{s.duration_ms ?? "-"}</td><td className="r num">{s.cost_usd ? s.cost_usd.toFixed(5) : "-"}</td><td>{s.status}</td></tr>
-              ))}</tbody>
-            </table>
-            <h4>Reads</h4>
-            <ul className="plain mono">{detail.reads.map((r) => <li key={r.read_kind + r.read_key}>{r.read_kind} · {r.read_key} · {r.version_ref.slice(0, 18)}</li>)}
-              {detail.reads.length === 0 && <li className="muted">none recorded</li>}</ul>
-            <h4>Envelope</h4>
-            <Json value={detail.result_envelope ?? detail.output ?? null} />
+            <details className="inspect"><summary>Technical proof</summary>
+            <dl className="kv">
+              <dt>attempt</dt><dd className="num">{detail.node.attempt} / {detail.node.max_attempts}</dd>
+              <dt>fingerprint</dt><dd className="mono">{detail.node.input_fingerprint?.slice(0, 16) ?? "-"}</dd>
+              <dt>output</dt><dd className="mono">{detail.node.output_ref?.slice(0, 23) ?? "none yet"}</dd>
+            </dl>
+              <Json value={{ node: detail.node, spans: detail.spans, reads: detail.reads, envelope: detail.result_envelope ?? detail.output }} collapsed />
+            </details>
           </>
         )}
       </div>

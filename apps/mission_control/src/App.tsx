@@ -5,9 +5,10 @@ import { DagPanel } from "./panels/Dag";
 import { DemoControls } from "./panels/Demo";
 import { EconomicsPanel } from "./panels/Economics";
 import { HitlPanel } from "./panels/Hitl";
+import { Overview } from "./panels/Overview";
 import { LedgerPanel } from "./panels/Ledger";
 import type { Citation, Job } from "./types";
-import { StatusPill, usd } from "./ui";
+import { humanize } from "./ui";
 import { useJob } from "./useJob";
 
 type Tab = "dag" | "citations" | "hitl" | "economics" | "ledger";
@@ -22,7 +23,7 @@ function jobLabels(jobs: Job[]): Map<string, string> {
     const n = (seen.get(kind) ?? 0) + 1;
     seen.set(kind, n);
     const num = kind === "procure_package" ? 1 : kind === "chase_late_submittals" ? 2 : null;
-    labels.set(j.job_id, `${num ? `Job #${num}` : "Job"} · ${TITLES[kind] ?? kind}${n > 1 ? ` (${n})` : ""}`);
+    labels.set(j.job_id, `${num ? `Job #${num}` : "Job"} · ${TITLES[kind] ?? humanize(kind)}${n > 1 ? ` (${n})` : ""}`);
   }
   return labels;
 }
@@ -48,13 +49,14 @@ export function App() {
   const labels = useMemo(() => jobLabels(jobs), [jobs]);
   const job = jobs.find((j) => j.job_id === jobId) ?? null;
   const open = data.tickets.filter((t) => t.status === "OPEN").length;
-  const stale = data.dag?.nodes.filter((n) => n.status === "STALE").length ?? 0;
+  const offline = Boolean(listError || data.error || (data.dag && !data.live));
+  const staleAward = data.dag?.nodes.some((node) => node.node_type === "procurement.award_approval" && node.status === "STALE");
 
   const openCitation = (c: Citation) => { setCitation(c); setTab("citations"); };
   const changed = () => { data.refresh(); loadJobs(); };
   const tabs: [Tab, string, number | null][] = [
-    ["dag", "Live DAG", stale || null], ["citations", "Citations", data.citations.length || null], ["hitl", "HITL inbox", open || null],
-    ["economics", "Economics", null], ["ledger", "Ledger & timeline", null],
+    ["dag", "Workflow", null], ["citations", "Evidence", null], ["hitl", "Decisions", open || null],
+    ["ledger", "Ledger", null], ["economics", "Economics", null],
   ];
 
   return (
@@ -63,37 +65,41 @@ export function App() {
         <div className="brand"><span className="brand-mark" aria-hidden />Amber <span className="muted">Mission Control</span></div>
         <label className="field inline job-switch">
           <span className="sr">Job</span>
-          <select className="glass-field" value={jobId ?? ""} onChange={(e) => { setJobId(e.target.value); setCitation(null); }} aria-label="Job switcher">
+          <select className="glass-field" value={jobId ?? ""} onChange={(e) => { setJobId(e.target.value); setCitation(null); setTab("dag"); }} aria-label="Job switcher">
             {jobs.length === 0 && <option value="">No jobs</option>}
-            {jobs.map((j) => <option key={j.job_id} value={j.job_id}>{labels.get(j.job_id)} · {j.status} · {j.job_id.slice(-6)}</option>)}
+            {jobs.map((j) => <option key={j.job_id} value={j.job_id}>{labels.get(j.job_id)}</option>)}
           </select>
         </label>
-        {job && (
-          <div className="jobline">
-            <StatusPill status={job.status} />
-            <span className="num muted">plan v{job.plan_version} · seq {data.dag?.last_event_seq ?? job.last_event_seq} · {usd(job.spent_usd, 4)} / {usd(job.max_usd, 2)}</span>
-          </div>
-        )}
         <div className="grow" />
-        <span className={`live ${data.live ? "on" : ""}`} title={data.live ? "SSE stream connected" : "SSE stream disconnected; retrying"}>{data.live ? "Live" : "Offline"}</span>
+        {data.live && <span className="live on">Live</span>}
         <DemoControls onActed={changed} />
       </header>
-      <nav className="tabs glass-capsule" role="tablist" aria-label="Panels">
-        {tabs.map(([id, label, badge]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={`tab${tab === id ? " on" : ""}`} onClick={() => setTab(id)}>
-            {label}{badge ? <span className={`badge${id === "dag" ? " amber" : ""}`}>{badge}</span> : null}
-          </button>
-        ))}
-      </nav>
-      {(listError || data.error) && <div className="banner banner-err" role="alert">amberd unreachable or refused the request: {listError ?? data.error}. Check VITE_AMBERD_URL and VITE_AMBER_TOKEN.</div>}
       <main className="work">
-        {!jobId ? <p className="empty big">No jobs yet. Seed one with <span className="mono">scripts/seed_alpha.py</span> or create it from an MCP client.</p> : (
+        {(listError || data.error) && <div className="banner banner-err" role="alert">
+          <div>Amber is unavailable. Reconnecting automatically.
+            <details><summary>Connection details</summary>{listError ?? data.error}</details>
+          </div>
+        </div>}
+        {!jobId ? <p className="empty big">{listError ? "Jobs will appear when Amber reconnects." : "No jobs to show yet."}</p> : (
           <>
-            {tab === "dag" && <DagPanel jobId={jobId} dag={data.dag} onOpenCitation={openCitation} />}
-            {tab === "citations" && <CitationsPanel jobId={jobId} citations={data.citations} selected={citation} onSelect={setCitation} />}
-            {tab === "hitl" && <HitlPanel jobId={jobId} tickets={data.tickets} onChanged={changed} />}
-            {tab === "economics" && <EconomicsPanel jobId={jobId} jobEconomics={data.economics} />}
-            {tab === "ledger" && <LedgerPanel ledger={data.ledger} events={data.events} />}
+            {job && <Overview key={`summary-${jobId}`} job={job} data={data} offline={offline} onReview={() => {
+              setTab("hitl");
+              requestAnimationFrame(() => document.getElementById("review-heading")?.focus());
+            }} />}
+            <nav className="tabs glass-capsule" aria-label="Job views">
+              {tabs.map(([id, label, badge]) => (
+                <button key={id} aria-pressed={tab === id} className={`tab${tab === id ? " on" : ""}`} onClick={() => setTab(id)}>
+                  {label}{badge ? <span className="badge">{badge}</span> : null}
+                </button>
+              ))}
+            </nav>
+            <div key={`view-${jobId}`} className="view">
+              {tab === "dag" && <DagPanel jobId={jobId} dag={data.dag} onOpenCitation={openCitation} />}
+              {tab === "citations" && <CitationsPanel jobId={jobId} citations={data.citations} selected={citation} onSelect={setCitation} />}
+              {tab === "hitl" && <HitlPanel jobId={jobId} tickets={data.tickets} onChanged={changed} offline={offline} staleAward={Boolean(staleAward)} />}
+              {tab === "economics" && <EconomicsPanel jobId={jobId} jobEconomics={data.economics} />}
+              {tab === "ledger" && <LedgerPanel ledger={data.ledger} events={data.events} />}
+            </div>
           </>
         )}
       </main>

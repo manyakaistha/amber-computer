@@ -1,11 +1,12 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Json } from "../ui";
 import { demo } from "../api";
 import type { DemoStatus } from "../api";
 
 /** Talks to the demo-control service (issue #16). Renders nothing while GET /demo/status is unreachable. */
 export function DemoControls({ onActed }: { onActed: () => void }) {
   const [status, setStatus] = useState<DemoStatus | null>(null);
-  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<{ action: string; ok: boolean; body: unknown } | null>(null);
 
@@ -19,26 +20,30 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
   if (status === null) return null;
   const act = async (action: "inject-rev-b" | "crash" | "resume") => {
     setBusy(action);
-    const r = await demo.act(action);
-    setLast({ action, ...r });
-    setBusy(null);
-    poll();
-    onActed();
+    try {
+      const result = await demo.act(action);
+      setLast({ action, ...result });
+    } catch (error) {
+      setLast({ action, ok: false, body: String(error) });
+    } finally {
+      setBusy(null);
+      poll();
+      onActed();
+    }
   };
   return (
     <div className="demo">
-      <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>Demo controls</button>
-      {open && (
-        <div className="demo-pop glass-surface" role="dialog" aria-label="Demo controls">
-          <div className="row wrap">
-            <button className="btn primary" disabled={busy !== null} onClick={() => void act("inject-rev-b")}>Inject Rev B</button>
-            <button className="btn danger" disabled={busy !== null} onClick={() => void act("crash")}>Simulate crash</button>
-            <button className="btn" disabled={busy !== null} onClick={() => void act("resume")}>Resume</button>
-          </div>
-          <dl className="kv">{Object.entries(status).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd className="mono">{typeof v === "object" ? JSON.stringify(v) : String(v)}</dd></Fragment>)}</dl>
-          {last && <p className={last.ok ? "ok" : "error"}>{last.action}: {last.ok ? "accepted" : "failed"} {JSON.stringify(last.body)?.slice(0, 200)}</p>}
+      <button className="btn" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>Demo controls</button>
+      <dialog ref={dialog} className="demo-pop glass-surface" aria-label="Demo controls">
+        <header className="row demo-head"><h2>Demo controls</h2><button autoFocus className="btn small" onClick={() => dialog.current?.close()}>Close</button></header>
+        <div className="row wrap">
+          <button className="btn primary" disabled={busy !== null || status.rev_b_injected === true} onClick={() => { void act("inject-rev-b"); dialog.current?.close(); }}>Add Rev B</button>
+          <button className="btn danger" disabled={busy !== null} onClick={() => void act("crash")}>Simulate crash</button>
+          <button className="btn" disabled={busy !== null} onClick={() => void act("resume")}>Resume</button>
         </div>
-      )}
+        {last && <p role="status" className={last.ok ? "ok" : "error"}>{last.ok ? "Demo action accepted." : "Demo action failed."}</p>}
+        <details className="inspect"><summary>Technical proof</summary><Json value={{ status, last }} collapsed /></details>
+      </dialog>
     </div>
   );
 }

@@ -28,3 +28,31 @@ export function Panel({ title, aside, children }: { title: string; aside?: React
 export const usd = (v: number | null | undefined, digits = 4) => (v === null || v === undefined ? "-" : `$${v.toFixed(digits)}`);
 export const shortTime = (iso: string) => iso.replace("T", " ").replace(/\.\d+Z$/, "Z").slice(5);
 export const shortId = (id: string, n = 10) => (id.length > n + 4 ? `${id.slice(0, n)}…${id.slice(-4)}` : id);
+
+export function humanize(value: string) {
+  const words = value.toLowerCase().replace(/[_.]/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export const money = (value: number | null | undefined) => value == null ? "—" :
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(value);
+
+const STEP_LABELS: Record<string, string> = {
+  await_context: "Collect project inputs", directory: "Find qualified vendors", need_date: "Get required delivery date",
+  allowances: "Read pricing allowances", spec: "Read specification", project_context: "Check project requirements",
+  hitl_plan: "Review quote requests", rfq_send: "Send quote request", await_quote: "Wait for quote",
+  quote: "Review vendor quote", schedule_risk: "Forecast delivery", level_bids: "Compare adjusted bids",
+  recommend: "Recommend supplier", hitl_award: "Review award", po_draft: "Draft purchase order",
+  late: "Find late submittals", parties: "Find responsible contacts", window: "Check follow-up window",
+  hitl_followups: "Review follow-ups", chase: "Send follow-ups", report: "Summarize follow-ups",
+};
+
+export function stepLabel(id: string) {
+  const [key, ...suffix] = id.split(":");
+  return [STEP_LABELS[key] ?? humanize(key), ...suffix].join(" · ");
+}
+
+export const STEP_STATUS: Record<string, string> = {
+  SUCCEEDED: "Done", SATISFIED: "Reused", STALE: "Needs recheck", WAITING: "Waiting", READY: "Queued",
+  RUNNING: "Running", PENDING: "Upcoming", SKIPPED: "Skipped", CANCELLED: "Cancelled", FAILED: "Failed",
+};
