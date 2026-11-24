@@ -20,7 +20,7 @@ from amber_specialist_common.testing import ServerProc as SpecialistProc
 from mcp import Client
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_connectors_harness import ROOT, ServerProc, assert_contract_schemas, call, rows  # noqa: E402
+from test_connectors_harness import ROOT, link_or_copy, ServerProc, assert_contract_schemas, call, rows  # noqa: E402
 
 SC = json.loads((ROOT / "fixtures/scenario_alpha.json").read_text())
 GT = json.loads((ROOT / "fixtures/ground_truth.json").read_text())
@@ -75,8 +75,8 @@ class World:
     def start_amberd(self):
         config = self.path / "config"
         config.mkdir()
-        (config / "templates").symlink_to(ROOT / "config/templates", target_is_directory=True)
-        (config / "pricing.yaml").symlink_to(ROOT / "config/pricing.yaml")
+        link_or_copy(config / "templates", ROOT / "config/templates")
+        link_or_copy(config / "pricing.yaml", ROOT / "config/pricing.yaml")
         servers = yaml.safe_load((ROOT / "config/servers.yaml").read_text())
         for row in servers["servers"]:
             if row["server"] in self.urls:

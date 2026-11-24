@@ -608,7 +608,10 @@ def build_vc_vector() -> tuple[bytes, list[dict[str, Any]]]:
 
 def build_vc_scan() -> tuple[bytes, list[dict[str, Any]]]:
     import pypdfium2 as pdfium
+    import pypdfium2.raw as pdfium_raw
 
+    # Un-embedded Helvetica: without this pdfium substitutes the OS font (Arial on Windows), so the raster differs by platform.
+    pdfium_raw.FPDF_SetSystemFontInfo(None)  # built-in fonts only -> byte-identical scan everywhere
     vec, anchors = build_vc_vector()
     pdf = pdfium.PdfDocument(vec)
     rng = np.random.default_rng(SCAN_SEED)
@@ -649,6 +652,7 @@ def _save_xlsx(wb: openpyxl.Workbook) -> bytes:
             zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o600 << 16
+            zi.create_system = 3  # pin: ZipInfo defaults to 0 on Windows, 3 elsewhere (committed bytes are 3)
             data = zin.read(name)
             if name == "docProps/core.xml":
                 data = re.sub(rb"(<dcterms:modified[^>]*>)[^<]*(<)", rb"\g<1>2026-01-01T00:00:00Z\g<2>", data)

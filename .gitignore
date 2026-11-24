@@ -13,5 +13,6 @@ store/
 .DS_Store
 .env
 .env.local
+.claude/worktrees/
 node_modules/
 apps/mission_control/dist/

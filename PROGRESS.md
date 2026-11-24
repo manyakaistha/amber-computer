@@ -45,3 +45,9 @@ Run `uv run --all-packages python evals/report_economics.py --runs 10 --live` wi
 - Specialist LLM cost is captured on `MCP_CALL` spans (`attrs.specialist_usage`). It is not added to `jobs.spent_usd` or the `max_usd` guard.
 - Job #2 does not yet parse replies or move submittal-log updates from DRAFT to COMMIT (blueprint steps 6 and 7).
 - `make verify` can time out on the V-C OCR node when heavy e2e work runs concurrently on this 4-core host. Run the gate on an idle machine.
+
+## Wave 4
+
+| Item | Status | Commit | Verify evidence |
+|---|---|---|---|
+| W4.0 Native Windows support (prerequisite for the rest of Wave 4 on this host) | Done | `baf9fda`, merged at `c209276` | Windows 11, Tesseract 5.4 on PATH: lint OK (162 runtime files); `pytest -m "not live"`: 288 passed, 5 deselected in 963.60s, 0 skipped. Linux (WSL Ubuntu, uv 0.11.25, Python 3.13): `test_t04_docs_generate` 2 passed (fixture bytes unchanged); kill9, inbound MCP, connector harness and engine tests 14 passed. |
