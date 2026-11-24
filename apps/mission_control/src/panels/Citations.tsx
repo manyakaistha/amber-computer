@@ -3,14 +3,20 @@ import type { PDFDocumentProxy, PDFPageProxy, PageViewport, RenderTask } from "p
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { Citation, Envelope } from "../types";
-import { Panel } from "../ui";
+import { humanAnchorLabel, humanSourceLabel, vendorNameMap } from "../summary";
+import type { Citation, Envelope, NodeDetail } from "../types";
+import { TechnicalDetails } from "../ui";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const REPORT_KINDS = [
-  ["bid_tab", "Bid tab"], ["compliance_matrix", "Compliance matrix"], ["risk_register", "Risk register"], ["award_packet", "Award packet"],
+  ["bid_tab", "Bid tab"],
+  ["compliance_matrix", "Compliance matrix"],
+  ["risk_register", "Risk register"],
+  ["award_packet", "Award packet"],
 ] as const;
+
+export type ReportKind = (typeof REPORT_KINDS)[number][0] | "";
 
 export const isPdfAnchor = (c: Citation) => (c.anchor_type === "PDF_SPAN" || c.anchor_type === "PDF_TABLE_CELL") && !!c.page;
 export const blobUrlFor = (c: Citation) => `/api/artifacts/${c.artifact_id}/blob`;
@@ -82,6 +88,7 @@ export function PdfCitation({ citation }: { citation: Citation }) {
 
   const rendering = useRef<{ task: RenderTask | null; settled: Promise<unknown> }>({ task: null, settled: Promise.resolve() });
   useEffect(() => {
+    if (width <= 0) return;
     let cancelled = false;
     setErr(null);
     setCheck({ state: "pending" });
@@ -92,7 +99,7 @@ export function PdfCitation({ citation }: { citation: Citation }) {
         setPages(doc.numPages);
         const pg = await doc.getPage(Math.min(Math.max(page, 1), doc.numPages));
         const base = pg.getViewport({ scale: 1 });
-        const scale = zoom === "fit" ? Math.max(0.3, (width - 24) / base.width) : zoom;
+        const scale = zoom === "fit" ? Math.max(0.3, (width - 28) / base.width) : zoom;
         const viewport = pg.getViewport({ scale }); // CSS-pixel geometry: the highlight is laid out with this
         const dpr = window.devicePixelRatio || 1;
         const renderViewport = pg.getViewport({ scale: scale * dpr }); // device pixels: what the canvas bitmap holds
@@ -143,20 +150,24 @@ export function PdfCitation({ citation }: { citation: Citation }) {
     <div className="pdf">
       <div className="pdf-bar">
         <div className="seg" role="group" aria-label="Page">
-          <button className="btn small" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page">‹</button>
+          <button type="button" className="btn small" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page">‹</button>
           <span className="num pdf-page">p {page} / {pages || "…"}</span>
-          <button className="btn small" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next page">›</button>
+          <button type="button" className="btn small" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next page">›</button>
         </div>
-        {!onCitedPage && <button className="btn small" onClick={() => setPage(citation.page ?? 1)}>Back to cited page {citation.page}</button>}
+        {!onCitedPage && (
+          <button type="button" className="btn small" onClick={() => setPage(citation.page ?? 1)}>
+            Back to cited page {citation.page}
+          </button>
+        )}
         <div className="seg" role="group" aria-label="Zoom">
-          <button className={`btn small${zoom === "fit" ? " on" : ""}`} onClick={() => setZoom("fit")}>Fit</button>
-          <button className={`btn small${zoom === 1 ? " on" : ""}`} onClick={() => setZoom(1)}>100%</button>
-          <button className="btn small" onClick={() => setZoom(typeof zoom === "number" ? zoom * 1.25 : 1.25)} aria-label="Zoom in">+</button>
+          <button type="button" className={`btn small${zoom === "fit" ? " on" : ""}`} onClick={() => setZoom("fit")}>Fit</button>
+          <button type="button" className={`btn small${zoom === 1 ? " on" : ""}`} onClick={() => setZoom(1)}>100%</button>
+          <button type="button" className="btn small" onClick={() => setZoom(typeof zoom === "number" ? zoom * 1.25 : 1.25)} aria-label="Zoom in">+</button>
         </div>
         <span className={`check ck-${check.state}`} title={check.text}>
-          {check.state === "match" && "Text under box matches the quote"}
+          {check.state === "match" && "Text under box matches quote"}
           {check.state === "mismatch" && `Text under box differs: "${(check.text ?? "").slice(0, 60)}"`}
-          {check.state === "none" && (!citation.bbox ? (citation.anchor_type === "PDF_TABLE_CELL" ? "table cell: no bbox in anchor" : "no bbox in anchor") : onCitedPage ? "No text layer under box (scanned page)" : "Highlight is on the cited page")}
+          {check.state === "none" && (!citation.bbox ? (citation.anchor_type === "PDF_TABLE_CELL" ? "Table cell: no bbox in anchor" : "No bbox in anchor") : onCitedPage ? "No text layer under box (scanned page)" : "Highlight is on the cited page")}
           {check.state === "pending" && "Checking highlight…"}
         </span>
       </div>
@@ -165,7 +176,13 @@ export function PdfCitation({ citation }: { citation: Citation }) {
         <div className="pdf-sheet" style={{ width: size.w, height: size.h }}>
           <canvas ref={canvasRef} />
           {box && onCitedPage && (
-            <div className="pdf-hl" style={{ left: box.left - 3, top: box.top - 2, width: box.width + 6, height: box.height + 4 }} aria-label="Cited region" />
+            <div
+              className="pdf-hl"
+              style={{ left: box.left - 3, top: box.top - 2, width: box.width + 6, height: box.height + 4 }}
+              aria-label="Cited region"
+            >
+              <span className="pdf-hl-tag">Cited</span>
+            </div>
           )}
         </div>
       </div>
@@ -173,104 +190,268 @@ export function PdfCitation({ citation }: { citation: Citation }) {
   );
 }
 
-export function CitationView({ citation }: { citation: Citation | null }) {
-  if (!citation) return <p className="empty">Select a citation to open its source at the cited page.</p>;
+export function CitationView({ citation, vendors }: { citation: Citation | null; vendors: Map<string, string> }) {
+  if (!citation) {
+    return <p className="empty">Select a citation from the list to inspect the grounded source page.</p>;
+  }
+  const sourceTitle = humanSourceLabel(citation, vendors);
+  const anchorTitle = humanAnchorLabel(citation);
+
   return (
     <div className="cite-view">
       <header className="cite-head">
         <div>
-          <div className="mono">{citation.source_label ?? citation.artifact_id.slice(0, 19)} <span className="muted">{citation.artifact_id.slice(7, 15)}</span></div>
-          <div className="muted mono">{citation.anchor_type}{citation.page ? ` · page ${citation.page}` : ""}{citation.bbox ? ` · bbox [${citation.bbox.map((n) => n.toFixed(1)).join(", ")}]` : ""}
-            {citation.coordinate_space || isPdfAnchor(citation) ? " · PDF points, top-left origin" : ""}</div>
+          <h3 className="cite-source-title">{sourceTitle}</h3>
+          <div className="muted small-text">{anchorTitle}</div>
         </div>
-        <span className={citation.verified ? "pill st-SUCCEEDED" : "pill st-FAILED"}>{citation.verified ? `verified${citation.verifier ? ` · ${citation.verifier}` : ""}` : "unverified"}</span>
+        <span className={citation.verified ? "pill st-SUCCEEDED" : "pill st-FAILED"}>
+          {citation.verified ? `Verified${citation.verifier ? ` · ${citation.verifier}` : ""}` : "Unverified"}
+        </span>
       </header>
       <blockquote className="quote">{citation.quoted_text}</blockquote>
+      <TechnicalDetails summary="Anchor & coordinate details">
+        <dl className="kv compact">
+          <dt>Artifact ID</dt><dd className="mono">{citation.artifact_id}</dd>
+          <dt>Anchor type</dt><dd className="mono">{citation.anchor_type}</dd>
+          {citation.page && <><dt>Page</dt><dd className="num">{citation.page}</dd></>}
+          {citation.bbox && (
+            <>
+              <dt>Bounding box</dt>
+              <dd className="mono">
+                [{citation.bbox.map((n) => n.toFixed(1)).join(", ")}]
+                {citation.coordinate_space || isPdfAnchor(citation) ? " · PDF points, top-left origin" : ""}
+              </dd>
+            </>
+          )}
+          {citation.bbox_source && <><dt>Box source</dt><dd className="mono">{citation.bbox_source}</dd></>}
+          {citation.node_ids && citation.node_ids.length > 0 && (
+            <><dt>Used by steps</dt><dd className="mono">{citation.node_ids.join(", ")}</dd></>
+          )}
+        </dl>
+      </TechnicalDetails>
       {isPdfAnchor(citation)
         ? <PdfCitation citation={citation} />
-        : <p className="muted">This anchor ({citation.anchor_type}{citation.sheet_cell ? ` ${citation.sheet_cell}` : ""}) is not a PDF region, so there is no page to highlight.</p>}
+        : (
+          <p className="muted">
+            This anchor ({citation.anchor_type}{citation.sheet_cell ? ` ${citation.sheet_cell}` : ""}) comes from a non-PDF record, so no PDF page preview applies.
+          </p>
+        )}
     </div>
   );
 }
 
-export function CitationsPanel({ jobId, citations, selected, onSelect }: {
-  jobId: string; citations: Citation[]; selected: Citation | null; onSelect: (c: Citation) => void;
+export function CitationsPanel({
+  jobId,
+  citations,
+  selected,
+  onSelect,
+  reportKind,
+  onReportKindChange,
+  nodeDetails = {},
+}: {
+  jobId: string;
+  citations: Citation[];
+  selected: Citation | null;
+  onSelect: (c: Citation | null) => void;
+  reportKind?: ReportKind;
+  onReportKindChange?: (k: ReportKind) => void;
+  nodeDetails?: Record<string, NodeDetail>;
 }) {
-  const [kind, setKind] = useState<(typeof REPORT_KINDS)[number][0] | "">("");
+  const [localKind, setLocalKind] = useState<ReportKind>("");
+  const kind = reportKind !== undefined ? reportKind : localKind;
+  const setKind = onReportKindChange ?? setLocalKind;
+
   const [report, setReport] = useState<Envelope | null>(null);
   const [loading, setLoading] = useState(false);
-  useEffect(() => { setKind(""); setReport(null); }, [jobId]);
+  const [query, setQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<string>("ALL");
 
-  const openReport = async (k: typeof kind) => {
-    setKind(k);
+  const vendors = useMemo(() => vendorNameMap(nodeDetails), [nodeDetails]);
+
+  useEffect(() => {
     setReport(null);
-    if (!k) return;
+    setSourceFilter("ALL");
+    setQuery("");
+  }, [jobId]);
+
+  useEffect(() => {
+    if (!kind) {
+      setReport(null);
+      return;
+    }
+    let alive = true;
     setLoading(true);
-    try { setReport(await api.verifiedReport(jobId, k)); } catch (e) {
-      setReport({ status: "ERROR", error: { code: "REQUEST_FAILED", message: e instanceof Error ? e.message : String(e) } });
-    } finally { setLoading(false); }
-  };
+    setReport(null);
+    api.verifiedReport(jobId, kind)
+      .then((res) => { if (alive) setReport(res); })
+      .catch((e: Error) => {
+        if (alive) setReport({ status: "ERROR", error: { code: "REQUEST_FAILED", message: e.message } });
+      })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [jobId, kind]);
+
+  const reportCites = useMemo(
+    () => (report?.citations ?? []).map((c) => ({ ...c, ...(report?.ui_citations?.[c.citation_id] ?? {}) } as Citation)),
+    [report],
+  );
+
+  const activeList = kind ? reportCites : citations;
+
+  const sourceNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const c of activeList) names.add(humanSourceLabel(c, vendors));
+    return [...names];
+  }, [activeList, vendors]);
+
+  const filteredList = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return activeList.filter((c) => {
+      const src = humanSourceLabel(c, vendors);
+      if (sourceFilter !== "ALL" && src !== sourceFilter) return false;
+      if (!q) return true;
+      return c.quoted_text.toLowerCase().includes(q) || src.toLowerCase().includes(q) || humanAnchorLabel(c).toLowerCase().includes(q);
+    });
+  }, [activeList, query, sourceFilter, vendors]);
+
+  useEffect(() => {
+    if (filteredList.length === 0) return;
+    if (selected && filteredList.some((c) => c.citation_id === selected.citation_id)) return;
+    const preferred = filteredList.find((c) => isPdfAnchor(c) && Boolean(c.bbox)) ?? filteredList[0];
+    onSelect(preferred);
+  }, [filteredList, selected, onSelect]);
 
   const groups = useMemo(() => {
     const g = new Map<string, Citation[]>();
-    for (const c of citations) {
-      const key = c.source_label ?? c.artifact_id.slice(0, 19);
+    for (const c of filteredList) {
+      const key = humanSourceLabel(c, vendors);
       g.set(key, [...(g.get(key) ?? []), c]);
     }
     return [...g.entries()];
-  }, [citations]);
+  }, [filteredList, vendors]);
 
-  const reportCites = (report?.citations ?? []).map((c) => ({ ...c, ...(report?.ui_citations?.[c.citation_id] ?? {}) } as Citation));
   const result = report?.result as { is_final?: boolean; unverified_claims?: number } | undefined;
+
   return (
-    <Panel title="Citations">
-      <div className="split">
-        <div className="split-list">
-          <label className="field">
-            <span>Verified report</span>
-            <select className="glass-field" value={kind} onChange={(e) => void openReport(e.target.value as typeof kind)}>
-              <option value="">Citations in node outputs</option>
-              {REPORT_KINDS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-            </select>
-          </label>
-          {kind && (
-            <div className="report-box">
-              {loading && <p className="muted">Building verified report…</p>}
-              {report?.status === "ERROR" && <p className="error">{report.error?.code}: {report.error?.message}</p>}
-              {report && report.status !== "ERROR" && (
-                <p className="row wrap">
-                  <span className={result?.is_final ? "pill st-SUCCEEDED" : "pill st-STALE"}>{result?.is_final ? "final" : "not final"}</span>
-                  <span className="muted num">{result?.unverified_claims ?? 0} unverified claims · {reportCites.length} citations</span>
-                </p>
-              )}
-              {report?.warnings?.map((w, i) => <p key={i} className="warn">{w.code}: {w.message}</p>)}
-            </div>
-          )}
-          <ul className="cite-list scroll">
-            {kind
-              ? reportCites.map((c) => <CiteRow key={c.citation_id} c={c} active={selected?.citation_id === c.citation_id} onSelect={onSelect} />)
-              : groups.map(([name, list]) => (
+    <section className="panel">
+      <div className="panel-body">
+        <div className="split">
+          <div className="split-list">
+            <label className="field">
+              <span>Verified report scope</span>
+              <select
+                className="glass-field"
+                value={kind}
+                onChange={(e) => {
+                  setSourceFilter("ALL");
+                  setKind(e.target.value as ReportKind);
+                }}
+              >
+                <option value="">All extracted citations ({citations.length})</option>
+                {REPORT_KINDS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </label>
+
+            {kind && (
+              <div className="report-box">
+                {loading && <p className="muted small-text" style={{ margin: 0 }}>Checking verified report…</p>}
+                {report?.status === "ERROR" && <p className="error small-text" style={{ margin: 0 }}>{report.error?.code}: {report.error?.message}</p>}
+                {report && report.status !== "ERROR" && (
+                  <p className="row wrap" style={{ margin: 0 }}>
+                    <span className={result?.is_final ? "pill st-SUCCEEDED" : "pill st-STALE"}>
+                      {result?.is_final ? "Final · verified" : "Draft · not final"}
+                    </span>
+                    <span className="muted num small-text">
+                      {result?.unverified_claims ?? 0} unverified claims · {reportCites.length} citations
+                    </span>
+                  </p>
+                )}
+                {report?.warnings?.map((w, i) => (
+                  <p key={i} className="warn small-text" style={{ margin: "6px 0 0" }}>
+                    <strong>{w.code}:</strong> {w.message}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            <input
+              type="search"
+              className="glass-field"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter quotes or sources…"
+              aria-label="Filter citations"
+            />
+
+            {sourceNames.length > 1 && (
+              <div className="source-chips" role="group" aria-label="Filter by source document">
+                <button
+                  type="button"
+                  className={`chip-btn${sourceFilter === "ALL" ? " on" : ""}`}
+                  onClick={() => setSourceFilter("ALL")}
+                >
+                  All
+                </button>
+                {sourceNames.slice(0, 6).map((name) => (
+                  <button
+                    type="button"
+                    key={name}
+                    className={`chip-btn${sourceFilter === name ? " on" : ""}`}
+                    onClick={() => setSourceFilter(sourceFilter === name ? "ALL" : name)}
+                    title={name}
+                  >
+                    {name.replace(/\s*\(SYNTHETIC\)/gi, "").split(" · ")[0]}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <ul className="cite-list scroll">
+              {groups.map(([name, list]) => (
                 <li key={name}>
-                  <div className="group-label mono">{name}</div>
-                  <ul className="cite-list">{list.map((c) => <CiteRow key={c.citation_id} c={c} active={selected?.citation_id === c.citation_id} onSelect={onSelect} />)}</ul>
+                  <div className="group-label">{name} <span className="num muted">({list.length})</span></div>
+                  <ul className="cite-list">
+                    {list.map((c) => (
+                      <CiteRow
+                        key={c.citation_id}
+                        c={c}
+                        active={selected?.citation_id === c.citation_id}
+                        onSelect={onSelect}
+                      />
+                    ))}
+                  </ul>
                 </li>
               ))}
-            {!kind && citations.length === 0 && <li className="empty">No citations yet. They appear as extraction nodes finish.</li>}
-          </ul>
+              {filteredList.length === 0 && (
+                <li className="empty">
+                  {citations.length === 0
+                    ? "No citations yet. They appear as document checks complete."
+                    : "No citations match this filter."}
+                </li>
+              )}
+            </ul>
+          </div>
+
+          <div className="split-main">
+            <CitationView citation={selected} vendors={vendors} />
+          </div>
         </div>
-        <div className="split-main"><CitationView citation={selected} /></div>
       </div>
-    </Panel>
+    </section>
   );
 }
 
 function CiteRow({ c, active, onSelect }: { c: Citation; active: boolean; onSelect: (c: Citation) => void }) {
   return (
     <li>
-      <button className={`cite-btn${active ? " active" : ""}`} onClick={() => onSelect(c)}>
-        <span className="mono">{c.anchor_type}{c.page ? ` p${c.page}` : ""}{c.sheet_cell ? ` ${c.sheet_cell}` : ""}</span>
+      <button type="button" className={`cite-btn${active ? " active" : ""}`} onClick={() => onSelect(c)}>
+        <div className="cite-btn-head">
+          <span className="cite-loc num">{humanAnchorLabel(c)}</span>
+          {c.verified
+            ? <span className="ok small-text" aria-label="Verified">✓</span>
+            : <span className="warn small-text">Unverified</span>}
+        </div>
         <span className="cite-quote">{c.quoted_text}</span>
-        <span className={c.verified ? "ok" : "warn"}>{c.verified ? "verified" : "unverified"}</span>
       </button>
     </li>
   );

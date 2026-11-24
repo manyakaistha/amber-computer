@@ -5,6 +5,7 @@ export type NodeStatus =
 export interface Job {
   job_id: string;
   goal_text: string;
+  goal_spec?: Record<string, unknown>;
   job_type: string | null;
   status: string;
   plan_version: number;
@@ -153,4 +154,76 @@ export interface Envelope<T = Record<string, unknown>> {
   ui_citations?: Record<string, Partial<Citation>>;
   error?: { code: string; message: string };
   warnings?: { code: string; message: string }[];
+}
+
+export interface VendorVerdict {
+  vendor_id: string;
+  rev: string;
+  leveled_total: number;
+  eligible: boolean;
+  reasons: string[];
+}
+
+export interface RecommendationOutput {
+  recommended_vendor: string | null;
+  recommended_rev: string | null;
+  recommended_total_usd: number | null;
+  cheapest_leveled_vendor: string | null;
+  premium_vs_cheapest_usd: number | null;
+  pct_of_budget_cap: number | null;
+  verdicts: VendorVerdict[];
+}
+
+export interface ScheduleForecastOutput {
+  vendor_id: string;
+  disposition?: string;
+  need_date?: string;
+  schedule?: {
+    dates: { P50: string; P80: string; P95: string };
+    float_at_p80_days: number;
+    p_on_time: number;
+    drivers?: { factor: string; spearman_rho: number }[];
+  };
+}
+
+export interface PoDraftOutput {
+  created?: boolean;
+  external_ref?: string;
+  po_number?: string;
+  status?: string;
+}
+
+export interface DirectoryVendor {
+  vendor_id: string;
+  legal_name: string;
+  rfq_email?: string;
+  status?: string;
+  prequalified?: boolean;
+}
+
+export interface SubmittalReportOutput {
+  as_of_date: string;
+  overdue_days: number;
+  cutoff: string;
+  late_count: number;
+  parties: string[];
+  emails: number;
+  needs_manual_routing: string[];
+  submittal_ids: string[];
+}
+
+export interface SubmittalLateGroup {
+  party: string;
+  party_kind: string;
+  count: number;
+  submittal_ids: string[];
+  rows?: { submittal_id: string; title: string; due_date: string; status: string; spec_section: string }[];
+}
+
+export interface SubmittalLateOutput {
+  as_of_date: string;
+  overdue_days: number;
+  cutoff: string;
+  late_count: number;
+  groups: SubmittalLateGroup[];
 }
