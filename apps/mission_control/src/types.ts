@@ -92,6 +92,7 @@ export interface Citation {
   email_id?: string;
   node_ids?: string[];
   source_label?: string;
+  bbox_source?: string;
   blob_url?: string | null;
   artifact?: { logical_name: string; revision: string; mime_type: string; kind: string } | null;
 }
@@ -149,5 +150,6 @@ export interface Envelope<T = Record<string, unknown>> {
   status: string;
   result?: T;
   citations?: Citation[];
+  ui_citations?: Record<string, Partial<Citation>>;
   error?: { code: string; message: string };
 }

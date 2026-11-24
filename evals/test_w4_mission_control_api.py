@@ -264,3 +264,15 @@ async def test_stale_approve_through_rest_is_refused_and_sse_streams_the_revisio
     assert ok.status_code == 200 and ok.json()["result"]["status"] == "APPROVED"
     assert world.sql("SELECT status,resolved_by FROM hitl_requests WHERE hitl_id=?", fresh["hitl_id"]) == [
         ("APPROVED", "alpha-reviewer")]
+
+
+def test_table_cell_bbox_comes_from_the_parsed_document_row():
+    from amberd.rest import _table_cell_bbox
+
+    doc = {"tables": [{"table_id": "t1", "rows": [
+        {"row_index": 6, "page": 3, "bbox": [54.0, 138.0, 541.28, 166.0],
+         "cell_bboxes": {"Description": [96.0, 138.0, 426.0, 166.0]}}]}]}
+    cit = {"table_id": "t1", "row_index": 6, "page": 3, "col_key": "Description"}
+    assert _table_cell_bbox(doc, cit) == [96.0, 138.0, 426.0, 166.0]
+    assert _table_cell_bbox(doc, {**cit, "col_key": "Other"}) == [54.0, 138.0, 541.28, 166.0]  # falls back to the row
+    assert _table_cell_bbox(doc, {**cit, "row_index": 9}) is None and _table_cell_bbox(None, cit) is None
