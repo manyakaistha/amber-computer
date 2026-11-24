@@ -98,7 +98,7 @@ class McpLedgeredConnector:
 
 
 class McpErpConnector:
-    """ERP writes deduplicate by ledger key. The current ERP contract has no lookup."""
+    """Reconcile ERP drafts against the ERP system of record."""
 
     name = "erp"
 
@@ -106,14 +106,46 @@ class McpErpConnector:
         self.endpoint = endpoint
 
     async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
-        if (action, mode) != ("create_po_draft", "DRAFT"):
+        if mode != "DRAFT" or action not in {"create_po_draft", "void_po"}:
             raise EngineError("INVALID_INPUT", f"unsupported ERP operation {action}/{mode}")
         env = await self.endpoint.call(action, {**args, "idempotency_key": idempotency_key})
         result = _ok(self.endpoint.server, action, env)
         return {**result, "external_ref": result["po_number"]}
 
-    async def lookup(self, action: str, *, idempotency_key: str) -> None:
-        return None
+    async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        env = await self.endpoint.call("lookup_effect", {"action": action, "idempotency_key": idempotency_key})
+        result = _ok(self.endpoint.server, "lookup_effect", env)
+        if not result["found"]:
+            return None
+        effect = {"external_ref": result["external_ref"], "po_number": result["external_ref"], "status": result["status"]}
+        if action == "create_po_draft":
+            effect["created"] = False
+        return effect
+
+
+class McpScheduleConnector:
+    """Reconcile DRAFT schedule proposals against the schedule system of record."""
+
+    name = "schedule"
+
+    def __init__(self, endpoint: McpEndpoint) -> None:
+        self.endpoint = endpoint
+
+    async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+        if action not in {"apply_forecast", "propose_update"} or mode != "DRAFT":
+            raise EngineError("INVALID_INPUT", f"unsupported schedule operation {action}/{mode}")
+        env = await self.endpoint.call("propose_update", {**args, "idempotency_key": idempotency_key})
+        result = _ok(self.endpoint.server, "propose_update", env)
+        return {**result, "external_ref": result["proposal_id"]}
+
+    async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        if action not in {"apply_forecast", "propose_update"}:
+            raise EngineError("INVALID_INPUT", f"unsupported schedule operation {action}")
+        env = await self.endpoint.call("lookup_proposal", {"idempotency_key": idempotency_key})
+        result = _ok(self.endpoint.server, "lookup_proposal", env)
+        if not result["found"]:
+            return None
+        return {"external_ref": result["external_ref"], "proposal_id": result["external_ref"], "status": "DRAFT"}
 
 
 async def _pinned(ctx: NodeContext, endpoints: dict[str, McpEndpoint], server: str) -> McpEndpoint:
@@ -193,6 +225,7 @@ class McpCall:
         server, tool = params["server"], params["tool"]
         if (server, tool) in {
             ("mcp-email", "send_email"),
+            ("mcp-schedule", "propose_update"),
             *(("mcp-notify", action) for action in ("post_summary", "post_ticket", "update_ticket")),
             *(("mcp-erp", action) for action in ("create_rfq", "record_quote", "create_po_draft", "void_po", "update_submittal")),
         }:

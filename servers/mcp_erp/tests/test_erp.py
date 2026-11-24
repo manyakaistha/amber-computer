@@ -131,8 +131,7 @@ async def test_po_draft_is_idempotent_draft_only_and_needs_approval(erp):
         assert other["po_number"] == "PO-DC02-000124"
         # missing / blank approval, bad amounts, over budget, unknown or non-ERP vendor: typed errors, no rows
         no_hitl = {k: v for k, v in args.items() if k != "hitl_approval_id"} | {"idempotency_key": K[2]}
-        raw = await c.call_tool("create_po_draft", no_hitl)  # missing required field: refused at the MCP boundary
-        assert raw.is_error and "hitl_approval_id" in raw.content[0].text
+        await call(c, "create_po_draft", no_hitl, error="INVALID_INPUT")
         await call(c, "create_po_draft", {**args, "idempotency_key": K[2], "hitl_approval_id": "  "}, error="INVALID_INPUT")
         await call(c, "create_po_draft", {**args, "idempotency_key": K[2], "amount_usd": 1_450_001}, error="BUDGET_EXCEEDED")
         await call(c, "create_po_draft", {**args, "idempotency_key": K[2], "vendor_id": "V-X"}, error="NOT_FOUND")

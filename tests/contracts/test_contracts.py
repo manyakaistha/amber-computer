@@ -53,10 +53,10 @@ def test_ddl_builds_and_enforces_invariants():
         c.execute("INSERT INTO event_log(job_id,event_type,payload,dedupe_key,plan_version) VALUES ('j1','X','{}','d',0)")
 
 
-def test_registry_is_46_tools_on_11_servers_and_every_ref_resolves():
+def test_registry_is_48_tools_on_11_servers_and_every_ref_resolves():
     reg = V.registry()
     assert len(reg) == 11
-    assert sum(len(t) for t in reg.values()) == 46
+    assert sum(len(t) for t in reg.values()) == 48
     defs = V.tools_schema()["$defs"]
     for server, tools in reg.items():
         for tool in tools:

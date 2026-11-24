@@ -34,10 +34,17 @@ def build_server(store: ScheduleStore) -> MCPServer:
     async def propose_update(a: dict[str, Any]) -> ToolOutcome:
         return ToolOutcome(result=await store.propose_update(**a))
 
+    async def lookup_proposal(a: dict[str, Any]) -> ToolOutcome:
+        result = await store.lookup_by_key(a["idempotency_key"])
+        if result is None:
+            return ToolOutcome(result={"found": False})
+        return ToolOutcome(result={"found": True, "external_ref": result["proposal_id"]})
+
     for name, fn, ann, desc in [
         ("get_task", get_task, RO, "A schedule task with its CPM-computed total float."),
         ("need_date", need_date, RO, "Need-by date of a package from its finish-constrained schedule task (cited)."),
         ("get_schedule", get_schedule, RO, "Immutable snapshot ref of the whole schedule, for CPM."),
+        ("lookup_proposal", lookup_proposal, RO, "Look up a schedule proposal by ledger key."),
         ("propose_update", propose_update, IDEMPOTENT, "Record a DRAFT forecast proposal for a task. Never edits the schedule."),
     ]:
         register_tool(s, server_name=SERVER, tool=name, fn=fn, description=desc, tool_version=VERSION, annotations=ann)

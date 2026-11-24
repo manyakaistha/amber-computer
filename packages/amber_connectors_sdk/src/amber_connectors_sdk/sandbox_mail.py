@@ -6,6 +6,7 @@ behind MCP and adds inbound delivery / vendor_bot / chaos; it must keep these se
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -38,7 +39,8 @@ class SandboxMail:
 
     @staticmethod
     def message_id_for(idempotency_key: str) -> str:
-        return f"<{idempotency_key[:32]}@amber.local>"
+        digest = hashlib.sha256(idempotency_key.encode()).hexdigest()
+        return f"<{digest}@amber.local>"
 
     async def send_email(self, *, idempotency_key: str, to_addrs: list[str], subject: str, body_text: str,
                          mode: Mode, thread_id: str | None = None, in_reply_to: str | None = None,

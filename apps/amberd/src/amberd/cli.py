@@ -18,7 +18,7 @@ from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.outbound import (
-    PROCUREMENT_SERVERS, ContractMismatch, McpEndpoint, McpErpConnector, McpLedgeredConnector,
+    PROCUREMENT_SERVERS, ContractMismatch, McpEndpoint, McpErpConnector, McpLedgeredConnector, McpScheduleConnector,
     endpoints_from_config, outbound_handlers,
 )
 from amber_harness.store import HarnessStore
@@ -48,6 +48,8 @@ async def serve(a: argparse.Namespace) -> None:
     connectors = {"email": mail if mail is not None else McpLedgeredConnector(endpoints["mcp-email"])}
     if "mcp-erp" in endpoints:
         connectors["erp"] = McpErpConnector(endpoints["mcp-erp"])
+    if "mcp-schedule" in endpoints:
+        connectors["schedule"] = McpScheduleConnector(endpoints["mcp-schedule"])
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
                     pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
     boot = await engine.start()

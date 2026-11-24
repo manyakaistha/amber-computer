@@ -8,11 +8,11 @@ Mapping used here (and what it proves):
 * email ``lookup``-> tool ``lookup_send`` {idempotency_key}; ``found=false`` -> ``None``
 * tool ERROR with ``retryable=true`` -> ``ConnectorUnavailable`` (the ledger retries with the SAME key)
 * erp ``act``     -> the same-named tool + ``idempotency_key``; ``external_ref`` = po_number / rfq_id / quote_id / submittal_id
-* erp ``lookup``  -> ``None``: the registry has no ERP lookup tool, so reconcile falls through to ``act``, which is safe
-  because every ERP write dedupes on its key (``created=false``). Proven below by killing the server mid-ledger-entry.
+* erp ``lookup``  -> ``lookup_effect``: reconcile uses the stored ERP effect after a subprocess restart.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import sys
@@ -73,7 +73,10 @@ class HttpConnector:
 
     async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
         if self.name != "email":
-            return None  # no ERP lookup tool in the registry: reconcile falls through to the idempotent act()
+            out = await self._call("lookup_effect", {"action": action, "idempotency_key": idempotency_key})
+            if not out["found"]:
+                return None
+            return {**out, ERP_REF[action]: out["external_ref"]}
         out = await self._call("lookup_send", {"idempotency_key": idempotency_key})
         return {**out, "external_ref": out["message_id"]} if out["found"] else None
 
@@ -146,7 +149,7 @@ async def test_email_over_http_through_the_real_ledger_incl_503_crash_and_refusa
     mail.kill9()
     mail.start()
     out = await ledger.side_effect(eng, job_id=job, node_id="clarify:V-B", connector="email", action="clarify", args=args3)
-    assert out["external_ref"] == f"<{key[:32]}@amber.local>" and out["status"] == "SENT"
+    assert out["external_ref"] == f"<{hashlib.sha256(key.encode()).hexdigest()}@amber.local>" and out["status"] == "SENT"
     assert vias(tmp)[-1] == "reconcile" and q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(3,)]
 
     # never invent vendors, through the ledger: refused (non-retryable), nothing sent, ledger entry never COMMITTED
@@ -165,7 +168,7 @@ async def test_email_over_http_through_the_real_ledger_incl_503_crash_and_refusa
     assert q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(3,)]
 
 
-async def test_erp_over_http_through_the_real_ledger_lookup_free_reconcile_is_still_one_po(world):
+async def test_erp_over_http_through_the_real_ledger_lookup_reconciles_without_replaying_create(world):
     eng, job, tmp, mail, erp, chaos = world
     first = await ledger.side_effect(eng, job_id=job, node_id="po_draft", connector="erp", action="create_po_draft", args=PO, mode="DRAFT")
     assert first == await ledger.side_effect(eng, job_id=job, node_id="po_draft", connector="erp", action="create_po_draft", args=PO, mode="DRAFT")
@@ -177,7 +180,8 @@ async def test_erp_over_http_through_the_real_ledger_lookup_free_reconcile_is_st
     erp.kill9()
     erp.start()
     out = await ledger.side_effect(eng, job_id=job, node_id="po_draft2", connector="erp", action="create_po_draft", args=po2, mode="DRAFT")
-    assert out["external_ref"] == "PO-DC02-000124" and out["created"] is False  # lookup() was None -> act() replayed, no new PO
+    assert out["external_ref"] == out["po_number"] == "PO-DC02-000124" and out["status"] == "DRAFT"
+    assert eng.connectors["erp"].calls[-1] == "lookup_effect"
     assert q(tmp / "erp.db", "SELECT po_number, status FROM purchase_orders ORDER BY 1") == [("PO-DC02-000123", "DRAFT"), ("PO-DC02-000124", "DRAFT")]
     assert q(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status='ISSUED'") == [(0,)]
 

@@ -76,6 +76,8 @@ def test_ocr_block_boxes_share_the_original_skewed_frame_with_the_anchors(parsed
     for a in anchors:
         cands = [(iou(a["bbox"], b["bbox"]), b) for b in doc["blocks"] if b["page"] == a["page"]]
         best, blk = max(cands, key=lambda t: t[0])
-        rows.append((a["id"], round(best, 2), blk["text"] == a["text"]))
+        # Tesseract can capitalize the whole kAIC unit on otherwise identical text.
+        observed = re.sub(r"\bkaic\b", "kAIC", blk["text"], flags=re.IGNORECASE)
+        rows.append((a["id"], round(best, 2), observed == a["text"]))
     bad = [r for r in rows if r[1] < 0.5 or not r[2]]
     assert not bad, rows

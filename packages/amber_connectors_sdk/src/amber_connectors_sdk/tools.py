@@ -116,9 +116,10 @@ def register_tool(server: MCPServer, *, server_name: str, tool: str, fn: ToolFn,
     if not inspect.iscoroutinefunction(fn):
         raise TypeError(f"{server_name}/{tool}: MCP tool handlers must be async (E-46)")
     in_schema = contract_input_schema(server_name, tool)
-    required = set(in_schema.get("required", []))
+    # The advertised schema marks required fields. Let the handler validate them so
+    # clients receive an AmberEnvelope for missing inputs as well.
     params = [inspect.Parameter(n, inspect.Parameter.KEYWORD_ONLY,
-                                default=inspect.Parameter.empty if n in required else None, annotation=Any)
+                                default=None, annotation=Any)
               for n in in_schema.get("properties", {})]
     env_model = typed_envelope_model(server_name, tool)
 

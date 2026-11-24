@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from datetime import date as date_aliased
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Annotated, Any, Literal
 
 from amber_schemas.base import AmberBase
@@ -453,11 +453,20 @@ class Block(AmberBase):
     ocr_conf: confloat(ge=0.0, le=1.0) | None = None
 
 
+CellBboxesAdditionalProperty = TypeAliasType(
+    "CellBboxesAdditionalProperty",
+    Annotated[list[float], Field(max_length=4, min_length=4)],
+)
+
+
 class Row(AmberBase):
     row_index: int
     page: int
     bbox: list[float] = Field(..., max_length=4, min_length=4)
     cells: dict[str, str]
+    cell_bboxes: dict[str, CellBboxesAdditionalProperty] | None = None
+    cell_refs: dict[str, str] | None = None
+    range: str | None = None
 
 
 class Table(AmberBase):
@@ -1246,8 +1255,11 @@ class VoidPoIn(AmberBase):
     idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
         ..., description='sha256(job|node|action|args) from the ledger'
     )
-    po_number: str
+    po_number: str | None = None
     reason: str
+    create_idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') | None = Field(
+        None, description='Ledger key of the create_po_draft to compensate'
+    )
 
 
 class VoidPoOut(AmberBase):
@@ -1609,6 +1621,55 @@ class FinancialFlagsOut(AmberBase):
         extra='forbid',
     )
     flags: list[Flag]
+
+
+class Action1(StrEnum):
+    create_rfq = 'create_rfq'
+    record_quote = 'record_quote'
+    create_po_draft = 'create_po_draft'
+    void_po = 'void_po'
+    update_submittal = 'update_submittal'
+
+
+class LookupEffectIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
+        ..., description='sha256(job|node|action|args) from the ledger'
+    )
+    action: Action1
+
+
+class Status4(StrEnum):
+    DRAFT = 'DRAFT'
+    VOID = 'VOID'
+
+
+class LookupEffectOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    found: bool
+    external_ref: str | None = None
+    status: Status4 | None = None
+
+
+class LookupProposalIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
+        ..., description='sha256(job|node|action|args) from the ledger'
+    )
+
+
+class LookupProposalOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    found: bool
+    external_ref: str | None = None
 
 
 class GetJobStateOut(AmberBase):

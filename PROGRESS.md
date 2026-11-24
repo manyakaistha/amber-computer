@@ -28,7 +28,7 @@ Run `.venv/bin/python -m pytest -q evals/test_wave2_procurement_e2e.py` to exerc
 | Issue | Scope |
 |---|---|
 | [#5](https://github.com/manyakaistha/amber-computer/issues/5) | Provider-pluggable extractor and live replay cache. The Wave 2 runtime had no Groq or Anthropic key. |
-| [#7](https://github.com/manyakaistha/amber-computer/issues/7) | Frozen connector contract requests, including ERP lookup and PO draft compensation. |
+| [#7](https://github.com/manyakaistha/amber-computer/issues/7) | Done. ERP and schedule lookup, PO draft compensation by create key, connector storage contracts, and typed missing-input errors. `make verify`: 269 passed, 4 deselected. |
 | [#9](https://github.com/manyakaistha/amber-computer/issues/9) | Outbound `mcp_pool`, circuit breaker, and T-12 outage recovery. |
 | [#10](https://github.com/manyakaistha/amber-computer/issues/10) | LLM goal planner, `steer_job`, and `get_verified_report`. |
 | [#11](https://github.com/manyakaistha/amber-computer/issues/11) | Job Type #2, chase late submittals. |

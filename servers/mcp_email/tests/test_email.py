@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import email
 import hashlib
+import hashlib
 import json
 import sqlite3
 from email import policy
@@ -78,7 +79,7 @@ async def test_send_is_idempotent_and_lookup_survives_restart(env):
         first = await call(c, "send_email", send_args(K[0], [VA]))
         second = await call(c, "send_email", send_args(K[0], [VA]))
         assert first["status"] == "SENT" and second["status"] == "ALREADY_SENT"
-        assert first["message_id"] == second["message_id"] == f"<{K[0][:32]}@amber.local>"
+        assert first["message_id"] == second["message_id"] == f"<{hashlib.sha256(K[0].encode()).hexdigest()}@amber.local>"
         assert rows(mail, "SELECT COUNT(*), MIN(delivered), MAX(direction) FROM mail_messages WHERE direction='OUTBOUND'") == [(1, 1, "OUTBOUND")]
         assert rows(mail, "SELECT idempotency_key, to_addrs FROM mail_messages") == [(K[0], json.dumps([VA]))]
         assert (await call(c, "lookup_send", {"idempotency_key": K[1]})) == {"found": False}
@@ -202,7 +203,7 @@ async def test_guarded_mail_is_a_ledgered_connector_act_then_lookup(env):
     args = {"to_addrs": [VA], "subject": "RFQ", "body_text": "SYNTHETIC"}
     out = await g.act("send_rfq", args, idempotency_key=K[0], mode="COMMIT")
     again = await g.act("send_rfq", args, idempotency_key=K[0], mode="COMMIT")
-    assert out["external_ref"] == again["external_ref"] == f"<{K[0][:32]}@amber.local>" and again["status"] == "ALREADY_SENT"
+    assert out["external_ref"] == again["external_ref"] == f"<{hashlib.sha256(K[0].encode()).hexdigest()}@amber.local>" and again["status"] == "ALREADY_SENT"
     found = await g.lookup("send_rfq", idempotency_key=K[0])
     assert found == {"message_id": out["message_id"], "status": "SENT", "external_ref": out["message_id"]}
     from amber_connectors_sdk.tools import ToolFailure

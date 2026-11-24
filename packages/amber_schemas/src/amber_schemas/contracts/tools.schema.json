@@ -918,6 +918,26 @@
                       "additionalProperties": {
                         "type": "string"
                       }
+                    },
+                    "cell_bboxes": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 4,
+                        "maxItems": 4
+                      }
+                    },
+                    "cell_refs": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "range": {
+                      "type": "string"
                     }
                   }
                 }
@@ -2641,7 +2661,6 @@
       "additionalProperties": false,
       "required": [
         "idempotency_key",
-        "po_number",
         "reason"
       ],
       "properties": {
@@ -2655,7 +2674,29 @@
         },
         "reason": {
           "type": "string"
+        },
+        "create_idempotency_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Ledger key of the create_po_draft to compensate"
         }
+      },
+      "if": {
+        "required": [
+          "po_number"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "create_idempotency_key"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "create_idempotency_key"
+        ]
       }
     },
     "void_po_out": {
@@ -3462,6 +3503,120 @@
           }
         }
       }
+    },
+    "lookup_effect_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "idempotency_key",
+        "action"
+      ],
+      "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256(job|node|action|args) from the ledger"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "create_rfq",
+            "record_quote",
+            "create_po_draft",
+            "void_po",
+            "update_submittal"
+          ]
+        }
+      }
+    },
+    "lookup_effect_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "found"
+      ],
+      "properties": {
+        "found": {
+          "type": "boolean"
+        },
+        "external_ref": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "VOID"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "found": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "external_ref"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "external_ref"
+          ]
+        }
+      }
+    },
+    "lookup_proposal_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "idempotency_key"
+      ],
+      "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256(job|node|action|args) from the ledger"
+        }
+      }
+    },
+    "lookup_proposal_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "found"
+      ],
+      "properties": {
+        "found": {
+          "type": "boolean"
+        },
+        "external_ref": {
+          "type": "string"
+        }
+      },
+      "if": {
+        "properties": {
+          "found": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "external_ref"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "external_ref"
+          ]
+        }
+      }
     }
   },
   "x-tool-registry": {
@@ -3606,6 +3761,10 @@
       "update_submittal": {
         "in": "#/$defs/update_submittal_in",
         "out": "#/$defs/update_submittal_out"
+      },
+      "lookup_effect": {
+        "in": "#/$defs/lookup_effect_in",
+        "out": "#/$defs/lookup_effect_out"
       }
     },
     "mcp-vault": {
@@ -3642,6 +3801,10 @@
       "propose_update": {
         "in": "#/$defs/propose_update_in",
         "out": "#/$defs/propose_update_out"
+      },
+      "lookup_proposal": {
+        "in": "#/$defs/lookup_proposal_in",
+        "out": "#/$defs/lookup_proposal_out"
       }
     },
     "mcp-notify": {

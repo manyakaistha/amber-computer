@@ -20,8 +20,8 @@ env fallbacks: AMBER_ERP_DB, AMBER_BLOB_DIR, AMBER_FIXTURE
 | `create_po_draft` | `create_po_draft` | tool args + `idempotency_key=key` | `result.po_number` |
 | `create_rfq` | `create_rfq` | tool args | `result.rfq_id` |
 | `record_quote` | `record_quote` | tool args | `result.quote_id` |
-| `void_po` | `void_po` | `{po_number, reason}` (in-process adapter also accepts `{create_idempotency_key, reason}` for saga compensations recorded before the PO number exists) | `result.po_number` |
+| `void_po` | `void_po` | `{po_number, reason}` or `{create_idempotency_key, reason}` | `result.po_number` |
 | `update_submittal` | `update_submittal` | tool args + `mode` | `result.submittal_id` |
 
-`lookup(action, key)`: the registry has no ERP lookup tool, so over HTTP reconcile = re-call the same tool with the same key
-(`created=false`, same id; `CONFLICT` if the arguments differ). The in-process adapter answers from the DB directly.
+Use `lookup_effect` with `action` and `idempotency_key` to reconcile a recorded ERP write. A miss returns
+`{"found": false}`. A hit includes the ERP identifier as `external_ref` and the current status for a PO.

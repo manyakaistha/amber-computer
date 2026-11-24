@@ -26,6 +26,10 @@ async def test_erp_over_http_survives_sigkill(tmp_path):
             await assert_contract_schemas(c, "mcp-erp")
             v = (await call(c, "mcp-erp", "list_vendors", {"spec_section": "26 23 00"}))["result"]["vendors"]
             assert [x["vendor_id"] for x in v] == ["V-A", "V-B", "V-C", "V-D"] and all(x["rfq_email"] for x in v)
+            lookup = {"action": "create_po_draft", "idempotency_key": KEY[0]}
+            assert (await call(c, "mcp-erp", "lookup_effect", lookup))["result"] == {"found": False}
+            await call(c, "mcp-erp", "create_po_draft", {k: v for k, v in po.items() if k != "hitl_approval_id"},
+                       error="INVALID_INPUT")
             first = (await call(c, "mcp-erp", "create_po_draft", po))["result"]
             again = (await call(c, "mcp-erp", "create_po_draft", po))["result"]
             assert first["created"] is True and again == {**first, "created": False}
@@ -36,9 +40,11 @@ async def test_erp_over_http_survives_sigkill(tmp_path):
         async with Client(srv.url) as c:
             replay = (await call(c, "mcp-erp", "create_po_draft", po))["result"]
             assert replay == {**first, "created": False}
-            voided = (await call(c, "mcp-erp", "void_po", {"idempotency_key": KEY[2], "po_number": first["po_number"],
+            voided = (await call(c, "mcp-erp", "void_po", {"idempotency_key": KEY[2], "create_idempotency_key": KEY[0],
                                                           "reason": "award superseded"}))["result"]
             assert voided == {"po_number": first["po_number"], "status": "VOID"}
+            assert (await call(c, "mcp-erp", "lookup_effect", lookup))["result"] == {
+                "found": True, "external_ref": first["po_number"], "status": "VOID"}
             sub = (await call(c, "mcp-erp", "list_submittals", {"status_not_in": ["APPROVED", "APPROVED_AS_NOTED"],
                                                                "due_before": "2027-02-22"}))["result"]["submittals"]
             assert len(sub) == 9
@@ -59,6 +65,7 @@ async def test_email_over_http_idempotent_guarded_and_crash_safe(tmp_path):
     erp, mail, blobs, chaos_file = tmp_path / "erp.db", tmp_path / "mail.db", tmp_path / "blobs", tmp_path / "chaos.json"
     seed_database(erp)
     vb = rows(erp, "SELECT rfq_email FROM vendors WHERE vendor_id='V-B'")[0][0]
+    same_prefix_key = KEY[0][:32] + KEY[3][32:]
     send = {"idempotency_key": KEY[0], "to_addrs": [vb], "subject": "RFQ SWG-480V-DC02", "body_text": "SYNTHETIC RFQ",
             "mode": "COMMIT"}
     srv = ServerProc("mcp_email", tmp_path, ["--db", str(mail), "--erp-db", str(erp), "--blob-dir", str(blobs),
@@ -78,11 +85,11 @@ async def test_email_over_http_idempotent_guarded_and_crash_safe(tmp_path):
             # chaos: 503 twice, then the SAME key succeeds exactly once
             EmailChaos(chaos_file).inject_503(2)
             for _ in range(2):
-                err = await call(c, "mcp-email", "send_email", {**send, "idempotency_key": KEY[3]}, error="UPSTREAM_ERROR")
+                err = await call(c, "mcp-email", "send_email", {**send, "idempotency_key": same_prefix_key}, error="UPSTREAM_ERROR")
                 assert err["error"]["retryable"] is True
             assert rows(mail, "SELECT COUNT(*) FROM mail_messages") == [(1,)]
-            ok = (await call(c, "mcp-email", "send_email", {**send, "idempotency_key": KEY[3]}))["result"]
-            assert ok["status"] == "SENT"
+            ok = (await call(c, "mcp-email", "send_email", {**send, "idempotency_key": same_prefix_key}))["result"]
+            assert ok["status"] == "SENT" and ok["message_id"] != first["message_id"]
         srv.kill9()
         srv.start()  # crash: lookup must find the pre-crash send, and a replay must not duplicate it
         async with Client(srv.url) as c:
@@ -167,13 +174,16 @@ async def test_schedule_and_schedule_risk_over_http_share_one_immutable_schedule
             assert imp["project_finish_delta_days"] == -fc["float_at_p80_days"] == 12
             prop = {"idempotency_key": KEY[0], "task_code": "PR-SWGR-2A-DLV", "proposed_finish": fc["dates"]["P80"],
                     "basis": "P80 arrival, forecast_delivery V-A", "citation_ids": [nd["result"]["citation_id"], cit]}
+            lookup = {"idempotency_key": KEY[0]}
+            assert (await call(s, "mcp-schedule", "lookup_proposal", lookup))["result"] == {"found": False}
             p1 = (await call(s, "mcp-schedule", "propose_update", prop))["result"]
             p2 = (await call(s, "mcp-schedule", "propose_update", prop))["result"]
             assert p1 == p2 and p1["status"] == "DRAFT"
         sched.kill9()
         sched.start()
         async with Client(sched.url) as s:
-            assert (await call(s, "mcp-schedule", "propose_update", prop))["result"] == p1  # same proposal after a crash
+            assert (await call(s, "mcp-schedule", "lookup_proposal", lookup))["result"] == {
+                "found": True, "external_ref": p1["proposal_id"]}
             assert (await call(s, "mcp-schedule", "get_schedule", {}))["result"] == ref        # same immutable ref
     finally:
         sched.stop()
