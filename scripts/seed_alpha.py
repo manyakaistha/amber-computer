@@ -16,11 +16,15 @@ import asyncio
 import json
 import os
 import shutil
+import socket
+import subprocess
 import sys
+import time
 from contextlib import ExitStack
 from pathlib import Path
 
 import yaml
+from amber_connectors_sdk.proc import kill_tree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "evals"))
@@ -33,12 +37,62 @@ from test_wave2_procurement_e2e import (  # noqa: E402
 )
 
 
+class FixedPortServerProc(ServerProc):
+    """ServerProc on a caller-chosen port (so a crashed amberd can come back at the same URL)."""
+
+    def __init__(self, module, tmp, args, env=None, *, port: int):
+        super().__init__(module, tmp, args, env)
+        self.port = port
+
+    def start(self) -> None:
+        self.log = open(self.tmp / f"{self.module}.log", "ab")
+        self.proc = subprocess.Popen(
+            [sys.executable, "-m", self.module, "serve", *self.args, "--port", str(self.port)],
+            stdout=self.log, stderr=self.log, env={**os.environ, **self.env}, cwd=str(self.tmp))
+        deadline = time.time() + 40
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"{self.module} exited:\n{(self.tmp / f'{self.module}.log').read_text()[-1500:]}")
+            try:
+                socket.create_connection(("127.0.0.1", self.port), timeout=0.2).close()
+                return
+            except OSError:
+                time.sleep(0.1)
+        kill_tree(self.proc)
+        raise TimeoutError(f"{self.module} did not come up on {self.port}")
+
+
 class SeedWorld(World):
     """World whose amberd config is a real copy (no symlinks: Windows needs privileges for those) and which serves /api."""
 
-    def __init__(self, path, cleanup, token: str | None):
+    def __init__(self, path, cleanup, token: str | None, *, amberd_port: int | None = None,
+                 economics_dir: Path | None = None, extra_servers: bool = False):
         super().__init__(path, cleanup)
-        self.token = token
+        self.token, self.amberd_port = token, amberd_port
+        self.economics_dir = economics_dir or ROOT / "var/economics"
+        self.extra_servers = extra_servers
+        self.amberd_proc = None
+
+    def start_extra_servers(self):
+        """Also run mcp-vault and mcp-vendor-intel so every server in config/servers.yaml that exists is up."""
+        for server, args in (("mcp-vault", ["--blob-dir", str(self.blobs), "--db", str(self.path / "vault.db")]),
+                             ("mcp-vendor-intel", ["--blob-dir", str(self.blobs), "--erp-db", str(self.erp)])):
+            self.urls[server] = self.start(ServerProc(server.replace("-", "_"), self.path, args))
+
+    def amberd_args(self):
+        return ["--db", str(self.harness), "--blob-dir", str(self.blobs), "--config", str(self.path / "config"),
+                "--economics-dir", str(self.economics_dir), "--retry-base-seconds", "0.02"]
+
+    def make_amberd(self):
+        env = {"AMBER_TOKEN": self.token} if self.token else {}
+        if self.amberd_port:
+            return FixedPortServerProc("amberd.cli", self.path, self.amberd_args(), env=env, port=self.amberd_port)
+        return ServerProc("amberd.cli", self.path, self.amberd_args(), env=env)
+
+    def restart_amberd(self):
+        """Start amberd again on the same db, blob dir and port (after a crash)."""
+        self.amberd_proc = self.make_amberd()
+        return self.start(self.amberd_proc)
 
     def start_amberd(self):
         config = self.path / "config"
@@ -53,42 +107,51 @@ class SeedWorld(World):
             if row["server"] in self.urls:
                 row.update(url=self.urls[row["server"]], enabled=True)
         (config / "servers.yaml").write_text(yaml.safe_dump(servers))
-        env = {"AMBER_TOKEN": self.token} if self.token else {}
-        proc = ServerProc("amberd.cli", self.path, [
-            "--db", str(self.harness), "--blob-dir", str(self.blobs), "--config", str(config),
-            "--economics-dir", str(ROOT / "var/economics"), "--retry-base-seconds", "0.02"], env=env)
-        self.amberd_proc = proc
-        return self.start(proc)
+        return self.restart_amberd()
+
+
+async def seed_job1(c, world: SeedWorld, *, finish: bool = False, manual_rev_b: bool = False) -> str:
+    """Job #1: plan approval, RFQs, vendor responses. Stops before Rev B when ``manual_rev_b``; else Rev B lands
+    and the award ticket is left open (approved when ``finish``)."""
+    job = await start_job(c)
+    await submit_context(c, job)
+    await approve(c, await ticket(c, world, job, "Approve RFQs"))
+    for vendor, name in (("V-A", "email_VA_quote.eml"), ("V-B", "email_VB_quote.eml"), ("V-C", "email_VC_quote.eml")):
+        await receive(c, job, vendor, name)
+    await receive(c, job, "V-X", "email_VX_unsolicited.eml")
+    await receive(c, job, "V-D", "email_VD_nobid.eml", disposition="NO_BID")
+    await ticket(c, world, job, "Approve V-C Rev A")
+    if not manual_rev_b:
+        await inject_rev_b(c, world, job, finish=finish)
+    return job
+
+
+async def inject_rev_b(c, world: SeedWorld, job: str, *, finish: bool = False):
+    """Rev B vendor email (rendered fixture) through submit_external_event; waits for the Rev B award ticket."""
+    result = await receive(c, job, "V-B", "email_VB_revB.eml", rev="B")
+    updated = await ticket(c, world, job, "Approve V-B Rev B")
+    if finish:
+        await approve(c, updated)
+        await until_state(c, job, lambda x: x["status"] == "SUCCEEDED", world=world)
+    return result
+
+
+async def seed_job2(c, world: SeedWorld) -> str:
+    """Job #2: chase every submittal more than a week late (runs to SUCCEEDED, 5 emails in the ledger)."""
+    created = await start_job2(c, request_id="mission-control-job2")
+    job2 = created["job_id"]
+    await submit_window(c, job2)
+    await approve(c, await ticket(c, world, job2, "Approve 5 submittal follow-up"))
+    await until_state(c, job2, lambda s: s["status"] == "SUCCEEDED", world=world)
+    return job2
 
 
 async def seed(world: SeedWorld, finish: bool) -> dict[str, str]:
     amberd = world.start_amberd()
-    jobs: dict[str, str] = {}
     async with Client(amberd) as c:
-        # ---- Job #1: procurement with the Rev B award flip
-        job = await start_job(c)
-        jobs["job1"] = job
-        await submit_context(c, job)
-        await approve(c, await ticket(c, world, job, "Approve RFQs"))
-        for vendor, name in (("V-A", "email_VA_quote.eml"), ("V-B", "email_VB_quote.eml"), ("V-C", "email_VC_quote.eml")):
-            await receive(c, job, vendor, name)
-        await receive(c, job, "V-X", "email_VX_unsolicited.eml")
-        await receive(c, job, "V-D", "email_VD_nobid.eml", disposition="NO_BID")
-        await ticket(c, world, job, "Approve V-C Rev A")
-        await receive(c, job, "V-B", "email_VB_revB.eml", rev="B")
-        updated = await ticket(c, world, job, "Approve V-B Rev B")
-        if finish:
-            await approve(c, updated)
-            await until_state(c, job, lambda x: x["status"] == "SUCCEEDED", world=world)
-
-        # ---- Job #2: chase every submittal more than a week late
-        created = await start_job2(c, request_id="mission-control-job2")
-        job2 = created["job_id"]
-        jobs["job2"] = job2
-        await submit_window(c, job2)
-        await approve(c, await ticket(c, world, job2, "Approve 5 submittal follow-up"))
-        await until_state(c, job2, lambda s: s["status"] == "SUCCEEDED", world=world)
-    return {**jobs, "amberd": amberd.removesuffix("/mcp")}
+        job1 = await seed_job1(c, world, finish=finish)
+        job2 = await seed_job2(c, world)
+    return {"job1": job1, "job2": job2, "amberd": amberd.removesuffix("/mcp")}
 
 
 def main() -> int:

@@ -1,4 +1,8 @@
-.PHONY: verify sync codegen test lint chaos serve
+.PHONY: verify sync codegen test lint chaos serve demo
+
+# One-command demo: servers + amberd + Mission Control + scripted Alpha run (flags via ARGS, e.g. ARGS="--fresh --manual-rev-b").
+demo:
+	uv run --all-packages python scripts/demo.py $(ARGS)
 
 # Full gate: fresh venvs, blueprint verifier, codegen drift, lint, all non-live tests.
 verify:
