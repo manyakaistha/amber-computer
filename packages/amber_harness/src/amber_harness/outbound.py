@@ -416,7 +416,9 @@ PROCUREMENT_SERVERS = {"mcp-doc-parser", "mcp-bid-leveler", "mcp-spec-compliance
 def outbound_handlers(endpoints: dict[str, McpEndpoint]) -> dict[str, Any]:
     handlers = (McpCall(endpoints), ReadProcurementContext(), EvaluateQuote(endpoints), ForecastQuote(endpoints), VendorRfqEmail(endpoints),
                 Recommend(), ApproveAward(), DraftPurchaseOrder(endpoints))
-    return {h.node_type: h for h in handlers}
+    from amber_harness.submittal_nodes import submittal_handlers  # local: that module imports this one
+
+    return {**{h.node_type: h for h in handlers}, **submittal_handlers(endpoints)}
 
 
 def endpoints_from_config(servers: list[dict[str, Any]]) -> dict[str, McpEndpoint]:
