@@ -70,6 +70,7 @@ async def serve(a: argparse.Namespace) -> None:
         stop.set()
         await asyncio.wait([runner], timeout=5)
         await engine.close()
+        await asyncio.gather(*(endpoint.close() for endpoint in endpoints.values()))
         if mail is not None:
             mail.close()
 

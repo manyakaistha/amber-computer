@@ -9,19 +9,21 @@ Wave-1 honesty notes (each is a typed ERROR envelope or an ``unresolved_fields``
   ``unresolved_fields=["job_type"]``;
 * ``steer_job`` needs the Sonnet steering parser (Wave 3) -> ``UPSTREAM_ERROR``, nothing changed;
 * ``get_verified_report`` has no report builders yet (Wave 3) -> ``NOT_FOUND``;
-* ``artifact_refs`` resolve through mcp-vault (Wave 2); inline ``payload.artifacts`` work today.
 """
 from __future__ import annotations
 
+import base64
 import json
 from typing import Any
 
 import yaml
+from amber_connectors_sdk.blobs import BlobIntegrityError
+from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome, register_tool
 from amber_harness.engine import Engine
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for
-from amber_harness.outbound import McpEndpoint
+from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
 from amber_harness.templates import Template, TemplateError, compile_template
 from amber_schemas.validate import contract_hash, registry
 from mcp.server import MCPServer
@@ -98,13 +100,46 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
 
     # ------------------------------------------------------------------ submit_external_event
     async def submit_external_event(a: dict[str, Any]) -> ToolOutcome:
-        if a.get("artifact_refs"):
-            raise ToolFailure("INVALID_INPUT", "artifact_refs resolve through mcp-vault (Wave 2); "
-                                               "send inline payload.artifacts for now")
         payload = dict(a["payload"])
-        artifacts = payload.pop("artifacts", [])
+        artifacts = list(payload.pop("artifacts", []))
         if a.get("job_id"):
             await require_job(a["job_id"])
+        refs = a.get("artifact_refs", [])
+        if refs:
+            vault = (endpoints or {}).get("mcp-vault")
+            if vault is None:
+                raise ToolFailure("INVALID_INPUT", "artifact_refs require a configured mcp-vault endpoint")
+            for ref in dict.fromkeys(refs):
+                try:
+                    env = await vault.call("vault_get", {"artifact_id": ref})
+                except (ConnectorUnavailable, ContractMismatch) as exc:
+                    raise ToolFailure("UPSTREAM_ERROR", str(exc), retryable=True) from exc
+                if env["status"] != "OK":
+                    error = env.get("error", {})
+                    raise ToolFailure(error.get("code", "UPSTREAM_ERROR"), error.get("message", "Vault read failed"),
+                                      retryable=error.get("retryable", False))
+                result = env["result"]
+                if result["artifact_id"] != ref:
+                    raise ToolFailure("SCHEMA_VALIDATION_FAILED", "Vault returned a different artifact ID")
+                try:
+                    # Read by verified content address in the shared BlobStore.
+                    # Never open a path supplied by the remote endpoint.
+                    data = engine.store.blobs.get(ref)
+                except FileNotFoundError as exc:
+                    raise ToolFailure("NOT_FOUND", f"Vault blob is absent from the shared store: {ref}") from exc
+                except BlobIntegrityError as exc:
+                    raise ToolFailure("SCHEMA_VALIDATION_FAILED", "Vault blob failed its content hash check") from exc
+                if len(data) != result["byte_size"]:
+                    raise ToolFailure("SCHEMA_VALIDATION_FAILED", "Vault blob length disagrees with metadata")
+                mime = result["mime_type"]
+                kind = {
+                    "application/pdf": "SOURCE_PDF",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "SOURCE_XLSX",
+                }.get(mime, "SOURCE_EMAIL")
+                artifacts.append({
+                    "logical_name": result["logical_name"], "revision": result["revision"], "mime_type": mime,
+                    "kind": kind, "meta": result["meta"], "content_b64": base64.b64encode(data).decode(),
+                })
         r = await engine.submit_external_event(event_kind=a["event_kind"], dedupe_key=a["dedupe_key"], payload=payload,
                                                job_id=a.get("job_id"), artifacts=artifacts,
                                                actor=f"external:{a['event_kind']}")
@@ -153,7 +188,7 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         for sc in servers_cfg:
             tools = sorted(reg.get(sc["server"], {}))
             servers.append({"server": sc["server"], "kind": sc["kind"], "tools": tools,
-                            "healthy": sc["server"] in outbound and outbound[sc["server"]].pinned,
+                            "healthy": sc["server"] in outbound and outbound[sc["server"]].healthy,
                             "contract_hash": sha256_hex(canonical({t: contract_hash(sc["server"], t) for t in tools}))})
         jt = [{"job_type": t.job_type, "description": t.description, "params": t.params} for t in templates.values()]
         warnings = None if any(s["healthy"] for s in servers) else [
