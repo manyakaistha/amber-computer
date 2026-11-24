@@ -220,9 +220,7 @@ def run_economics(spans: dict[str, Any]) -> dict[str, Any]:
     llm_cost = sum(s["cost"] for s in spans["llm"])
     spec = [m["usage"] for m in spans["mcp"] if m["usage"] and m["usage"].get("llm_calls")]
     spec_cost = sum(u.get("cost_usd", 0.0) for u in spec)
-    # cost_usd precedes pricing_version in the specialist message, so a missing pricing_version also means the cost
-    # field itself may have been cut off.
-    spec_uncosted = sum("cost_usd" not in u or "pricing_version" not in u for u in spec)
+    spec_uncosted = sum("cost_usd" not in u for u in spec)
     llm_uncosted = sum(bool(s.get("cost_unavailable")) for s in spans["llm"])
     tok = defaultdict(int)
     by_model: dict[str, dict[str, Any]] = defaultdict(lambda: {"calls": 0, "input_tokens": 0, "output_tokens": 0,
