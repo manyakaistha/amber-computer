@@ -47,7 +47,7 @@ async def test_handler_result_that_breaks_out_contract_becomes_typed_error():
 
 
 @pytest.mark.anyio
-async def test_all_48_registry_tools_register_and_advertise_typed_contracts():
+async def test_all_49_registry_tools_register_and_advertise_typed_contracts():
     """Prove every registry tool registers with a typed contract."""
     from amber_connectors_sdk.tools import contract_input_schema, typed_envelope_model
     from amber_schemas.models import envelope as E
@@ -66,7 +66,7 @@ async def test_all_48_registry_tools_register_and_advertise_typed_contracts():
             assert t.input_schema == contract_input_schema(server_name, tool)
             assert t.output_schema == contract_output_schema(server_name, tool)
             total += 1
-    assert total == 48
+    assert total == 49  # 48 frozen + mcp-erp list_project_parties (Wave 3, #11)
 
 
 def test_shared_blob_layout_is_content_addressed_and_verified(tmp_path):
