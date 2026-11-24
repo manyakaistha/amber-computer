@@ -127,7 +127,7 @@ async def test_inbound_mcp_end_to_end(tmp_path):
                 assert t.output_schema == contract_output_schema(SERVER, name), name
                 assert t.output_schema["properties"]["result"] == {"$ref": f"#/$defs/{name}_out"}
             caps = (await call(c, "list_capabilities", {}))["result"]
-            assert [j["job_type"] for j in caps["job_templates"]] == ["rfq_round"] and len(caps["servers"]) == 10
+            assert [j["job_type"] for j in caps["job_templates"]] == ["chase_late_submittals", "rfq_round"] and len(caps["servers"]) == 10
 
             first = (await call(c, "create_procurement_job", {**GOAL, "client_request_id": "amber-req-alpha-0001"}))["result"]
             assert first["created"] is True and first["goal_spec"]["job_type"] == "rfq_round"
@@ -199,7 +199,8 @@ async def test_inbound_mcp_end_to_end(tmp_path):
             await call(c, "create_procurement_job", {**GOAL, "client_request_id": "short"}, expect_error="INVALID_INPUT")
             gen = (await call(c, "create_procurement_job", {"goal_text": "Chase every submittal more than a week late",
                                                              "client_request_id": "amber-req-generic-03"}))["result"]
-            assert gen["status"] == "PLANNING" and gen["goal_spec"]["unresolved_fields"] == ["job_type"]
+            assert gen["status"] == "PLANNING" and gen["goal_spec"]["job_type"] == "chase_late_submittals"
+            assert gen["goal_spec"]["unresolved_fields"] == ["package_id", "spec_section"]  # template found, values ungrounded
 
             cancelled = (await call(c, "cancel_job", {"job_id": other_job, "reason": "duplicate request",
                                                       "requested_by": "pm"}))["result"]
