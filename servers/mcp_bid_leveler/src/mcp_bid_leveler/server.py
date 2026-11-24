@@ -34,7 +34,11 @@ def select_extractor(name: str | None = None) -> Extractor:
 
         from mcp_bid_leveler.claude_extractor import ClaudeExtractor
         return ClaudeExtractor(AnthropicStructuredLLM())
-    raise ValueError(f"unknown AMBER_QUOTE_EXTRACTOR {name!r} (table | claude)")
+    if name in {"groq", "openai"}:
+        from amber_specialist_common.llm import OpenAICompatibleStructuredLLM
+        from mcp_bid_leveler.claude_extractor import ClaudeExtractor
+        return ClaudeExtractor(OpenAICompatibleStructuredLLM(provider=name))
+    raise ValueError(f"unknown AMBER_QUOTE_EXTRACTOR {name!r} (table | claude | groq | openai)")
 
 
 def build_server(*, extractor: Extractor | None = None, store: BlobStore | None = None,

@@ -31,7 +31,14 @@ def select_requirements_extractor(name: str | None = None) -> RequirementsExtrac
 
         from mcp_spec_compliance.claude_impl import ClaudeRequirementsExtractor
         return ClaudeRequirementsExtractor(AnthropicStructuredLLM())
-    raise ValueError(f"unknown AMBER_SPEC_EXTRACTOR {name!r} (clause | claude)")
+    if name in {"groq", "openai"}:
+        from amber_specialist_common.llm import OpenAICompatibleStructuredLLM
+        from mcp_spec_compliance.claude_impl import ClaudeRequirementsExtractor
+        llm = OpenAICompatibleStructuredLLM(provider=name)
+        extractor = ClaudeRequirementsExtractor(llm)
+        extractor.cache_id = f"{name}:{llm.model}:v1"
+        return extractor
+    raise ValueError(f"unknown AMBER_SPEC_EXTRACTOR {name!r} (clause | claude | groq | openai)")
 
 
 def select_param_mapper(name: str | None = None) -> ParamMapper:
@@ -44,7 +51,11 @@ def select_param_mapper(name: str | None = None) -> ParamMapper:
 
         from mcp_spec_compliance.claude_impl import ClaudeParamMapper
         return ClaudeParamMapper(AnthropicStructuredLLM())
-    raise ValueError(f"unknown AMBER_PARAM_MAPPER {name!r} (regex | claude)")
+    if name in {"groq", "openai"}:
+        from amber_specialist_common.llm import OpenAICompatibleStructuredLLM
+        from mcp_spec_compliance.claude_impl import ClaudeParamMapper
+        return ClaudeParamMapper(OpenAICompatibleStructuredLLM(provider=name))
+    raise ValueError(f"unknown AMBER_PARAM_MAPPER {name!r} (regex | claude | groq | openai)")
 
 
 def build_server(*, requirements_extractor: RequirementsExtractor | None = None, mapper: ParamMapper | None = None,

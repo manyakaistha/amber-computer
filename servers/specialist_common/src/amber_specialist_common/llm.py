@@ -180,3 +180,75 @@ class AnthropicStructuredLLM:
         if self.record:
             self.cache.put(key, {"key": key, "model": self.model, "response": data, "usage": usage.__dict__})
         return LlmResult(data, usage)
+
+
+class OpenAICompatibleStructuredLLM:
+    """Strict structured output from an explicitly selected OpenAI-compatible provider."""
+
+    def __init__(self, *, provider: str = "groq", cache: ReplayCache | None = None,
+                 model: str | None = None, api_key: str | None = None, base_url: str | None = None,
+                 record: bool | None = None) -> None:
+        if provider not in {"groq", "openai"}:
+            raise ValueError("provider must be groq or openai")
+        self.provider = provider
+        self.cache = cache or ReplayCache()
+        default_model = "openai/gpt-oss-120b" if provider == "groq" else None
+        default_url = "https://api.groq.com/openai/v1" if provider == "groq" else "https://api.openai.com/v1"
+        self.model = model or os.environ.get("AMBER_LLM_MODEL") or default_model
+        if not self.model:
+            raise ValueError("AMBER_LLM_MODEL is required for the OpenAI extractor")
+        self.base_url = (base_url or os.environ.get(f"AMBER_{provider.upper()}_BASE_URL", default_url)).rstrip("/")
+        self.key_env = f"{provider.upper()}_API_KEY"
+        self._api_key = api_key
+        self.record = os.environ.get("AMBER_LLM_RECORD") == "1" if record is None else record
+
+    async def complete(self, *, system: str, messages: list[dict[str, Any]], schema: dict[str, Any]) -> LlmResult:
+        import httpx2
+        from jsonschema import Draft202012Validator
+
+        def validate(data: dict[str, Any]) -> None:
+            if not Draft202012Validator(schema).is_valid(data):
+                raise LlmUnavailable("structured output did not match its schema")
+
+        key = request_key(f"{self.provider}:{self.base_url}:{self.model}", system, messages, schema)
+        hit = self.cache.get(key)
+        if hit is not None:
+            validate(hit["response"])
+            return LlmResult(hit["response"], LlmUsage())
+        token = self._api_key or os.environ.get(self.key_env)
+        if not token:
+            raise ReplayCacheMiss(f"no replay for {key[:12]} and {self.key_env} is unset")
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, *messages],
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": "amber_extraction", "strict": True, "schema": schema,
+            }},
+        }
+        try:
+            async with httpx2.AsyncClient(timeout=90.0) as client:
+                response = await client.post(f"{self.base_url}/chat/completions", json=body,
+                                             headers={"Authorization": f"Bearer {token}"})
+        except httpx2.RequestError as exc:
+            raise LlmUnavailable(f"{self.provider} connection failed", retryable=True) from exc
+        if not response.is_success:
+            status = response.status_code
+            raise LlmUnavailable(f"{self.provider} returned HTTP {status}", retryable=status == 429 or status >= 500)
+        try:
+            payload = response.json()
+            choice = payload["choices"][0]
+            if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
+                raise LlmUnavailable(f"{self.provider} did not complete the structured response")
+            data = json.loads(choice["message"]["content"])
+            counters = payload["usage"]
+            cached = (counters.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0
+            usage = LlmUsage(calls=1, input_tokens=counters["prompt_tokens"] - cached,
+                             output_tokens=counters["completion_tokens"], cache_read_tokens=cached,
+                             models=[self.model])
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise LlmUnavailable(f"{self.provider} returned malformed structured output") from exc
+        validate(data)
+        if self.record:
+            self.cache.put(key, {"key": key, "provider": self.provider, "model": self.model,
+                                 "response": data, "usage": usage.__dict__})
+        return LlmResult(data, usage)

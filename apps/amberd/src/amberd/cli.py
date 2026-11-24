@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -65,7 +66,7 @@ async def serve(a: argparse.Namespace) -> None:
         if a.transport == "stdio":
             await server.run_stdio_async()
         else:
-            await server.run_streamable_http_async(host=a.host, port=a.port)
+            await _serve_http(server, a.host, a.port)
     finally:
         stop.set()
         await asyncio.wait([runner], timeout=5)
@@ -73,6 +74,22 @@ async def serve(a: argparse.Namespace) -> None:
         await asyncio.gather(*(endpoint.close() for endpoint in endpoints.values()))
         if mail is not None:
             mail.close()
+
+
+async def _serve_http(server, host: str, port: int) -> None:
+    """Serve Streamable HTTP, behind static bearer auth when AMBER_TOKEN is configured."""
+    import uvicorn
+
+    from amberd.auth import BearerAuth, token_from_env
+
+    token = token_from_env(os.environ)
+    app = server.streamable_http_app(host=host)
+    if token is None:
+        log.warning("amberd HTTP auth disabled: AMBER_TOKEN is unset (local open mode)")
+    else:
+        app = BearerAuth(app, token)
+        log.warning("amberd HTTP auth enabled: static bearer token required")
+    await uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning")).serve()
 
 
 def main(argv: list[str] | None = None) -> int:

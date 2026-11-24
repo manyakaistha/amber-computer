@@ -7,3 +7,5 @@ models:
   claude-opus-5-5:   {input: 4.00, output: 20.00, cache_read: 0.20}
   claude-sonnet-5-5: {input: 2.00, output: 10.00, cache_read: 0.10}
   claude-haiku-5-5:  {input: 0.10, output: 0.50,  cache_read: 0.01}
+  # Groq test provider. ASSUMPTION: unverified list price, not used for any reported T-17 number.
+  openai/gpt-oss-120b: {input: 0.15, output: 0.60, cache_read: 0.075}

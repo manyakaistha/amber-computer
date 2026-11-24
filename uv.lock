@@ -103,6 +103,8 @@ dependencies = [
     { name = "amber-connectors-sdk" },
     { name = "amber-schemas" },
     { name = "anthropic" },
+    { name = "httpx2" },
+    { name = "jsonschema" },
     { name = "pyyaml" },
 ]
 
@@ -111,6 +113,8 @@ requires-dist = [
     { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
     { name = "amber-schemas", editable = "packages/amber_schemas" },
     { name = "anthropic", specifier = ">=2.13" },
+    { name = "httpx2" },
+    { name = "jsonschema", specifier = ">=4" },
     { name = "pyyaml", specifier = ">=6" },
 ]
 
