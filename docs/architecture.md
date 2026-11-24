@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes Amber Computer as built on the `w4/docs-architecture` branch, which starts from `8962ce1`. I checked it against the code. Where the code and `kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md` disagree, the code is the reference and the gap is called out in a "Gap" note. Test status and open items are tracked in `PROGRESS.md`.
+This document describes Amber Computer as built on `main` at the `wave4-done` tag. It was written against `8962ce1` and updated after Mission Control (#15), the demo runner (#16) and the #18 review fixes merged. I checked it against the code. Where the code and `kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md` disagree, the code is the reference and the gap is called out in a "Gap" note. Test status and open items are tracked in `PROGRESS.md`.
 
 ## 1. Summary
 
@@ -35,7 +35,7 @@ flowchart LR
     SCH["mcp-schedule, schedule.db"]
     VI["mcp-vendor-intel"]
   end
-  MC["Mission Control: /api REST + SSE, branch w4/mission-control"]
+  MC["Mission Control: /api REST + SSE"]
 
   AMB -->|"Streamable HTTP or stdio"| AUTH --> IN
   IN --> ST
@@ -46,7 +46,7 @@ flowchart LR
   MC -.->|"reads through /api, writes via MCP tool handlers"| IN
 ```
 
-Mission Control is not on this branch. `apps/` contains only `amberd`. Branch `w4/mission-control` adds `apps/amberd/src/amberd/rest.py`, mounted under `/api` in the same Starlette app as the MCP endpoint, so `BearerAuth` covers it. Per that file, reads go through `engine.store.read`, and the routes are `/jobs`, `/jobs/{id}` with `dag`, `nodes/{node_id}`, `events`, `hitl`, `ledger`, `artifacts`, `citations`, `telemetry`, `stream` (SSE) and `reports/{kind}`, plus `/artifacts/{id}/blob`, `/economics` and `/economics/report`. Writes (`POST /hitl/{id}/resolve`, `/jobs/{id}/steer`, `/jobs/{id}/external-events`) call the registered inbound MCP tool handlers, so contract validation and `STALE_NONCE` behave as for MCP callers. The branch was reported verified in a browser against a live `amberd` and is about to merge. This document describes `main` plus that branch's read path as stated in its code, and nothing else here depends on it.
+Mission Control lives in `apps/mission_control` (Vite, React, TypeScript). Its server side is `apps/amberd/src/amberd/rest.py`, mounted under `/api` in the same Starlette app as the MCP endpoint, so `BearerAuth` covers it. Per that file, reads go through `engine.store.read`, and the routes are `/jobs`, `/jobs/{id}` with `dag`, `nodes/{node_id}`, `events`, `hitl`, `ledger`, `artifacts`, `citations`, `telemetry`, `stream` (SSE) and `reports/{kind}`, plus `/artifacts/{id}/blob`, `/economics` and `/economics/report`. Writes (`POST /hitl/{id}/resolve`, `/jobs/{id}/steer`, `/jobs/{id}/external-events`) call the registered inbound MCP tool handlers, so contract validation and `STALE_NONCE` behave as for MCP callers. It was verified in a browser against a live `amberd`, including the hard-kill/resume and Rev B flows driven by `scripts/demo.py`.
 
 Process model, from `apps/amberd/src/amberd/cli.py` (`serve`):
 
@@ -292,4 +292,4 @@ Further limits found while checking this document against the code, not listed i
 - `mcp-notify` has a contract and a config entry, with no server.
 - Templates cannot expand on events, and no structural replan exists (section 3).
 - The default extractors are deterministic. The LLM extraction path is verified only through replay and the Groq record/replay eval.
-- Mission Control and its `/api` layer are on `w4/mission-control`, not on this branch.
+- Mission Control has no fan chart for schedule risk; P80 is read from the `schedule_risk` node drawer or the `risk_register` report.

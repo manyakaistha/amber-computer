@@ -102,7 +102,7 @@ Speaker notes
 
 <!--
 Speaker notes
-- Sources: servers/specialist_common confidence.py (bands 0.85 and 0.60; config/policy.yaml is not read by code); packages/amber_harness/src/amber_harness/outbound.py, class Recommend (critical finding excludes the vendor; no CRITICAL ticket) and docs/architecture.md on branch w4/docs-architecture (gap notes); apps/mission_control/README.md on branch w4/mission-control (bbox coordinates, text-layer check, HTTP 409 for STALE_NONCE); evals/test_t05_leveling_oracle.py (exact to $1, no invented vendor, manufacturer or model strings); evals/test_t08_vendors_never_invented.py (every recipient is an ERP vendor, V-X never contacted); evals/test_t04_docs_anchors.py (citation boxes against the generator's oracle).
+- Sources: servers/specialist_common confidence.py (bands 0.85 and 0.60; config/policy.yaml is not read by code); packages/amber_harness/src/amber_harness/outbound.py, class Recommend (critical finding excludes the vendor; no CRITICAL ticket) and docs/architecture.md (gap notes); apps/mission_control/README.md (bbox coordinates, text-layer check, HTTP 409 for STALE_NONCE); evals/test_t05_leveling_oracle.py (exact to $1, no invented vendor, manufacturer or model strings); evals/test_t08_vendors_never_invented.py (every recipient is an ERP vendor, V-X never contacted); evals/test_t04_docs_anchors.py (citation boxes against the generator's oracle).
 - Known limit to state if asked: verify/narrative_numbers.py does nothing until model prose reaches the reports (PROGRESS.md, "Known Wave 3 limits").
 -->
 
@@ -189,7 +189,7 @@ Speaker notes
 - The report writes to var/economics/<UTC stamp>/report.{md,json}. The one-call Groq run is in var/economics/groq-live/20261124T074516Z (2990 input and 2619 output tokens); that directory is not in git, so cite it only if it still exists on the recording machine.
 - Say "ESTIMATE" every time. Do not say "measured".
 - The Groq price in config/pricing.yaml is an unverified assumption and feeds no reported number.
-- The $5 per-job `max_usd` is stored on the job but nothing enforces it. There is no cost guard yet (docs/architecture.md on branch w4/docs-architecture).
+- The $5 per-job `max_usd` is stored on the job but nothing enforces it. There is no cost guard yet (docs/architecture.md).
 -->
 
 ---
@@ -221,8 +221,8 @@ Speaker notes
 
 # 10. Team, Round 2 plan and ask
 
-- Repo: `{{TBD: repository URL}}`. Run it with `make demo` (the runner is still being built on `w4/demo-runner`).
-- Verify it: `make verify` runs the blueprint checks, codegen drift, lint and all non-live tests. Last recorded count: `{{TBD: final test count}}`.
+- Repo: `https://github.com/manyakaistha/amber-computer`. Run it with `make demo`, or `uv run --all-packages python scripts/demo.py --manual-rev-b` to inject Rev B live.
+- Verify it: `make verify` runs the blueprint checks, codegen drift, lint and all non-live tests. Last recorded count: `317 passed, 5 deselected` (release gate on `main`, 2026-11-24, Windows 11).
 - Last count before Wave 4 feature work: 288 passed, 5 deselected on Windows 11 with Tesseract 5.4.
 - Round 2 plan:
   1. Build the variant generator and `accuracy_report.py`, freeze a held-out split, report before and after numbers.
@@ -248,6 +248,4 @@ Speaker notes
 | `{{TBD: variant-suite accuracy command, once fixtures/variants.py and accuracy_report.py land}}` | 7 | A future variant-suite slice |
 | `{{TBD: T-17 replay mean, min, max and p50/p95 per node type}}` | 8 | `uv run --all-packages python evals/report_economics.py --runs 3` (replay, no key) |
 | `{{TBD: demo timings}}` | 8 | The final demo take (stopwatch) |
-| `{{TBD: repository URL}}` | 10 | The coordinator |
-| `{{TBD: final test count}}` | 10 (also `docs/demo_script.md`, 4:20 beat) | The final `make verify` run |
 | `{{TBD: team names and affiliations}}` | 10 | The team |

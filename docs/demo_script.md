@@ -1,42 +1,40 @@
 # Demo script (5:00 maximum)
 
-This script follows blueprint section 14.1 and is adapted to what exists on the Wave 4 branches. The planned running time is 4:58, which leaves 2 seconds of slack. No take has been timed yet. If you run long, cut narration from the 1:15 and 3:05 beats first. Abbreviations: RFQ is request for quotation, PO is purchase order, ERP is enterprise resource planning system, PM is project manager, HITL is human in the loop, P80 is the 80th percentile delivery date, and kAIC is kilo-amperes interrupting capacity.
+This script follows blueprint section 14.1. Every beat below was checked against a live run of `scripts/demo.py --fresh --manual-rev-b --ui dev` on `main` (2026-11-24, Windows 11, Tesseract 5.4, deterministic replay, no API key). The planned running time is 4:55. No take has been timed yet; if you run long, cut narration from the 1:05 and 2:45 beats first.
 
-Beats marked `[VERIFY]` depend on a feature that nobody has confirmed against a running build. The coordinator should check each one before recording, then confirm it or cut the beat. The fallback for each is in the recovery plan.
+Abbreviations: RFQ is request for quotation, PO is purchase order, ERP is enterprise resource planning system, HITL is human in the loop, P80 is the 80th percentile delivery date, and kAIC is kilo-amperes interrupting capacity.
+
+## What the runner does before the first frame
+
+`make demo` (or `uv run --all-packages python scripts/demo.py --manual-rev-b`) does all of this before it prints the Mission Control URL, in about a minute:
+
+- starts 9 MCP servers, amberd on 8700 and the demo-control service on 8710, then Mission Control on 5173;
+- creates Job #1 (procurement) and approves its plan ticket as `alpha-reviewer`;
+- sends the four RFQs (4 COMMITTED rows in the ledger) and ingests every vendor reply, including the V-C scan through OCR;
+- creates and finishes Job #2 (late-submittal chase);
+- with `--manual-rev-b`, stops with Job #1 at `WAITING_HUMAN` on the V-C award ticket and Rev B not yet injected.
+
+So the recording opens on a job whose mail has already arrived. Do not narrate the RFQ send or the vendor replies as if they happen on camera. Show them as history in the ledger and timeline.
 
 ## Screen layout
 
 | Region | Content |
 |---|---|
-| Left half | MCP Inspector (or Claude Desktop) connected to `http://127.0.0.1:8700/mcp` |
-| Right half | Mission Control at `http://localhost:5173` with the tabs Live DAG, Citations, HITL inbox, Economics and Ledger & timeline, plus the Demo controls popover |
-| Bottom strip | Terminal in the repo root, font size 16 or larger |
+| Left two thirds | Mission Control at `http://127.0.0.1:5173`: tabs Live DAG, Citations, HITL inbox, Economics, Ledger & timeline, plus the Demo controls button at the top right |
+| Right third | Terminal in the repo root running the runner, font size 16 or larger |
 
-Use 1920x1080, browser zoom 100%, notifications off.
+Use 1920x1080, browser zoom 100%, notifications off. Below about 1000 px wide the Demo controls popover is clipped at the left edge, so keep the browser wide.
 
 ## Pre-flight checklist
 
 Run this 15 minutes before recording.
 
-- [ ] Clean data directory. Delete `var/demo` (or the directory the runner reports) and `var/mission_control_seed`. A stale `harness.db` from an earlier take shows old jobs in the job switcher.
-- [ ] Tesseract is on PATH. `tesseract --version` prints 5.x. Without it the V-C scan cannot be read and the V-C beat fails. On Windows run `winget install UB-Mannheim.TesseractOCR`, then open a new shell.
-- [ ] Ports 8700, 8710 and 5173 are free. In PowerShell run `Get-NetTCPConnection -LocalPort 8700,8710,5173 -ErrorAction SilentlyContinue`. No output means the ports are free. `config/servers.yaml` lists 10 endpoints, 7 of them procurement servers. Check the ports of those 7.
-- [ ] Dependencies are synced. `uv sync --all-packages` reports no changes, and `npm ci` has run once in `apps/mission_control`.
-- [ ] Nothing heavy is running. The V-C OCR node times out when the CPU is busy (PROGRESS.md, "Known Wave 3 limits"). Do not run the test suite during a take.
-- [ ] No API key is exported. All specialists use their deterministic extractors, and the Economics panel shows the ESTIMATE badge. Leave `ANTHROPIC_API_KEY` and `GROQ_API_KEY` unset.
-- [ ] Dry run. Run the one-command runner once end to end and confirm the Live DAG tab loads. `[VERIFY]` The runner lands on branch `w4/demo-runner`. It was not on `main` when this script was written.
-- [ ] Layout. Arrange the three regions, hide bookmark bars, close unrelated tabs, and set the terminal to the repo root.
-- [ ] Recorder. Microphone on, system audio off, 30 fps. Keep one spare take, and a second laptop on a clean clone if you have one.
-- [ ] Pre-record the terminal evidence for the 4:20 beat so you can play it back instead of waiting for `make verify`.
-
-## Commands used on screen
-
-| Purpose | Command |
-|---|---|
-| One-command runner | `uv run --all-packages python scripts/demo.py` or `make demo` `[VERIFY]` |
-| Seeded data and UI, as a fallback | `uv run --all-packages python scripts/seed_alpha.py --dir var/mission_control_seed`, then `cd apps/mission_control && npm run dev`. Both exist only on branch `w4/mission-control`, not on `main`. |
-| Bare daemon, as a fallback | `uv run --all-packages amberd serve --db var/harness.db --config config --port 8700` |
-| Crash evidence, as a fallback | `uv run --all-packages python -m pytest -q evals/test_t01_kill9_resume.py` |
+- [ ] `uv run --all-packages python .claude/skills/verify-amber/scripts/doctor.py` prints `DOCTOR: OK`. It checks load, Tesseract on PATH, stray processes, a clean tree and line-ending drift. A shell opened before Tesseract was installed does not have it on PATH: open a new shell.
+- [ ] Ports 8700, 8710 and 5173 are free: `Get-NetTCPConnection -LocalPort 8700,8710,5173 -ErrorAction SilentlyContinue` prints nothing.
+- [ ] Nothing heavy is running. The V-C OCR step times out when the CPU is busy. Do not run the test suite during a take.
+- [ ] No API key is exported. Leave `ANTHROPIC_API_KEY` and `GROQ_API_KEY` unset, so the Economics panel shows ESTIMATE.
+- [ ] Start the runner with `--fresh --manual-rev-b`, wait for `Ctrl+C to stop.`, open the printed Mission Control URL and confirm the header reads `WAITING_HUMAN` and `Live`.
+- [ ] Recorder: microphone on, system audio off, 30 fps. Keep one spare take.
 
 ## Script
 
@@ -44,43 +42,41 @@ Times are cumulative from the first frame. Narration is written for about 150 wo
 
 | Time | Screen action | Narration |
 |---|---|---|
-| 0:00 to 0:15 | Title card: "Amber Computer: durable, long-horizon procurement". Hold 3 s, then cut to the split layout with Mission Control empty. | "Long-lead procurement runs for weeks across email, PDFs, an ERP and a schedule. Amber Computer does that work. It survives crashes and shows its sources." |
-| 0:15 to 0:22 | Terminal: type `make demo` and press Enter. `[VERIFY]` `scripts/demo.py` is still being built on branch `w4/demo-runner`. If it works as planned, the runner starts amberd on 8700, the demo-control service on 8710 and the seven procurement MCP servers, and Mission Control loads on 5173. | "One command starts the engine, the seven specialist and connector servers, and the demo controls." |
-| 0:22 to 0:30 | Left pane: in MCP Inspector open the Tools tab, select `create_procurement_job`, paste the goal from blueprint section 2.1 (480V switchgear SWG-480V-DC02, order by 2027-03-15, budget $1.45M, spec 26 23 00, on site 2027-12-01), and click Run Tool. `[VERIFY]` The runner may create this job itself, in which case skip the paste and narrate over the DAG. | "A plain-English goal goes in through the inbound MCP server." |
-| 0:30 to 0:40 | Right pane: click Live DAG and let the nodes appear. Click HITL inbox (badge shows 1), open the plan ticket, point at the envelope (four vendors, in-thread follow-ups only), click Approve. | "It returns a typed plan. Nothing leaves the building until a person approves the communication envelope." |
-| 0:40 to 0:50 | Click Ledger & timeline. Four RFQ rows move from PREPARED to committed. `[VERIFY]` One row shows a retry after a 503 (T-11). No T-11 eval exists on `main`, so confirm the runner injects it. | "Four RFQs go out through an idempotency ledger. Each send is recorded before and after it happens." |
-| 0:50 to 1:05 | Click Demo controls, then Simulate crash. `[VERIFY]` The terminal shows amberd killed with a hard kill, and the header badge turns from Live to Offline. | "Now a hard kill in the middle of a send. No handler runs and no cleanup happens." |
-| 1:05 to 1:15 | Click Resume. `[VERIFY]` amberd restarts and the badge returns to Live. In Ledger & timeline point at the reconciled row and the count of four RFQ sends. | "On restart the engine reconciles the ledger before it sends anything. Still four emails, zero duplicates." |
-| 1:15 to 1:55 | Stay on Ledger & timeline. The simulated clock advances. `[VERIFY]` The runner drives the vendor bot, or the timeline needs a trigger from Demo controls. Events scroll: V-D no-bid, V-A PDF, V-B email and workbook, a duplicate delivery of V-B's message ignored, V-X flagged as not prequalified. Switch to Live DAG: node `compliance:V-C` shows WAITING, then turns green when the V-C data sheet arrives. | "Days of vendor mail in a few seconds of simulated time (the planned pace is about forty seconds, not yet measured). One vendor declines. One message arrives twice and is ignored. One unsolicited bidder is flagged and excluded. The V-C data sheet is missing, so that node waits instead of guessing." |
-| 1:55 to 2:35 | Open Citations. Select the V-A freight adder. The pdf.js viewer opens page 14 with the bounding box highlighted. Click the allowances sheet cell, then the line-item sum. Point at the banner: the printed total is off by $54,000. | "The lowest printed bid is not the cheapest. V-A hides four exclusions across three footnotes on page 14 and printed a total $54,000 too low. Every number opens its source with the box drawn on the page." |
-| 2:35 to 3:05 | Citations tab (or the compliance node drawer in Live DAG). `[VERIFY]` Which panel lists the compliance matrix row. Open the V-B Rev A row for requirement R-02 with its critical finding. The citation viewer shows two sources: spec clause 2.2.B (100 kA) and the V-B data sheet (65 kAIC). Show the evidence conflict with the cover email that says "per plans and specs". Then open the recommendation node and show that V-B Rev A is excluded from the ranking. | "The spec asks for 100 kA. V-B's cover email says it complies, and its own data sheet says 65. The compliance matrix records a critical finding with both citations, and the recommendation keeps V-B out while it stands. A ticket that asks the project manager to request a requote is planned, not built yet." |
-| 3:05 to 3:15 | Live DAG. The HITL badge shows the provisional V-C award ticket open. Click Demo controls, then Inject Rev B. `[VERIFY]` | "While that award ticket is open, V-B sends Revision B." |
-| 3:15 to 3:40 | Live DAG: only the V-B branch and its downstream nodes pulse STALE. The V-B requote request shows SATISFIED. `[VERIFY]` The UI shows the counts 8 re-run, 3 satisfied, 3 pending and 20 untouched. If it does not, read them off the stale badge on the tab and the node colors. The old award ticket shows SUPERSEDED. | "It re-ran only what depended on the revision. Twenty nodes stayed green." |
-| 3:40 to 3:50 | HITL inbox: open the superseded V-C ticket and click Approve. The UI shows the STALE_NONCE refusal banner (the API returns HTTP 409). Then show the new recommendation, V-B Rev B. | "An approval of the old ticket is refused. The recommendation moves to V-B at a leveled $1,318,350, against $1,329,000 for V-C. V-A is cheaper still at $1,304,700, but the engine excludes it because its P80 delivery is late." |
-| 3:50 to 4:05 | Live DAG: click node `schedule_risk:V-A` to open the node drawer, or open the `risk_register` report. `[VERIFY]` Which of the two shows P80 more clearly. Mission Control has no fan chart. Point at V-A's P80 of 2027-12-13, 12 days past the need date of 2027-12-01. | "V-A is the cheapest after leveling at $1,304,700, but its 80th percentile delivery lands twelve days after the need date, so it is not recommended." |
-| 4:05 to 4:20 | HITL inbox: open the award ticket (90.9% of the cap) and click Approve. Show the ERP purchase order in DRAFT with no issue event. `[VERIFY]` Open the award packet and point at "0 unverified claims". `[VERIFY]` | "The award is a human decision. The agent drafts a purchase order and a packet. A person issues it in the ERP." |
-| 4:20 to 4:35 | Economics tab. Point at the badge that reads ESTIMATE. Terminal: play the pre-recorded `make verify` output ending in the pass count `{{TBD: final test count}}`. | "These costs are an ESTIMATE, not a measurement. The live cost run is inconclusive. The free Groq tier caps requests at 8,000 tokens per minute, our quote requests are about 17,000 tokens, and we have no production key. This is the evidence we do have." |
-| 4:35 to 4:40 | Job switcher: choose "Job #2 Chase late submittals". Ledger & timeline shows 5 emails and 0 duplicates. | "Same engine, a different job: chase every late submittal. Five emails, none to anyone with nothing overdue." |
-| 4:40 to 4:50 | Cut to the architecture slide (deck slide 4). | "Two job types run on one engine with no code change between them. Other products would need new templates and connectors. That mapping is a design, not something we built." |
-| 4:50 to 4:58 | End card with the repo URL and the run command. | "The README has the setup, the run command and the eval commands. Thank you." |
-
-Job #2 is on screen for 5 s (the 4:35 to 4:40 row).
+| 0:00 to 0:12 | Title card: "Amber Computer: durable, long-horizon procurement". Cut to Mission Control on Live DAG, terminal visible. | "Long-lead procurement runs for weeks across email, PDFs, an ERP and a schedule. Amber Computer does that work, survives crashes and shows its sources." |
+| 0:12 to 0:25 | Point at the terminal: the runner's list of 9 MCP servers, amberd, the two job ids. | "One command started the engine, nine specialist and connector servers, and a job that already has its vendor replies in." |
+| 0:25 to 0:45 | Live DAG: 27 nodes, legend `SUCCEEDED 25 · WAITING 1 · PENDING 1`. Open HITL inbox: the plan ticket shows APPROVED by `alpha-reviewer`. | "A plain-English goal became a typed plan. Nothing left the building until a person approved the communication envelope." |
+| 0:45 to 1:05 | Ledger & timeline: four `email.send_email` rows, all COMMITTED. Scroll the timeline past `SIDE_EFFECT_PREPARED` and `SIDE_EFFECT_COMMITTED`. | "Each RFQ went through an idempotency ledger: recorded before the send, committed after it." |
+| 1:05 to 1:25 | Demo controls, Simulate crash. The popover shows `returncode 9`; the header badge turns Offline within about 3 s. | "Now a hard kill of the engine. No handler runs, no cleanup happens." |
+| 1:25 to 1:45 | Demo controls, Resume. The badge returns to Live in about 8 s. Ledger still shows 4 rows. | "On restart the engine reconciles the ledger before it does anything. Still four emails, zero duplicates." |
+| 1:45 to 2:20 | Citations, Verified report: Bid tab. Point at the amber banner `ARITHMETIC_DELTA: vendor V-A printed total differs from its line-item sum by 54000`. Click a V-A citation; the viewer opens the page with the box drawn. | "The lowest printed bid is not the cheapest. V-A's printed total is fifty-four thousand dollars off its own line items, and its exclusions sit in footnotes. Every number opens its source with the box drawn on the page." |
+| 2:20 to 2:45 | Verified report: Compliance matrix (47 citations). Open the R-02 row for V-B: spec 100 kA against the vendor's 65 kAIC data. | "The spec asks for 100 kA. V-B's data sheet says 65. The compliance matrix records it with both citations, and the recommendation keeps V-B Rev A out." |
+| 2:45 to 3:00 | HITL inbox: the open award ticket "Approve V-C Rev A", USD 1,329,000. Demo controls, Inject Rev B. | "The award ticket for V-C is open. While it waits, V-B sends Revision B." |
+| 3:00 to 3:25 | Ledger & timeline: five `NODE_INVALIDATED` events (quote:V-B, level_bids, schedule_risk:V-B, recommend, hitl_award), then the re-run. Switch to Live DAG: back to 25 succeeded, 1 waiting, 1 pending. | "It re-ran only what depended on the revision: five nodes. The other twenty-two stayed as they were." |
+| 3:25 to 3:45 | HITL inbox: the V-C ticket now reads SUPERSEDED · STALE. Click "Approve anyway". The banner reads `STALE_NONCE: refused by the engine`. The new ticket reads "Approve V-B Rev B", USD 1,318,350. | "An approval of the old ticket is refused. The recommendation moves to V-B Rev B at a leveled $1,318,350, against $1,329,000 for V-C." |
+| 3:45 to 4:05 | Live DAG: click `schedule_risk:V-A`. In the drawer point at `"P80": "2027-12-13"` and `"float_at_p80_days": -12`. Mission Control has no fan chart. | "V-A would be cheaper still, but its 80th percentile delivery lands twelve days after the need date, so it is not recommended." |
+| 4:05 to 4:20 | HITL inbox: Approve the V-B Rev B ticket. Header turns SUCCEEDED. Live DAG: click `po_draft`; the drawer shows `"status": "DRAFT"`. Citations: Award packet reads `final · 0 unverified claims`. | "The award is a human decision. The agent drafts a purchase order and a packet with zero unverified claims. A person issues it in the ERP." |
+| 4:20 to 4:35 | Economics tab: the ESTIMATE badge. Terminal or slide: `317 passed, 5 deselected` from the release gate. | "These costs are an ESTIMATE, not a measurement. The live cost run is inconclusive: the free Groq tier caps requests at 8,000 tokens per minute and our quote requests are about 17,000. This is the evidence we do have." |
+| 4:35 to 4:45 | Job switcher: "Job #2 · Chase late submittals · SUCCEEDED". Ledger & timeline. | "Same engine, a different job: chase every late submittal. Five emails, none duplicated, none to anyone with nothing overdue." |
+| 4:45 to 4:55 | End card with the repo URL and `make demo`. | "The README has the setup, the run command and the eval commands. Thank you." |
 
 Timing check: `{{TBD: stopwatch time of the final take}}`.
 
-## Beat dependencies for the coordinator
+## Evidence for each beat
 
-| Beat | Needs | Evidence that exists |
+| Beat | Observed in the live run | Also proven by |
 |---|---|---|
-| 0:15 | `scripts/demo.py` and a `demo` Makefile target | Still being built on branch `w4/demo-runner`. Not on `main`. `[VERIFY]` |
-| 0:40 | A visible 503 retry (T-11) | None on `main`. |
-| 0:50 to 1:15 | Demo controls for crash and resume | `apps/mission_control/src/panels/Demo.tsx` (branch `w4/mission-control`) posts to `/demo/crash` and `/demo/resume`, served by the runner on 8710. Engine behavior: `evals/test_t01_kill9_resume.py`. |
-| 1:15 | The runner drives the vendor bot on the simulated clock | `sim/vendor_bot.py` exists. The wiring is unverified. |
-| 3:05 | Inject Rev B | `POST /demo/inject-rev-b`. The engine behavior is proven in `evals/test_t03_rev_b_invalidation.py` and `evals/test_wave2_procurement_e2e.py`. |
-| 3:40 | Stale approval shown in the UI | Confirmed in the Mission Control browser check. The API refusal (STALE_NONCE) is proven in `evals/test_wave2_procurement_e2e.py`. |
-| 3:50 | Schedule-risk values on screen | The numbers are proven in `evals/test_t09_schedule_forecast.py`. The node drawer or `risk_register` report shows P80. No chart exists. |
-| 2:35 | Compliance matrix row with two citations | `evals/test_t06_compliance_oracle.py`. No separate ticket exists: `Recommend` in `packages/amber_harness/src/amber_harness/outbound.py` excludes the vendor, and specialist `hitl` blocks do not become tickets. |
-| 4:05 | PO DRAFT and award packet with 0 unverified claims | `evals/test_wave2_procurement_e2e.py` and `evals/test_w3_planner_steer_report.py`. |
+| 0:12 runner | 9 servers, amberd, Job #1 at the award ticket, Job #2 SUCCEEDED | `docs/demo_transcript.txt` |
+| 0:45 ledger | 4 COMMITTED `email.send_email` rows | `evals/test_t01_kill9_resume.py` |
+| 1:05 crash/resume | `{"killed_pid": …, "returncode": 9}`; badge Offline after 2.5 s, Live 8 s after Resume; 4 rows after two crashes | `evals/test_t01_kill9_resume.py` |
+| 1:45 V-A delta | Bid tab banner `ARITHMETIC_DELTA … 54000` | `packages/amber_harness/src/amber_harness/reports.py` |
+| 2:20 R-02 | Compliance matrix, 47 citations, 100 kA spec text | `evals/test_t06_compliance_oracle.py` |
+| 3:00 Rev B | 5 `NODE_INVALIDATED`, old ticket SUPERSEDED, new ticket opened | `evals/test_t03_rev_b_invalidation.py` |
+| 3:25 stale approve | `STALE_NONCE: refused by the engine` | `evals/test_wave2_procurement_e2e.py` |
+| 3:45 P80 | `schedule_risk:V-A` drawer: P80 2027-12-13, float −12 days | `evals/test_t09_schedule_forecast.py` |
+| 4:05 award | Job SUCCEEDED, `po_draft` status DRAFT, award packet 0 unverified claims, 27 citations | `evals/test_w3_planner_steer_report.py` |
+| 4:35 Job #2 | Job #2 SUCCEEDED | `evals/test_job2_late_submittals_e2e.py` (5 emails, 5 distinct keys) |
+
+What the demo does not show, so do not narrate it: a 503 retry (no T-11 eval exists), a `compliance:*` DAG node (compliance runs inside the quote branch), a "STALE" pulse you can point at (the re-run converges in seconds), a fan chart, or a requote ticket for V-B.
 
 ## Recovery plan if a beat fails live
 
@@ -88,11 +84,10 @@ Keep recording. Restart the take only if the failure happens in the first 60 sec
 
 | Failure | Action |
 |---|---|
-| `make demo` does not start, or a port is taken | Stop, run the port check from the pre-flight list, and restart. If it still fails, use the fallback commands: `seed_alpha.py` plus `npm run dev`. The seeded data stops at the Rev B award ticket, so play recorded clips for the crash and Rev B beats. |
-| Mission Control shows "amberd unreachable" | Compare `VITE_AMBERD_URL` in `apps/mission_control/.env.local` with the URL the runner printed, then reload the page. |
-| Simulate crash or Resume does nothing | Run `uv run --all-packages python -m pytest -q evals/test_t01_kill9_resume.py` off camera. It kills the engine inside both ledger windows and asserts one email per vendor. Play the output back under the same narration. |
-| V-C stays WAITING or the OCR step times out | Confirm tesseract is on PATH and the CPU is idle. Wait 30 s. If it does not clear, move to Citations and narrate that the node waits instead of guessing. |
-| Inject Rev B does nothing | In MCP Inspector call `submit_external_event` with the V-B Rev B email from `fixtures/rendered`. `evals/test_wave2_procurement_e2e.py` shows the arguments. |
-| Citation viewer shows a blank page | Click the next citation. A scanned page has no text layer, and the viewer reports that instead of failing. |
-| A beat runs long | Cut the 4:05 narration to one sentence and the 1:15 beat to 30 s. |
-| Economics panel shows MEASURED | Do not say "measured". T-17 is INCONCLUSIVE and the report under `var/economics` says so. Say ESTIMATE. |
+| The runner does not start, or a port is taken | Stop, run the port check, rerun with `--fresh`. |
+| Mission Control shows Offline and no job | Wait 10 s: the page picks the job up once amberd answers. Otherwise reload. |
+| Simulate crash or Resume does nothing | Run `uv run --all-packages python -m pytest -q evals/test_t01_kill9_resume.py` off camera and play the output under the same narration. |
+| The OCR step times out during the runner | Confirm Tesseract is on PATH and the CPU is idle, then rerun with `--fresh`. |
+| Inject Rev B does nothing | `POST http://127.0.0.1:8710/demo/inject-rev-b` with the bearer token the runner printed. |
+| Citation viewer shows a blank page | Click the next citation. A scanned page has no text layer, and the viewer says so. |
+| Economics panel shows MEASURED | Do not say "measured". T-17 is INCONCLUSIVE. Say ESTIMATE. |
