@@ -98,7 +98,7 @@ def main() -> int:
     ap.add_argument("--finish", action="store_true", help="also approve the Rev B award ticket")
     ap.add_argument("--no-hold", action="store_true", help="exit (stopping every server) right after seeding")
     a = ap.parse_args()
-    path = Path(a.dir)
+    path = Path(a.dir).resolve()  # servers run with cwd=<dir>: relative paths would resolve inside it
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True)

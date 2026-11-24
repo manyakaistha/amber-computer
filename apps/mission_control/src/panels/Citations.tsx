@@ -172,7 +172,7 @@ export function CitationView({ citation }: { citation: Citation | null }) {
     <div className="cite-view">
       <header className="cite-head">
         <div>
-          <div className="mono">{citation.artifact?.logical_name ?? citation.artifact_id.slice(0, 19)}{citation.artifact ? ` rev ${citation.artifact.revision}` : ""}</div>
+          <div className="mono">{citation.source_label ?? citation.artifact_id.slice(0, 19)} <span className="muted">{citation.artifact_id.slice(7, 15)}</span></div>
           <div className="muted mono">{citation.anchor_type}{citation.page ? ` · page ${citation.page}` : ""}{citation.bbox ? ` · bbox [${citation.bbox.map((n) => n.toFixed(1)).join(", ")}]` : ""}
             {citation.coordinate_space || isPdfAnchor(citation) ? " · PDF points, top-left origin" : ""}</div>
         </div>
@@ -207,7 +207,7 @@ export function CitationsPanel({ jobId, citations, selected, onSelect }: {
   const groups = useMemo(() => {
     const g = new Map<string, Citation[]>();
     for (const c of citations) {
-      const key = c.artifact ? `${c.artifact.logical_name} rev ${c.artifact.revision}` : c.artifact_id.slice(0, 19);
+      const key = c.source_label ?? c.artifact_id.slice(0, 19);
       g.set(key, [...(g.get(key) ?? []), c]);
     }
     return [...g.entries()];

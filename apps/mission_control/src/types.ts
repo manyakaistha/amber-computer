@@ -91,6 +91,7 @@ export interface Citation {
   sheet_cell?: string;
   email_id?: string;
   node_ids?: string[];
+  source_label?: string;
   blob_url?: string | null;
   artifact?: { logical_name: string; revision: string; mime_type: string; kind: string } | null;
 }

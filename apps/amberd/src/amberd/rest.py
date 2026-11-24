@@ -310,7 +310,10 @@ class Api:
         for cid, cit in sorted(found.items()):
             art = arts.get(cit["artifact_id"])
             is_pdf = cit.get("anchor_type") in ("PDF_SPAN", "PDF_TABLE_CELL") and cit.get("page") is not None
-            out.append({**cit, "node_ids": sorted(owners.get(cid, ())),
+            nodes_of = sorted(owners.get(cid, ()))
+            label = (f"{art['logical_name']} rev {art['revision']}" if art else cit.get("logical_name")
+                     or (f"output of {nodes_of[0]}" if nodes_of else cit["artifact_id"][:19]))
+            out.append({**cit, "node_ids": nodes_of, "source_label": label,
                         "artifact": None if art is None else {k: art[k] for k in ("logical_name", "revision", "mime_type", "kind")},
                         "coordinate_space": PDF_COORDINATE_SPACE if is_pdf and cit.get("bbox") else None,
                         "blob_url": f"/api/artifacts/{cit['artifact_id']}/blob" if is_pdf else None})
