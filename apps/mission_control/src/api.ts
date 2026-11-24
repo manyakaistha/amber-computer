@@ -94,16 +94,38 @@ export const demo = {
 // ---- SSE over fetch so the same Authorization header applies (EventSource cannot send headers).
 export interface SseMessage { event: string; data: unknown; id?: string }
 
+// A dead amberd does not always end the stream: the dev/preview proxy can hold the browser side open.
+// So liveness also needs a health probe (fast) and a silence watchdog (amberd heartbeats every 15 s).
+const HEALTH_PROBE_MS = 3000;
+const SILENCE_LIMIT_MS = 20000;
+
 export function openStream(jobId: string, onMessage: (m: SseMessage) => void, onState: (live: boolean) => void): () => void {
   const ctrl = new AbortController();
   let lastId: string | undefined;
+  let attempt: AbortController | undefined;
+  let lastByte = Date.now();
+  const probe = setInterval(async () => {
+    if (!attempt || attempt.signal.aborted) return;
+    let ok = Date.now() - lastByte < SILENCE_LIMIT_MS;
+    if (ok) {
+      try {
+        ok = (await fetch("/api/health", { headers: authHeaders({ Accept: "application/json" }), signal: AbortSignal.timeout(HEALTH_PROBE_MS) })).ok;
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok) attempt?.abort();
+  }, HEALTH_PROBE_MS);
+  ctrl.signal.addEventListener("abort", () => { clearInterval(probe); attempt?.abort(); });
   (async () => {
     let backoff = 500;
     while (!ctrl.signal.aborted) {
+      attempt = new AbortController();
+      lastByte = Date.now();
       try {
         const res = await fetch(`/api/jobs/${jobId}/stream`, {
           headers: authHeaders({ Accept: "text/event-stream", ...(lastId ? { "Last-Event-ID": lastId } : {}) }),
-          signal: ctrl.signal,
+          signal: attempt.signal,
         });
         if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
         onState(true);
@@ -113,6 +135,7 @@ export function openStream(jobId: string, onMessage: (m: SseMessage) => void, on
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          lastByte = Date.now();
           buf += value;
           let cut: number;
           while ((cut = buf.indexOf("\n\n")) >= 0) {

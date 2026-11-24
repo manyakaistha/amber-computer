@@ -243,6 +243,7 @@ export function CitationsPanel({ jobId, citations, selected, onSelect }: {
                   <span className="muted num">{result?.unverified_claims ?? 0} unverified claims · {reportCites.length} citations</span>
                 </p>
               )}
+              {report?.warnings?.map((w, i) => <p key={i} className="warn">{w.code}: {w.message}</p>)}
             </div>
           )}
           <ul className="cite-list scroll">
