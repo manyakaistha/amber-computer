@@ -16,6 +16,7 @@ from test_wave2_procurement_e2e import (  # noqa: E402
     AMBERD, GT, World, approve, call, receive, rows, start_job, submit_context, ticket, until_state,
 )
 from test_connectors_harness import ServerProc  # noqa: E402
+from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE, hard_kill  # noqa: E402
 
 pytestmark = [pytest.mark.e2e, pytest.mark.anyio]
 
@@ -48,8 +49,8 @@ async def test_t12_specialist_outage_parks_then_restarts_without_duplicate_effec
             await until_state(client, job, lambda s: s["node_counts"].get("WAITING", 0) >= 4, world=world)
             assert rows(world.mail, "SELECT COUNT(*) FROM mail_messages") == [(4,)]
 
-            world.leveler.proc.kill()
-            assert world.leveler.proc.wait(10) < 0
+            hard_kill(world.leveler.proc.pid)
+            assert world.leveler.proc.wait(10) == HARD_KILL_RETURNCODE
             world.leveler.log.close()
             for vendor, name in (
                 ("V-A", "email_VA_quote.eml"),
