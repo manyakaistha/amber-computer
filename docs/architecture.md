@@ -1,10 +1,10 @@
 # Architecture
 
-This document describes Amber Computer as built on the `w4/docs-architecture` branch, which starts from `8962ce1`. It is checked against the code. Where the code and `kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md` disagree, the code is the reference and the gap is called out in a "Gap" note. Test status and open items are tracked in `PROGRESS.md`.
+This document describes Amber Computer as built on the `w4/docs-architecture` branch, which starts from `8962ce1`. I checked it against the code. Where the code and `kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md` disagree, the code is the reference and the gap is called out in a "Gap" note. Test status and open items are tracked in `PROGRESS.md`.
 
 ## 1. Summary
 
-Amber Computer is a durable job runner for construction procurement. A caller gives `amberd` a plain-English goal through the inbound `amber-computer` MCP server. `amberd` compiles the goal into a DAG of typed nodes, runs the nodes on a single asyncio scheduler, and stores every state change as an event in a SQLite WAL database (`harness.db`). Nodes call specialist MCP servers for parsing, bid leveling, spec compliance and schedule risk. They call connector MCP servers for email, ERP, vault and schedule effects. Every outbound effect passes through an idempotency ledger, so a `kill -9` at any point cannot send a second email or create a second purchase order. When a vendor sends a revised quote, a graph-derived invalidation marks only the nodes that read the old quote as stale. Numbers, dates and rankings come from deterministic Python. Language models only read cited text, and every cited claim is re-verified against parser anchors before a report is marked final.
+Amber Computer is a durable job runner for construction procurement. A caller gives `amberd` a plain-English goal through the inbound `amber-computer` MCP server. `amberd` compiles the goal into a DAG of typed nodes, runs the nodes on a single asyncio scheduler, and stores every state change as an event in a SQLite WAL database (`harness.db`). Nodes call specialist MCP servers for parsing, bid leveling, spec compliance and schedule risk. They call connector MCP servers for email, ERP, vault and schedule effects. Every outbound effect passes through an idempotency ledger, so a retried effect reuses its stored key. The kill tests cover two crash windows, after the `PREPARED` row is written and after the connector call returns (`chaos.maybe_kill` in `ledger.py`, `evals/test_t01_kill9_resume.py`). In both, resume sends one email per vendor. Other crash points are not tested. When a vendor sends a revised quote, a graph-derived invalidation marks only the nodes that read the old quote as stale. Numbers, dates and rankings come from deterministic Python. Language models only read cited text, and every cited claim is re-verified against parser anchors before a report is marked final.
 
 Two job types run on this engine. `procure_package` is the 480 V switchgear flow, from RFQs to an approved ERP PO draft. `chase_late_submittals` sends one approved follow-up per late-submittal party (`config/templates/`).
 
@@ -35,7 +35,7 @@ flowchart LR
     SCH["mcp-schedule, schedule.db"]
     VI["mcp-vendor-intel"]
   end
-  MC["Mission Control: /api REST + SSE, landing on branch w4/mission-control"]
+  MC["Mission Control: /api REST + SSE, branch w4/mission-control"]
 
   AMB -->|"Streamable HTTP or stdio"| AUTH --> IN
   IN --> ST
@@ -43,10 +43,10 @@ flowchart LR
   ENG --> POOL
   POOL -->|"read-only calls"| SPEC
   POOL -->|"ledgered effects and reads"| CONN
-  MC -.->|"will read harness.db through /api"| ST
+  MC -.->|"reads through /api, writes via MCP tool handlers"| IN
 ```
 
-Mission Control is not on this branch. `apps/` contains only `amberd`. Its `/api` REST and SSE layer is landing on branch `w4/mission-control`. The dotted edge shows the intended read path and nothing here depends on it.
+Mission Control is not on this branch. `apps/` contains only `amberd`. Branch `w4/mission-control` adds `apps/amberd/src/amberd/rest.py`, mounted under `/api` in the same Starlette app as the MCP endpoint, so `BearerAuth` covers it. Per that file, reads go through `engine.store.read`, and the routes are `/jobs`, `/jobs/{id}` with `dag`, `nodes/{node_id}`, `events`, `hitl`, `ledger`, `artifacts`, `citations`, `telemetry`, `stream` (SSE) and `reports/{kind}`, plus `/artifacts/{id}/blob`, `/economics` and `/economics/report`. Writes (`POST /hitl/{id}/resolve`, `/jobs/{id}/steer`, `/jobs/{id}/external-events`) call the registered inbound MCP tool handlers, so contract validation and `STALE_NONCE` behave as for MCP callers. The branch was reported verified in a browser against a live `amberd` and is about to merge. This document describes `main` plus that branch's read path as stated in its code, and nothing else here depends on it.
 
 Process model, from `apps/amberd/src/amberd/cli.py` (`serve`):
 
@@ -68,7 +68,7 @@ Gap: the blueprint puts REST and SSE inside `amberd` and lists a `mcp-notify` se
 5. Wait. A node that needs outside input calls `ctx.wait_for` or `ctx.ask_human`, which raise `Suspend`. `core.suspend_on_wait` parks the node as WAITING, re-checks the log in the same transaction, and wakes it at once if the event already arrived. The `procure_package` template waits on `document_uploaded` for the procurement context, and on `vendor_email` per vendor.
 6. Events arrive. `submit_external_event` runs `core.submit_external_event`, one transaction that dedupes on `dedupe_key`, appends the event, ingests artifacts, runs invalidation and wakes matching waits.
 7. Evaluate. The `procurement.quote` handler (`EvaluateQuote`, `outbound.py`) calls `mcp-doc-parser` (`parse_email`, `parse_document`, `parse_xlsx`), then `mcp-bid-leveler.extract_quote`, then `mcp-spec-compliance.check_compliance`. `procurement.forecast` calls `mcp-schedule-risk.forecast_delivery`. The `level_bids` node calls `mcp-bid-leveler.level_bids`.
-8. Recommend. `Recommend` (`decide.recommend`) ranks bids in Python. A vendor is ineligible if it is excluded, has a `CRITICAL_NON_COMPLIANCE` or `UNVERIFIABLE` finding, has a P80 delivery date after the need date, or exceeds `budget_cap_usd`. The cheapest eligible leveled bid wins.
+8. Recommend. The `Recommend` class (`packages/amber_harness/src/amber_harness/outbound.py`, registered as node type `decide.recommend`) ranks bids in Python. A vendor is ineligible if it is excluded, has a `CRITICAL_NON_COMPLIANCE` or `UNVERIFIABLE` finding, has a P80 delivery date after the need date, or exceeds `budget_cap_usd`. The cheapest eligible leveled bid wins.
 9. Approve the award. `ApproveAward` calls `ctx.ask_human` with trigger `IRREVERSIBLE_ACTION`. Rejection raises `NodeRejected`, which fails the node without retry.
 10. Effect. `DraftPurchaseOrder` calls `ctx.side_effect("erp", "create_po_draft", ..., mode="DRAFT")`. The agent has no tool that issues a PO.
 11. Report. `get_verified_report` (`reports.py`, `verified_report`) builds `bid_tab`, `compliance_matrix`, `risk_register`, `award_packet` or `status_report`. See section 6.
@@ -174,7 +174,7 @@ Gap: the blueprint lists `verify/money.py`, `verify/dates.py`, `verify/citations
 
 Gap: no code in `packages/amber_harness` turns an envelope `hitl` block into a ticket. A critical finding keeps a vendor out of the award through `Recommend`, and the award ticket then shows that outcome. It does not open a separate `CRITICAL_NON_COMPLIANCE` ticket.
 
-Gap: `config/policy.yaml` is not read by any code. The 0.85 and 0.60 bands are constants in `confidence.py`. The checkpoint interval (50) is `CHECKPOINT_EVERY` in `core.py`. The lease (300 seconds), fan-out (4) and retry values are `Engine.__init__` defaults. The budget values `default_max_usd` and `warning_ratio` have no reader. `jobs.max_usd` is stored and `telemetry.py` adds LLM span cost to `jobs.spent_usd`, but nothing compares them. The `COST_GUARD` trigger, the `BUDGET_WARNING` and `BUDGET_EXCEEDED` events (defined in `events.py`, never emitted), the `BUDGET_THRESHOLD` trigger and `SCHEDULE_RISK` as a ticket are not implemented. Budget cap and P80 lateness are enforced as eligibility rules in `Recommend`.
+Gap: `config/policy.yaml` is not read by any code, although its first line says "Read by amber_harness at boot". That comment is false. The 0.85 and 0.60 bands are constants in `confidence.py`. The checkpoint interval (50) is `CHECKPOINT_EVERY` in `core.py`. The lease (300 seconds), fan-out (4) and retry values are `Engine.__init__` defaults. The budget values `default_max_usd` and `warning_ratio` have no reader. `jobs.max_usd` is stored and `telemetry.py` adds LLM span cost to `jobs.spent_usd`, but nothing compares them. The `COST_GUARD` trigger, the `BUDGET_WARNING` and `BUDGET_EXCEEDED` events (defined in `events.py`, never emitted), the `BUDGET_THRESHOLD` trigger and `SCHEDULE_RISK` as a ticket are not implemented. Budget cap and P80 lateness are enforced as eligibility rules in `Recommend`.
 
 ### Never-invent guard
 
@@ -254,6 +254,7 @@ In scope:
 - Static bearer token. `amberd` serves HTTP behind `BearerAuth` (`apps/amberd/src/amberd/auth.py`) when `AMBER_TOKEN` is set. The check compares the credential with `secrets.compare_digest`. It requires exactly one `Authorization` header with the `Bearer` scheme. An empty or whitespace-padded token is refused at startup, and every failure returns `401` with `WWW-Authenticate: Bearer`. WebSocket scopes are closed. `evals/test_w3_bearer_auth.py` covers it.
 - If `AMBER_TOKEN` is unset, `amberd` runs in open mode and logs a warning. The stdio transport has no auth, as it is a local pipe.
 - Default bind address is `127.0.0.1`.
+- Windows. The cross-platform owner lock (`msvcrt` branch in `store.py`) and the process-tree kill helpers in `packages/amber_connectors_sdk/src/amber_connectors_sdk/proc.py` are on main, merged at `c209276`.
 - Operator-set connector limits. The email guard restricts outbound recipients to ERP-known parties. `DraftPurchaseOrder` always uses DRAFT mode, and the agent has no tool for issuing a PO.
 - Evidence integrity. Blobs are content-addressed. `BlobStore` verifies the hash on read (`BlobIntegrityError`). Vault reads in `submit_external_event` go by verified content address and never open a path supplied by a remote endpoint.
 - The runtime does not read the ground-truth oracle. `scripts/lint_invariants.py` enforces that.
