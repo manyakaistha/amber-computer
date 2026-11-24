@@ -108,3 +108,31 @@ async def test_w3_goal_steering_and_verified_reports(tmp_path):
                 db.execute("UPDATE dag_nodes SET output_ref=? WHERE job_id=? AND node_id='level_bids'", (changed, job))
             report = (await call(c, AMBERD, "get_verified_report", {"job_id": job, "report_kind": "bid_tab"}))["result"]
             assert not report["is_final"] and report["unverified_claims"] >= 1
+
+
+async def test_w3_goal_fields_need_literal_grounding():
+    """Ungrounded model fields surface as unresolved; dates must be ISO text copied from the request."""
+    from pathlib import Path
+
+    from amber_harness.llm import LlmResult, LlmUsage
+    from amber_harness.planner.goals import goal_validator, parse_goal
+    from amber_harness.templates import load_templates
+
+    class Scripted:
+        def __init__(self, data):
+            self.data = data
+
+        async def complete(self, **_):
+            return LlmResult(self.data, LlmUsage())
+
+    templates = load_templates(Path(__file__).resolve().parents[1] / "config" / "templates")
+    text = "Please procure package P-14 with a cap of $250.50, need by May 10, vendors V-A and V-B."
+    reply = {"job_type": "generic", "package_id": "P-14", "spec_section": None, "budget_cap_usd": 250,
+             "order_by_date": None, "required_on_site_date": "May 10", "vendor_pool": ["V-A", "V-B"]}
+    goal, _ = await parse_goal(text, {}, templates, Scripted(reply))
+    assert goal["job_type"] == "procure_package"  # the local classification is not overridden to generic
+    assert goal["package_id"] == "P-14" and goal["vendor_pool"] == ["V-A", "V-B"]
+    assert "budget_cap_usd" not in goal and "required_on_site_date" not in goal
+    assert goal["unresolved_fields"] == ["budget_cap_usd", "required_on_site_date"]
+    assert goal_validator().is_valid(goal)
+    assert not goal_validator().is_valid({**goal, "required_on_site_date": "May 10"})

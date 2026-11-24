@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from datetime import date
 from time import perf_counter
+from typing import Any
 
 from amber_schemas.validate import _ref_closure
 from jsonschema import Draft202012Validator
@@ -18,12 +19,23 @@ _FIELD_TYPES = {
 
 def goal_validator() -> Draft202012Validator:
     defs = _ref_closure("GoalSpec")
-    return Draft202012Validator({**defs["GoalSpec"], "$defs": defs})
+    return Draft202012Validator({**defs["GoalSpec"], "$defs": defs},
+                                format_checker=Draft202012Validator.FORMAT_CHECKER)
+
+
+_DATE_FIELDS = frozenset({"order_by_date", "required_on_site_date"})
 
 
 def _grounded(name: str, value: Any, text: str) -> bool:
     if name == "budget_cap_usd":
-        return any(int(n.replace(",", "")) == value for n in re.findall(r"\$\s*(\d[\d,]*)", text))
+        # Decimals are captured so "$250.50" can never ground a cap of 250.
+        return any(float(n.replace(",", "")) == value for n in re.findall(r"\$\s*(\d[\d,]*(?:\.\d+)?)", text))
+    if name in _DATE_FIELDS:
+        # Only an ISO date copied from the request grounds a date field; "May 10" stays unresolved.
+        try:
+            return isinstance(value, str) and date.fromisoformat(value).isoformat() == value and value in text
+        except ValueError:
+            return False
     if name == "vendor_pool":
         return bool(value) and all(re.search(rf"(?<![\w-]){re.escape(v)}(?![\w-])", text, re.I) for v in value)
     return isinstance(value, str) and bool(value) and value.casefold() in text.casefold()
@@ -60,7 +72,18 @@ async def parse_goal(text: str, overrides: dict, templates: dict, router=None) -
         if result is not None and Draft202012Validator(schema).is_valid(result.data):
             candidate = result.data
             usage = (result.usage, int((perf_counter() - started) * 1000))
-            goal["job_type"] = candidate["job_type"]
-            goal.update({name: value for name in fields if (value := candidate.get(name)) is not None
-                         and _grounded(name, value, text)})
+            # A confident local classification wins over the model; the model only fills a generic intent.
+            if goal["job_type"] == "generic":
+                goal["job_type"] = candidate["job_type"]
+            dropped = []
+            for name in fields:
+                value = candidate.get(name)
+                if value is None:
+                    continue
+                if _grounded(name, value, text):
+                    goal[name] = value
+                else:
+                    dropped.append(name)
+            if dropped:
+                goal["unresolved_fields"] = sorted(dropped)
     return {**goal, **overrides}, usage
