@@ -174,7 +174,7 @@ Planned, not built: the blueprint routes inbound triage to Haiku 5.5, extraction
 - **ESTIMATE, not measured.** The blueprint's planning figure is $1.09 of LLM cost per flagship run and about 2.5 minutes of demo wall-clock at 1 simulated day per 10 s.
 - **T-17 is INCONCLUSIVE.** The only key available is a Groq free-tier key capped at 8,000 tokens per minute. The quote requests are about 17,000 tokens, so the live call returned HTTP 413. No Anthropic or OpenAI production key was available.
 - Replay and Groq runs are never reported as MEASURED.
-- T-17 replay numbers (non-LLM, flow timing only): `{{TBD: T-17 replay mean, min, max and p50/p95 per node type}}`.
+- T-17 replay numbers (non-LLM, flow timing only; `evals/report_economics.py --runs 3`, `main` at `399af27`, Windows 11, 3 of 3 runs exit 0, verdict INCONCLUSIVE because replay calls no LLM): Alpha flow wall clock p50 72.4 s (min 68.3, max 79.7). Per node type, p50 / p95: `procurement.quote` 1,492 / 16,032 ms, `mcp.call` 171 / 7,548 ms, `procurement.forecast` 302 / 424 ms, `email.rfq` 74 / 160 ms. The limiter is `mcp-doc-parser` (91.5% of MCP call time, OCR of the V-C scan).
 - Demo wall-clock from the final take: `{{TBD: demo timings}}`.
 
 Command that produces a MEASURED verdict, given a production key:
@@ -246,6 +246,5 @@ Speaker notes
 |---|---|---|
 | `{{TBD: four stills from the final demo take, one per row}}` | 3 | The final demo recording |
 | `{{TBD: variant-suite accuracy command, once fixtures/variants.py and accuracy_report.py land}}` | 7 | A future variant-suite slice |
-| `{{TBD: T-17 replay mean, min, max and p50/p95 per node type}}` | 8 | `uv run --all-packages python evals/report_economics.py --runs 3` (replay, no key) |
 | `{{TBD: demo timings}}` | 8 | The final demo take (stopwatch) |
 | `{{TBD: team names and affiliations}}` | 10 | The team |
