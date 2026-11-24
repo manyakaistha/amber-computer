@@ -38,12 +38,13 @@ Always first, and again after any failure:
 uv run python .claude/skills/verify-amber/scripts/doctor.py --gate
 ```
 
-It is read-only. It checks CPU load (Windows: `Get-CimInstance Win32_Processor` LoadPercentage; POSIX: `os.getloadavg` against core count, equivalent to `uptime`/`nproc`), tesseract on PATH, uv, node, stray pytest/amberd/mcp-server/report_economics processes that are not yours, and git-clean state. `--gate` makes warnings fail; plain mode fails only on FAIL. Exit 0 means the host is worth driving.
+It is read-only. It checks CPU load (Windows: `Get-CimInstance Win32_Processor` LoadPercentage; POSIX: `os.getloadavg` against core count, equivalent to `uptime`/`nproc`), tesseract on PATH, uv, node, stray pytest/amberd/mcp-server/report_economics processes that are not yours, git-clean state, and line-ending drift (`git ls-files --eol` index vs working tree). `--gate` makes warnings fail; plain mode fails only on FAIL. Exit 0 means the host is worth driving.
 
 Rules the doctor encodes:
 
+- **No line-ending drift.** A checkout cloned before `.gitattributes` with `core.autocrlf=true` keeps CRLF working copies that `git status` calls clean. The committed fixture PDFs then differ from HEAD, and `test_t04_docs_generate`, `test_rendered_specialists` and `test_connectors_e2e` (`sqlite3 disk I/O error`) fail. Doctor's `eol` check catches it; the fix on a clean tree is `git ls-files -z | xargs -0 rm -f && git checkout HEAD -- .`.
 - **Idle host only.** CPU contention makes the V-C OCR node time out (recorded in `decisions.tsv` for the #10 and #11 gates). If doctor reports load or strays, wait or ask the owner of those processes; do not run the gate and do not kill processes you did not start. Other workers' worktrees (`...\worktrees\<id>\.venv`) show up as strays.
-- **Tesseract on PATH.** Without it the V-C OCR tests fail and some skip. A gate with skips is not green: require `0 skipped` on a host that has Tesseract.
+- **Tesseract on PATH.** Without it the V-C OCR tests fail and some skip; `test_rendered_specialists` also fails with a wrong R-02 citation set, which looks like a logic bug but is not. A shell opened before Tesseract was installed lacks it even when the system PATH has it. A gate with skips is not green: require `0 skipped` on a host that has Tesseract.
 - **Clean tree.** Record the commit the gate ran on; a dirty tree means the result describes nothing.
 
 ## Drive

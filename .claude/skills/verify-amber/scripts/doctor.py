@@ -145,13 +145,33 @@ def check_tree() -> dict:
     return {"name": "git", "status": "OK", "detail": f"{branch}@{head}: clean"}
 
 
+def check_eol() -> dict:
+    """Line-ending drift is invisible to `git status`: a checkout made before .gitattributes, with
+    core.autocrlf=true, keeps CRLF working copies that git still calls clean. The committed fixture
+    PDFs then differ from HEAD and T-04 / specialist / connector tests fail for no code reason."""
+    rc, out = run(["git", "ls-files", "--eol"])
+    if rc != 0:
+        return {"name": "eol", "status": "WARN", "detail": f"git ls-files --eol failed: {out}"}
+    drift = []
+    for line in out.splitlines():
+        meta, _, path = line.partition("\t")  # the attr column may contain spaces; the path follows a tab
+        cols = meta.split()
+        if path and len(cols) >= 2 and cols[1] != "w/" and cols[0][2:] != cols[1][2:]:
+            drift.append(path)
+    if drift:
+        return {"name": "eol", "status": "FAIL", "paths": drift[:10],
+                "detail": f"{len(drift)} tracked file(s) differ from the index only by line endings. With a clean "
+                          "tree, re-materialize: git ls-files -z | xargs -0 rm -f && git checkout HEAD -- ."}
+    return {"name": "eol", "status": "OK", "detail": "working-tree line endings match the index"}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gate", action="store_true", help="treat WARN as FAIL (use before the release gate)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     checks = [check_load(), check_tesseract(), check_tool("uv", ["--version"], True),
-              check_tool("node", ["--version"], False), check_strays(), check_tree()]
+              check_tool("node", ["--version"], False), check_strays(), check_tree(), check_eol()]
     bad = {"FAIL", "WARN"} if a.gate else {"FAIL"}
     failed = [c["name"] for c in checks if c["status"] in bad]
     if a.json:
