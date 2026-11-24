@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import type { Economics, EconomicsReport } from "../types";
-import { Panel, usd } from "../ui";
+import { humanize, Panel, usd } from "../ui";
 
 const AXIS = { stroke: "#919199", fontSize: 11 } as const;
 const tip = { contentStyle: { background: "#141414", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, color: "#ececee" }, cursor: { fill: "rgba(255,255,255,.04)" } };
@@ -18,7 +18,7 @@ export function EconomicsPanel({ jobId, jobEconomics }: { jobId: string; jobEcon
   const verdict = report?.present ? report.report?.verdict : undefined;
   const measured = verdict === "MEASURED";
 
-  const latency = useMemo(() => Object.entries(econ?.latency_ms_by_node_type ?? {}).map(([type, s]) => ({ type, p50: s.p50, p95: s.p95, n: s.n })), [econ]);
+  const latency = useMemo(() => Object.entries(econ?.latency_ms_by_node_type ?? {}).map(([type, s]) => ({ type: humanize(type), p50: s.p50, p95: s.p95, n: s.n })), [econ]);
   const tokens = useMemo(() => Object.entries(econ?.tokens_by_model ?? {}).map(([model, m]) => ({ model, input: m.input_tokens, output: m.output_tokens, cache: m.cache_read_tokens, usd: m.cost_usd })), [econ]);
   const runs = useMemo(() => (econ?.cost_per_run.runs ?? []).map((r) => ({ run: r.job_id.slice(-8), amberd: r.amberd_cost_usd, specialist: r.specialist_cost_usd, total: r.total_cost_usd })), [econ]);
 
@@ -33,13 +33,10 @@ export function EconomicsPanel({ jobId, jobEconomics }: { jobId: string; jobEcon
           <button className={`btn small${scope === "all" ? " on" : ""}`} onClick={() => setScope("all")}>All jobs</button>
         </div>
       </>}>
-      <div className="note">
-        {report === null ? "Loading T-17 report…"
-          : !report.present ? "No T-17 report.json found under var/economics: every figure below is computed live from this run's telemetry_spans and is an ESTIMATE, not a measured benchmark."
-          : <>T-17 report <span className="mono">{report.run_dir}</span>: verdict <b>{verdict}</b>{report.report?.provider ? ` · provider ${report.report.provider}` : ""}{report.report?.mode ? ` · ${report.report.mode}` : ""}.
-            {!measured && <> Figures stay labelled ESTIMATE. {report.report?.verdict_reasons?.[0] ?? ""}</>}
-            {report.report?.non_production_warning && <div className="warn">{report.report.non_production_warning}</div>}</>}
-      </div>
+      <details className="note"><summary>How these figures were obtained</summary>
+        <p>{report === null ? "Checking for a measurement report…" : measured ? "A measurement report is available." : "The figures are estimates based on the recorded runs."}</p>
+        {report?.present && <p className="mono">{report.run_dir} · {verdict} · {report.report?.verdict_reasons?.join(" · ")}</p>}
+      </details>
       {!econ ? <p className="muted">Loading telemetry…</p> : (
         <div className="charts">
           <div className="stat-row">
@@ -60,13 +57,13 @@ export function EconomicsPanel({ jobId, jobEconomics }: { jobId: string; jobEcon
               : <ResponsiveContainer width="100%" height={200}><BarChart data={tokens}><CartesianGrid stroke="rgba(255,255,255,.07)" vertical={false} /><XAxis dataKey="model" {...AXIS} /><YAxis {...AXIS} /><Tooltip {...tip} /><Legend /><Bar dataKey="input" stackId="t" fill="#7fd1e8" name="input" /><Bar dataKey="output" stackId="t" fill="#8fd19e" name="output" /><Bar dataKey="cache" stackId="t" fill="#b9b9c4" name="cache read" /></BarChart></ResponsiveContainer>}
           </figure>
           <figure className="wide">
-            <figcaption>Latency by node type, ms (p50 / p95, computed server-side: {econ.percentile_method})</figcaption>
+            <figcaption>Step duration in milliseconds · median and 95th percentile</figcaption>
             {latency.length === 0 ? <p className="empty">No completed node attempts yet.</p>
               : <ResponsiveContainer width="100%" height={Math.max(180, latency.length * 38)}><BarChart data={latency} layout="vertical" margin={{ left: 40 }}><CartesianGrid stroke="rgba(255,255,255,.07)" horizontal={false} /><XAxis type="number" {...AXIS} /><YAxis type="category" dataKey="type" width={150} {...AXIS} /><Tooltip {...tip} /><Legend /><Bar dataKey="p50" fill="#7fd1e8" name="p50" /><Bar dataKey="p95" fill="#d7b46a" name="p95" /></BarChart></ResponsiveContainer>}
-            <table className="grid">
+            {latency.length > 0 && <table className="grid">
               <thead><tr><th>node type</th><th className="r">n</th><th className="r">p50 ms</th><th className="r">p95 ms</th></tr></thead>
               <tbody>{latency.map((l) => <tr key={l.type}><td className="mono">{l.type}</td><td className="r num">{l.n}</td><td className="r num">{l.p50}</td><td className="r num">{l.p95}</td></tr>)}</tbody>
-            </table>
+            </table>}
           </figure>
         </div>
       )}
