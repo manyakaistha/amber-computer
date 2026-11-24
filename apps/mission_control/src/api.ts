@@ -1,0 +1,142 @@
+import type {
+  Citation, Dag, Economics, EconomicsReport, Envelope, EventRow, Job, LedgerEntry, NodeDetail, Span, Ticket,
+} from "./types";
+
+// Same-origin requests; vite proxies /api and /demo (see vite.config.ts and README).
+const TOKEN = (import.meta.env.VITE_AMBER_TOKEN as string | undefined) ?? "";
+
+export function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return TOKEN ? { Authorization: `Bearer ${TOKEN}`, ...extra } : extra;
+}
+
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { ...init, headers: authHeaders({ Accept: "application/json", ...(init?.headers as Record<string, string>) }) });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = body?.error as { code?: string; message?: string } | undefined;
+    throw new ApiError(res.status, err?.code ?? `HTTP_${res.status}`, err?.message ?? res.statusText);
+  }
+  return body as T;
+}
+
+export const api = {
+  jobs: () => request<{ jobs: Job[] }>("/api/jobs").then((r) => r.jobs),
+  dag: (id: string) => request<Dag>(`/api/jobs/${id}/dag`),
+  node: (id: string, node: string) => request<NodeDetail>(`/api/jobs/${id}/nodes/${encodeURIComponent(node)}`),
+  events: async (id: string): Promise<EventRow[]> => {
+    const out: EventRow[] = [];
+    let after = 0;
+    for (let i = 0; i < 50; i++) {
+      const page = await request<{ events: EventRow[]; next_seq: number | null }>(`/api/jobs/${id}/events?after_seq=${after}&limit=500`);
+      out.push(...page.events);
+      if (page.next_seq === null) break;
+      after = page.next_seq;
+    }
+    return out;
+  },
+  hitl: (id: string) => request<{ tickets: Ticket[] }>(`/api/jobs/${id}/hitl`).then((r) => r.tickets),
+  ledger: (id: string) => request<{ entries: LedgerEntry[] }>(`/api/jobs/${id}/ledger`).then((r) => r.entries),
+  citations: (id: string) => request<{ citations: Citation[] }>(`/api/jobs/${id}/citations`).then((r) => r.citations),
+  telemetry: (id: string) => request<{ spans: Span[]; economics: Economics }>(`/api/jobs/${id}/telemetry`),
+  economics: (jobId?: string) => request<{ scope: string; economics: Economics }>(`/api/economics${jobId ? `?job_id=${jobId}` : ""}`),
+  report: () => request<EconomicsReport>("/api/economics/report"),
+  verifiedReport: (id: string, kind: string) => request<Envelope>(`/api/jobs/${id}/reports/${kind}`),
+  blob: async (url: string): Promise<ArrayBuffer> => {
+    const res = await fetch(url, { headers: authHeaders() });
+    if (!res.ok) throw new ApiError(res.status, `HTTP_${res.status}`, `blob request failed (${res.status})`);
+    return res.arrayBuffer();
+  },
+  // Writes are the inbound MCP tools; the body is the unchanged AmberEnvelope even on STALE_NONCE (HTTP 409).
+  resolve: (hitlId: string, body: { decision_nonce: string; decision: "approve" | "reject"; resolved_by: string; comment?: string }) =>
+    envelopePost(`/api/hitl/${hitlId}/resolve`, body),
+  steer: (id: string, body: { instruction: string; confirm?: boolean; requested_by: string }) =>
+    envelopePost(`/api/jobs/${id}/steer`, body),
+};
+
+async function envelopePost(path: string, body: unknown): Promise<Envelope> {
+  const res = await fetch(path, {
+    method: "POST", headers: authHeaders({ "Content-Type": "application/json", Accept: "application/json" }), body: JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => null);
+  if (json && typeof json === "object" && "status" in json) return json as Envelope;
+  const err = (json as { error?: { code?: string; message?: string } } | null)?.error;
+  return { status: "ERROR", error: { code: err?.code ?? `HTTP_${res.status}`, message: err?.message ?? res.statusText } };
+}
+
+// ---- demo-control service (issue #16): GET /demo/status, POST /demo/{inject-rev-b,crash,resume}
+export interface DemoStatus { [key: string]: unknown }
+export const demo = {
+  status: async (): Promise<DemoStatus | null> => {
+    try {
+      const res = await fetch("/demo/status", { headers: authHeaders({ Accept: "application/json" }) });
+      if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return null;
+      return (await res.json()) as DemoStatus;
+    } catch {
+      return null;
+    }
+  },
+  act: async (action: "inject-rev-b" | "crash" | "resume"): Promise<{ ok: boolean; body: unknown }> => {
+    try {
+      const res = await fetch(`/demo/${action}`, { method: "POST", headers: authHeaders({ Accept: "application/json" }) });
+      return { ok: res.ok, body: await res.json().catch(() => null) };
+    } catch (e) {
+      return { ok: false, body: { error: String(e) } };
+    }
+  },
+};
+
+// ---- SSE over fetch so the same Authorization header applies (EventSource cannot send headers).
+export interface SseMessage { event: string; data: unknown; id?: string }
+
+export function openStream(jobId: string, onMessage: (m: SseMessage) => void, onState: (live: boolean) => void): () => void {
+  const ctrl = new AbortController();
+  let lastId: string | undefined;
+  (async () => {
+    let backoff = 500;
+    while (!ctrl.signal.aborted) {
+      try {
+        const res = await fetch(`/api/jobs/${jobId}/stream`, {
+          headers: authHeaders({ Accept: "text/event-stream", ...(lastId ? { "Last-Event-ID": lastId } : {}) }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
+        onState(true);
+        backoff = 500;
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += value;
+          let cut: number;
+          while ((cut = buf.indexOf("\n\n")) >= 0) {
+            const block = buf.slice(0, cut);
+            buf = buf.slice(cut + 2);
+            let event = "message", id: string | undefined;
+            const data: string[] = [];
+            for (const line of block.split("\n")) {
+              if (line.startsWith("event: ")) event = line.slice(7);
+              else if (line.startsWith("id: ")) id = line.slice(4);
+              else if (line.startsWith("data: ")) data.push(line.slice(6));
+            }
+            if (!data.length) continue;
+            if (id) lastId = id;
+            onMessage({ event, id, data: JSON.parse(data.join("\n")) });
+          }
+        }
+      } catch {
+        if (ctrl.signal.aborted) return;
+      }
+      onState(false);
+      await new Promise((r) => setTimeout(r, backoff));
+      backoff = Math.min(backoff * 2, 8000);
+    }
+  })();
+  return () => ctrl.abort();
+}
