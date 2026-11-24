@@ -53,7 +53,7 @@ def expect_integrity_error(con, sql, args=()):
 def _ddl():
     con = sqlite3.connect(":memory:", isolation_level=None)
     con.execute("PRAGMA foreign_keys=ON")
-    con.executescript((ROOT / "schemas/harness.sql").read_text())
+    con.executescript((ROOT / "schemas/harness.sql").read_text(encoding="utf-8"))
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     required = {"jobs", "dag_nodes", "dag_edges", "checkpoints", "event_log", "idempotency_ledger", "artifacts",
                 "citations", "hitl_requests", "telemetry_spans", "waits", "entities", "entity_aliases", "node_reads"}
@@ -76,7 +76,7 @@ def _ddl():
     # connectors.sql: sandbox systems of record
     erp = sqlite3.connect(":memory:", isolation_level=None)
     erp.execute("PRAGMA foreign_keys=ON")
-    erp.executescript((ROOT / "schemas/connectors.sql").read_text())
+    erp.executescript((ROOT / "schemas/connectors.sql").read_text(encoding="utf-8"))
     erp.execute("INSERT INTO vendors(vendor_id,legal_name,prequalified,rfq_email) VALUES ('V-B','Meridian Power Systems (SYNTHETIC)',1,'bids@meridian.example')")
     erp.execute("INSERT INTO budget_lines VALUES ('26-2300-002','480V main swgr',1450000,0)")
     erp.execute("INSERT INTO equipment_items VALUES ('EQ-26-2300-002','SWG-480V-DC02','480V main switchgear','26 23 00','26-2300-002')")
@@ -98,11 +98,11 @@ def art(s: str) -> str:
 
 @check("2. JSON Schemas valid + ground truth fits contracts + negatives rejected")
 def _schemas():
-    env = json.loads((ROOT / "schemas/envelope.schema.json").read_text())
-    tools = json.loads((ROOT / "schemas/tools.schema.json").read_text())
+    env = json.loads((ROOT / "schemas/envelope.schema.json").read_text(encoding="utf-8"))
+    tools = json.loads((ROOT / "schemas/tools.schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(env)
     Draft202012Validator.check_schema(tools)
-    gt = json.loads((ROOT / "fixtures/ground_truth.json").read_text())
+    gt = json.loads((ROOT / "fixtures/ground_truth.json").read_text(encoding="utf-8"))
 
     def sub(name):  # validator for one $def of tools.schema.json
         return Draft202012Validator({"$schema": tools["$schema"], "$defs": tools["$defs"], "$ref": f"#/$defs/{name}"})
@@ -213,7 +213,7 @@ REQUIRED_SECTIONS = [
 
 @check("7. blueprint covers every required section")
 def _coverage():
-    bp = (ROOT / "IMPLEMENTATION_BLUEPRINT.md").read_text()
+    bp = (ROOT / "IMPLEMENTATION_BLUEPRINT.md").read_text(encoding="utf-8")
     heads = "\n".join(l for l in bp.splitlines() if l.startswith("#"))
     missing = [s for s in REQUIRED_SECTIONS if s.lower() not in heads.lower()]
     assert not missing, f"missing headings: {missing}"
@@ -223,7 +223,7 @@ def _coverage():
 @check("8. every tool in blueprint section 5 has an in/out schema (and vice versa)")
 def _registry():
     import re
-    tools = json.loads((ROOT / "schemas/tools.schema.json").read_text())
+    tools = json.loads((ROOT / "schemas/tools.schema.json").read_text(encoding="utf-8"))
     reg = {s: t for s, t in tools["x-tool-registry"].items() if not s.startswith("_")}
     defs = tools["$defs"]
     n = 0
@@ -233,7 +233,7 @@ def _registry():
                 ref = io[side].split("/")[-1]
                 assert ref in defs, f"{server}.{tool}.{side} -> missing $def {ref}"
             n += 1
-    bp = (ROOT / "IMPLEMENTATION_BLUEPRINT.md").read_text()
+    bp = (ROOT / "IMPLEMENTATION_BLUEPRINT.md").read_text(encoding="utf-8")
     s5 = bp[bp.index("## 5. Connectors"):bp.index("### 5.4")]
     all_tools = {t for ts in reg.values() for t in ts}
     # first-column tool names of the 5.1/5.2 tables

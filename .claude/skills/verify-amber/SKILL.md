@@ -53,13 +53,13 @@ Rules the doctor encodes:
 Windows / any shell, raw uv commands:
 
 ```powershell
-cd kaya-track01-blueprint; uv run --no-project --with-requirements requirements-verify.txt python -X utf8 -I tools/verify_blueprint.py; cd ..
+cd kaya-track01-blueprint; uv run --no-project --with-requirements requirements-verify.txt python -I tools/verify_blueprint.py; cd ..
 uv run --all-packages python scripts/codegen.py --check      # codegen drift: regenerate and diff
 uv run --all-packages python scripts/lint_invariants.py      # no oracle in runtime code, no prints, no bare @tool
 uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider --basetemp var/verify-$RUN/pytest 2>&1 | Tee-Object var/verify-$RUN/gate.log
 ```
 
-Windows verifier caveats (measured on this host, the verifier is frozen and must not be edited): `-X utf8` is required because `-I` ignores `PYTHONUTF8` and checks 7 and 8 otherwise die with `UnicodeDecodeError`; check 4 ("kill -9 => exactly one email") asserts `signal.SIGKILL`, which does not exist on Windows, so natively expect 7 of 8 PASS with only check 4 FAIL. Its native equivalent is `evals/test_t01_kill9_resume.py` (inside the pytest run), and the full 8/8 needs WSL Ubuntu: `wsl -d Ubuntu -- bash -lc "cd <repo in /mnt/c/...> && ./scripts/verify.sh"`. Do not report the verifier "green" on Windows without saying check 4 ran elsewhere.
+The verifier is portable since the Wave 4 fix: it reads files as UTF-8 and the kill -9 prototype uses a real TerminateProcess on Windows (exit code 9) and SIGKILL on POSIX. Expect 8 of 8 PASS on both Windows and Linux; anything less is a real failure.
 
 POSIX: `make verify` (runs `scripts/verify.sh`: fresh venvs from `uv.lock`, verifier, codegen check, lint, `pytest -m "not live"`; about 5 to 6 minutes idle; 16 minutes on the Windows host). Windows has no `make`; the four commands above are the equivalent. Run BOTH forms where both are available (`make verify` for the fresh-venv lockfile proof, raw commands for the warm env) and report which you ran.
 
