@@ -30,6 +30,18 @@ AMBERD = "amber-computer"
 pytestmark = [pytest.mark.e2e, pytest.mark.anyio]
 
 
+# The specialist launcher is hermetic (it drops AMBER_* and ANTHROPIC_API_KEY). T-17 live runs opt in explicitly.
+LIVE_SPECIALIST_VARS = ("AMBER_QUOTE_EXTRACTOR", "AMBER_SPEC_EXTRACTOR", "AMBER_PARAM_MAPPER", "AMBER_LLM_MODEL",
+                        "AMBER_LLM_REPLAY_DIR", "AMBER_LLM_RECORD", "AMBER_GROQ_BASE_URL", "AMBER_OPENAI_BASE_URL",
+                        "ANTHROPIC_API_KEY")
+
+
+def live_specialist_env() -> dict[str, str]:
+    if os.environ.get("AMBER_E2E_LIVE") != "1":
+        return {}
+    return {k: os.environ[k] for k in LIVE_SPECIALIST_VARS if k in os.environ}
+
+
 class World:
     def __init__(self, path, cleanup):
         self.path, self.cleanup = path, cleanup
@@ -49,7 +61,7 @@ class World:
                 proc = ServerProc("test_wave2_procurement_e2e", self.path, ["--blob-dir", str(self.blobs)],
                                   env={"PYTHONPATH": str(ROOT / "evals")})
             elif server in {"mcp-doc-parser", "mcp-bid-leveler", "mcp-spec-compliance"}:
-                proc = SpecialistProc(module, self.path)
+                proc = SpecialistProc(module, self.path, env=live_specialist_env())
             else:
                 args = ["--blob-dir", str(self.blobs)]
                 if server in {"mcp-email", "mcp-erp", "mcp-schedule"}:

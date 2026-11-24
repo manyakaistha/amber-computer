@@ -23,16 +23,25 @@ Create a `procure_package` job with a package ID, spec section, budget cap, and 
 
 Run `.venv/bin/python -m pytest -q evals/test_wave2_procurement_e2e.py` to exercise this path. The test observes V-C Rev A, then V-B Rev B at $1,318,350. The old nonce returns `STALE_NONCE`. Four RFQs go to ERP recipients, and approval creates one ERP PO draft. A second test tampers with an advertised schema and observes a blocking ticket.
 
-## Wave 3 backlog
+## Wave 3
 
-| Issue | Scope |
-|---|---|
-| [#5](https://github.com/manyakaistha/amber-computer/issues/5) | Provider-pluggable extractor and live replay cache. The Wave 2 runtime had no Groq or Anthropic key. |
-| [#7](https://github.com/manyakaistha/amber-computer/issues/7) | Done. ERP and schedule lookup, PO draft compensation by create key, connector storage contracts, and typed missing-input errors. `make verify`: 269 passed, 4 deselected. |
-| [#9](https://github.com/manyakaistha/amber-computer/issues/9) | Done. Pooled outbound MCP, breaker, reconnect pinning, vault references, and T-12 recovery. |
-| [#10](https://github.com/manyakaistha/amber-computer/issues/10) | LLM goal planner, `steer_job`, and `get_verified_report`. |
-| [#11](https://github.com/manyakaistha/amber-computer/issues/11) | Job Type #2, chase late submittals. |
-| [#12](https://github.com/manyakaistha/amber-computer/issues/12) | Static bearer authentication for `amberd`. |
-| [#13](https://github.com/manyakaistha/amber-computer/issues/13) | Live T-17 economics and latency telemetry. |
+| Issue | Status | Commit | Verify evidence |
+|---|---|---|---|
+| [#7](https://github.com/manyakaistha/amber-computer/issues/7) Frozen connector contracts | Done | `9c1724c` | `make verify`: 269 passed, 4 deselected. |
+| [#9](https://github.com/manyakaistha/amber-computer/issues/9) Pooled MCP, breaker, T-12 recovery | Done | `5feb1c1` | `make verify`: 271 passed, 4 deselected. |
+| [#10](https://github.com/manyakaistha/amber-computer/issues/10) Goal planner, `steer_job`, verified reports | Done | `84519d7`, `ef04223` | `make verify`: 273 passed, 4 deselected in 385.22s. |
+| [#12](https://github.com/manyakaistha/amber-computer/issues/12) Static bearer auth for `amberd` | Done | `0271029` | `make verify`: 277 passed, 5 deselected in 367.97s. |
+| [#5](https://github.com/manyakaistha/amber-computer/issues/5) Provider-pluggable extractor | Code landed | `0271029` | Live Groq record/replay eval: 2 passed. |
+| [#11](https://github.com/manyakaistha/amber-computer/issues/11) Job Type #2, chase late submittals | Done | `95bdf13`, `6557b71`, `7f5de17` | `make verify`: 283 passed, 5 deselected in 310.28s. Exactly 5 emails (T-15), 0 duplicates across replay and SIGKILL. |
+| [#13](https://github.com/manyakaistha/amber-computer/issues/13) Live T-17 economics | **Open: INCONCLUSIVE** | `47d00a6` and the live passthrough fix | Reporter merged; `make verify`: 288 passed. No Anthropic or OpenAI key is available. A one-run Groq test made 1 real call, then hit HTTP 413 on the V-A and V-B quotes. |
 
-The Wave 2 test submits rendered mail directly through the job API. Connector-driven reply routing and automated clarifications and reminders remain follow-up work. The `artifact_refs` input still needs vault resolution. The `rfq_round` template remains the Wave 1 sandbox path when outbound endpoints are disabled.
+### Running T-17
+
+Run `uv run --all-packages python evals/report_economics.py --runs 10 --live` with `ANTHROPIC_API_KEY` (or `OPENAI_API_KEY` and `--model`) set. The report is written to `var/economics/<UTC stamp>/report.{md,json}`. The verdict is `MEASURED` only for a clean live production run in which every specialist call carries usage. Replay runs and Groq runs are always `INCONCLUSIVE`.
+
+### Known Wave 3 limits
+
+- `verify/narrative_numbers.py` is vacuous until LLM prose reaches the reports.
+- Specialist LLM cost is captured on `MCP_CALL` spans (`attrs.specialist_usage`). It is not added to `jobs.spent_usd` or the `max_usd` guard.
+- Job #2 does not yet parse replies or move submittal-log updates from DRAFT to COMMIT (blueprint steps 6 and 7).
+- `make verify` can time out on the V-C OCR node when heavy e2e work runs concurrently on this 4-core host. Run the gate on an idle machine.

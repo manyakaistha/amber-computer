@@ -149,6 +149,7 @@ def child_env(cfg: dict[str, Any], run_dir: Path) -> dict[str, str]:
     if cfg["label"] == "live":
         # Always a fresh, empty replay cache and no recording: a cache hit would be a $0 "free" call.
         env["AMBER_LLM_REPLAY_DIR"] = str(run_dir / "llm_cache_empty")
+        env["AMBER_E2E_LIVE"] = "1"  # the hermetic specialist launcher passes extractor selection only on this opt-in
     return env
 
 
