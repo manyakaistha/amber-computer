@@ -66,7 +66,7 @@ async def serve(a: argparse.Namespace) -> None:
         if a.transport == "stdio":
             await server.run_stdio_async()
         else:
-            await _serve_http(server, a.host, a.port)
+            await _serve_http(server, a.host, a.port, engine=engine, economics_dir=a.economics_dir)
     finally:
         stop.set()
         await asyncio.wait([runner], timeout=5)
@@ -76,14 +76,18 @@ async def serve(a: argparse.Namespace) -> None:
             mail.close()
 
 
-async def _serve_http(server, host: str, port: int) -> None:
-    """Serve Streamable HTTP, behind static bearer auth when AMBER_TOKEN is configured."""
+async def _serve_http(server, host: str, port: int, *, engine: Engine | None = None,
+                      economics_dir: str | None = None) -> None:
+    """Serve Streamable HTTP (+ the Mission Control ``/api`` read API), behind static bearer auth when AMBER_TOKEN is set."""
     import uvicorn
 
     from amberd.auth import BearerAuth, token_from_env
+    from amberd.rest import build_api, mount_api
 
     token = token_from_env(os.environ)
     app = server.streamable_http_app(host=host)
+    if engine is not None:
+        app = mount_api(app, build_api(engine, server, economics_dir=economics_dir))
     if token is None:
         log.warning("amberd HTTP auth disabled: AMBER_TOKEN is unset (local open mode)")
     else:
@@ -104,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8700)
     s.add_argument("--transport", choices=["http", "stdio"], default="http")
+    s.add_argument("--economics-dir", default="var/economics", help="Directory of T-17 <run>/report.json files for /api/economics/report")
     s.add_argument("--retry-base-seconds", type=float, default=2.0)
     a = p.parse_args(argv)
     asyncio.run(serve(a))

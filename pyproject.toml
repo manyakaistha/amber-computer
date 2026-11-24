@@ -10,6 +10,7 @@ package = false
 
 [tool.uv.workspace]
 members = ["packages/*", "apps/*", "servers/*"]
+exclude = ["apps/mission_control"]  # Node/Vite app, not a Python package
 
 [dependency-groups]
 dev = [

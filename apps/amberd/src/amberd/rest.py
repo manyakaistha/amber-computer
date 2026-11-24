@@ -1,0 +1,576 @@
+"""Mission Control read API + SSE, mounted under ``/api`` in the same uvicorn app as the MCP endpoint.
+
+Reads
+-----
+Every read goes through ``engine.store.read(...)`` (the single-owner store: no second SQLite connection) and
+blob reads go through the content-addressed ``BlobStore`` (hash re-verified on every read). Percentiles and
+sums are computed here, in Python (linear interpolation between closest ranks, the T-17 method).
+
+Writes
+------
+Approve/reject (``POST /api/hitl/{id}/resolve``), steer and submit-external-event are NOT a second write path:
+each calls the registered inbound MCP tool through ``MCPServer.call_tool`` so the contract validation,
+``STALE_NONCE`` and ``CONFLICT`` semantics are the ones the 9 tools already enforce. The response body is the
+unchanged ``AmberEnvelope``; only the HTTP status is derived from ``error.code``.
+
+Auth
+----
+The router is mounted inside the MCP Starlette app, which ``amberd.cli`` wraps in ``BearerAuth`` when
+``AMBER_TOKEN`` is set. The SSE stream is consumed with ``fetch`` (not ``EventSource``) by the UI, so the same
+``Authorization: Bearer`` header applies to it and no token ever appears in a URL or access log.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import math
+import re
+from collections import defaultdict
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+
+from amber_connectors_sdk.blobs import BlobIntegrityError
+from amber_harness.core import EngineError
+from amber_harness.engine import Engine
+from mcp.server import MCPServer
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.routing import Route
+
+log = logging.getLogger("amberd.rest")
+
+SSE_POLL_SECONDS = 0.4
+SSE_HEARTBEAT_SECONDS = 15.0
+MAX_PAGE = 1000
+PDF_COORDINATE_SPACE = "pdf_points_top_left"  # envelope.schema.json: "[x0,y0,x1,y1] in PDF points, top-left origin"
+HTTP_STATUS = {"NOT_FOUND": 404, "STALE_NONCE": 409, "CONFLICT": 409, "INVALID_INPUT": 422,
+               "SCHEMA_VALIDATION_FAILED": 422, "UNAVAILABLE": 503}
+SHA_ID = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+
+# ----------------------------------------------------------------------------- deterministic statistics
+def percentile(values: list[float], p: float) -> float | None:
+    """Linear interpolation between closest ranks (numpy 'linear'): h = (n-1)*p/100."""
+    if not values:
+        return None
+    s = sorted(values)
+    h = (len(s) - 1) * p / 100
+    lo, hi = math.floor(h), math.ceil(h)
+    return s[lo] + (s[hi] - s[lo]) * (h - lo)
+
+
+def summarize(values: list[float]) -> dict[str, Any]:
+    if not values:
+        return {"n": 0, "p50": None, "p95": None, "min": None, "max": None, "mean": None}
+    return {"n": len(values), "p50": round(percentile(values, 50) or 0.0, 3),
+            "p95": round(percentile(values, 95) or 0.0, 3), "min": min(values), "max": max(values),
+            "mean": round(sum(values) / len(values), 3)}
+
+
+# ----------------------------------------------------------------------------- row helpers
+def _json(raw: str | None) -> Any:
+    return None if raw is None else json.loads(raw)
+
+
+def _job_row(r: Any) -> dict[str, Any]:
+    spec = _json(r["goal_spec"]) or {}
+    return {"job_id": r["job_id"], "tenant_id": r["tenant_id"], "goal_text": r["goal_text"], "goal_spec": spec,
+            "job_type": spec.get("job_type"), "status": r["status"], "plan_version": r["plan_version"],
+            "last_event_seq": r["last_event_seq"], "max_usd": r["max_usd"], "spent_usd": r["spent_usd"],
+            "llm_calls": r["llm_calls"], "created_at": r["created_at"], "updated_at": r["updated_at"]}
+
+
+def _node_row(r: Any) -> dict[str, Any]:
+    return {"node_id": r["node_id"], "node_type": r["node_type"], "status": r["status"], "params": _json(r["params"]),
+            "side_effecting": bool(r["side_effecting"]), "attempt": r["attempt"], "max_attempts": r["max_attempts"],
+            "output_ref": r["output_ref"], "input_fingerprint": r["input_fingerprint"], "last_error": r["last_error"],
+            "next_attempt_at": r["next_attempt_at"], "plan_version": r["plan_version"], "updated_at": r["updated_at"]}
+
+
+def _event_row(r: Any) -> dict[str, Any]:
+    payload = json.loads(r["payload"])
+    payload.pop("_proj", None)
+    return {"seq": r["seq"], "job_id": r["job_id"], "event_type": r["event_type"], "node_id": r["node_id"],
+            "actor": r["actor"], "plan_version": r["plan_version"], "created_at": r["created_at"],
+            "causation_seq": r["causation_seq"], "dedupe_key": r["dedupe_key"], "payload": payload}
+
+
+def _hitl_row(r: Any) -> dict[str, Any]:
+    return {"hitl_id": r["hitl_id"], "job_id": r["job_id"], "node_id": r["node_id"], "trigger_type": r["trigger_type"],
+            "severity": r["severity"], "status": r["status"], "superseded": r["status"] == "SUPERSEDED",
+            "actionable": r["status"] == "OPEN", "title": r["title"], "question": r["question"],
+            "options": _json(r["options"]), "proposed_diff": _json(r["proposed_diff"]),
+            "citation_ids": _json(r["citation_ids"]), "context_ref": r["context_ref"],
+            "decision_nonce": r["decision_nonce"], "resolution": _json(r["resolution"]), "resolved_by": r["resolved_by"],
+            "resolved_at": r["resolved_at"], "expires_at": r["expires_at"], "created_at": r["created_at"]}
+
+
+def _ledger_row(r: Any) -> dict[str, Any]:
+    return {"idem_key": r["idem_key"], "job_id": r["job_id"], "node_id": r["node_id"], "connector": r["connector"],
+            "action": r["action"], "mode": r["mode"], "status": r["status"], "external_ref": r["external_ref"],
+            "request_hash": r["request_hash"], "response": _json(r["response_json"]),
+            "compensation": _json(r["compensation"]), "prepared_at": r["prepared_at"], "committed_at": r["committed_at"]}
+
+
+def _artifact_row(r: Any) -> dict[str, Any]:
+    return {"artifact_id": r["artifact_id"], "job_id": r["job_id"], "kind": r["kind"], "logical_name": r["logical_name"],
+            "revision": r["revision"], "supersedes": r["supersedes"], "mime_type": r["mime_type"],
+            "byte_size": r["byte_size"], "source_ref": r["source_ref"], "meta": _json(r["meta"]),
+            "created_at": r["created_at"], "blob_url": f"/api/artifacts/{r['artifact_id']}/blob"}
+
+
+def _span_row(r: Any) -> dict[str, Any]:
+    return {"span_id": r["span_id"], "trace_id": r["trace_id"], "parent_span_id": r["parent_span_id"],
+            "node_id": r["node_id"], "span_kind": r["span_kind"], "name": r["name"], "model": r["model"],
+            "effort": r["effort"], "input_tokens": r["input_tokens"], "cache_write_tokens": r["cache_write_tokens"],
+            "cache_read_tokens": r["cache_read_tokens"], "output_tokens": r["output_tokens"],
+            "cost_usd": r["cost_usd"], "started_at": r["started_at"], "ended_at": r["ended_at"],
+            "duration_ms": r["duration_ms"], "status": r["status"], "attrs": _json(r["attrs"])}
+
+
+# ----------------------------------------------------------------------------- citations
+def _find_citations(value: Any, out: dict[str, dict[str, Any]]) -> None:
+    if isinstance(value, dict):
+        if {"citation_id", "artifact_id", "anchor_type"} <= value.keys() and isinstance(value["citation_id"], str):
+            out.setdefault(value["citation_id"], value)
+        for child in value.values():
+            _find_citations(child, out)
+    elif isinstance(value, list):
+        for child in value:
+            _find_citations(child, out)
+
+
+class Api:
+    def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None) -> None:
+        self.engine = engine
+        self.server = server
+        self.economics_dir = Path(economics_dir) if economics_dir else None
+        self._blob_json: dict[str, Any] = {}  # content-addressed => immutable => safe to memoize
+
+    # ------------------------------------------------------------------ blob helpers
+    def _read_blob_json(self, ref: str) -> Any:
+        if ref not in self._blob_json:
+            self._blob_json[ref] = json.loads(self.engine.store.blobs.get(ref))
+            if len(self._blob_json) > 512:
+                self._blob_json.pop(next(iter(self._blob_json)))
+        return self._blob_json[ref]
+
+    async def blob_json(self, ref: str | None) -> Any:
+        if not ref or not SHA_ID.match(ref):
+            return None
+        try:
+            return await asyncio.to_thread(self._read_blob_json, ref)
+        except (FileNotFoundError, BlobIntegrityError, ValueError):
+            return None
+
+    async def _read(self, fn: Any) -> Any:
+        return await self.engine.store.read(fn)
+
+    async def _require_job(self, job_id: str) -> None:
+        if not await self._read(lambda c: c.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone()):
+            raise EngineError("NOT_FOUND", f"job {job_id} not found")
+
+    # ------------------------------------------------------------------ reads
+    async def health(self, request: Request) -> Response:
+        return JSONResponse({"ok": True, "owner": self.engine.owner, "started": self.engine.started})
+
+    async def list_jobs(self, request: Request) -> Response:
+        def _r(c: Any) -> list[dict[str, Any]]:
+            jobs = []
+            for r in c.execute("SELECT * FROM jobs ORDER BY created_at, job_id").fetchall():
+                j = _job_row(r)
+                counts: dict[str, int] = {}
+                for status, n in c.execute("SELECT status, COUNT(*) FROM dag_nodes WHERE job_id=? GROUP BY status",
+                                           (j["job_id"],)):
+                    counts[status] = n
+                j["node_counts"] = counts
+                j["open_hitl"] = c.execute("SELECT COUNT(*) FROM hitl_requests WHERE job_id=? AND status='OPEN'",
+                                           (j["job_id"],)).fetchone()[0]
+                jobs.append(j)
+            return jobs
+        return JSONResponse({"jobs": await self._read(_r)})
+
+    async def job_detail(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        state = await self.engine.job_state(job_id)
+        row = await self._read(lambda c: _job_row(c.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone()))
+        return JSONResponse({**row, "state": state})
+
+    async def dag(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+
+        def _r(c: Any) -> dict[str, Any]:
+            nodes = [_node_row(r) for r in c.execute("SELECT * FROM dag_nodes WHERE job_id=? ORDER BY node_id", (job_id,))]
+            edges = [{"from": r["from_node"], "to": r["to_node"], "kind": r["edge_kind"], "condition": r["condition"]}
+                     for r in c.execute("SELECT * FROM dag_edges WHERE job_id=? ORDER BY from_node, to_node", (job_id,))]
+            waits = [{"node_id": r["node_id"], "wait_kind": r["wait_kind"], "wake_at": r["wake_at"], "status": r["status"]}
+                     for r in c.execute("SELECT * FROM waits WHERE job_id=? AND status='OPEN'", (job_id,))]
+            return {"job_id": job_id, "nodes": nodes, "edges": edges, "waits": waits,
+                    "last_event_seq": c.execute("SELECT last_event_seq FROM jobs WHERE job_id=?", (job_id,)).fetchone()[0]}
+        return JSONResponse(await self._read(_r))
+
+    async def node_detail(self, request: Request) -> Response:
+        job_id, node_id = request.path_params["job_id"], request.path_params["node_id"]
+        await self._require_job(job_id)
+
+        def _r(c: Any) -> dict[str, Any] | None:
+            n = c.execute("SELECT * FROM dag_nodes WHERE job_id=? AND node_id=?", (job_id, node_id)).fetchone()
+            if n is None:
+                return None
+            spans = [_span_row(r) for r in c.execute(
+                "SELECT * FROM telemetry_spans WHERE trace_id=? AND node_id=? ORDER BY started_at, span_id", (job_id, node_id))]
+            reads = [{"read_kind": r[0], "read_key": r[1], "version_ref": r[2]} for r in c.execute(
+                "SELECT read_kind, read_key, version_ref FROM node_reads WHERE job_id=? AND node_id=? ORDER BY 1,2",
+                (job_id, node_id))]
+            events = [_event_row(r) for r in c.execute(
+                "SELECT * FROM event_log WHERE job_id=? AND node_id=? ORDER BY seq", (job_id, node_id))]
+            return {"node": _node_row(n), "spans": spans, "reads": reads, "events": events}
+        out = await self._read(_r)
+        if out is None:
+            raise EngineError("NOT_FOUND", f"node {node_id} not in job {job_id}")
+        output = await self.blob_json(out["node"]["output_ref"])
+        envelope = None
+        if isinstance(output, dict) and isinstance(output.get("result_ref"), str):
+            envelope = await self.blob_json(output["result_ref"])
+        citations = await self._job_citations(job_id)
+        out["output"] = output
+        out["result_envelope"] = envelope
+        out["citations"] = [x for x in citations if node_id in x["node_ids"]]
+        return JSONResponse(out)
+
+    async def events(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        after = _int_param(request, "after_seq", 0)
+        limit = min(_int_param(request, "limit", 200), MAX_PAGE)
+
+        def _r(c: Any) -> dict[str, Any]:
+            rows = c.execute("SELECT * FROM event_log WHERE job_id=? AND seq>? ORDER BY seq LIMIT ?",
+                             (job_id, after, limit + 1)).fetchall()
+            page = [_event_row(r) for r in rows[:limit]]
+            return {"events": page, "next_seq": page[-1]["seq"] if len(rows) > limit else None,
+                    "last_seq": c.execute("SELECT COALESCE(MAX(seq),0) FROM event_log WHERE job_id=?", (job_id,)).fetchone()[0]}
+        return JSONResponse(await self._read(_r))
+
+    async def hitl(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        rows = await self._read(lambda c: [_hitl_row(r) for r in c.execute(
+            "SELECT * FROM hitl_requests WHERE job_id=? ORDER BY created_at, hitl_id", (job_id,))])
+        return JSONResponse({"tickets": rows, "open": sum(r["status"] == "OPEN" for r in rows),
+                             "superseded": sum(r["status"] == "SUPERSEDED" for r in rows)})
+
+    async def ledger(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        rows = await self._read(lambda c: [_ledger_row(r) for r in c.execute(
+            "SELECT * FROM idempotency_ledger WHERE job_id=? ORDER BY prepared_at, idem_key", (job_id,))])
+        return JSONResponse({"entries": rows})
+
+    async def artifacts(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        rows = await self._read(lambda c: [_artifact_row(r) for r in c.execute(
+            "SELECT * FROM artifacts WHERE job_id=? OR job_id IS NULL ORDER BY created_at, artifact_id", (job_id,))])
+        return JSONResponse({"artifacts": rows})
+
+    async def _job_citations(self, job_id: str) -> list[dict[str, Any]]:
+        def _r(c: Any) -> tuple[list[tuple[str, str | None]], list[Any], dict[str, Any]]:
+            nodes = [(r[0], r[1]) for r in c.execute(
+                "SELECT node_id, output_ref FROM dag_nodes WHERE job_id=? AND output_ref IS NOT NULL ORDER BY node_id", (job_id,))]
+            table = c.execute("SELECT * FROM citations WHERE artifact_id IN (SELECT artifact_id FROM artifacts WHERE job_id=?)",
+                              (job_id,)).fetchall()
+            arts = {r["artifact_id"]: _artifact_row(r) for r in c.execute("SELECT * FROM artifacts")}
+            return nodes, [dict(r) for r in table], arts
+        nodes, table, arts = await self._read(_r)
+        found: dict[str, dict[str, Any]] = {}
+        owners: dict[str, set[str]] = defaultdict(set)
+        for node_id, ref in nodes:
+            docs = [await self.blob_json(ref)]
+            if isinstance(docs[0], dict) and isinstance(docs[0].get("result_ref"), str):
+                docs.append(await self.blob_json(docs[0]["result_ref"]))
+            local: dict[str, dict[str, Any]] = {}
+            for d in docs:
+                _find_citations(d, local)
+            for cid, cit in local.items():
+                found.setdefault(cid, cit)
+                owners[cid].add(node_id)
+        for row in table:
+            cit = {k: row[k] for k in row if row[k] is not None and k != "bbox"}
+            cit["verified"] = bool(row["verified"])
+            if row["bbox"]:
+                cit["bbox"] = json.loads(row["bbox"])
+            found.setdefault(row["citation_id"], cit)
+        out = []
+        for cid, cit in sorted(found.items()):
+            art = arts.get(cit["artifact_id"])
+            is_pdf = cit.get("anchor_type") in ("PDF_SPAN", "PDF_TABLE_CELL") and cit.get("page") is not None
+            out.append({**cit, "node_ids": sorted(owners.get(cid, ())),
+                        "artifact": None if art is None else {k: art[k] for k in ("logical_name", "revision", "mime_type", "kind")},
+                        "coordinate_space": PDF_COORDINATE_SPACE if is_pdf and cit.get("bbox") else None,
+                        "blob_url": f"/api/artifacts/{cit['artifact_id']}/blob" if is_pdf else None})
+        return out
+
+    async def citations(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        return JSONResponse({"citations": await self._job_citations(job_id)})
+
+    async def telemetry(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        spans = await self._read(lambda c: [_span_row(r) for r in c.execute(
+            "SELECT * FROM telemetry_spans WHERE trace_id=? ORDER BY started_at, span_id", (job_id,))])
+        return JSONResponse({"spans": spans, "economics": economics_of(spans)})
+
+    async def economics(self, request: Request) -> Response:
+        job_id = request.query_params.get("job_id")
+        if job_id:
+            await self._require_job(job_id)
+        spans = await self._read(lambda c: [_span_row(r) for r in c.execute(
+            "SELECT * FROM telemetry_spans" + (" WHERE trace_id=?" if job_id else "") + " ORDER BY started_at, span_id",
+            (job_id,) if job_id else ())])
+        return JSONResponse({"scope": job_id or "all_jobs", "economics": economics_of(spans)})
+
+    async def economics_report(self, request: Request) -> Response:
+        """Latest ``var/economics/*/report.json`` by mtime (T-17 reporter output); ``present: false`` when none."""
+        def _latest() -> dict[str, Any]:
+            if self.economics_dir is None or not self.economics_dir.is_dir():
+                return {"present": False}
+            files = sorted(self.economics_dir.glob("*/report.json"), key=lambda p: p.stat().st_mtime)
+            if not files:
+                return {"present": False}
+            p = files[-1]
+            return {"present": True, "path": str(p), "run_dir": p.parent.name, "report": json.loads(p.read_text())}
+        return JSONResponse(await asyncio.to_thread(_latest))
+
+    async def artifact_blob(self, request: Request) -> Response:
+        artifact_id = request.path_params["artifact_id"]
+        if not SHA_ID.match(artifact_id):
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "not a sha256 artifact id"}}, status_code=400)
+        row = await self._read(lambda c: c.execute("SELECT mime_type FROM artifacts WHERE artifact_id=?", (artifact_id,)).fetchone())
+        try:
+            data = await asyncio.to_thread(self.engine.store.blobs.get, artifact_id)  # re-hashes: corrupted => raises
+        except FileNotFoundError:
+            return JSONResponse({"error": {"code": "NOT_FOUND", "message": "blob absent from the store"}}, status_code=404)
+        except BlobIntegrityError:
+            log.error("blob %s failed its content hash check", artifact_id)
+            return JSONResponse({"error": {"code": "INTERNAL", "message": "blob failed its content hash check"}}, status_code=500)
+        mime = row["mime_type"] if row else ("application/pdf" if data[:5] == b"%PDF-" else "application/octet-stream")
+        return Response(data, media_type=mime, headers={
+            "ETag": f'"{artifact_id.removeprefix("sha256:")}"', "X-Content-SHA256": artifact_id.removeprefix("sha256:"),
+            "Cache-Control": "private, max-age=31536000, immutable", "Accept-Ranges": "none"})
+
+    # ------------------------------------------------------------------ SSE
+    async def stream(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        last_id = request.headers.get("last-event-id")
+        cursor = _int_param(request, "after_seq", int(last_id) if last_id and last_id.isdigit() else -1)
+
+        def _snap(c: Any, after: int) -> dict[str, Any]:
+            j = c.execute("SELECT status, plan_version, last_event_seq, spent_usd FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+            nodes = {r[0]: r[1] for r in c.execute("SELECT node_id, status FROM dag_nodes WHERE job_id=?", (job_id,))}
+            events = [_event_row(r) for r in c.execute(
+                "SELECT * FROM event_log WHERE job_id=? AND seq>? ORDER BY seq LIMIT ?", (job_id, after, MAX_PAGE))]
+            top = c.execute("SELECT COALESCE(MAX(seq),0) FROM event_log WHERE job_id=?", (job_id,)).fetchone()[0]
+            return {"job": {"status": j[0], "plan_version": j[1], "last_event_seq": j[2], "spent_usd": j[3]},
+                    "nodes": nodes, "events": events, "top": top}
+
+        async def gen() -> AsyncIterator[bytes]:
+            nonlocal cursor
+            first = await self._read(lambda c: _snap(c, 10**18))
+            if cursor < 0:
+                cursor = first["top"]
+            known_nodes: dict[str, str] = first["nodes"]
+            known_job = first["job"]
+            yield _sse("hello", {"job_id": job_id, "cursor": cursor, "job": known_job, "nodes": known_nodes})
+            idle = 0.0
+            while not await request.is_disconnected():
+                snap = await self._read(lambda c, a=cursor: _snap(c, a))
+                sent = False
+                for ev in snap["events"]:
+                    cursor = ev["seq"]
+                    sent = True
+                    yield _sse("event_log", ev, event_id=ev["seq"])
+                changed = {n: s for n, s in snap["nodes"].items() if known_nodes.get(n) != s}
+                if changed or set(known_nodes) - set(snap["nodes"]):
+                    known_nodes = snap["nodes"]
+                    sent = True
+                    yield _sse("node_status", {"changed": changed, "nodes": snap["nodes"]})
+                if snap["job"] != known_job:
+                    known_job = snap["job"]
+                    sent = True
+                    yield _sse("job", {"job_id": job_id, **known_job})
+                idle = 0.0 if sent else idle + SSE_POLL_SECONDS
+                if idle >= SSE_HEARTBEAT_SECONDS:
+                    idle = 0.0
+                    yield b": keep-alive\n\n"
+                await asyncio.sleep(SSE_POLL_SECONDS)
+
+        return StreamingResponse(gen(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    async def report(self, request: Request) -> Response:
+        """``get_verified_report`` (read-only inbound tool) as JSON: the envelope's citations carry artifact/page/bbox."""
+        kind = request.path_params["report_kind"]
+        return await self._tool("get_verified_report", {"job_id": request.path_params["job_id"],
+                                                        "report_kind": kind, "format": "json"})
+
+    # ------------------------------------------------------------------ writes: the registered inbound MCP tools
+    async def _tool(self, name: str, args: dict[str, Any]) -> Response:
+        try:
+            result = await self.server.call_tool(name, args)
+        except Exception as exc:  # ToolError for argument-shape problems the handler never saw
+            log.warning("REST -> %s refused: %s", name, exc)
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": str(exc)[:400]}}, status_code=422)
+        env = getattr(result, "structured_content", None)
+        if env is None:  # a hard transport-level failure: surface it, never fabricate an envelope
+            return JSONResponse({"error": {"code": "INTERNAL", "message": "tool returned no structured content"}}, status_code=500)
+        code = (env.get("error") or {}).get("code")
+        status = 200 if env.get("status") != "ERROR" else HTTP_STATUS.get(code, 500)
+        return JSONResponse(env, status_code=status)
+
+    async def resolve(self, request: Request) -> Response:
+        body = await _body(request)
+        keep = ("decision_nonce", "decision", "resolved_by", "option_id", "comment", "constraint_patch")
+        return await self._tool("resolve_hitl_approval",
+                                {"hitl_id": request.path_params["hitl_id"], **{k: body[k] for k in keep if k in body}})
+
+    async def steer(self, request: Request) -> Response:
+        body = await _body(request)
+        keep = ("instruction", "confirm", "requested_by")
+        return await self._tool("steer_job", {"job_id": request.path_params["job_id"], **{k: body[k] for k in keep if k in body}})
+
+    async def submit_event(self, request: Request) -> Response:
+        body = await _body(request)
+        keep = ("event_kind", "dedupe_key", "payload", "artifact_refs")
+        return await self._tool("submit_external_event",
+                                {"job_id": request.path_params["job_id"], **{k: body[k] for k in keep if k in body}})
+
+
+# ----------------------------------------------------------------------------- economics
+def economics_of(spans: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate telemetry spans (amberd LLM spans + specialist usage on MCP_CALL spans) with deterministic Python."""
+    by_type: dict[str, list[float]] = defaultdict(list)
+    outcomes: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    by_model: dict[str, dict[str, Any]] = {}
+    per_job: dict[str, dict[str, Any]] = defaultdict(lambda: {"amberd_cost_usd": 0.0, "specialist_cost_usd": 0.0, "llm_calls": 0})
+
+    def model_row(name: str) -> dict[str, Any]:
+        return by_model.setdefault(name, {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0,
+                                          "cache_write_tokens": 0, "cost_usd": 0.0, "source": set()})
+    for s in spans:
+        job = per_job[s["trace_id"]]
+        attrs = s.get("attrs") or {}
+        if s["span_kind"] == "NODE":
+            outcome = attrs.get("outcome", "UNKNOWN")
+            outcomes[s["name"]][outcome] += 1
+            if outcome == "SUCCEEDED" and s["duration_ms"] is not None:
+                by_type[s["name"]].append(float(s["duration_ms"]))
+        elif s["span_kind"] == "LLM":
+            m = model_row(s["model"] or "unknown")
+            m["calls"] += 1
+            for k in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens"):
+                m[k] += s[k]
+            m["cost_usd"] += s["cost_usd"]
+            m["source"].add("amberd")
+            job["amberd_cost_usd"] += s["cost_usd"]
+            job["llm_calls"] += 1
+        elif s["span_kind"] == "MCP_CALL" and (u := attrs.get("specialist_usage")) and u.get("llm_calls"):
+            m = model_row("+".join(u.get("models") or ["unknown"]))
+            m["calls"] += u["llm_calls"]
+            m["input_tokens"] += u.get("input_tokens", 0)
+            m["output_tokens"] += u.get("output_tokens", 0)
+            m["cost_usd"] += u.get("cost_usd", 0.0)
+            m["source"].add("specialist")
+            job["specialist_cost_usd"] += u.get("cost_usd", 0.0)
+            job["llm_calls"] += u["llm_calls"]
+    for m in by_model.values():
+        m["cost_usd"] = round(m["cost_usd"], 8)
+        m["source"] = sorted(m["source"])
+    runs = []
+    for job_id, j in sorted(per_job.items()):
+        total = round(j["amberd_cost_usd"] + j["specialist_cost_usd"], 8)
+        runs.append({"job_id": job_id, "llm_calls": j["llm_calls"], "amberd_cost_usd": round(j["amberd_cost_usd"], 8),
+                     "specialist_cost_usd": round(j["specialist_cost_usd"], 8), "total_cost_usd": total})
+    costs = [r["total_cost_usd"] for r in runs]
+    return {
+        "basis": "telemetry_spans",
+        "percentile_method": "linear interpolation between closest ranks (numpy 'linear'): h=(n-1)*p/100",
+        "latency_ms_by_node_type": {k: {**summarize(v), "outcomes": dict(outcomes[k])} for k, v in sorted(by_type.items())},
+        "tokens_by_model": dict(sorted(by_model.items())),
+        "cost_per_run": {"runs": runs, "mean_usd": round(sum(costs) / len(costs), 8) if costs else None,
+                         "total_usd": round(sum(costs), 8)},
+        "span_count": len(spans),
+    }
+
+
+# ----------------------------------------------------------------------------- plumbing
+def _sse(event: str, data: Any, *, event_id: int | None = None) -> bytes:
+    head = f"id: {event_id}\n" if event_id is not None else ""
+    return f"{head}event: {event}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n".encode()
+
+
+def _int_param(request: Request, name: str, default: int) -> int:
+    raw = request.query_params.get(name)
+    if raw is None:
+        return default
+    try:
+        return max(int(raw), -1 if name == "after_seq" else 0)
+    except ValueError:
+        raise EngineError("INVALID_INPUT", f"{name} must be an integer") from None
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    try:
+        body = await request.json()
+    except ValueError:
+        raise EngineError("INVALID_INPUT", "request body must be JSON") from None
+    if not isinstance(body, dict):
+        raise EngineError("INVALID_INPUT", "request body must be a JSON object")
+    return body
+
+
+async def _engine_error(request: Request, exc: Exception) -> Response:
+    code = getattr(exc, "code", "INTERNAL")
+    return JSONResponse({"error": {"code": code, "message": str(exc)}}, status_code=HTTP_STATUS.get(code, 500))
+
+
+def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None) -> Starlette:
+    api = Api(engine, server, economics_dir)
+    routes = [
+        Route("/health", api.health),
+        Route("/jobs", api.list_jobs),
+        Route("/jobs/{job_id}", api.job_detail),
+        Route("/jobs/{job_id}/dag", api.dag),
+        Route("/jobs/{job_id}/nodes/{node_id}", api.node_detail),
+        Route("/jobs/{job_id}/events", api.events),
+        Route("/jobs/{job_id}/hitl", api.hitl),
+        Route("/jobs/{job_id}/ledger", api.ledger),
+        Route("/jobs/{job_id}/artifacts", api.artifacts),
+        Route("/jobs/{job_id}/citations", api.citations),
+        Route("/jobs/{job_id}/telemetry", api.telemetry),
+        Route("/jobs/{job_id}/stream", api.stream),
+        Route("/jobs/{job_id}/reports/{report_kind}", api.report),
+        Route("/jobs/{job_id}/steer", api.steer, methods=["POST"]),
+        Route("/jobs/{job_id}/external-events", api.submit_event, methods=["POST"]),
+        Route("/hitl/{hitl_id}/resolve", api.resolve, methods=["POST"]),
+        Route("/artifacts/{artifact_id}/blob", api.artifact_blob),
+        Route("/economics", api.economics),
+        Route("/economics/report", api.economics_report),
+    ]
+    return Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
+
+
+def mount_api(mcp_app: Starlette, api: Starlette) -> Starlette:
+    """Serve ``api`` at ``/api`` from the MCP app itself: one process, one port, one auth wrapper, one lifespan."""
+    from starlette.routing import Mount
+
+    mcp_app.router.routes.insert(0, Mount("/api", app=api))
+    return mcp_app

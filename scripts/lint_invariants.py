@@ -29,7 +29,7 @@ def main() -> int:
         for p in base.rglob("*"):
             if not p.is_file() or p.suffix not in {".py", ".yaml", ".yml", ".json", ".toml", ".sql", ".sh"}:
                 continue
-            if ".venv" in p.parts or "__pycache__" in p.parts:
+            if {".venv", "__pycache__", "node_modules", "dist"} & set(p.parts):
                 continue
             scanned += 1
             text = p.read_text(errors="replace")
