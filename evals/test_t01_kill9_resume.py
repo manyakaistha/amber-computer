@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import os
-from amber_harness.chaos import HARD_KILL_RETURNCODE
+from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE
 import sqlite3
 import subprocess
 import sys

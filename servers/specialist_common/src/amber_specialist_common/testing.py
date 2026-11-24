@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from amber_connectors_sdk.blobs import BlobStore
+from amber_connectors_sdk.proc import kill_tree, terminate_tree
 
 from amber_specialist_common.blobio import put_json
 
@@ -361,9 +362,9 @@ class ServerProc:
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+            terminate_tree(self.proc)
             try:
                 self.proc.wait(10)
             except Exception:
-                self.proc.kill()
+                kill_tree(self.proc)
         self.log.close()

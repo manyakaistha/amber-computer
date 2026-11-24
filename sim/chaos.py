@@ -10,7 +10,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from amber_harness.chaos import hard_kill
+from amber_connectors_sdk.proc import hard_kill
 
 
 class EmailChaos:

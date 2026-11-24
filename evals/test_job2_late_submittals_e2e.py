@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from amber_harness.chaos import HARD_KILL_RETURNCODE
+from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE
 from mcp import Client
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 import pytest
-from amber_harness.chaos import HARD_KILL_RETURNCODE, hard_kill
+from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE, hard_kill, kill_tree, terminate_tree
 from amber_connectors_sdk.tools import contract_input_schema, contract_output_schema
 from amber_schemas.testing import unexpected_nulls
 from amber_schemas.validate import registry, validate_boundary
@@ -63,11 +63,11 @@ class Amberd:
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:
-            self.proc.terminate()
+            terminate_tree(self.proc)
             try:
                 self.proc.wait(10)
             except subprocess.TimeoutExpired:
-                self.proc.kill()
+                kill_tree(self.proc)
         self.log.close()
 
 
