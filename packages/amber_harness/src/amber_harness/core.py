@@ -92,6 +92,8 @@ def submit_plan(c: sqlite3.Connection, job_id: str, plan: dict[str, Any], known_
 
 def promote_ready(c: sqlite3.Connection, job_id: str, dag: Dag | None = None) -> list[str]:
     """PENDING/STALE nodes whose parents are all DONE become READY. SATISFIED is never re-readied."""
+    if job_row(c, job_id)["status"] == "CANCELLED":
+        return []
     dag = dag or load_dag(c, job_id)
     out = []
     for nid in dag.topo(set(dag.nodes)):
@@ -110,7 +112,8 @@ def promote_ready(c: sqlite3.Connection, job_id: str, dag: Dag | None = None) ->
 def claim_ready(c: sqlite3.Connection, *, now: str, limit: int, owner: str, lease_until: str,
                 job_id: str | None = None, exclude: set[tuple[str, str]] | None = None) -> list[dict[str, Any]]:
     q = ("SELECT job_id, node_id, node_type, params, attempt, max_attempts FROM dag_nodes WHERE status='READY'"
-         " AND (next_attempt_at IS NULL OR next_attempt_at<=?)")
+         " AND (next_attempt_at IS NULL OR next_attempt_at<=?)"
+         " AND job_id NOT IN (SELECT job_id FROM jobs WHERE status='CANCELLED')")
     args: list[Any] = [now]
     if job_id:
         q += " AND job_id=?"

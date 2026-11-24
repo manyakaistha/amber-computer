@@ -204,7 +204,8 @@ def read_run(run_dir: Path) -> dict[str, Any]:
                               "ms": dur, "outcome": a.get("outcome", status), "status": status})
             elif kind == "LLM":
                 llm.append({"name": name, "model": model, "input": i_tok, "cache_write": cw, "cache_read": cr,
-                            "output": o_tok, "cost": cost, "ms": dur, "status": status})
+                            "output": o_tok, "cost": cost, "ms": dur, "status": status,
+                            "cost_unavailable": bool(a.get("cost_unavailable"))})
             elif kind == "MCP_CALL":
                 mcp.append({"name": name, "ms": dur, "status": status, "usage": a.get("specialist_usage")})
         econ = [dict(zip(("job_id", "llm_calls", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens",
@@ -219,6 +220,10 @@ def run_economics(spans: dict[str, Any]) -> dict[str, Any]:
     llm_cost = sum(s["cost"] for s in spans["llm"])
     spec = [m["usage"] for m in spans["mcp"] if m["usage"] and m["usage"].get("llm_calls")]
     spec_cost = sum(u.get("cost_usd", 0.0) for u in spec)
+    # cost_usd precedes pricing_version in the specialist message, so a missing pricing_version also means the cost
+    # field itself may have been cut off.
+    spec_uncosted = sum("cost_usd" not in u or "pricing_version" not in u for u in spec)
+    llm_uncosted = sum(bool(s.get("cost_unavailable")) for s in spans["llm"])
     tok = defaultdict(int)
     by_model: dict[str, dict[str, Any]] = defaultdict(lambda: {"calls": 0, "input_tokens": 0, "output_tokens": 0,
                                                                 "cache_read_tokens": 0, "cache_write_tokens": 0, "cost_usd": 0.0})
@@ -241,7 +246,8 @@ def run_economics(spans: dict[str, Any]) -> dict[str, Any]:
         m["cost_usd"] = round(m["cost_usd"], 8)
     for key in ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "calls"):
         tok[key] = sum(m[key] for m in by_model.values())
-    return {"amberd_llm_calls": len(spans["llm"]), "amberd_llm_cost_usd": round(llm_cost, 8),
+    return {"llm_spans_cost_unavailable": llm_uncosted, "specialist_usage_without_cost": spec_uncosted,
+            "amberd_llm_calls": len(spans["llm"]), "amberd_llm_cost_usd": round(llm_cost, 8),
             "specialist_llm_calls": sum(u["llm_calls"] for u in spec), "specialist_llm_cost_usd": round(spec_cost, 8),
             "total_cost_usd": round(llm_cost + spec_cost, 8), "tokens": dict(tok), "by_model": dict(by_model),
             "v_job_economics_cost_usd": round(sum(e["cost_usd"] or 0.0 for e in spans["v_job_economics"]), 8),
@@ -269,6 +275,7 @@ def build_report(args: argparse.Namespace, cfg: dict[str, Any], runs: list[dict[
     node_mismatch = 0
     per_run_cost, per_run_wall, per_run_busy = [], [], []
     spec_calls = spec_with_channel = 0
+    llm_uncosted = spec_uncosted = 0
     models_observed: set[str] = set()
     llm_calls_total = 0
     tokens_total: dict[str, int] = defaultdict(int)
@@ -293,6 +300,8 @@ def build_report(args: argparse.Namespace, cfg: dict[str, Any], runs: list[dict[
         calls, with_channel = specialist_channel_present(sp)
         spec_calls += calls
         spec_with_channel += with_channel
+        llm_uncosted += e["llm_spans_cost_unavailable"]
+        spec_uncosted += e["specialist_usage_without_cost"]
         r["economics"] = e
         r["jobs"] = sp["jobs"]
         r["harness_db"] = sp["harness_db"]
@@ -321,6 +330,10 @@ def build_report(args: argparse.Namespace, cfg: dict[str, Any], runs: list[dict[
         reasons.append(f"{len(errored)} of {len(runs)} runs errored (runs {errored})")
     if not channel_ok:
         cost_reasons.append(f"specialist LLM usage not captured: {spec_with_channel}/{spec_calls} specialist calls carried specialist_usage")
+    if llm_uncosted:
+        cost_reasons.append(f"{llm_uncosted} amberd LLM span(s) had no price (cost_unavailable: model missing from pricing.yaml); their cost is not in the total")
+    if spec_uncosted:
+        cost_reasons.append(f"{spec_uncosted} specialist LLM usage record(s) with llm_calls > 0 lack a complete cost_usd (message truncated or malformed); their cost is not in the total")
     if cfg["label"] == "live" and llm_calls_total == 0:
         cost_reasons.append("live run observed 0 LLM calls (extractors did not call a model)")
     cost_verdict = "INCONCLUSIVE" if (reasons or cost_reasons) else "MEASURED"
