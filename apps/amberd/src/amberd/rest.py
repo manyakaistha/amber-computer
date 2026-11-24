@@ -48,7 +48,7 @@ MAX_PAGE = 1000
 PDF_COORDINATE_SPACE = "pdf_points_top_left"  # envelope.schema.json: "[x0,y0,x1,y1] in PDF points, top-left origin"
 HTTP_STATUS = {"NOT_FOUND": 404, "STALE_NONCE": 409, "CONFLICT": 409, "INVALID_INPUT": 422,
                "SCHEMA_VALIDATION_FAILED": 422, "UNAVAILABLE": 503}
-SHA_ID = re.compile(r"^sha256:[0-9a-f]{64}$")
+SHA_ID = re.compile(r"sha256:[0-9a-f]{64}")  # always fullmatch: "$" would accept a trailing newline
 
 
 # ----------------------------------------------------------------------------- deterministic statistics
@@ -169,7 +169,7 @@ class Api:
         return self._blob_json[ref]
 
     async def blob_json(self, ref: str | None) -> Any:
-        if not ref or not SHA_ID.match(ref):
+        if not ref or not SHA_ID.fullmatch(ref):
             return None
         try:
             return await asyncio.to_thread(self._read_blob_json, ref)
@@ -376,7 +376,7 @@ class Api:
 
     async def artifact_blob(self, request: Request) -> Response:
         artifact_id = request.path_params["artifact_id"]
-        if not SHA_ID.match(artifact_id):
+        if not SHA_ID.fullmatch(artifact_id):
             return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "not a sha256 artifact id"}}, status_code=400)
         row = await self._read(lambda c: c.execute("SELECT mime_type FROM artifacts WHERE artifact_id=?", (artifact_id,)).fetchone())
         try:
@@ -556,7 +556,7 @@ def _int_param(request: Request, name: str, default: int) -> int:
     if raw is None:
         return default
     try:
-        return max(int(raw), -1 if name == "after_seq" else 0)
+        return max(int(raw), -1 if name == "after_seq" else 1)  # a page limit below 1 would index an empty page
     except ValueError:
         raise EngineError("INVALID_INPUT", f"{name} must be an integer") from None
 

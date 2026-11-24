@@ -142,6 +142,9 @@ async def test_reads_match_the_database(world):
     db_events = world.sql("SELECT seq,event_type,node_id,actor FROM event_log ORDER BY seq")
     assert [(e["seq"], e["event_type"], e["node_id"], e["actor"]) for e in events["events"]] == db_events[:3]
     assert events["next_seq"] == db_events[2][0] and events["last_seq"] == db_events[-1][0]
+    for small in (0, -5):  # audit: a limit below 1 used to index an empty page (500); it is clamped to 1
+        one = await world.api("GET", f"/api/jobs/{world.job}/events", params={"limit": small})
+        assert one.status_code == 200 and [e["seq"] for e in one.json()["events"]] == [db_events[0][0]]
     rest = (await world.api("GET", f"/api/jobs/{world.job}/events", params={"after_seq": events["next_seq"], "limit": 1000})).json()
     assert [e["seq"] for e in events["events"] + rest["events"]] == [r[0] for r in db_events] and rest["next_seq"] is None
 
@@ -201,6 +204,7 @@ async def test_blob_download_is_hash_verified_and_never_serves_corruption(world)
     assert len(r.content) == size and r.content == (RENDERED / "quote_VA_northline.pdf").read_bytes()
     assert (await world.api("GET", "/api/artifacts/sha256:" + "0" * 64 + "/blob")).status_code == 404
     assert (await world.api("GET", "/api/artifacts/not-a-hash/blob")).status_code == 400
+    assert (await world.api("GET", f"/api/artifacts/{aid}%0A/blob")).status_code in (400, 404)  # trailing newline: rejected
     path = world.engine.store.blobs.path_for(aid)
     path.write_bytes(path.read_bytes() + b"tamper")
     bad = await world.api("GET", f"/api/artifacts/{aid}/blob")
