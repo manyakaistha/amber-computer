@@ -1,7 +1,7 @@
 # Job type #2: chase every submittal more than N days late, on the same harness, ledger, HITL and connectors.
 # The as-of date and overdue threshold arrive as an uploaded `submittal_context` artifact
 # ({"as_of_date": "YYYY-MM-DD", "overdue_days": N}); nothing reads the wall clock. Recipients come only from the
-# ERP vendor directory. Follow-ups are approved with their exact text, then sent through the idempotency ledger.
+# ERP: vendors from the vendor master, roles from the ERP project directory. Follow-ups are approved with their exact text, then sent through the idempotency ledger.
 job_type: chase_late_submittals
 description: "Find open submittals more than N days late as of an explicit date, group by ball-in-court, and send one approved follow-up per party."
 params: [package_id, spec_section]
@@ -12,6 +12,12 @@ nodes:
       server: mcp-erp
       tool: list_vendors
       args: {prequalified_only: true}
+  - id: parties
+    type: mcp.call
+    params:
+      server: mcp-erp
+      tool: list_project_parties
+      args: {}
   - id: need_date
     type: mcp.call
     params:
@@ -32,12 +38,12 @@ nodes:
     params: {context: window, directory: directory}
   - id: hitl_followups
     type: submittals.approval
-    after: [late, need_date]
-    params: {selected: late, directory: directory, need_date: need_date, spec_section: "{spec_section}"}
+    after: [late, need_date, parties]
+    params: {selected: late, directory: directory, parties: parties, need_date: need_date, spec_section: "{spec_section}"}
   - id: chase
     type: submittals.chase
     after: [hitl_followups]
-    params: {approval: hitl_followups, selected: late, directory: directory, need_date: need_date, spec_section: "{spec_section}"}
+    params: {approval: hitl_followups, selected: late, directory: directory, parties: parties, need_date: need_date, spec_section: "{spec_section}"}
   - id: report
     type: submittals.report
     after: [chase]

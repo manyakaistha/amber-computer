@@ -32,6 +32,13 @@ CREATE TABLE IF NOT EXISTS submittal_drafts (
   patch           TEXT NOT NULL CHECK (json_valid(patch)),
   created_at      TEXT NOT NULL
 );
+-- Project directory: the non-vendor parties a submittal's ball can sit with (role -> sandbox address).
+CREATE TABLE IF NOT EXISTS project_parties (
+  role         TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  email        TEXT NOT NULL UNIQUE,
+  status       TEXT NOT NULL CHECK (status IN ('ACTIVE','INACTIVE'))
+);
 CREATE TABLE IF NOT EXISTS erp_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 

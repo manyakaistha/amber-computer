@@ -33,12 +33,17 @@ class RecipientPolicy:
             raise FileNotFoundError(f"ERP db for recipient validation not found: {self.erp_db}")
 
     def allowed_addresses(self) -> dict[str, str]:
-        """lower-cased ``rfq_email`` -> vendor_id for every ACTIVE, prequalified ERP vendor."""
+        """lower-cased address -> party for every ACTIVE prequalified ERP vendor and ACTIVE project-directory party."""
         assert self.erp_db is not None
         conn = sqlite3.connect(f"file:{self.erp_db}?mode=ro", uri=True, timeout=5)
         try:
-            return {r[0].lower(): r[1] for r in conn.execute(
+            allowed = {r[0].lower(): r[1] for r in conn.execute(
                 "SELECT rfq_email, vendor_id FROM vendors WHERE status='ACTIVE' AND prequalified=1")}
+            # Project-directory parties (architect, engineer, ...) are ERP records too; never free-form addresses.
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_parties'").fetchone():
+                allowed.update({r[0].lower(): r[1] for r in conn.execute(
+                    "SELECT email, role FROM project_parties WHERE status='ACTIVE'")})
+            return allowed
         finally:
             conn.close()
 

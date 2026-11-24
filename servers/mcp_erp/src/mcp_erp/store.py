@@ -120,6 +120,13 @@ class ErpStore:
             return {"submittals": out}
         return await self.db.read(_r)
 
+    async def list_project_parties(self) -> dict[str, Any]:
+        def _r(c: sqlite3.Connection) -> dict[str, Any]:
+            return {"parties": [{"role": r["role"], "display_name": r["display_name"], "email": r["email"],
+                                 "status": r["status"], "db_ref": f"project_parties:{r['role']}"}
+                                for r in c.execute("SELECT * FROM project_parties ORDER BY role")]}
+        return await self.db.read(_r)
+
     # ---------------------------------------------------------------- vendor guard (shared with create_*)
     @staticmethod
     def _require_vendor(c: sqlite3.Connection, vendor_id: str, spec_section: str | None = None) -> sqlite3.Row:

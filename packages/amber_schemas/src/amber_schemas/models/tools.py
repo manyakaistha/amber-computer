@@ -1301,6 +1301,30 @@ class ListSubmittalsOut(AmberBase):
     submittals: list[Submittal]
 
 
+class ListProjectPartiesIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+
+
+class Party(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    role: str
+    display_name: str
+    email: str
+    status: str
+    db_ref: str
+
+
+class ListProjectPartiesOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    parties: list[Party]
+
+
 class Patch(AmberBase):
     model_config = ConfigDict(
         extra='forbid',

@@ -61,6 +61,9 @@ def build_server(store: ErpStore) -> MCPServer:
         return ToolOutcome(result=await store.list_submittals(a.get("status_not_in"), a.get("due_before"),
                                                               a.get("spec_section")))
 
+    async def list_project_parties(a: dict[str, Any]) -> ToolOutcome:
+        return ToolOutcome(result=await store.list_project_parties())
+
     async def update_submittal(a: dict[str, Any]) -> ToolOutcome:
         return ToolOutcome(result=await store.update_submittal(**a))
 
@@ -73,6 +76,7 @@ def build_server(store: ErpStore) -> MCPServer:
         ("lookup_effect", lookup_effect, RO, "Look up a recorded ERP effect by action and ledger key."),
         ("void_po", void_po, IDEMPOTENT, "Void a DRAFT purchase order (compensation for create_po_draft)."),
         ("list_submittals", list_submittals, RO, "Submittal log rows, filterable by status, due date and spec section."),
+        ("list_project_parties", list_project_parties, RO, "Project directory of non-vendor parties (role, address)."),
         ("update_submittal", update_submittal, IDEMPOTENT, "Patch a submittal: DRAFT records the patch, COMMIT applies it."),
     ]:
         register_tool(s, server_name=SERVER, tool=name, fn=fn, description=desc, tool_version=VERSION, annotations=ann)

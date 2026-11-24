@@ -69,13 +69,14 @@ class SelectLateSubmittals:
 async def _messages(ctx: NodeContext, params: dict[str, Any]) -> list[dict[str, Any]]:
     selected = await ctx.upstream(params["selected"])
     directory = (await ctx.upstream(params["directory"]))["result"]["vendors"]
+    parties = (await ctx.upstream(params["parties"]))["result"]["parties"]
     need = (await ctx.upstream(params["need_date"]))["result"]
     schedule = {"package_id": need["package_id"], "task_code": need["task_code"], "need_date": need["need_date"],
                 "spec_section": params["spec_section"]}
     try:
         return draft_followups({g["party"]: g["rows"] for g in selected["groups"]}, as_of=selected["as_of_date"],
                                threshold_days=selected["overdue_days"], vendors={v["vendor_id"]: v for v in directory},
-                               schedule=schedule)
+                               parties={r["role"]: r for r in parties}, schedule=schedule)
     except ValueError as exc:
         raise EngineError("INVALID_INPUT", str(exc)) from exc
 

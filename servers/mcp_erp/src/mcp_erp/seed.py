@@ -36,6 +36,14 @@ def rfq_email_for(name: str) -> str:
     return f"rfq@{slug(name)}.sandbox.invalid"
 
 
+_ROLE_TITLES = {"ARCHITECT": "Architect of record", "ENGINEER": "Engineer of record",
+                "GC": "General contractor", "OWNER": "Owner's representative"}
+
+
+def party_email_for(role: str, project_name: str) -> str:
+    return f"{role.lower()}@{slug(project_name)}.sandbox.invalid"
+
+
 def party_of(responsible_vendor_id: str | None, ball_in_court: str) -> str:
     """The party a chase email would address: the responsible vendor, else the role holding the ball."""
     return responsible_vendor_id or ball_in_court
@@ -133,6 +141,10 @@ def _build(conn: sqlite3.Connection, sc: dict[str, Any]) -> None:
         conn.execute("INSERT INTO submittals(submittal_id, spec_section, title, responsible_vendor_id, ball_in_court,"
                      " due_date, status, last_activity_at) VALUES (?,?,?,?,?,?,?,?)",
                      (sid, spec, title, vendor, ball, due, status, last))
+    # Every non-vendor role that can hold the ball in the seeded log gets one project-directory row.
+    for role in sorted({ball for *_, ball, _due, _status, _last in submittal_rows() if ball != "VENDOR"}):
+        conn.execute("INSERT INTO project_parties(role, display_name, email, status) VALUES (?,?,?,'ACTIVE')",
+                     (role, _ROLE_TITLES.get(role, role.title()), party_email_for(role, p["name"])))
     conn.execute("INSERT INTO erp_meta(key, value) VALUES ('seeded_from', ?)", (p["package_id"],))
 
 

@@ -2796,6 +2796,52 @@
         }
       }
     },
+    "list_project_parties_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {}
+    },
+    "list_project_parties_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parties"
+      ],
+      "properties": {
+        "parties": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "display_name",
+              "email",
+              "status",
+              "db_ref"
+            ],
+            "properties": {
+              "role": {
+                "type": "string"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "db_ref": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
     "update_submittal_in": {
       "type": "object",
       "additionalProperties": false,
@@ -3757,6 +3803,10 @@
       "list_submittals": {
         "in": "#/$defs/list_submittals_in",
         "out": "#/$defs/list_submittals_out"
+      },
+      "list_project_parties": {
+        "in": "#/$defs/list_project_parties_in",
+        "out": "#/$defs/list_project_parties_out"
       },
       "update_submittal": {
         "in": "#/$defs/update_submittal_in",

@@ -41,8 +41,11 @@ def party_kind(party: str, vendors: dict[str, dict[str, Any]]) -> str:
     return "VENDOR" if party in vendors else "ROLE"
 
 
-def resolve_contact(party: str, vendors: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """Address a party only from ERP records. Vendors use their ERP ``rfq_email``; roles have no ERP contact yet.
+def resolve_contact(party: str, vendors: dict[str, dict[str, Any]],
+                    parties: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Address a party only from ERP records: vendors by ``rfq_email``, roles by the ERP project directory.
+
+    A role with no ACTIVE project-directory row gets no address and is drafted for manual routing.
 
     A vendor-shaped party that is absent from (or not ACTIVE and prequalified in) the ERP directory is an error:
     the follow-up must never reach a vendor the ERP does not know.
@@ -54,15 +57,19 @@ def resolve_contact(party: str, vendors: dict[str, dict[str, Any]]) -> dict[str,
         return {"kind": "VENDOR", "to_addrs": [row["rfq_email"]], "erp_ref": row["db_ref"]}
     if party.startswith("V-"):
         raise ValueError(f"vendor {party!r} does not exist in the ERP vendor directory")
+    entry = (parties or {}).get(party)
+    if entry is not None and entry.get("status") == "ACTIVE" and entry.get("email"):
+        return {"kind": "ROLE", "to_addrs": [entry["email"]], "erp_ref": entry["db_ref"]}
     return {"kind": "ROLE", "to_addrs": None, "erp_ref": None}
 
 
 def draft_followups(groups: dict[str, list[dict[str, Any]]], *, as_of: str, threshold_days: int,
-                    vendors: dict[str, dict[str, Any]], schedule: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+                    vendors: dict[str, dict[str, Any]], schedule: dict[str, Any] | None = None,
+                    parties: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """One deterministic follow-up per party, citing every submittal-log row; no LLM, no wall clock."""
     messages = []
     for party, items in sorted(groups.items()):
-        contact = resolve_contact(party, vendors)
+        contact = resolve_contact(party, vendors, parties)
         lines = [f"- {r['submittal_id']} | spec {r['spec_section']} | {r['title']} | status {r['status']} | due "
                  f"{r['due_date']} ({days_overdue(r['due_date'], as_of)} days overdue)" for r in items]
         gating = ""
