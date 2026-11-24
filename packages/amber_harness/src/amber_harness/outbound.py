@@ -23,6 +23,28 @@ def _ok(server: str, tool: str, env: dict[str, Any]) -> dict[str, Any]:
     return env["result"]
 
 
+_USAGE_FIELD = re.compile(r"(\w+)=(\[[^\]]*\]|[^,]+)")
+
+
+def specialist_usage(env: dict[str, Any]) -> dict[str, Any]:
+    """LLM usage a specialist reported in its envelope (``LLM_USAGE`` warning; the envelope ``telemetry`` field is frozen at zero)."""
+    out: dict[str, Any] = {"llm_calls": 0}
+    for w in env.get("warnings") or []:
+        if w.get("code") != "LLM_USAGE":
+            continue
+        for key, raw in _USAGE_FIELD.findall(w.get("message", "")):
+            raw = raw.strip()
+            if key == "models":
+                out["models"] = re.findall(r"'([^']+)'", raw)
+            elif key == "pricing_version":
+                out[key] = raw
+            elif key == "cost_usd":
+                out[key] = float(raw)
+            elif key in {"llm_calls", "input_tokens", "output_tokens"}:
+                out[key] = int(raw)
+    return out
+
+
 class McpLedgeredConnector:
     """``LedgeredConnector`` over ``mcp-email``: the provider dedupes on ``idempotency_key``."""
 
@@ -125,6 +147,7 @@ async def _call(ctx: NodeContext, endpoints: dict[str, McpEndpoint], server: str
         async with ctx.engine.spans.span(ctx.job_id, "MCP_CALL", f"{server}/{tool}", node_id=ctx.node_id,
                                          parent_span_id=ctx.span.span_id) as span:
             env = await endpoint.call(tool, args, parent_span_id=span.span_id)
+            span.attrs["specialist_usage"] = specialist_usage(env)  # persisted for T-17 economics
             _ok(server, tool, env)
             return env
 
