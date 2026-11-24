@@ -13,10 +13,11 @@ from pathlib import Path
 
 import pytest
 import yaml
+from amber_harness.chaos import HARD_KILL_RETURNCODE
 from mcp import Client
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_connectors_harness import ROOT, ServerProc, call, rows  # noqa: E402
+from test_connectors_harness import ROOT, link_or_copy, ServerProc, call, rows  # noqa: E402
 from test_wave2_procurement_e2e import AMBERD, World, approve, artifact, ticket, until_state  # noqa: E402
 
 pytestmark = [pytest.mark.e2e, pytest.mark.anyio]
@@ -42,8 +43,8 @@ class Job2World(World):
         config = self.path / "config"
         if not config.exists():
             config.mkdir()
-            (config / "templates").symlink_to(ROOT / "config/templates", target_is_directory=True)
-            (config / "pricing.yaml").symlink_to(ROOT / "config/pricing.yaml")
+            link_or_copy(config / "templates", ROOT / "config/templates")
+            link_or_copy(config / "pricing.yaml", ROOT / "config/pricing.yaml")
             servers = yaml.safe_load((ROOT / "config/servers.yaml").read_text())
             for row in servers["servers"]:
                 if row["server"] in self.urls:
@@ -175,7 +176,7 @@ async def test_sigkill_between_send_and_commit_resumes_without_a_second_message(
                 await approve(c, t)
             except Exception:
                 pass  # amberd may die while answering; the effect is what matters
-        assert world.amberd.proc.wait(30) == -9
+        assert world.amberd.proc.wait(30) == HARD_KILL_RETURNCODE
         sent_before_kill = len(mail_rows(world))
         assert sent_before_kill >= 1  # the provider recorded a message...
         assert ("PREPARED",) in rows(world.harness, "SELECT status FROM idempotency_ledger")  # ...the ledger did not

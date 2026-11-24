@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import signal
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -18,12 +18,24 @@ import time
 from pathlib import Path
 from typing import Any
 
+from amber_harness.chaos import HARD_KILL_RETURNCODE, hard_kill
 from amber_connectors_sdk.tools import contract_input_schema, contract_output_schema
 from amber_schemas.testing import unexpected_nulls
 from amber_schemas.validate import registry, validate_boundary
 from mcp import Client
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def link_or_copy(link: Path, target: Path) -> None:
+    """Symlink where permitted; Windows without the symlink privilege gets a copy (read-only config)."""
+    try:
+        link.symlink_to(target, target_is_directory=target.is_dir())
+    except OSError:
+        if target.is_dir():
+            shutil.copytree(target, link)
+        else:
+            shutil.copyfile(target, link)
 KEY = [hashlib.sha256(f"amber-test-key-{i}".encode()).hexdigest() for i in range(40)]  # real ledger keys are sha256 hex
 
 
@@ -70,8 +82,8 @@ class ServerProc:
 
     def kill9(self) -> None:
         assert self.proc is not None
-        self.proc.send_signal(signal.SIGKILL)
-        assert self.proc.wait(10) == -signal.SIGKILL
+        hard_kill(self.proc.pid)
+        assert self.proc.wait(10) == HARD_KILL_RETURNCODE
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import os
-import signal
+from amber_harness.chaos import HARD_KILL_RETURNCODE
 import sqlite3
 import subprocess
 import sys
@@ -72,7 +72,7 @@ def uninterrupted(tmp_path_factory) -> dict[str, str]:
 @pytest.mark.parametrize("crash_at", ["after_prepare", "after_send"])
 def test_sigkill_resume_exactly_one_side_effect(tmp_path, crash_at, uninterrupted):
     first = worker(tmp_path, {"AMBER_CHAOS_KILL": f"{crash_at}@rfq_send:V-B"})
-    assert first.returncode == -signal.SIGKILL, (first.returncode, first.stderr[-2000:])
+    assert first.returncode == HARD_KILL_RETURNCODE, (first.returncode, first.stderr[-2000:])
 
     h = ro(tmp_path / "harness.db")
     m = ro(tmp_path / "mail.db")

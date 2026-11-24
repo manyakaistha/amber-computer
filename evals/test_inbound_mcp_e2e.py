@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import signal
 import socket
 import sqlite3
 import subprocess
@@ -23,6 +22,7 @@ import time
 from pathlib import Path
 
 import pytest
+from amber_harness.chaos import HARD_KILL_RETURNCODE, hard_kill
 from amber_connectors_sdk.tools import contract_input_schema, contract_output_schema
 from amber_schemas.testing import unexpected_nulls
 from amber_schemas.validate import registry, validate_boundary
@@ -58,8 +58,8 @@ class Amberd:
         raise TimeoutError("amberd did not come up")
 
     def kill9(self) -> None:
-        self.proc.send_signal(signal.SIGKILL)
-        assert self.proc.wait(10) == -signal.SIGKILL
+        hard_kill(self.proc.pid)
+        assert self.proc.wait(10) == HARD_KILL_RETURNCODE
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:

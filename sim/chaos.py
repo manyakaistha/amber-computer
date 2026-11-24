@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 from pathlib import Path
+
+from amber_harness.chaos import hard_kill
 
 
 class EmailChaos:
@@ -32,6 +33,6 @@ class EmailChaos:
 def kill9(proc: subprocess.Popen | int) -> None:
     """SIGKILL (no cleanup handlers run), the crash model every restart test uses."""
     pid = proc.pid if isinstance(proc, subprocess.Popen) else int(proc)
-    os.kill(pid, signal.SIGKILL)
+    hard_kill(pid)
     if isinstance(proc, subprocess.Popen):
         proc.wait(10)
