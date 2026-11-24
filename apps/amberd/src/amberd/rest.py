@@ -143,6 +143,16 @@ def _find_citations(value: Any, out: dict[str, dict[str, Any]]) -> None:
             _find_citations(child, out)
 
 
+def _table_cell_bbox(doc: dict[str, Any] | None, cit: dict[str, Any]) -> list[float] | None:
+    for table in (doc or {}).get("tables", []):
+        if table.get("table_id") != cit.get("table_id"):
+            continue
+        for row in table.get("rows", []):
+            if row.get("row_index") == cit.get("row_index") and row.get("page") == cit.get("page"):
+                return (row.get("cell_bboxes") or {}).get(cit.get("col_key")) or row.get("bbox")
+    return None
+
+
 class Api:
     def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None) -> None:
         self.engine = engine
@@ -290,15 +300,21 @@ class Api:
         nodes, table, arts = await self._read(_r)
         found: dict[str, dict[str, Any]] = {}
         owners: dict[str, set[str]] = defaultdict(set)
+        parsed: dict[str, dict[str, Any]] = {}  # artifact_id -> ParsedDocument (for table-cell geometry)
         for node_id, ref in nodes:
             docs = [await self.blob_json(ref)]
             if isinstance(docs[0], dict) and isinstance(docs[0].get("result_ref"), str):
                 docs.append(await self.blob_json(docs[0]["result_ref"]))
+            candidates = [r for d in docs if isinstance(d, dict) for r in [*(d.get("parsed_doc_refs") or []), d.get("result_ref")]]
+            for cand in candidates:
+                doc = await self.blob_json(cand) if isinstance(cand, str) else None
+                if isinstance(doc, dict) and "tables" in doc and isinstance(doc.get("artifact_id"), str):
+                    parsed[doc["artifact_id"]] = doc
             local: dict[str, dict[str, Any]] = {}
             for d in docs:
                 _find_citations(d, local)
             for cid, cit in local.items():
-                found.setdefault(cid, cit)
+                found.setdefault(cid, dict(cit))
                 owners[cid].add(node_id)
         for row in table:
             cit = {k: row[k] for k in row if row[k] is not None and k != "bbox"}
@@ -306,6 +322,12 @@ class Api:
             if row["bbox"]:
                 cit["bbox"] = json.loads(row["bbox"])
             found.setdefault(row["citation_id"], cit)
+        for cit in found.values():
+            if cit.get("anchor_type") == "PDF_TABLE_CELL" and not cit.get("bbox"):
+                box = _table_cell_bbox(parsed.get(cit["artifact_id"]), cit)
+                if box:
+                    cit["bbox"] = box  # looked up in the parsed document; the anchor itself carries table_id/row/col only
+                    cit["bbox_source"] = "parsed_table_cell"
         out = []
         for cid, cit in sorted(found.items()):
             art = arts.get(cit["artifact_id"])
@@ -421,9 +443,18 @@ class Api:
 
     async def report(self, request: Request) -> Response:
         """``get_verified_report`` (read-only inbound tool) as JSON: the envelope's citations carry artifact/page/bbox."""
-        kind = request.path_params["report_kind"]
-        return await self._tool("get_verified_report", {"job_id": request.path_params["job_id"],
-                                                        "report_kind": kind, "format": "json"})
+        job_id, kind = request.path_params["job_id"], request.path_params["report_kind"]
+        resp = await self._tool("get_verified_report", {"job_id": job_id, "report_kind": kind, "format": "json"})
+        body = json.loads(resp.body)
+        if body.get("status") == "ERROR" or not body.get("citations"):
+            return resp
+        # Side channel OUTSIDE the contract envelope: geometry and labels the UI needs for the report's citations
+        # (table-cell boxes come from the parsed document, not from the anchor).
+        known = {c["citation_id"]: c for c in await self._job_citations(job_id)}
+        keys = ("bbox", "bbox_source", "coordinate_space", "blob_url", "source_label", "artifact")
+        body["ui_citations"] = {c["citation_id"]: {k: known[c["citation_id"]].get(k) for k in keys}
+                                for c in body["citations"] if c["citation_id"] in known}
+        return JSONResponse(body, status_code=resp.status_code)
 
     # ------------------------------------------------------------------ writes: the registered inbound MCP tools
     async def _tool(self, name: str, args: dict[str, Any]) -> Response:

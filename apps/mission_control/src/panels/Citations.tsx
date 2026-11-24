@@ -1,5 +1,5 @@
 import * as pdfjs from "pdfjs-dist";
-import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy, PageViewport, RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
@@ -80,6 +80,7 @@ export function PdfCitation({ citation }: { citation: Citation }) {
     return () => ro.disconnect();
   }, []);
 
+  const rendering = useRef<{ task: RenderTask | null; settled: Promise<unknown> }>({ task: null, settled: Promise.resolve() });
   useEffect(() => {
     let cancelled = false;
     setErr(null);
@@ -92,22 +93,27 @@ export function PdfCitation({ citation }: { citation: Citation }) {
         const pg = await doc.getPage(Math.min(Math.max(page, 1), doc.numPages));
         const base = pg.getViewport({ scale: 1 });
         const scale = zoom === "fit" ? Math.max(0.3, (width - 24) / base.width) : zoom;
-        const viewport = pg.getViewport({ scale });
+        const viewport = pg.getViewport({ scale }); // CSS-pixel geometry: the highlight is laid out with this
+        const dpr = window.devicePixelRatio || 1;
+        const renderViewport = pg.getViewport({ scale: scale * dpr }); // device pixels: what the canvas bitmap holds
+        // A canvas can host one render() at a time: wait for the previous task to settle (it was cancelled by cleanup).
+        await rendering.current.settled;
         const canvas = canvasRef.current;
         if (!canvas || cancelled) return;
-        const dpr = window.devicePixelRatio || 1;
-        canvas.width = Math.floor(viewport.width * dpr);
-        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.width = Math.floor(renderViewport.width);
+        canvas.height = Math.floor(renderViewport.height);
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = `${viewport.height}px`;
         setSize({ w: viewport.width, h: viewport.height });
         const ctx = canvas.getContext("2d");
         if (!ctx) throw new Error("2D canvas unavailable");
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        await pg.render({ canvas, canvasContext: ctx, viewport }).promise;
+        const task = pg.render({ canvas, canvasContext: ctx, viewport: renderViewport });
+        rendering.current = { task, settled: task.promise.catch(() => undefined) };
+        await task.promise;
         if (cancelled) return;
-        if (citation.bbox && page === citation.page) {
-          const b = bboxToViewport(pg, viewport, citation.bbox);
+        const cell = citation.bbox;
+        if (cell && page === citation.page) {
+          const b = bboxToViewport(pg, viewport, cell);
           setBox(b);
           const under = await textUnderBox(pg, viewport, b);
           if (cancelled) return;
@@ -121,10 +127,11 @@ export function PdfCitation({ citation }: { citation: Citation }) {
           setCheck({ state: "none" });
         }
       } catch (e) {
-        if (!cancelled) setErr(e instanceof Error ? e.message : String(e));
+        if (cancelled || (e as { name?: string })?.name === "RenderingCancelledException") return;
+        setErr(e instanceof Error ? e.message : String(e));
       }
     })();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; rendering.current.task?.cancel(); };
   }, [citation, page, zoom, width]);
 
   useEffect(() => {
@@ -149,7 +156,7 @@ export function PdfCitation({ citation }: { citation: Citation }) {
         <span className={`check ck-${check.state}`} title={check.text}>
           {check.state === "match" && "Text under box matches the quote"}
           {check.state === "mismatch" && `Text under box differs: "${(check.text ?? "").slice(0, 60)}"`}
-          {check.state === "none" && (onCitedPage ? "No text layer under box (scanned page)" : "Highlight is on the cited page")}
+          {check.state === "none" && (!citation.bbox ? (citation.anchor_type === "PDF_TABLE_CELL" ? "table cell: no bbox in anchor" : "no bbox in anchor") : onCitedPage ? "No text layer under box (scanned page)" : "Highlight is on the cited page")}
           {check.state === "pending" && "Checking highlight…"}
         </span>
       </div>
@@ -213,7 +220,7 @@ export function CitationsPanel({ jobId, citations, selected, onSelect }: {
     return [...g.entries()];
   }, [citations]);
 
-  const reportCites = report?.citations ?? [];
+  const reportCites = (report?.citations ?? []).map((c) => ({ ...c, ...(report?.ui_citations?.[c.citation_id] ?? {}) } as Citation));
   const result = report?.result as { is_final?: boolean; unverified_claims?: number } | undefined;
   return (
     <Panel title="Citations">
