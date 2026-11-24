@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 5
 requires-python = ">=3.12, <3.14"
 
 [manifest]
@@ -62,18 +62,22 @@ source = { editable = "packages/amber_harness" }
 dependencies = [
     { name = "amber-connectors-sdk" },
     { name = "amber-schemas" },
+    { name = "amber-specialist-common" },
     { name = "mcp" },
     { name = "networkx" },
     { name = "pyyaml" },
+    { name = "reportlab" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
     { name = "amber-schemas", editable = "packages/amber_schemas" },
+    { name = "amber-specialist-common", editable = "servers/specialist_common" },
     { name = "mcp", specifier = "==2.3.0" },
     { name = "networkx", specifier = "==3.7" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "reportlab" },
 ]
 
 [[package]]

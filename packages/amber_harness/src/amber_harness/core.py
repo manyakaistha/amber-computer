@@ -467,11 +467,12 @@ def _merge_patch(target: Any, patch: Any) -> Any:
     return out
 
 
-def apply_constraint_patch(c: sqlite3.Connection, job_id: str, patch: dict[str, Any], cause_seq: int | None) -> dict[str, Any]:
+def apply_constraint_patch(c: sqlite3.Connection, job_id: str, patch: dict[str, Any], cause_seq: int | None,
+                           *, actor: str = "system") -> dict[str, Any]:
     gs = json.loads(job_row(c, job_id)["goal_spec"])
     new = _merge_patch(gs, patch)
     c.execute("UPDATE jobs SET goal_spec=? WHERE job_id=?", (canonical(new), job_id))
-    seq = emit(c, job_id, "CONSTRAINT_CHANGED", payload={"patch": patch, "goal_spec": new}, causation_seq=cause_seq)
+    seq = emit(c, job_id, "CONSTRAINT_CHANGED", payload={"patch": patch, "goal_spec": new}, causation_seq=cause_seq, actor=actor)
     return invalidate(c, job_id, {("CONSTRAINT", k) for k in patch}, in_reply_to=None, cause_seq=seq)
 
 

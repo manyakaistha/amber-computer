@@ -175,7 +175,7 @@ async def test_alpha_award_flips_on_rendered_rev_b(tmp_path):
             assert rec["recommended_vendor"] == p1["recommended_vendor"]
             assert rec["recommended_total_usd"] == p1["leveled_total_usd"]
             assert rec["verdicts"][0]["reasons"] == ["critical_non_compliance:R-02"]
-            assert world.node_output(job, "quote:V-A")["schedule"]["dates"]["P80"] == GT["schedule_risk"]["V-A"]["dates"]["P80"]
+            assert world.node_output(job, "schedule_risk:V-A")["schedule"]["dates"]["P80"] == GT["schedule_risk"]["V-A"]["dates"]["P80"]
             assert world.node_output(job, "level_bids")["result"]["excluded"] == [{"vendor_id": "V-D", "reason": "NO_BID"}]
             assert not rows(world.erp, "SELECT po_number FROM purchase_orders")
 
@@ -194,7 +194,7 @@ async def test_alpha_award_flips_on_rendered_rev_b(tmp_path):
                 "premium_vs_cheapest_usd", "pct_of_budget_cap",
             ))
             assert rec["recommended_rev"] == "B"
-            assert world.node_output(job, "quote:V-B")["schedule"]["dates"]["P80"] == GT["schedule_risk"]["V-B"]["dates"]["P80"]
+            assert world.node_output(job, "schedule_risk:V-B")["schedule"]["dates"]["P80"] == GT["schedule_risk"]["V-B"]["dates"]["P80"]
             await approve(c, updated)
             await until_state(c, job, lambda x: x["status"] == "SUCCEEDED", world=world)
 

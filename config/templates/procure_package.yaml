@@ -62,14 +62,21 @@ nodes:
   - id: "quote:{item}"
     for_each: vendor_pool
     type: procurement.quote
-    after: ["await_quote:{item}", spec, project_context, need_date]
+    after: ["await_quote:{item}", spec, project_context]
     params:
       vendor_id: "{item}"
       input:
         package_id: "{package_id}"
         spec_ref: {$ref: spec}
-        award_date: {$out: project_context, path: award_date}
         scope_items: {$out: project_context, path: scope_items}
+  - id: "schedule_risk:{item}"
+    for_each: vendor_pool
+    type: procurement.forecast
+    after: ["quote:{item}", project_context, need_date]
+    params:
+      quote: "quote:{item}"
+      input:
+        award_date: {$out: project_context, path: award_date}
         need_date: {$out: need_date, path: result.need_date}
   - id: level_bids
     type: mcp.call
@@ -84,7 +91,7 @@ nodes:
         budget_cap_usd: {$constraint: budget_cap_usd}
   - id: recommend
     type: decide.recommend
-    after: ["quote:*", level_bids, need_date]
+    after: ["quote:*", "schedule_risk:*", level_bids, need_date]
     params:
       level: level_bids
       quote_prefix: "quote:"

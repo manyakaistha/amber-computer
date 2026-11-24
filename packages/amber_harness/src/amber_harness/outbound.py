@@ -250,20 +250,49 @@ class EvaluateQuote:
                 _, older_docs = await self._parse_email(ctx, previous)
                 docs.extend(older_docs)
         inputs = await bind(ctx, params["input"])
+        parsed_refs = [_put(ctx, d) for d in (mail, *docs)]
         q = await _call(ctx, self.endpoints, "mcp-bid-leveler", "extract_quote", {
             "vendor_id": vendor, "rev": artifact.revision, "package_id": inputs["package_id"],
-            "parsed_doc_refs": [_put(ctx, d) for d in (mail, *docs)], "scope_items": inputs["scope_items"],
+            "parsed_doc_refs": parsed_refs, "scope_items": inputs["scope_items"],
         })
         ref = _put(ctx, q)
         compliance = await _call(ctx, self.endpoints, "mcp-spec-compliance", "check_compliance", {
             "spec_ref": inputs["spec_ref"], "quote_ref": ref,
         })
-        schedule = await _call(ctx, self.endpoints, "mcp-schedule-risk", "forecast_delivery", {
-            "vendor_id": vendor, "lead_time": q["result"]["lead_time"], "award_date": inputs["award_date"],
-            "need_date": inputs["need_date"],
-        })
-        return {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"],
-                "compliance": compliance["result"], "schedule": schedule["result"]}
+        result = {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"],
+                  "parsed_doc_refs": parsed_refs, "compliance": compliance["result"], "compliance_citations": compliance["citations"]}
+        if "need_date" in inputs:
+            # Existing persisted plans had the forecast in the quote node.
+            date = await ctx.constraint("required_on_site_date") or inputs["need_date"]
+            result["schedule"] = await _forecast(ctx, self.endpoints, q["result"], inputs["award_date"], date)
+        return result
+
+
+async def _forecast(ctx, endpoints, quote, award_date, need_date):
+    env = await _call(ctx, endpoints, "mcp-schedule-risk", "forecast_delivery", {
+        "vendor_id": quote["vendor_id"], "lead_time": quote["lead_time"],
+        "award_date": award_date, "need_date": need_date,
+    })
+    return env["result"]
+
+
+class ForecastQuote:
+    node_type = "procurement.forecast"
+    version = "0.1.0"
+    side_effecting = False
+
+    def __init__(self, endpoints):
+        self.endpoints = endpoints
+
+    async def run(self, ctx, params):
+        quote_output = await ctx.upstream(params["quote"])
+        if "compliance" not in quote_output:
+            return {"vendor_id": quote_output["vendor_id"], "disposition": "NO_BID"}
+        quote = json.loads(ctx.engine.store.blobs.get(quote_output["result_ref"]))["result"]
+        inputs = await bind(ctx, params["input"])
+        need_date = await ctx.constraint("required_on_site_date") or inputs["need_date"]
+        forecast = await _forecast(ctx, self.endpoints, quote, inputs["award_date"], need_date)
+        return {"vendor_id": quote["vendor_id"], "schedule": forecast, "need_date": need_date}
 
 
 class VendorRfqEmail:
@@ -298,8 +327,11 @@ class Recommend:
 
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         level = (await ctx.upstream(params["level"]))["result"]
-        quotes = {o["vendor_id"]: o for p, o in (await ctx.inputs()).items() if p.startswith(params["quote_prefix"])}
-        need = await bind(ctx, params["need_date"])
+        inputs = await ctx.inputs()
+        quotes = {o["vendor_id"]: o for p, o in inputs.items() if p.startswith(params["quote_prefix"])}
+        forecasts = {o["vendor_id"]: o["schedule"] for p, o in inputs.items()
+                     if p.startswith("schedule_risk:") and "schedule" in o}
+        need = await ctx.constraint("required_on_site_date") or await bind(ctx, params["need_date"])
         cap = await ctx.constraint("budget_cap_usd")
         excluded = {e["vendor_id"]: e["reason"] for e in level["excluded"]}
         rows = sorted(level["bid_tab"], key=lambda r: (r["leveled_total"], r["vendor_id"]))
@@ -315,7 +347,7 @@ class Recommend:
             else:
                 why.extend(f"{f['verdict'].lower()}:{f['req_id']}" for f in compliance["findings"]
                            if f["verdict"] in {"CRITICAL_NON_COMPLIANCE", "UNVERIFIABLE"})
-            s = evaluation.get("schedule")
+            s = forecasts.get(v, evaluation.get("schedule"))
             if s is None:
                 why.append("no_schedule_result")
             elif s["dates"]["P80"] > need:
@@ -382,7 +414,7 @@ PROCUREMENT_SERVERS = {"mcp-doc-parser", "mcp-bid-leveler", "mcp-spec-compliance
 
 
 def outbound_handlers(endpoints: dict[str, McpEndpoint]) -> dict[str, Any]:
-    handlers = (McpCall(endpoints), ReadProcurementContext(), EvaluateQuote(endpoints), VendorRfqEmail(endpoints),
+    handlers = (McpCall(endpoints), ReadProcurementContext(), EvaluateQuote(endpoints), ForecastQuote(endpoints), VendorRfqEmail(endpoints),
                 Recommend(), ApproveAward(), DraftPurchaseOrder(endpoints))
     return {h.node_type: h for h in handlers}
 

@@ -99,6 +99,25 @@ class SpanRecorder:
             dur = int((time.perf_counter() - t0) * 1000)
             await self.store.tx(lambda c: self._write(c, sp, dur))
 
+    async def observe_llm(self, trace_id: str, name: str, usage: Any, duration_ms: int) -> None:
+        """Persist usage from a configured call whose job ID became available after the reply."""
+        if not usage.calls or not usage.models:
+            return
+        sp = Span(span_id(), trace_id, "LLM", name, None, None, iso(datetime.now(UTC)), model=usage.models[0])
+        sp.input_tokens = usage.input_tokens
+        sp.output_tokens = usage.output_tokens
+        sp.cache_read_tokens = usage.cache_read_tokens
+        sp.cache_write_tokens = usage.cache_write_tokens
+        if self.pricing and sp.model in self.pricing.models:
+            sp.cost_usd = self.pricing.cost(
+                sp.model, input_tokens=sp.input_tokens, output_tokens=sp.output_tokens,
+                cache_read_tokens=sp.cache_read_tokens, cache_write_tokens=sp.cache_write_tokens,
+            )
+            sp.attrs["pricing_version"] = self.pricing.version
+        else:
+            sp.attrs["cost_unavailable"] = True
+        await self.store.tx(lambda c: self._write(c, sp, duration_ms))
+
     @staticmethod
     def _write(c: Any, sp: Span, duration_ms: int) -> None:
         c.execute(

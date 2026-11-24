@@ -189,8 +189,11 @@ async def test_inbound_mcp_end_to_end(tmp_path):
             assert past["state_as_of"]["nodes"]["await_quotes"]["status"] == "WAITING" and len(past["state_hash"]) == 64
 
             # ---- honest Wave-1 gaps and error paths are typed envelopes too
-            await call(c, "steer_job", {"job_id": job_id, "instruction": "need date moves to 2027-11-15",
-                                        "requested_by": "pm"}, expect_error="UPSTREAM_ERROR")
+            preview = await call(c, "steer_job", {"job_id": job_id, "instruction": "need date moves to 2027-11-15",
+                                                  "requested_by": "pm"})
+            assert not preview["result"]["applied"]
+            await call(c, "steer_job", {"job_id": job_id, "instruction": "need date moves to 2027-02-30",
+                                        "requested_by": "pm", "confirm": True}, expect_error="INVALID_INPUT")
             await call(c, "get_verified_report", {"job_id": job_id, "report_kind": "bid_tab"}, expect_error="NOT_FOUND")
             await call(c, "get_job_state", {"job_id": "job_" + "0" * 26}, expect_error="NOT_FOUND")
             await call(c, "create_procurement_job", {**GOAL, "client_request_id": "short"}, expect_error="INVALID_INPUT")

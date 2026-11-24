@@ -4,16 +4,12 @@ Every tool is ``async``, backed by the single-owner engine store, and returns an
 validated against both contract files (via ``amber_connectors_sdk.tools.register_tool``). Long work is
 never held inside a request: tools return immediately with a job handle (E-45).
 
-Wave-1 honesty notes (each is a typed ERROR envelope or an ``unresolved_fields`` entry, never a fake):
-* there is no LLM goal parser yet: a job type without a template is created in PLANNING with
-  ``unresolved_fields=["job_type"]``;
-* ``steer_job`` needs the Sonnet steering parser (Wave 3) -> ``UPSTREAM_ERROR``, nothing changed;
-* ``get_verified_report`` has no report builders yet (Wave 3) -> ``NOT_FOUND``;
 """
 from __future__ import annotations
 
 import base64
 import json
+import os
 from typing import Any
 
 import yaml
@@ -23,7 +19,11 @@ from amber_connectors_sdk.tools import ToolFailure, ToolOutcome, register_tool
 from amber_harness.engine import Engine
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for
+from amber_harness.llm import structured_llm_from_env
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
+from amber_harness.planner.goals import goal_validator, parse_goal
+from amber_harness.planner.steering import steer
+from amber_harness.reports import verified_report
 from amber_harness.templates import Template, TemplateError, compile_template
 from amber_schemas.validate import contract_hash, registry
 from mcp.server import MCPServer
@@ -51,6 +51,8 @@ def _hitl_trigger(open_hitl: list[dict[str, Any]]) -> dict[str, Any] | None:
 def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg: list[dict[str, Any]],
                  endpoints: dict[str, McpEndpoint] | None = None) -> MCPServer:
     s = MCPServer(name=SERVER, version=VERSION, instructions=INSTRUCTIONS)
+    router = structured_llm_from_env() if os.environ.get("AMBER_LLM_PROVIDERS") else None
+    goal_schema = goal_validator()
 
     async def goal_spec_of(job_id: str) -> dict[str, Any]:
         return await engine.store.read(lambda c: json.loads(c.execute(
@@ -63,8 +65,9 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     # ------------------------------------------------------------------ create_procurement_job
     async def create_procurement_job(a: dict[str, Any]) -> ToolOutcome:
         overrides = dict(a.get("goal_overrides") or {})
-        gs: dict[str, Any] = {"job_type": overrides.pop("job_type", "generic"),
-                              "objective": overrides.pop("objective", a["goal_text"][:2000]), **overrides}
+        gs, usage = await parse_goal(a["goal_text"], overrides, templates, router)
+        if not goal_schema.is_valid(gs):
+            raise ToolFailure("INVALID_INPUT", "Parsed goal does not satisfy the GoalSpec contract")
         unresolved = set(gs.get("unresolved_fields", []))
         plan = None
         t = templates.get(gs["job_type"])
@@ -80,6 +83,8 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
             gs["unresolved_fields"] = sorted(unresolved)
         job_id, created = await engine.create_job(goal_text=a["goal_text"], client_request_id=a["client_request_id"],
                                                   goal_spec=gs, max_usd=float(a.get("max_usd", 5.0)))
+        if created and usage is not None:
+            await engine.spans.observe_llm(job_id, "planner.goal", *usage)
         if plan is not None:
             await engine.submit_plan(job_id, plan, if_absent=True)  # crash between create and plan => re-submitted
         st = await engine.job_state(job_id)
@@ -157,15 +162,13 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     # ------------------------------------------------------------------ steer_job
     async def steer_job(a: dict[str, Any]) -> ToolOutcome:
         await require_job(a["job_id"])
-        raise ToolFailure("UPSTREAM_ERROR", "steer_job needs the NL steering parser (Sonnet, Wave 3); nothing was "
-                                            "changed. Use resolve_hitl_approval with decision=edit and a "
-                                            "constraint_patch for typed constraint changes today.", job_id=a["job_id"])
+        out = await steer(engine, a["job_id"], a["instruction"], bool(a.get("confirm")), a["requested_by"])
+        return ToolOutcome(result=out, job_id=a["job_id"])
 
     # ------------------------------------------------------------------ get_verified_report
     async def get_verified_report(a: dict[str, Any]) -> ToolOutcome:
         await require_job(a["job_id"])
-        raise ToolFailure("NOT_FOUND", f"no verified {a['report_kind']} report exists for this job: report builders "
-                                       "and the citation verifier land in Wave 3", job_id=a["job_id"])
+        return await verified_report(engine, a)
 
     # ------------------------------------------------------------------ replay_audit_trace
     async def replay_audit_trace(a: dict[str, Any]) -> ToolOutcome:
