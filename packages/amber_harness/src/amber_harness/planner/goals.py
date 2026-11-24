@@ -69,9 +69,11 @@ async def parse_goal(text: str, overrides: dict, templates: dict, router=None) -
             )
         except LlmUnavailable:
             result = None
+        if result is not None:
+            # The call was made and billed even when its reply is unusable, so its usage is always reported.
+            usage = (result.usage, int((perf_counter() - started) * 1000))
         if result is not None and Draft202012Validator(schema).is_valid(result.data):
             candidate = result.data
-            usage = (result.usage, int((perf_counter() - started) * 1000))
             # A confident local classification wins over the model; the model only fills a generic intent.
             if goal["job_type"] == "generic":
                 goal["job_type"] = candidate["job_type"]

@@ -83,7 +83,7 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
             gs["unresolved_fields"] = sorted(unresolved)
         job_id, created = await engine.create_job(goal_text=a["goal_text"], client_request_id=a["client_request_id"],
                                                   goal_spec=gs, max_usd=float(a.get("max_usd", 5.0)))
-        if created and usage is not None:
+        if usage is not None:  # every live planner call is billed, including an idempotent retry's
             await engine.spans.observe_llm(job_id, "planner.goal", *usage)
         if plan is not None:
             await engine.submit_plan(job_id, plan, if_absent=True)  # crash between create and plan => re-submitted

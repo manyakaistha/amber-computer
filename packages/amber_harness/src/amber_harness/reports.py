@@ -5,15 +5,18 @@ import base64
 import hashlib
 import io
 import json
+import re
 from typing import Any
 
 from amber_connectors_sdk.blobs import BlobIntegrityError
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome
 from amber_specialist_common.blobio import load_parsed_document
+from amber_specialist_common.money import parse_money
 from amber_specialist_common.sources import SourceSet
 
 from amber_harness.verify.narrative_numbers import unsupported_numbers
 
+_MONEY_TOKEN = re.compile(r"\$?\s*\d[\d,]*(?:\.\d+)?")
 _ANCHORS = {"artifact_id", "anchor_type", "page", "bbox", "table_id", "row_index", "col_key",
             "sheet_cell", "email_id", "char_start", "char_end", "quoted_text"}
 
@@ -34,6 +37,14 @@ def _verified(citation: dict, blobs, sources: dict[str, SourceSet]) -> bool:
     body = {key: value for key, value in citation.items() if key in _ANCHORS}
     digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return citation["citation_id"] == f"cit_{digest[:16]}"
+
+
+def _supports_amount(citation: dict | None, amount: Any) -> bool:
+    """True when a whole-dollar figure in the cited text equals ``amount`` (deterministic parse, never an LLM)."""
+    if citation is None:
+        return False
+    figures = {parse_money(token.group()) for token in _MONEY_TOKEN.finditer(citation.get("quoted_text") or "")}
+    return amount in figures
 
 
 def _citation_ids(value: Any) -> set[str]:
@@ -95,10 +106,15 @@ async def verified_report(engine, args: dict) -> ToolOutcome:
     required_evidence = set()
     unsupported = 0
     quote_results = {}
+    succeeded_vendors: set[str] = set()
+    reasons: list[str] = []
+    flags: list[str] = []
     for node, (status, value) in quotes.items():
         quote_env = json.loads(blobs.get(value["result_ref"]))
         quote = quote_env["result"]
         quote_results[quote["vendor_id"]] = quote
+        if status == "SUCCEEDED":
+            succeeded_vendors.add(quote["vendor_id"])
         for citation in quote_env["citations"] + value.get("compliance_citations", []):
             citations[citation["citation_id"]] = citation
         if kind == "compliance_matrix":
@@ -110,12 +126,20 @@ async def verified_report(engine, args: dict) -> ToolOutcome:
                 for finding in compliance["findings"]
             )
         if kind == "risk_register":
-            forecast_status, forecast = outputs.get(node.replace("quote:", "schedule_risk:", 1), (status, value))
+            risk_node = node.replace("quote:", "schedule_risk:", 1)
+            forecast_status, forecast = outputs.get(risk_node, (None, {}))
             if "schedule" in forecast:
                 lead = quote["lead_time"]
                 unsupported += not bool(lead.get("citation_id"))
                 used[node] = forecast_status, {"forecast": forecast["schedule"], "quoted_lead_time": lead}
+            else:
+                unsupported += 1
+                reasons.append(f"vendor {quote['vendor_id']} is quoted but has no schedule forecast ({risk_node})")
     if "level_bids" in used:
+        tabbed = {row["vendor_id"] for row in used["level_bids"][1]["bid_tab"]}
+        for vendor in sorted(succeeded_vendors - tabbed):
+            unsupported += 1
+            reasons.append(f"vendor {vendor} has a succeeded quote but is missing from the bid tab")
         for row in used["level_bids"][1]["bid_tab"]:
             quote = quote_results.get(row["vendor_id"])
             if quote is None:
@@ -126,8 +150,14 @@ async def verified_report(engine, args: dict) -> ToolOutcome:
             for item in [printed, *lines]:
                 if item.get("citation_id"):
                     required_evidence.add(item["citation_id"])
+                    if not _supports_amount(citations.get(item["citation_id"]), item["amount"]):
+                        unsupported += 1
+                        reasons.append(f"vendor {row['vendor_id']} amount {item['amount']} is not supported by its cited text")
                 else:
                     unsupported += 1
+            if row["arithmetic_delta"]:
+                flags.append(f"vendor {row['vendor_id']} printed total differs from its line-item sum by "
+                             f"{row['arithmetic_delta']} (arithmetic_delta; surfaced, not blocking)")
             line_sum = sum(item["amount"] for item in lines)
             unsupported += row["printed_total"] != printed["amount"]
             unsupported += row["line_item_sum"] != line_sum
@@ -156,11 +186,11 @@ async def verified_report(engine, args: dict) -> ToolOutcome:
         doc = load_parsed_document(blobs, ref)
         sources[doc["artifact_id"]] = SourceSet([doc])
     tracked = [{**citation, "verified": _verified(citation, blobs, sources)} for citation in selected]
-    return _render(job, kind, args.get("format", "json"), data, tracked, unready, len(missing) + unsupported)
+    return _render(job, kind, args.get("format", "json"), data, tracked, unready, len(missing) + unsupported, reasons, flags)
 
 
 def _render(job: str, kind: str, fmt: str, raw: dict, citations: list[dict], stale: bool,
-            missing: int = 0) -> ToolOutcome:
+            missing: int = 0, reasons: list[str] | None = None, flags: list[str] | None = None) -> ToolOutcome:
     data = _without_nulls(raw)
     evidence = json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2)
     markdown = f"# {kind.replace('_', ' ').title()}\n\n```json\n{evidence}\n```\n"
@@ -174,4 +204,6 @@ def _render(job: str, kind: str, fmt: str, raw: dict, citations: list[dict], sta
     else:
         body["pdf_b64"] = _pdf(markdown)
     return ToolOutcome(result={"report_kind": kind, "is_final": not stale and failures == 0, "stale": stale,
-                               "body": body, "unverified_claims": failures}, citations=citations, job_id=job)
+                               "body": body, "unverified_claims": failures}, citations=citations, job_id=job,
+                       warnings=([{"code": "REPORT_INCOMPLETE", "message": reason[:400]} for reason in reasons or []]
+                                 + [{"code": "ARITHMETIC_DELTA", "message": flag[:400]} for flag in flags or []]) or None)

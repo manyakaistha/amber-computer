@@ -11,6 +11,7 @@ from amber_harness import core
 
 _DATE = re.compile(r"\b(?:need(?:-by)? date|required on[- ]site date)\b", re.I)
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+TERMINAL_STATUSES = frozenset({"SUCCEEDED", "FAILED", "CANCELLED"})
 _HOLD = re.compile(r"\bhold\s+(?:vendor\s+)?([\w-]+)", re.I)
 _NEGOTIATE = re.compile(r"\bnegotiat\w*\s+(?:with\s+)?(?:vendor\s+)?([\w-]+)", re.I)
 
@@ -42,7 +43,11 @@ async def steer(engine, job_id: str, instruction: str, confirm: bool, requested_
     patch = result["parsed_actions"][0]["args"]
 
     def transaction(connection):
-        current = json.loads(core.job_row(connection, job_id)["goal_spec"])
+        row = core.job_row(connection, job_id)
+        if row["status"] in TERMINAL_STATUSES:
+            raise ToolFailure("CONFLICT", f"Job is {row['status']}; steering cannot apply to a finished job",
+                              job_id=job_id)
+        current = json.loads(row["goal_spec"])
         if all(current.get(key) == value for key, value in patch.items()):
             return {"stale": [], "irreversible": [], "superseded_tickets": []}
         if confirm:
