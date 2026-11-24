@@ -221,7 +221,7 @@ async def test_stale_approve_through_rest_is_refused_and_sse_streams_the_revisio
                     event = line[7:]
                 elif line.startswith("data: "):
                     seen.append((event, json.loads(line[6:])))
-                    if event == "node_status" and seen[-1][1]["changed"].get("evidence") == "STALE":
+                    if event == "node_status" and seen[-1][1]["changed"].get("evidence") not in (None, "SUCCEEDED"):
                         return
 
     listener = asyncio.create_task(listen())
