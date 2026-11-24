@@ -21,6 +21,9 @@ import tempfile
 from pathlib import Path
 
 HARNESS_SQL = Path(__file__).resolve().parents[1] / "schemas" / "harness.sql"
+# A real hard kill with no cleanup: SIGKILL on POSIX; on Windows os.kill(pid, 9) is TerminateProcess(exit code 9).
+HARD_KILL = 9 if os.name == "nt" else signal.SIGKILL
+HARD_KILL_RETURNCODE = 9 if os.name == "nt" else -signal.SIGKILL
 
 
 def connect(path: str) -> sqlite3.Connection:
@@ -80,10 +83,10 @@ def run_node(db: str, provider_db: str, crash_at: str | None) -> str:
                   (job, "SIDE_EFFECT_PREPARED", node, json.dumps({"key": key}), f"prepare:{key}"))
         c.execute("COMMIT")
     if crash_at == "after_prepare":
-        os.kill(os.getpid(), signal.SIGKILL)
+        os.kill(os.getpid(), HARD_KILL)
     mid = prov.send(key, args["to"], "RFQ SWG-480V-DC02")
     if crash_at == "after_send":
-        os.kill(os.getpid(), signal.SIGKILL)
+        os.kill(os.getpid(), HARD_KILL)
     c.execute("BEGIN IMMEDIATE")
     c.execute("UPDATE idempotency_ledger SET status='COMMITTED', external_ref=?, committed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE idem_key=?", (mid, key))
     c.execute("INSERT INTO event_log(job_id,event_type,node_id,payload,dedupe_key,plan_version) VALUES (?,?,?,?,?,1)",
@@ -96,7 +99,7 @@ def scenario(crash_at: str) -> dict:
     tmp = tempfile.mkdtemp(prefix="amber_kill9_")
     db, pdb = f"{tmp}/harness.db", f"{tmp}/provider.db"
     c = connect(db)
-    c.executescript(HARNESS_SQL.read_text())
+    c.executescript(HARNESS_SQL.read_text(encoding="utf-8"))
     c.execute("INSERT INTO jobs(job_id,goal_text,goal_spec) VALUES ('job_01JDEMO0000000000000000000','procure SWG-480V-DC02','{}')")
     c.close()
     me = [sys.executable, "-I", __file__, "--worker", db, pdb]
@@ -107,7 +110,7 @@ def scenario(crash_at: str) -> dict:
     c = connect(db)
     return {
         "crash_at": crash_at,
-        "first_returncode": first.returncode,          # -9 == SIGKILL
+        "first_returncode": first.returncode,          # HARD_KILL_RETURNCODE (-9 POSIX, 9 Windows)
         "second": second.stdout.strip(),
         "third": third.stdout.strip(),
         "emails_delivered": prov.count("bids@meridian.example"),
@@ -124,7 +127,7 @@ if __name__ == "__main__":
     ok = True
     for crash in ("after_prepare", "after_send"):
         r = scenario(crash)
-        good = r["first_returncode"] == -signal.SIGKILL and r["emails_delivered"] == 1 and r["ledger_status"] == [("COMMITTED",)] and r["third"].startswith("short-circuit")
+        good = r["first_returncode"] == HARD_KILL_RETURNCODE and r["emails_delivered"] == 1 and r["ledger_status"] == [("COMMITTED",)] and r["third"].startswith("short-circuit")
         ok &= good
         print(("PASS " if good else "FAIL ") + json.dumps(r))
     sys.exit(0 if ok else 1)
