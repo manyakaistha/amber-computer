@@ -5,6 +5,7 @@ import argparse
 import asyncio
 import base64
 import json
+import os
 import sys
 from contextlib import ExitStack
 from email import policy
@@ -123,7 +124,7 @@ async def receive(c, job, vendor, filename, *, rev="A", **meta):
 
 
 async def until_state(c, job, predicate, *, world):
-    deadline = asyncio.get_running_loop().time() + 40
+    deadline = asyncio.get_running_loop().time() + float(os.environ.get("AMBER_E2E_STATE_TIMEOUT_S", "40"))
     while True:
         state = (await call(c, AMBERD, "get_job_state", {"job_id": job}))["result"]
         if predicate(state):
