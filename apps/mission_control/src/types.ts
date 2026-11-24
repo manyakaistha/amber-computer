@@ -152,4 +152,5 @@ export interface Envelope<T = Record<string, unknown>> {
   citations?: Citation[];
   ui_citations?: Record<string, Partial<Citation>>;
   error?: { code: string; message: string };
+  warnings?: { code: string; message: string }[];
 }
