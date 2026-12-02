@@ -75,6 +75,7 @@ class SeedWorld(World):
         self.economics_dir = economics_dir or ROOT / "var/economics"
         self.extra_servers = extra_servers
         self.amberd_proc = None
+        self.clock_file: Path | None = None  # set by the demo: amberd then runs on a FileClock
 
     def start_extra_servers(self):
         """Also run mcp-vault and mcp-vendor-intel so every server in config/servers.yaml that exists is up."""
@@ -84,7 +85,8 @@ class SeedWorld(World):
 
     def amberd_args(self):
         return ["--db", str(self.harness), "--blob-dir", str(self.blobs), "--config", str(self.path / "config"),
-                "--economics-dir", str(self.economics_dir), "--retry-base-seconds", "0.02"]
+                "--economics-dir", str(self.economics_dir), "--retry-base-seconds", "0.02",
+                *(["--clock-file", str(self.clock_file)] if self.clock_file else [])]
 
     def make_amberd(self):
         env = {"AMBER_TOKEN": self.token} if self.token else {}

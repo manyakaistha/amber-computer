@@ -9,6 +9,8 @@ email, erp, schedule, vault, vendor-intel; no mcp-notify server exists yet) and 
 Mission Control UI (Vite), and a demo-control service (default 127.0.0.1:8710):
 
     GET  /demo/status          POST /demo/inject-rev-b      POST /demo/crash      POST /demo/resume
+    POST /demo/advance {"days": N}   advance the simulated engine clock (quote-wait deadlines, reminders, escalations)
+    GET  /demo/proof?job=<id>        the judge-readable proof export for a job (JSON; markdown at /demo/proof.md?job=)
 
 It then drives Job #1 (Alpha procurement: plan approval, RFQs, vendor replies, Rev B flips the recommendation, the award
 ticket stays OPEN for the presenter; ``--finish`` approves it; ``--manual-rev-b`` stops before Rev B so the presenter
@@ -32,11 +34,14 @@ import time
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from amber_connectors_sdk.proc import hard_kill, kill_tree, terminate_tree  # noqa: E402
+from amber_harness.clock import FileClock, advance_clock_file, iso  # noqa: E402
+from amber_harness.proof_export import build_proof, render_markdown  # noqa: E402
 import httpx2  # noqa: E402
 from mcp import Client  # noqa: E402
 from mcp.client.streamable_http import streamable_http_client  # noqa: E402
@@ -113,6 +118,26 @@ class Demo:
             self.rev_b_injected = True
             return 200, {"ok": True, "job_id": job, "result": result}
 
+    def advance(self, body: dict) -> tuple[int, dict]:
+        """Advance the simulated engine clock (amberd runs on a FileClock) by days/hours; amberd ticks within ~0.5s."""
+        kw = {k: float(body[k]) for k in ("days", "hours", "minutes") if k in body}
+        if not kw or any(v <= 0 for v in kw.values()):
+            return 400, {"error": 'body must carry a positive "days", "hours" or "minutes"'}
+        with self.lock:
+            before = FileClock(self.world.clock_file).now()
+            after = advance_clock_file(self.world.clock_file, **kw)
+            return 200, {"ok": True, "advanced": kw, "engine_clock_before": iso(before), "engine_clock_after": iso(after)}
+
+    def proof(self, job: str | None, markdown: bool = False) -> tuple[int, dict | str]:
+        job = job or self.jobs.get("job1")
+        if not job:
+            return 409, {"error": "no job yet"}
+        try:
+            proof = build_proof(self.world.harness, job, mail_db=self.world.mail, erp_db=self.world.erp)
+        except KeyError as exc:
+            return 404, {"error": str(exc)}
+        return 200, render_markdown(proof) if markdown else proof
+
     def crash(self) -> tuple[int, dict]:
         with self.lock:
             if not self.amberd_up:
@@ -152,14 +177,35 @@ def make_handler(demo: Demo):
             return False
 
         def do_GET(self):
-            if self.path.split("?")[0] == "/demo/status" and self._authed():
-                self._send(200, demo.status())
-            elif self.path.split("?")[0] != "/demo/status":
+            path, _, query = self.path.partition("?")
+            if path not in ("/demo/status", "/demo/proof", "/demo/proof.md"):
                 self._send(404, {"error": "not found"})
+            elif self._authed():
+                if path == "/demo/status":
+                    self._send(200, demo.status())
+                    return
+                job = (parse_qs(query).get("job") or [None])[0]
+                code, body = demo.proof(job, markdown=path.endswith(".md"))
+                if isinstance(body, str):
+                    data = body.encode()
+                    self.send_response(code)
+                    self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                else:
+                    self._send(code, body)
 
         def do_POST(self):
             routes = {"/demo/inject-rev-b": demo.inject, "/demo/crash": demo.crash, "/demo/resume": demo.resume}
             fn = routes.get(self.path.split("?")[0])
+            if self.path.split("?")[0] == "/demo/advance":
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                except ValueError:
+                    body = {}
+                fn = lambda: demo.advance(body if isinstance(body, dict) else {})  # noqa: E731
             if fn is None:
                 self._send(404, {"error": "not found"})
             elif self._authed():
@@ -245,6 +291,8 @@ def main() -> int:
     with ExitStack() as cleanup:
         try:
             world = SeedWorld(data, cleanup, token, amberd_port=args.amberd_port, economics_dir=data / "economics")
+            world.clock_file = data / "clock.json"  # amberd's engine clock: real time + the offset /demo/advance writes
+            world.clock_file.write_text('{"offset_seconds": 0}')
             world.start_specialists()
             world.start_extra_servers()
             for name, url in sorted(world.urls.items()):

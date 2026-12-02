@@ -17,6 +17,7 @@ from pathlib import Path
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_connectors_sdk.tools import ToolFailure
+from amber_harness.clock import FileClock
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.outbound import (
@@ -70,8 +71,9 @@ async def serve(a: argparse.Namespace) -> None:
         connectors["erp"] = McpErpConnector(endpoints["mcp-erp"])
     if "mcp-schedule" in endpoints:
         connectors["schedule"] = McpScheduleConnector(endpoints["mcp-schedule"])
+    clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
-                    pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
+                    clock=clock, pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
     boot = await engine.start()
     log.warning("amberd up: owner=%s reclaimed=%d verified_jobs=%d", engine.owner, len(boot["reclaimed"]),
                 len(boot["verified_jobs"]))
@@ -133,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--transport", choices=["http", "stdio"], default="http")
     s.add_argument("--economics-dir", default="var/economics", help="Directory of T-17 <run>/report.json files for /api/economics/report")
     s.add_argument("--retry-base-seconds", type=float, default=2.0)
+    s.add_argument("--clock-file", help="DEMO/EVAL: a JSON file ({\"offset_seconds\": N} or {\"now\": iso}) that sets the engine"
+                                        " clock, advanced by scripts/demo.py /demo/advance. Default: the system clock")
     a = p.parse_args(argv)
     asyncio.run(serve(a))
     return 0

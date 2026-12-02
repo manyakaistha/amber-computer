@@ -215,6 +215,16 @@ class Economics(AmberBase):
     max_usd: float | None = None
 
 
+class Outcome(Enum):
+    COMPLETED = 'COMPLETED'
+    COMPLETED_WITH_HANDOFF = 'COMPLETED_WITH_HANDOFF'
+
+
+class Outcomes(AmberBase):
+    met: list[str] | None = None
+    handed_off: list[str] | None = None
+
+
 class Severity(Enum):
     INFO = 'INFO'
     LOW = 'LOW'
@@ -1715,6 +1725,14 @@ class GetJobStateOut(AmberBase):
     open_hitl: list[HitlSummary]
     economics: Economics | None = None
     last_event_seq: int
+    outcome: Outcome | None = Field(
+        None,
+        description='R-07, additive: present once status is SUCCEEDED. COMPLETED_WITH_HANDOFF = the job ended in a DRAFT that a person must still issue',
+    )
+    outcomes: Outcomes | None = Field(
+        None,
+        description='R-07, additive: requested outcomes met (committed effects) vs handed off (DRAFT effects)',
+    )
     summary: constr(max_length=1200) | None = Field(
         None,
         description='PM-readable status; every claim also present as structured data',
