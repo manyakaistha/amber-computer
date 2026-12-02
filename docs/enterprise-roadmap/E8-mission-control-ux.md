@@ -16,8 +16,8 @@ Current Mission Control primarily supervises pre-seeded jobs. Enterprise operato
 
 ## Implementation plan
 
-1. **Guided onboarding & sample project (Features 1, 47):**
-   - Add an onboarding flow to select/create a project, connect company tools (Gmail, Slack, ERP), inspect granted scopes and connection health, or launch a one-click working sample project.
+1. **Guided onboarding & MCP tool connection setup (Features 1, 47):**
+   - Add an onboarding flow to select/create a project, connect official Remote MCP servers (Gmail MCP `https://gmailmcp.googleapis.com/mcp/v1`, Slack MCP, Atlassian Jira MCP `https://mcp.atlassian.com/v2/mcp`, Linear MCP, M365 MCP, or custom enterprise MCP URLs) by selecting a preset or pasting the endpoint + credentials, inspect discovered toolsets/scopes and connection health, or launch a one-click working sample project.
 2. **Plain-language job creation & plan review (Features 2, 3, 48):**
    - Build a job composer accepting plain-language goal, attached context files, deadlines, budgets, and designated approver.
    - Add a Plan Review screen showing proposed steps, missing information, and approval gates before execution starts, plus a Project Overview with a prioritized Next-Action queue.

@@ -23,14 +23,26 @@ Independent projects run in parallel using isolated git worktrees and disjoint f
 |---|---|---|---|---|
 | **Wave A (Start now)** | [E0](E0-proof-and-telemetry.md) | Proof-export ownership/duplicate fixes, trace correlation, honest cost reporting | 63, 66, 67 | None |
 | **Wave A (Start now)** | [E1](E1-enterprise-identity-auth.md) | Tenants, projects, RBAC, OIDC/SAML, credential vault, mandates, server auth, budgets | 6, 7, 8, 9, 10, 11, 12, 14, 15 | None |
-| **Wave A (Start now)** | [E2](E2-gmail-ingest-quarantine.md) | Gmail OAuth state, durable history sync, MIME ingestion, correlation, quarantine, comms history | 16, 18, 19, 25 | None |
-| **Wave A (Start now)** | [E3](E3-mcp-interop-kaya.md) | Versioned MCP contracts, authenticated access, specialist registry/health, Kaya readiness pack | 56, 57, 58, 62 | None |
+| **Wave A (Start now)** | [E2](E2-gmail-ingest-quarantine.md) | Official Gmail Remote MCP integration (`gmailmcp.googleapis.com`), durable inbox sync, MIME ingestion, correlation, quarantine, comms history | 16, 18, 19, 25 | None |
+| **Wave A (Start now)** | [E3](E3-mcp-interop-kaya.md) | Versioned MCP interop, reusable Remote Streamable-HTTP MCP Client (auth + elicitation bridge), specialist registry/health, Kaya readiness pack | 56, 57, 58, 62 | None |
 | **Wave A (Start now)** | [E4](E4-ops-backup-restore.md) | Backup/restore preserving pending effects, retention/deletion, migrations, rollback | 13, 65, 68 | None |
-| **Wave B (After E1+E2)** | [E5](E5-outbound-reconcile-notify.md) | Approved Gmail send, uncertain-send reconciliation, multi-turn mail, Slack/Teams, Outlook scaffold, fault suite | 17, 20, 21, 22, 23, 24, 64 | E1, E2 |
+| **Wave B (After E1+E2+E3)** | [E5](E5-outbound-reconcile-notify.md) | Approved outbound via official Gmail MCP, uncertain-send reconciliation, multi-turn mail, official Slack MCP / Teams, official M365/Outlook MCP scaffold, fault suite | 17, 20, 21, 22, 23, 24, 64 | E1, E2, E3 |
 | **Wave B (After E2+E5)** | [E6](E6-construction-workflows.md) | Submittal closure, RFQ, PDF/XLSX/email-text quotes, bid leveling, disagreements, budgets/dates, PO issue/ack/delivery, domain completion | 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36 | E2, E5 |
 | **Wave B (After E1+E3)** | [E7](E7-adaptive-planning.md) | Capability catalog, unfamiliar-job planning, typed waits/loops, structural replanning, approval invalidation, safe cancel, context discovery, missing-info resume, capability-gap handoff, held-out eval harness | 37, 38, 39, 40, 41, 42, 43, 44, 45, 46 | E1, E3 |
 | **Wave C (UI + Adapters)** | [E8](E8-mission-control-ux.md) | Enterprise Mission Control UX: onboarding, plain-language jobs, plan review, exception supervision, health/reconciliation/quarantine inboxes, timeline, searchable evidence, assignments, audit exports, resilient UI states | 1, 2, 3, 4, 5, 47, 48, 49, 50, 51, 52, 53, 54, 55 | E1, E2, E5 (UI components can start in parallel against typed API contracts) |
-| **Wave C (After E1+E3)** | [E9](E9-enterprise-adapters.md) | Customer adapters (Procore/ACC/SAP/NetSuite/P6), Jira/Linear integration, controlled approval-gated portal fallback | 59, 60, 61 | E1, E3 |
+| **Wave C (After E1+E3)** | [E9](E9-enterprise-adapters.md) | Official Remote MCP integrations (Atlassian Jira MCP, Linear MCP, Procore/ACC/SAP/NetSuite/P6 MCP-first with API fallback), controlled approval-gated portal fallback | 59, 60, 61 | E1, E3 |
+
+## Official Remote MCP-first integration policy
+
+Prefer each vendor's official Remote MCP Server over Streamable HTTP instead of forcing custom per-app OAuth apps and hand-rolled REST clients:
+- **Gmail:** Official Google Workspace Gmail MCP Server (`https://gmailmcp.googleapis.com/mcp/v1` and `/mcp/v1self`, per [Google's official guide](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server)).
+- **Slack:** Official Slack MCP Server (`https://api.slack.com/`).
+- **Atlassian (Jira & Confluence):** Official Atlassian Rovo Remote MCP Server (`https://mcp.atlassian.com/v2/mcp`, per [Atlassian docs](https://support.atlassian.com/atlassian-ai-gateway/docs/get-started-with-the-atlassian-remote-mcp-server/)).
+- **Linear:** Official Linear Remote MCP Server ([Linear MCP guide](https://linear.app/docs/mcp-server)).
+- **Microsoft 365 / Outlook:** Official Microsoft 365 / Agent 365 MCP Servers ([Microsoft Learn MCP catalog](https://learn.microsoft.com/)).
+- **Procore / ACC / SAP / NetSuite / P6:** Connect via official/enterprise remote MCP endpoint when available; use direct REST API adapter only as fallback where no official MCP server exists.
+
+Amber's harness still enforces durable ingestion/deduplication, raw-source evidence preservation, correlation/quarantine, exact-packet approval receipts, `UNKNOWN_OUTCOME` send reconciliation, and tenant/mandate authorization on top of every remote MCP server.
 
 ## Shared rules and owner gates
 
