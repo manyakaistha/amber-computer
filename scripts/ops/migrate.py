@@ -43,6 +43,10 @@ class Migration:
     name: str
     up: Step
     down: Step | None = None  # None = irreversible: rollback must use the snapshot
+    # Contract objects whose DDL this migration CHANGES (a frozen-contract evolution, e.g. a widened CHECK). While the
+    # migration is not applied the database legitimately differs from the CURRENT harness.sql on exactly these objects,
+    # so the guard exempts them then; once applied they must match harness.sql byte for byte like everything else.
+    contract_exempt: tuple[str, ...] = ()
 
 
 def run_step(conn: sqlite3.Connection, step: Step) -> None:
@@ -88,11 +92,14 @@ def _contract_ddl() -> dict[str, str]:
         ref.close()
 
 
-def contract_violations(conn: sqlite3.Connection) -> list[str]:
-    """Contract objects (tables/indexes/views of harness.sql) that are missing or whose DDL text changed."""
+def contract_violations(conn: sqlite3.Connection, exempt: Sequence[str] = ()) -> list[str]:
+    """Contract objects (tables/indexes/views of harness.sql) that are missing or whose DDL text changed.
+    ``exempt`` names objects a not-yet-applied migration is about to change (``Migration.contract_exempt``)."""
     live = {n: s for n, s in conn.execute("SELECT name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
     out = []
     for name, ddl in _contract_ddl().items():
+        if name in exempt:
+            continue
         if name not in live:
             out.append(f"{name}: missing")
         elif live[name] != ddl:
@@ -100,9 +107,14 @@ def contract_violations(conn: sqlite3.Connection) -> list[str]:
     return out
 
 
-def check_after_step(conn: sqlite3.Connection, role: str) -> None:
+def pending_exempt(migs: Sequence[Migration], *, from_version: int) -> tuple[str, ...]:
+    """Objects exempt from the contract guard while migrations ``>= from_version`` are NOT applied."""
+    return tuple(sorted({n for m in migs if m.version >= from_version for n in m.contract_exempt}))
+
+
+def check_after_step(conn: sqlite3.Connection, role: str, exempt: Sequence[str] = ()) -> None:
     if role == "harness":
-        v = contract_violations(conn)
+        v = contract_violations(conn, exempt)
         if v:
             raise C.OpsError("migration violates frozen harness.sql contract: " + "; ".join(v))
     bad = conn.execute("PRAGMA foreign_key_check").fetchall()
@@ -139,7 +151,7 @@ def _apply(conn: sqlite3.Connection, migs: list[Migration], target: int, role: s
         try:
             run_step(conn, m.up)
             conn.execute(f"PRAGMA user_version={int(m.version)}")
-            check_after_step(conn, role)
+            check_after_step(conn, role, pending_exempt(migs, from_version=m.version + 1))
         except BaseException:
             conn.execute("ROLLBACK")
             raise
@@ -160,7 +172,8 @@ def migrate(db_path: str | Path, migrations: list[Migration], *, role: str = "co
     conn = C.connect(db, ro=True, fk=False)
     try:
         frm = current_version(conn)
-        pre_violations = contract_violations(conn) if role == "harness" else []
+        pre_violations = (contract_violations(conn, pending_exempt(migs, from_version=frm + 1))
+                          if role == "harness" else [])
     finally:
         conn.close()
     if pre_violations:
