@@ -219,9 +219,33 @@ async def test_alpha_award_flips_on_rendered_rev_b(tmp_path):
             assert "is not an ACTIVE prequalified ERP vendor" in error
 
         assert sorted(json.loads(recips) for (recips,) in rows(world.mail, "SELECT to_addrs FROM mail_messages")) == expected_recipients
-        assert rows(world.erp, "SELECT vendor_id,amount_usd,status FROM purchase_orders") == [
-            ("V-B", GT["recommendation"]["recommended_total_usd"], "DRAFT"),
+        # R-10: the PO carries V-B's QUOTED price. The leveled total (the comparison oracle) is quote + owner adders.
+        VB_QUOTE_PRICE, OWNER_ADDERS = 1_294_350, 24_000
+        assert GT["recommendation"]["recommended_total_usd"] == 1_318_350 == VB_QUOTE_PRICE + OWNER_ADDERS
+        assert rows(world.erp, "SELECT vendor_id,amount_usd,status,issued_at FROM purchase_orders") == [
+            ("V-B", VB_QUOTE_PRICE, "DRAFT", None),
         ]
+        [(terms,)] = rows(world.erp, "SELECT terms FROM purchase_orders")
+        po_terms = json.loads(terms)
+        assert po_terms["quote_rev"] == "B" and po_terms["lead_time"]["raw"] and po_terms["printed_total_usd"] == VB_QUOTE_PRICE
+        # the award ticket showed all three figures, the exact PO effect, and the award citations (R-29/R-10/R-15)
+        [(diff, cids)] = rows(world.harness, "SELECT proposed_diff, citation_ids FROM hitl_requests WHERE hitl_id=?",
+                              updated["hitl_id"])
+        packet = json.loads(diff)
+        assert packet["pricing"] == {"vendor_price_usd": VB_QUOTE_PRICE, "owner_adders_usd": OWNER_ADDERS,
+                                     "leveled_total_usd": 1_318_350}
+        [po_effect] = packet["effects"]
+        assert (po_effect["amount_usd"], po_effect["terms"]) == (VB_QUOTE_PRICE, po_terms) and po_effect["mode"] == "DRAFT"
+        assert json.loads(cids) and all(c.startswith("cit_") for c in json.loads(cids))
+        # every RFQ ticket carries to/subject/body for its sends; one consumed receipt per effect (4 RFQs + 1 PO)
+        [(rfq_diff,)] = rows(world.harness, "SELECT proposed_diff FROM hitl_requests WHERE title LIKE 'Approve RFQs%'"
+                                            " AND proposed_diff LIKE '%to_addrs%'")
+        rfq_effects = json.loads(rfq_diff)["effects"]
+        assert sorted(e["to_addrs"] for e in rfq_effects) == expected_recipients
+        assert all(e["subject"] and e["body"] and e["request_hash"] for e in rfq_effects)
+        assert rows(world.harness, "SELECT COUNT(*), SUM(status='CONSUMED') FROM dispatch_receipts") == [(5, 5)]
+        assert rows(world.harness, "SELECT COUNT(*) FROM dispatch_receipts r JOIN idempotency_ledger l"
+                                   " ON l.idem_key=r.consumed_idem_key AND l.request_hash=r.request_hash") == [(5,)]
         assert rows(world.erp, "SELECT hitl_approval_id FROM po_approvals") == [(updated["hitl_id"],)]
         assert rows(world.harness, "SELECT action,status,COUNT(*) FROM idempotency_ledger GROUP BY action,status ORDER BY action,status") == [
             ("create_po_draft", "COMMITTED", 1), ("send_email", "COMMITTED", 4),

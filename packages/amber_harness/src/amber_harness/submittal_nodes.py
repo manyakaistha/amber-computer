@@ -12,6 +12,7 @@ from typing import Any
 from amber_harness.context import NodeContext, NodeRejected
 from amber_harness.core import EngineError
 from amber_harness.events import canonical, sha256_hex
+from amber_harness.nodes import email_effect
 from amber_harness.outbound import McpEndpoint, _call, _park_on_outage
 from amber_harness.submittals import CLOSED, draft_followups, group_overdue, overdue_cutoff, party_kind
 
@@ -87,6 +88,7 @@ class ApproveFollowups:
     node_type = "submittals.approval"
     version = "0.1.0"
     side_effecting = False
+    approval = True
 
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         messages = await _messages(ctx, params)
@@ -94,6 +96,7 @@ class ApproveFollowups:
         if not sendable:  # nothing irreversible to approve
             return {"hitl_id": None, "messages_digest": _digest(messages), "message_count": len(messages)}
         manual = [m["party"] for m in messages if not m["to_addrs"]]
+        effects = await ctx.gated_effects()  # the exact sends the chase node will dispatch: recipients, subject, body
         res = await ctx.ask_human(
             trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
             title=f"Approve {len(sendable)} submittal follow-up email(s)",
@@ -102,7 +105,7 @@ class ApproveFollowups:
                          if manual else "")),
             options=[{"option_id": "approve", "label": "Approve", "effect": "Send the follow-ups"},
                      {"option_id": "reject", "label": "Reject", "effect": "Send nothing"}],
-            proposed_diff={"messages": messages})
+            proposed_diff={"messages": messages, "effects": effects})
         if res["status"] == "REJECTED":
             raise NodeRejected(f"submittal follow-ups rejected by {res.get('resolved_by')}")
         return {"hitl_id": res["hitl_id"], "messages_digest": _digest(messages), "message_count": len(messages)}
@@ -116,6 +119,10 @@ class SendFollowups:
     def __init__(self, endpoints: dict[str, McpEndpoint]) -> None:
         self.endpoints = endpoints
 
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        return [email_effect(m["to_addrs"], m["subject"], m["body_text"], mode=params.get("mode", "COMMIT"))
+                for m in await _messages(ctx, params) if m["to_addrs"]]
+
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         approval = await ctx.upstream(params["approval"])
         messages = await _messages(ctx, params)
@@ -127,9 +134,9 @@ class SendFollowups:
                 manual.append({k: m[k] for k in ("party", "subject", "body_text", "submittal_ids")}
                               | {"reason": "NO_ERP_CONTACT"})
                 continue
-            args = {"to_addrs": m["to_addrs"], "subject": m["subject"], "body_text": m["body_text"]}
+            e = email_effect(m["to_addrs"], m["subject"], m["body_text"], mode=params.get("mode", "COMMIT"))
             async with _park_on_outage(ctx, self.endpoints["mcp-email"]):
-                r = await ctx.side_effect("email", "send_email", args, mode=params.get("mode", "COMMIT"))
+                r = await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"])
             sent.append({"party": m["party"], "message_id": r["external_ref"], "status": r.get("status"),
                          "to_addrs": m["to_addrs"], "submittal_ids": m["submittal_ids"], "citations": m["citations"]})
         return {"approval_hitl_id": approval["hitl_id"], "sent": sent, "manual_routing": manual}

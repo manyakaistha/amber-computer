@@ -3,7 +3,9 @@ telemetry cost, single-owner store. Real SQLite files and a real sandbox mail.db
 from __future__ import annotations
 
 import sqlite3
+import sys
 import threading
+from pathlib import Path
 from collections import Counter
 
 import pytest
@@ -15,6 +17,9 @@ from amber_harness.events import fold, projection_snapshot, state_hash
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.store import HarnessStore, StoreLocked
 from amber_harness.telemetry import Pricing
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evals"))
+from gate_helpers import approve_effects, email_effect  # noqa: E402
 
 
 class Length:
@@ -167,6 +172,7 @@ async def test_committed_side_effect_is_never_resent_on_revision(env):
                        "params": {"to_addrs": ["v@x.example"], "subject": "award notice"}}],
             "edges": [["wait_doc", "read"], ["read", "notice"]]}
     j = await new_job(eng, plan)
+    await approve_effects(eng, j, [email_effect(["v@x.example"], "award notice", "")])  # R-28: sends need an approved packet
     await eng.run_until_quiescent()
     await eng.submit_external_event(job_id=j, event_kind="document_uploaded", dedupe_key="d1", payload={"kind": "doc"},
                                     artifacts=[art("doc", "rev A")])
@@ -193,6 +199,7 @@ async def test_connector_503_retries_with_same_key_and_delivers_once(tmp_path):
         mail.fail_next(1)
         j = await new_job(eng, {"nodes": [{"id": "rfq_send:V-C", "type": "email.send",
                                            "params": {"to_addrs": ["bids@v-c.example"], "subject": "RFQ"}}]})
+        await approve_effects(eng, j, [email_effect(["bids@v-c.example"], "RFQ", "")])
         await eng.run_until_quiescent()
         assert (await eng.job_state(j))["status"] == "SUCCEEDED"
         c = db(tmp_path)

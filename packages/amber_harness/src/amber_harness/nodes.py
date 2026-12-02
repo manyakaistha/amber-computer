@@ -6,6 +6,15 @@ from typing import Any
 
 from amber_harness.context import NodeContext, NodeRejected
 from amber_harness.events import canonical, sha256_hex
+from amber_harness.receipts import effect_record
+
+
+def email_effect(to_addrs: list[str], subject: str, body_text: str, *, mode: str = "COMMIT", connector: str = "email",
+                 action: str = "send_email", extra_args: dict[str, Any] | None = None,
+                 **display: Any) -> dict[str, Any]:
+    """The canonical rendered email effect: what the approver sees is exactly what the ledger hashes and dispatches."""
+    args = {"to_addrs": to_addrs, "subject": subject, "body_text": body_text, **(extra_args or {})}
+    return effect_record(connector, action, args, mode, to_addrs=to_addrs, subject=subject, body=body_text, **display)
 
 
 class _Base:
@@ -61,9 +70,11 @@ class ArtifactCollect(_Base):
 
 class HitlApproval(_Base):
     node_type = "hitl.approval"
+    approval = True
 
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         ins = await ctx.inputs()
+        effects = await ctx.gated_effects()
         res = await ctx.ask_human(
             trigger_type=params.get("trigger_type", "IRREVERSIBLE_ACTION"), severity=params.get("severity", "HIGH"),
             title=params.get("title", f"Approve {ctx.node_id}"),
@@ -71,7 +82,7 @@ class HitlApproval(_Base):
             options=params.get("options", [{"option_id": "approve", "label": "Approve", "effect": "continue"},
                                            {"option_id": "reject", "label": "Reject", "effect": "stop"}]),
             citation_ids=params.get("citation_ids"),
-            proposed_diff={"inputs": sha256_hex(canonical(ins))})
+            proposed_diff={"inputs": sha256_hex(canonical(ins)), "effects": effects})
         if res["status"] == "REJECTED":
             raise NodeRejected(f"{ctx.node_id} rejected by {res.get('resolved_by')}")
         return {"decision": res["decision"], "option_id": res.get("option_id"), "hitl_id": res["hitl_id"]}
@@ -83,14 +94,20 @@ class EmailSend(_Base):
     node_type = "email.send"
     side_effecting = True
 
+    @staticmethod
+    def _effect(params: dict[str, Any]) -> dict[str, Any]:
+        extra = {k: params[k] for k in ("thread_id", "in_reply_to") if params.get(k)}
+        return email_effect(params["to_addrs"], params["subject"], params.get("body_text", ""),
+                            mode=params.get("mode", "COMMIT"), connector=params.get("connector", "email"),
+                            action=params.get("action", "send_email"), extra_args=extra)
+
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        return [self._effect(params)]
+
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         await ctx.inputs()
-        args = {"to_addrs": params["to_addrs"], "subject": params["subject"], "body_text": params.get("body_text", "")}
-        for k in ("thread_id", "in_reply_to"):
-            if params.get(k):
-                args[k] = params[k]
-        r = await ctx.side_effect(params.get("connector", "email"), params.get("action", "send_email"), args,
-                                  mode=params.get("mode", "COMMIT"),
+        e = self._effect(params)
+        r = await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"],
                                   compensation={"connector": "email", "action": "send_email",
                                                 "args": {"to_addrs": params["to_addrs"],
                                                          "subject": f"RETRACTION: {params['subject']}",

@@ -15,6 +15,7 @@ from typing import Any
 from amber_harness.events import (
     DONE, DuplicateEvent, canonical, emit, fold, projection_snapshot, refresh_job_status, sha256_hex, state_hash,
 )
+from amber_harness import receipts
 from amber_harness.graph import Dag, load_dag, validate_plan
 from amber_harness.ids import hitl_id_for, wait_id_for
 
@@ -447,6 +448,8 @@ def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, de
     if decision == "edit" and not constraint_patch:
         raise EngineError("INVALID_INPUT", "decision=edit requires constraint_patch")
     job_id, node_id = t["job_id"], t["node_id"]
+    if decision == "approve" and constraint_patch:
+        decision = "edit"  # R-59: an approval that patches the evidence is not an approval of the packet the PM saw
     status = HITL_DECISIONS[decision]
     resolution = {"decision": decision, "option_id": option_id, "comment": comment,
                   "constraint_patch": constraint_patch, "resolved_by": resolved_by}
@@ -454,6 +457,10 @@ def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, de
                payload={"hitl_id": hitl_id, "status": status, "resolution": resolution},
                proj=[{"t": "hitl", "id": hitl_id, "status": status, "resolution": resolution, "resolved_by": resolved_by}],
                dedupe_key=f"hitl:{hitl_id}:{decision_nonce}", actor=actor_label(resolved_by))
+    if status == "APPROVED":  # only APPROVED releases effects; EDITED re-opens a re-rendered ticket (R-59)
+        receipts.mint(c, hitl_id=hitl_id, job_id=job_id, node_id=node_id,
+                      proposed_diff=json.loads(t["proposed_diff"]) if t["proposed_diff"] else None,
+                      approver=actor_label(resolved_by))
     resumed = wake_matching_waits(c, job_id, seq)
     invalidated: list[str] = []
     if constraint_patch:

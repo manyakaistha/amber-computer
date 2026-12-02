@@ -12,6 +12,7 @@ import hashlib
 import json
 import socket
 import sqlite3
+import sys
 from pathlib import Path
 
 import httpx2
@@ -25,6 +26,9 @@ from amber_harness.telemetry import Pricing
 from amberd.auth import BearerAuth
 from amberd.rest import build_api, mount_api, percentile, summarize
 from amberd.server import build_server
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gate_helpers import approve_effects, email_effect  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RENDERED = ROOT / "fixtures/rendered"
@@ -92,6 +96,7 @@ async def world(tmp_path):
                   {"id": "gate", "type": "hitl.approval", "params": {"title": "Approve award"}},
                   {"id": "final", "type": "derive"}],
         "edges": [["evidence", "notice"], ["notice", "gate"], ["gate", "final"]]})
+    await approve_effects(w.engine, w.job, [email_effect(["v@x.example"], "RFQ", "")])  # R-28: the send is pre-approved
     await w.engine.run_until_quiescent()
     server = build_server(w.engine, templates={}, servers_cfg=[])
     app = BearerAuth(mount_api(server.streamable_http_app(host="127.0.0.1"),

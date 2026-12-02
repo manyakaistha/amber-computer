@@ -24,6 +24,7 @@ from amber_harness.core import EngineError, state_as_of
 from amber_harness.engine import Engine
 from amber_harness.events import fold, projection_snapshot, state_hash
 from amber_harness.nodes import BUILTIN_HANDLERS
+from amber_harness.receipts import effect_record
 from amber_harness.store import HarnessStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,9 +39,14 @@ class PoDraft:
 
     node_type, version, side_effecting = "erp.po_draft", "0.1.0", True
 
+    ARGS = {"award": "SWG-480V-DC02"}
+
+    async def preview(self, ctx, params, pending):  # the gate renders this exact DRAFT into the approval packet
+        return [effect_record("erp", "create_po_draft", self.ARGS, "DRAFT")]
+
     async def run(self, ctx, params):
-        ins = await ctx.inputs()
-        r = await ctx.side_effect("erp", "create_po_draft", {"award": sorted(ins)}, mode="DRAFT",
+        await ctx.inputs()
+        r = await ctx.side_effect("erp", "create_po_draft", self.ARGS, mode="DRAFT",
                                   compensation={"connector": "erp", "action": "void_po", "args": {}})
         return {"po_ref": r["external_ref"]}
 
