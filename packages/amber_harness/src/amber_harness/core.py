@@ -426,6 +426,12 @@ def supersede_node_tickets(c: sqlite3.Connection, job_id: str, node_id: str, cau
     return out
 
 
+def actor_label(resolved_by: str) -> str:
+    """Event actor for an approval: a caller that identifies itself as ``script:<name>`` stays a script (R-61);
+    everything else is a person."""
+    return resolved_by if resolved_by.startswith("script:") else f"human:{resolved_by}"
+
+
 def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, decision: str, resolved_by: str,
                  option_id: str | None = None, comment: str | None = None,
                  constraint_patch: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -447,7 +453,7 @@ def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, de
     seq = emit(c, job_id, "HITL_RESOLVED", node_id=node_id,
                payload={"hitl_id": hitl_id, "status": status, "resolution": resolution},
                proj=[{"t": "hitl", "id": hitl_id, "status": status, "resolution": resolution, "resolved_by": resolved_by}],
-               dedupe_key=f"hitl:{hitl_id}:{decision_nonce}", actor=f"human:{resolved_by}")
+               dedupe_key=f"hitl:{hitl_id}:{decision_nonce}", actor=actor_label(resolved_by))
     resumed = wake_matching_waits(c, job_id, seq)
     invalidated: list[str] = []
     if constraint_patch:
