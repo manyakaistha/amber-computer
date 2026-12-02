@@ -1,0 +1,98 @@
+EXEC {"argv":"ss -ltnp '( sport = :18700 or sport = :18710 or sport = :15173 )'","cwd":null}
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_bid_leveler --port 47507","cwd":"/home/manya/amber-computer"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_doc_parser --port 39183","cwd":"/home/manya/amber-computer"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_erp serve --blob-dir /home/manya/amber-computer/var/audit-w25/x1/blobs --db /home/manya/amber-computer/var/audit-w25/x1/erp.db --port 41581","cwd":"/home/manya/amber-computer/var/audit-w25/x1"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_schedule serve --blob-dir /home/manya/amber-computer/var/audit-w25/x1/blobs --db /home/manya/amber-computer/var/audit-w25/x1/schedule.db --port 53435","cwd":"/home/manya/amber-computer/var/audit-w25/x1"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_schedule_risk serve --blob-dir /home/manya/amber-computer/var/audit-w25/x1/blobs --port 54479","cwd":"/home/manya/amber-computer/var/audit-w25/x1"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_spec_compliance --port 57931","cwd":"/home/manya/amber-computer"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_email serve --blob-dir /home/manya/amber-computer/var/audit-w25/x1/blobs --db /home/manya/amber-computer/var/audit-w25/x1/mail.db --erp-db /home/manya/amber-computer/var/audit-w25/x1/erp.db --port 37441","cwd":"/home/manya/amber-computer/var/audit-w25/x1"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_vault serve --blob-dir /home/manya/amber-computer/var/audit-w25/x1/blobs --db /home/manya/amber-computer/var/audit-w25/x1/vault.db --port 41733","cwd":"/home/manya/amber-computer/var/audit-w25/x1"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m mcp_vendor_intel serve --blob-dir /home/manya/amber-computer/var/audit-w25/x1/blobs --erp-db /home/manya/amber-computer/var/audit-w25/x1/erp.db --port 54811","cwd":"/home/manya/amber-computer/var/audit-w25/x1"}
+EXEC {"argv":"/home/manya/amber-computer/.venv/bin/python -m amberd.cli serve --db /home/manya/amber-computer/var/audit-w25/x1/harness.db --blob-dir /home/manya/amber-computer/var/audit-w25/x1/blobs --config /home/manya/amber-computer/var/audit-w25/x1/config --economics-dir /home/manya/amber-computer/var/audit-w25/x1/economics --retry-base-seconds 0.02 --port 18700","cwd":"/home/manya/amber-computer/var/audit-w25/x1"}
+MCP endpoint {"url":"http://127.0.0.1:18700/mcp","bearer":"<redacted>","connectors":{"mcp-bid-leveler":"http://127.0.0.1:47507/mcp","mcp-doc-parser":"http://127.0.0.1:39183/mcp","mcp-erp":"http://127.0.0.1:41581/mcp","mcp-schedule":"http://127.0.0.1:53435/mcp","mcp-schedule-risk":"http://127.0.0.1:54479/mcp","mcp-spec-compliance":"http://127.0.0.1:57931/mcp","mcp-email":"http://127.0.0.1:37441/mcp","mcp-vault":"http://127.0.0.1:41733/mcp","mcp-vendor-intel":"http://127.0.0.1:54811/mcp"}}
+EXEC {"argv":"sqlite3 -batch -readonly -json /home/manya/amber-computer/var/audit-w25/x1/erp.db 'SELECT vendor_id,rfq_email,status FROM vendors ORDER BY vendor_id'","cwd":null}
+ROWS [{"vendor_id":"V-A","rfq_email":"rfq@northline-electrical-supply.sandbox.invalid","status":"ACTIVE"},{"vendor_id":"V-B","rfq_email":"rfq@meridian-power-systems.sandbox.invalid","status":"ACTIVE"},{"vendor_id":"V-C","rfq_email":"rfq@cobalt-switchgear-co.sandbox.invalid","status":"ACTIVE"},{"vendor_id":"V-D","rfq_email":"rfq@ridgeway-electric-mfg.sandbox.invalid","status":"ACTIVE"}]
+EXEC {"argv":"sqlite3 -batch -readonly -json /home/manya/amber-computer/var/audit-w25/x1/mail.db 'SELECT direction,to_addrs,subject,body_text,delivered,message_id,idempotency_key FROM mail_messages WHERE direction='\"'\"'OUTBOUND'\"'\"' ORDER BY rowid'","cwd":null}
+ROWS []
+MCP request {"tool":"create_procurement_job","arguments":{"goal_text":"Audit sandbox RFQ x1-V-X","client_request_id":"audit-w25-x1-V-X","goal_overrides":{"job_type":"rfq_round","vendor_pool":["V-X"]}}}
+MCP response {"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"amber-computer","version":"0.1.0"}},"content":[{"type":"text","text":"{\"schema_version\": \"amber.envelope/1.0\", \"status\": \"ERROR\", \"result\": {}, \"citations\": [], \"confidence\": {\"score\": 0.0, \"band\": \"LOW\", \"method\": \"deterministic\", \"components\": {}}, \"hitl\": {\"required\": false}, \"telemetry\": {\"latency_ms\": 0, \"llm_calls\": 0, \"input_tokens\": 0, \"output_tokens\": 0, \"cost_usd\": 0.0}, \"provenance\": {\"server\": \"amber-computer\", \"tool\": \"create_procurement_job\", \"tool_version\": \"0.1.0\", \"input_fingerprint\": \"f588946ca66187a55c5e4af7a73c285190d498b00b460158701fd56b73a81e9c\"}, \"error\": {\"code\": \"INVALID_INPUT\", \"message\": \"tools.schema.json#/$defs/create_procurement_job_in: 'objective' is a required property (at /goal_overrides)\", \"retryable\": false}}"}],"structuredContent":{"schema_version":"amber.envelope/1.0","status":"ERROR","result":{},"citations":[],"confidence":{"score":0.0,"band":"LOW","method":"deterministic","components":{}},"hitl":{"required":false},"telemetry":{"latency_ms":0,"llm_calls":0,"input_tokens":0,"output_tokens":0,"cost_usd":0.0},"provenance":{"server":"amber-computer","tool":"create_procurement_job","tool_version":"0.1.0","input_fingerprint":"f588946ca66187a55c5e4af7a73c285190d498b00b460158701fd56b73a81e9c"},"error":{"code":"INVALID_INPUT","message":"tools.schema.json#/$defs/create_procurement_job_in: 'objective' is a required property (at /goal_overrides)","retryable":false}},"isError":true,"resultType":"complete"}
+EXEC {"argv":"ss -ltnp '( sport = :18700 or sport = :18710 or sport = :15173 )'","cwd":null}
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+  + Exception Group Traceback (most recent call last):
+  |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py", line 299, in <module>
+  |     asyncio.run(run(case, data, handler))
+  |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+  |     return runner.run(main)
+  |            ~~~~~~~~~~^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+  |     return self._loop.run_until_complete(task)
+  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py", line 289, in run
+  |     async with Client(streamable_http_client(url, http_client=http)) as client:
+  |                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/client.py", line 480, in __aexit__
+  |     await self._exit_stack.__aexit__(exc_type, exc_val, exc_tb)
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 768, in __aexit__
+  |     raise exc
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 751, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/streamable_http.py", line 788, in streamable_http_client
+    |     yield read_stream, write_stream
+    |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 751, in __aexit__
+    |     cb_suppress = await cb(*exc_details)
+    |                   ^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py", line 290, in run
+      |     await asyncio.wait_for(handler(client, world, case), timeout=1100)
+      |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/tasks.py", line 514, in wait_for
+      |     return await fut
+      |            ^^^^^^^^^
+      |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py", line 146, in x1
+      |     job = await rfq(client, world, f"x1-{vendor}", [vendor])
+      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py", line 111, in rfq
+      |     job = await create(client, label, f"Audit sandbox RFQ {label}", goal_overrides={
+      |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |         "job_type": "rfq_round", "vendor_pool": pool,
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |     }, **({"dry_run": True} if dry else {}))
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py", line 75, in create
+      |     result = await call(client, "create_procurement_job", {
+      |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |         "goal_text": objective, "client_request_id": f"audit-w25-{label}", **kw,
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |     })
+      |     ^^
+      |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py", line 62, in call
+      |     assert not reply.is_error, reply.structured_content
+      |            ^^^^^^^^^^^^^^^^^^
+      | AssertionError: {'schema_version': 'amber.envelope/1.0', 'status': 'ERROR', 'result': {}, 'citations': [], 'confidence': {'score': 0.0, 'band': 'LOW', 'method': 'deterministic', 'components': {}}, 'hitl': {'required': False}, 'telemetry': {'latency_ms': 0, 'llm_calls': 0, 'input_tokens': 0, 'output_tokens': 0, 'cost_usd': 0.0}, 'provenance': {'server': 'amber-computer', 'tool': 'create_procurement_job', 'tool_version': '0.1.0', 'input_fingerprint': 'f588946ca66187a55c5e4af7a73c285190d498b00b460158701fd56b73a81e9c'}, 'error': {'code': 'INVALID_INPUT', 'message': "tools.schema.json#/$defs/create_procurement_job_in: 'objective' is a required property (at /goal_overrides)", 'retryable': False}}
+      +------------------------------------

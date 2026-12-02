@@ -1,0 +1,9 @@
++ for audit_case in x2-stock x2-stock-control
++ sqlite3 -readonly -json var/audit-w25/x2-stock/harness.db 'SELECT seq,dedupe_key,json_extract(payload,'\''$.payload.kind'\'') AS kind,json_extract(payload,'\''$.payload.in_reply_to'\'') AS in_reply_to FROM event_log WHERE event_type='\''EXTERNAL_EVENT_RECEIVED'\'' ORDER BY seq;'
+[{"seq":24,"dedupe_key":"non-quote-1","kind":"status_only","in_reply_to":"<1f4dfcf8809e99d63ef467c3a4171e32ccfebae27f400f1c6f54c27c7a991311@amber.local>"},
+{"seq":26,"dedupe_key":"non-quote-2","kind":"status_only","in_reply_to":"<1f4dfcf8809e99d63ef467c3a4171e32ccfebae27f400f1c6f54c27c7a991311@amber.local>"}]
++ for audit_case in x2-stock x2-stock-control
++ sqlite3 -readonly -json var/audit-w25/x2-stock-control/harness.db 'SELECT seq,dedupe_key,json_extract(payload,'\''$.payload.kind'\'') AS kind,json_extract(payload,'\''$.payload.in_reply_to'\'') AS in_reply_to FROM event_log WHERE event_type='\''EXTERNAL_EVENT_RECEIVED'\'' ORDER BY seq;'
+[{"seq":24,"dedupe_key":"qualifying-quote-va","kind":"quote","in_reply_to":"<af1dc270d6c9860e9558dc953646c2b17f9c7b032bcd38727f0e05b331c55afd@amber.local>"},
+{"seq":26,"dedupe_key":"non-quote-1","kind":"status_only","in_reply_to":"<af1dc270d6c9860e9558dc953646c2b17f9c7b032bcd38727f0e05b331c55afd@amber.local>"},
+{"seq":28,"dedupe_key":"non-quote-2","kind":"status_only","in_reply_to":"<af1dc270d6c9860e9558dc953646c2b17f9c7b032bcd38727f0e05b331c55afd@amber.local>"}]

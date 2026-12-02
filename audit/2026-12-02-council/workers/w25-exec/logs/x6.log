@@ -1,0 +1,308 @@
++ GIT_CONFIG_GLOBAL=/dev/null
++ GIT_CONFIG_NOSYSTEM=1
++ GIT_TERMINAL_PROMPT=0
++ GIT_ASKPASS=/usr/bin/false
++ /usr/bin/timeout 180 git -c credential.helper= clone --quiet https://github.com/manyakaistha/amber-computer.git /home/manya/.cache/tmp/amber-w25-judge-BpD098/origin
+error: unable to read askpass response from '/usr/bin/false'
+fatal: could not read Username for 'https://github.com': terminal prompts disabled
++ echo 'E0 exit=128'
+E0 exit=128
++ git clone --no-local --revision=82185471c92ea1f53f9057bdf0f4b59c9d9041bd /home/manya/amber-computer /home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh
+Cloning into '/home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh'...
+Note: switching to '82185471c92ea1f53f9057bdf0f4b59c9d9041bd'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
++ cd /home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh
++ git rev-parse HEAD
+82185471c92ea1f53f9057bdf0f4b59c9d9041bd
++ git status --porcelain
++ git ls-files
++ wc -l
+335
++ uptime
+ 12:17:16 up 1 day,  3:18,  1 user,  load average: 1.10, 1.03, 0.88
++ nproc
+4
++ uv --version
+uv 0.13.7 (x86_64-unknown-linux-gnu)
++ test '!' -e .venv
++ TIMEFORMAT='uv sync wall seconds=%3R user=%3U sys=%3S'
++ /usr/bin/timeout 1100 uv sync --all-packages
+Using CPython 3.13.18
+Creating virtual environment at: .venv
+Resolved 91 packages in 1ms
+   Building amber-connectors-sdk @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_connectors_sdk
+   Building amber-harness @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_harness
+   Building amber-schemas @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_schemas
+   Building amber-specialist-common @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/specialist_common
+   Building amberd @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/apps/amberd
+   Building mcp-bid-leveler @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_bid_leveler
+   Building mcp-doc-parser @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_doc_parser
+   Building mcp-email @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_email
+   Building mcp-erp @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_erp
+   Building mcp-schedule @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_schedule
+   Building mcp-schedule-risk @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_schedule_risk
+   Building mcp-spec-compliance @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_spec_compliance
+   Building mcp-vault @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_vault
+   Building mcp-vendor-intel @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_vendor_intel
+      Built mcp-bid-leveler @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_bid_leveler
+      Built mcp-schedule @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_schedule
+      Built amber-harness @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_harness
+      Built amberd @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/apps/amberd
+      Built mcp-vault @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_vault
+      Built mcp-erp @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_erp
+      Built amber-schemas @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_schemas
+      Built mcp-spec-compliance @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_spec_compliance
+      Built mcp-vendor-intel @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_vendor_intel
+      Built mcp-doc-parser @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_doc_parser
+      Built amber-connectors-sdk @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_connectors_sdk
+      Built amber-specialist-common @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/specialist_common
+      Built mcp-schedule-risk @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_schedule_risk
+      Built mcp-email @ file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_email
+Prepared 14 packages in 703ms
+Installed 87 packages in 236ms
+ + amber-connectors-sdk==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_connectors_sdk)
+ + amber-harness==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_harness)
+ + amber-schemas==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/packages/amber_schemas)
+ + amber-specialist-common==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/specialist_common)
+ + amberd==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/apps/amberd)
+ + annotated-types==0.8.0
+ + anthropic==2.13.0
+ + anyio==4.16.0
+ + argcomplete==3.8.0
+ + attrs==26.1.0
+ + black==26.10.1
+ + cffi==2.1.1
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + cryptography==50.0.2
+ + datamodel-code-generator==0.100.0
+ + docstring-parser==0.18.0
+ + et-xmlfile==2.0.0
+ + fonttools==4.68.0
+ + fpdf2==2.9.0
+ + genson==1.4.0
+ + h11==0.16.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + idna==3.20
+ + img2pdf==0.6.3
+ + inflect==7.6.0
+ + iniconfig==2.3.1
+ + isort==8.0.1
+ + jaraco-functools==4.6.0
+ + jinja2==3.1.6
+ + jiter==0.19.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + lxml==6.1.3
+ + markdown-it-py==4.3.0
+ + markupsafe==3.0.4
+ + mcp==2.3.0
+ + mcp-bid-leveler==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_bid_leveler)
+ + mcp-doc-parser==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_doc_parser)
+ + mcp-email==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_email)
+ + mcp-erp==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_erp)
+ + mcp-schedule==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_schedule)
+ + mcp-schedule-risk==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_schedule_risk)
+ + mcp-spec-compliance==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_spec_compliance)
+ + mcp-types==2.3.0
+ + mcp-vault==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_vault)
+ + mcp-vendor-intel==0.1.0 (from file:///home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh/servers/mcp_vendor_intel)
+ + mdurl==0.1.2
+ + more-itertools==11.2.1
+ + mypy-extensions==1.2.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + ocrmypdf==17.14.2
+ + openpyxl==3.1.5
+ + opentelemetry-api==1.45.2
+ + packaging==26.3
+ + pathspec==1.1.1
+ + pdfminer-six==20260107
+ + pdfplumber==0.11.11
+ + pikepdf==10.18.2
+ + pillow==13.0.0
+ + platformdirs==4.14.8
+ + pluggy==1.7.0
+ + pycparser==3.12
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pyjwt==2.15.1
+ + pypdfium2==5.15.2
+ + pytest==9.2.0
+ + python-multipart==0.0.34
+ + pytokens==0.4.1
+ + pyyaml==6.0.4
+ + referencing==0.37.0
+ + reportlab==5.1.0
+ + rich==15.0.0
+ + rpds-py==2026.9.1
+ + sniffio==1.3.1
+ + sse-starlette==3.7.1
+ + starlette==1.10.0
+ + truststore==0.10.5
+ + typeguard==4.6.1
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + uharfbuzz==0.57.0
+ + uvicorn==0.54.0
+uv sync wall seconds=1.104 user=1.021 sys=0.724
++ sync_exit=0
++ echo 'E2 uv sync exit=0'
+E2 uv sync exit=0
++ '[' 0 = 0 ']'
++ uv run --all-packages amberd --help
+usage: amberd [-h] {serve} ...
+
+positional arguments:
+  {serve}
+
+options:
+  -h, --help  show this help message and exit
++ git status --porcelain
++ AUDIT_W25_ROOT=/home/manya/.cache/tmp/amber-w25-judge-BpD098/fresh
++ uv run --all-packages python /home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/probe.py x6e3 /home/manya/.cache/tmp/amber-w25-judge-BpD098/stock
++ echo 'E3 exit=0'
+E3 exit=0
++ args=(--no-hold --ui none --amberd-port 18700 --demo-port 18710 --ui-port 15173)
++ mkdir /home/manya/.cache/tmp/amber-w25-judge-BpD098/bin
++ ln -s /home/manya/.local/share/../bin/uv /home/manya/.cache/tmp/amber-w25-judge-BpD098/bin/uv
++ ln -s /usr/bin/node /home/manya/.cache/tmp/amber-w25-judge-BpD098/bin/node
++ ln -s /usr/bin/python3 /home/manya/.cache/tmp/amber-w25-judge-BpD098/bin/python3
++ for variant in e4 e5
+++ ss -ltnp '( sport = :18700 or sport = :18710 or sport = :15173 )'
++ listeners='State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess'
++ printf '%s\n' 'State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess'
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+++ printf '%s\n' 'State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess'
+++ wc -l
++ '[' 1 = 1 ']'
++ audit_path=/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/home/manya/.local/share/mise/command-wrappers/bin:/home/manya/.codex/tmp/arg0-linux/codex-arg03wa39n:/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/usr/share/omarchy/bin:/home/manya/.local/share/../bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/home/manya/.local/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl:/home/manya/.local/share/mise/installs/claude/latest:/home/manya/.local/share/mise/installs/codex/latest/bin:/home/manya/.local/share/mise/installs/gh/latest/gh_2.102.0_linux_amd64/bin:/home/manya/.local/share/mise/installs/node/latest/bin:/home/manya/.local/share/mise/installs/opencode/latest/node_modules/.bin:/home/manya/.local/share/mise/installs/pi/latest/pi:/home/manya/.local/share/mise/installs/uv/latest/.mise-bins:/home/manya/.local/share/mise/shims
++ '[' e4 = e5 ']'
++ PATH=/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/home/manya/.local/share/mise/command-wrappers/bin:/home/manya/.codex/tmp/arg0-linux/codex-arg03wa39n:/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/usr/share/omarchy/bin:/home/manya/.local/share/../bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/home/manya/.local/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl:/home/manya/.local/share/mise/installs/claude/latest:/home/manya/.local/share/mise/installs/codex/latest/bin:/home/manya/.local/share/mise/installs/gh/latest/gh_2.102.0_linux_amd64/bin:/home/manya/.local/share/mise/installs/node/latest/bin:/home/manya/.local/share/mise/installs/opencode/latest/node_modules/.bin:/home/manya/.local/share/mise/installs/pi/latest/pi:/home/manya/.local/share/mise/installs/uv/latest/.mise-bins:/home/manya/.local/share/mise/shims
++ command -v tesseract
+/usr/bin/tesseract
++ command_status=0
++ echo 'e4 tesseract lookup exit=0'
+e4 tesseract lookup exit=0
++ '[' e4 = e5 ']'
++ data=/home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4
++ env -u AMBER_TOKEN PATH=/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/home/manya/.local/share/mise/command-wrappers/bin:/home/manya/.codex/tmp/arg0-linux/codex-arg03wa39n:/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/usr/share/omarchy/bin:/home/manya/.local/share/../bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/home/manya/.local/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl:/home/manya/.local/share/mise/installs/claude/latest:/home/manya/.local/share/mise/installs/codex/latest/bin:/home/manya/.local/share/mise/installs/gh/latest/gh_2.102.0_linux_amd64/bin:/home/manya/.local/share/mise/installs/node/latest/bin:/home/manya/.local/share/mise/installs/opencode/latest/node_modules/.bin:/home/manya/.local/share/mise/installs/pi/latest/pi:/home/manya/.local/share/mise/installs/uv/latest/.mise-bins:/home/manya/.local/share/mise/shims /usr/bin/timeout --kill-after=30s 1100 uv run --all-packages python /home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/trace_demo.py --no-hold --ui none --amberd-port 18700 --demo-port 18710 --ui-port 15173 --dir /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4
++ sed -E 's/([Tt]oken: +)[A-Za-z0-9_-]+\.\.\.[A-Za-z0-9_-]+/\1<redacted>/g'
++ echo 'e4 demo exit=0'
+e4 demo exit=0
++ '[' -f /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/harness.db ']'
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/harness.db 'SELECT job_id,client_request_id,status,plan_version FROM jobs ORDER BY created_at;'
+            job_id               client_request_id       status      plan_version
+------------------------------  --------------------  -------------  ------------
+job_01M8TR4RMXV3Y75JKAN0FVGDRE  alpha-wave2           WAITING_HUMAN             1
+job_01M8TR5AZVXTXC73FMXJS7JY2A  mission-control-job2  SUCCEEDED                 1
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/harness.db 'SELECT job_id,node_id,status,output_ref,last_error FROM dag_nodes WHERE node_id IN ('\''quote:V-C'\'','\''hitl_award'\'') ORDER BY job_id,node_id;'
+            job_id               node_id     status                                  output_ref                                 last_error
+------------------------------  ----------  ---------  -----------------------------------------------------------------------  ----------
+job_01M8TR4RMXV3Y75JKAN0FVGDRE  hitl_award  WAITING
+job_01M8TR4RMXV3Y75JKAN0FVGDRE  quote:V-C   SUCCEEDED  sha256:f66ecd7a0d8eec0207d6f58daf6416f4837517464c4d0d8e69526003dffec748
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/harness.db 'SELECT job_id,node_id,status,title FROM hitl_requests ORDER BY created_at;'
+            job_id                 node_id        status                                                                 title
+------------------------------  --------------  ----------  -------------------------------------------------------------------------------------------------------------------------------
+job_01M8TR4RMXV3Y75JKAN0FVGDRE  hitl_plan       APPROVED    Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear
+job_01M8TR4RMXV3Y75JKAN0FVGDRE  hitl_award      SUPERSEDED  Approve V-C Rev A
+job_01M8TR4RMXV3Y75JKAN0FVGDRE  hitl_award      OPEN        Approve V-B Rev B
+job_01M8TR5AZVXTXC73FMXJS7JY2A  hitl_followups  APPROVED    Approve 5 submittal follow-up email(s)
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/harness.db 'SELECT job_id,logical_name,revision FROM artifacts WHERE logical_name='\''quote:V-C'\'';'
+            job_id              logical_name  revision
+------------------------------  ------------  --------
+job_01M8TR4RMXV3Y75JKAN0FVGDRE  quote:V-C     A
++ '[' -f /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/mail.db ']'
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/mail.db 'SELECT direction,delivered,COUNT(*) AS n FROM mail_messages WHERE direction='\''OUTBOUND'\'' GROUP BY 1,2;'
+direction  delivered  n
+---------  ---------  -
+OUTBOUND           1  9
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/mail.db 'SELECT COUNT(*) AS duplicate_keys FROM (SELECT idempotency_key FROM mail_messages WHERE direction='\''OUTBOUND'\'' GROUP BY idempotency_key HAVING COUNT(*)>1);'
+duplicate_keys
+--------------
+             0
++ .venv/bin/python /home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/inspect_vc.py /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4
+Traceback (most recent call last):
+  File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/inspect_vc.py", line 12, in <module>
+    data = json.loads(blob.read_bytes())
+                      ~~~~~~~~~~~~~~~^^
+  File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+IsADirectoryError: [Errno 21] Is a directory: '/home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e4/blobs/_cache/requirements'
++ ss -ltnp '( sport = :18700 or sport = :18710 or sport = :15173 )'
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
++ for variant in e4 e5
+++ ss -ltnp '( sport = :18700 or sport = :18710 or sport = :15173 )'
++ listeners='State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess'
++ printf '%s\n' 'State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess'
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+++ printf '%s\n' 'State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess'
+++ wc -l
++ '[' 1 = 1 ']'
++ audit_path=/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/home/manya/.local/share/mise/command-wrappers/bin:/home/manya/.codex/tmp/arg0-linux/codex-arg03wa39n:/home/manya/.local/share/mise/installs/codex/0.172.0/codex-path:/usr/share/omarchy/bin:/home/manya/.local/share/../bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/home/manya/.local/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl:/home/manya/.local/share/mise/installs/claude/latest:/home/manya/.local/share/mise/installs/codex/latest/bin:/home/manya/.local/share/mise/installs/gh/latest/gh_2.102.0_linux_amd64/bin:/home/manya/.local/share/mise/installs/node/latest/bin:/home/manya/.local/share/mise/installs/opencode/latest/node_modules/.bin:/home/manya/.local/share/mise/installs/pi/latest/pi:/home/manya/.local/share/mise/installs/uv/latest/.mise-bins:/home/manya/.local/share/mise/shims
++ '[' e5 = e5 ']'
++ audit_path=/home/manya/.cache/tmp/amber-w25-judge-BpD098/bin
++ PATH=/home/manya/.cache/tmp/amber-w25-judge-BpD098/bin
++ command -v tesseract
++ command_status=1
++ echo 'e5 tesseract lookup exit=1'
+e5 tesseract lookup exit=1
++ '[' e5 = e5 ']'
++ '[' 1 = 0 ']'
++ data=/home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5
++ env -u AMBER_TOKEN PATH=/home/manya/.cache/tmp/amber-w25-judge-BpD098/bin /usr/bin/timeout --kill-after=30s 1100 uv run --all-packages python /home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/trace_demo.py --no-hold --ui none --amberd-port 18700 --demo-port 18710 --ui-port 15173 --dir /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5
++ sed -E 's/([Tt]oken: +)[A-Za-z0-9_-]+\.\.\.[A-Za-z0-9_-]+/\1<redacted>/g'
++ echo 'e5 demo exit=1'
+e5 demo exit=1
++ '[' -f /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/harness.db ']'
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/harness.db 'SELECT job_id,client_request_id,status,plan_version FROM jobs ORDER BY created_at;'
+            job_id              client_request_id  status  plan_version
+------------------------------  -----------------  ------  ------------
+job_01M8TR639E3T9YRSGGC40QEDX6  alpha-wave2        FAILED             1
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/harness.db 'SELECT job_id,node_id,status,output_ref,last_error FROM dag_nodes WHERE node_id IN ('\''quote:V-C'\'','\''hitl_award'\'') ORDER BY job_id,node_id;'
+            job_id               node_id    status   output_ref                                                        last_error
+------------------------------  ----------  -------  ----------  -----------------------------------------------------------------------------------------------------------------------
+job_01M8TR639E3T9YRSGGC40QEDX6  hitl_award  PENDING
+job_01M8TR639E3T9YRSGGC40QEDX6  quote:V-C   FAILED               EngineError: NOT_FOUND: mcp-bid-leveler.extract_quote: no cited line items found in the parsed documents (MISSING_DATA)
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/harness.db 'SELECT job_id,node_id,status,title FROM hitl_requests ORDER BY created_at;'
+            job_id               node_id    status                                                                title
+------------------------------  ---------  --------  -------------------------------------------------------------------------------------------------------------------------------
+job_01M8TR639E3T9YRSGGC40QEDX6  hitl_plan  APPROVED  Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/harness.db 'SELECT job_id,logical_name,revision FROM artifacts WHERE logical_name='\''quote:V-C'\'';'
+            job_id              logical_name  revision
+------------------------------  ------------  --------
+job_01M8TR639E3T9YRSGGC40QEDX6  quote:V-C     A
++ '[' -f /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/mail.db ']'
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/mail.db 'SELECT direction,delivered,COUNT(*) AS n FROM mail_messages WHERE direction='\''OUTBOUND'\'' GROUP BY 1,2;'
+direction  delivered  n
+---------  ---------  -
+OUTBOUND           1  4
++ sqlite3 -readonly -header -column /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5/mail.db 'SELECT COUNT(*) AS duplicate_keys FROM (SELECT idempotency_key FROM mail_messages WHERE direction='\''OUTBOUND'\'' GROUP BY idempotency_key HAVING COUNT(*)>1);'
+duplicate_keys
+--------------
+             0
++ .venv/bin/python /home/manya/amber-computer/audit/2026-12-02-council/workers/w25-exec/inspect_vc.py /home/manya/.cache/tmp/amber-w25-judge-BpD098/demo-e5
+V-C parsed document [{"source_artifact_id": "sha256:dcad8721d832bc25c7519ca6d3cb4a321c54724009d3c28593ea72cab401daab", "parsed_blob_id": "sha256:06b0af0ad6426fc9a39c67c5194e5555ce2e5cc3ac872bf7334b539da01e6e7f", "extraction": {"method": "ocr", "warnings": ["OCR_UNAVAILABLE: tesseract is not on PATH; pages 1,2,3 have no text layer and returned NO text (extraction confidence below 0.80; install tesseract or use the vision fallback)"]}, "blocks": 0}]
++ ss -ltnp '( sport = :18700 or sport = :18710 or sport = :15173 )'
+State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
