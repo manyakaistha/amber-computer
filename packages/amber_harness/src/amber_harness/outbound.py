@@ -9,7 +9,7 @@ from typing import Any
 
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 
-from amber_harness.context import NodeContext, NodeRejected
+from amber_harness.context import ConnectorRateLimited, NodeContext, NodeRejected
 from amber_harness.core import EngineError
 from amber_harness.events import canonical, emit, sha256_hex
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
@@ -22,7 +22,11 @@ def _ok(server: str, tool: str, env: dict[str, Any]) -> dict[str, Any]:
     if env.get("status") == "ERROR":
         err = env.get("error") or {}
         if err.get("retryable"):
-            raise ConnectorUnavailable(f"{server}.{tool}: {err.get('code')} {err.get('message')}")
+            msg = f"{server}.{tool}: {err.get('code')} {err.get('message')}"
+            if "LLM_RATE_LIMITED" in str(err.get("message")):
+                from amber_specialist_common.llm import parse_reset_at_from_message
+                raise ConnectorRateLimited(msg, parse_reset_at_from_message(str(err.get("message"))))
+            raise ConnectorUnavailable(msg)
         raise EngineError(err["code"], f"{server}.{tool}: {err['message']}")
     return env["result"]
 
@@ -44,6 +48,10 @@ def specialist_usage(env: dict[str, Any]) -> dict[str, Any]:
                 out[key] = raw
             elif key == "cost_usd":
                 out[key] = float(raw)
+            elif key == "cost_basis":
+                out[key] = raw
+            elif key == "cost_unavailable":
+                out[key] = raw == "True"
             elif key in {"llm_calls", "input_tokens", "output_tokens"}:
                 out[key] = int(raw)
     return out
@@ -129,6 +137,8 @@ async def _park_on_outage(ctx: NodeContext, endpoint: McpEndpoint):
     except (ContractMismatch, ConnectorUnavailable) as exc:
         # Leave brief transport failures to normal node retries; park if the
         # specialist cannot be pinned or the breaker has opened.
+        if isinstance(exc, ConnectorRateLimited):
+            raise  # the engine parks the node until reset_at; not an outage ticket
         if isinstance(exc, ConnectorUnavailable) and not endpoint.breaker_open:
             raise
         resolution = await ctx.ask_human(
