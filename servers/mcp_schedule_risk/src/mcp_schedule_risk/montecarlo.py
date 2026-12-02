@@ -56,6 +56,9 @@ class ScheduleModel:
 
 def _tri(rng: np.random.Generator, lmh: tuple[float, float, float], n: int) -> np.ndarray:
     lo, mode, hi = lmh
+    if hi <= lo:        # a point estimate ("40 weeks", no slip tail): numpy rejects left == right; keep the stream position
+        rng.random(n)
+        return np.full(n, float(lo))
     return rng.triangular(lo, mode, hi, n)
 
 

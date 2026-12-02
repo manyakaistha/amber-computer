@@ -36,6 +36,13 @@ class Money(RootModel[conint(ge=0)]):
     )
 
 
+class SignedMoney(RootModel[int]):
+    root: int = Field(
+        ...,
+        description='Whole USD, negative for a vendor credit/discount line (R-14b). Only quote line items use it; totals stay money.',
+    )
+
+
 class Date(RootModel[date_aliased]):
     root: date_aliased
 
@@ -532,7 +539,7 @@ class LineItem(AmberBase):
     )
     line: int
     desc: str
-    amount: Money
+    amount: SignedMoney
     citation_id: Cid
 
 
