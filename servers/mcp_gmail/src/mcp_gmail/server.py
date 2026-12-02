@@ -68,7 +68,8 @@ def build_server(ing: MailboxIngestor) -> MCPServer:
             one = lambda sql: store.c.execute(sql, (m,)).fetchone()[0]  # noqa: E731
             out.append(_drop({
                 "mailbox_id": m, "mailbox_address": c["mailbox_address"], "project_id": c["project_id"], "status": c["status"],
-                "scopes": sorted(c["scopes"].split()), "history_id": c["history_id"], "sync_phase": c["sync_phase"],
+                "scopes": sorted(c["scopes"].split()), "source": c["source"], "endpoint": c["endpoint"],
+                "toolsets": json.loads(c["toolsets_json"]) if c["toolsets_json"] else None, "history_id": c["history_id"], "sync_phase": c["sync_phase"],
                 "last_sync_at": c["last_sync_at"], "last_error": c["last_error"],
                 "message_count": one("SELECT COUNT(*) FROM messages WHERE mailbox_id=?"),
                 "quarantine_open": one("SELECT COUNT(*) FROM quarantine WHERE status='OPEN' AND mailbox_id=?"),

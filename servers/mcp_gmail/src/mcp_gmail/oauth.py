@@ -1,10 +1,11 @@
-"""Gmail OAuth 2.0 connection lifecycle: PKCE authorization URL, state validation, code exchange, refresh, revoke.
+"""OPTIONAL direct-REST fallback (the primary path is the remote Gmail MCP server in ``remote_client.py``, which uses
+injected credentials and runs no consent flow). Gmail OAuth 2.0 connection lifecycle: PKCE authorization URL, state validation, code exchange, refresh, revoke.
 
 * Least privilege: ``gmail.readonly`` only. ``gmail.send`` is requested ONLY when ``send_enabled=True`` (this package
   never sends mail; the flag exists so the consent screen matches what is enabled).
 * Tokens are encrypted at rest (Fernet) inside the connection record keyed by ``(tenant_id, project_id, mailbox)``.
 * A refresh that fails with ``invalid_grant`` (user revoked access / token expired by Google) moves ONLY that mailbox to
-  ``TOKEN_REVOKED`` and records a health alert; other mailboxes are untouched.
+  ``AUTH_EXPIRED`` and records a health alert; other mailboxes are untouched.
 * All HTTP goes through the injected ``HttpTransport``.
 """
 from __future__ import annotations
@@ -49,9 +50,9 @@ class OAuthError(Exception):
         self.code = code
 
 
-class TokenRevoked(OAuthError):
+class AuthExpired(OAuthError):
     def __init__(self, mailbox_id: str, message: str = "refresh token is no longer valid") -> None:
-        super().__init__("TOKEN_REVOKED", message)
+        super().__init__("AUTH_EXPIRED", message)
         self.mailbox_id = mailbox_id
 
 
@@ -152,7 +153,7 @@ class OAuthFlow:
         conn = self.store.connection(mailbox_id)
         if conn is None:
             raise OAuthError("UNKNOWN_MAILBOX", mailbox_id)
-        if conn["status"] in ("TOKEN_REVOKED", "PAUSED") or conn["token_blob"] is None:
+        if conn["status"] in ("AUTH_EXPIRED", "PAUSED") or conn["token_blob"] is None:
             raise OAuthError(conn["status"], f"mailbox {mailbox_id} is {conn['status']}")
         now = self.clock()
         tokens = self.cipher.open(conn["token_blob"])
@@ -164,9 +165,9 @@ class OAuthFlow:
         r = self.http.request("POST", self.cfg.token_url, form=form)
         if r.status == 400 and r.body.get("error") == "invalid_grant":
             self.store.save_tokens(mailbox_id, None, iso(now))
-            self.store.set_status(mailbox_id, "TOKEN_REVOKED", now=iso(now), error="invalid_grant",
-                                  alert=("TOKEN_REVOKED", "refresh failed with invalid_grant; reconnect the mailbox"))
-            raise TokenRevoked(mailbox_id)
+            self.store.set_status(mailbox_id, "AUTH_EXPIRED", now=iso(now), error="invalid_grant",
+                                  alert=("AUTH_EXPIRED", "refresh failed with invalid_grant; reconnect the mailbox"))
+            raise AuthExpired(mailbox_id)
         if r.status != 200 or "access_token" not in r.body:
             raise OAuthError("REFRESH_FAILED", f"token endpoint answered {r.status}")
         tokens["access_token"] = r.body["access_token"]
@@ -186,8 +187,8 @@ class OAuthFlow:
             tokens = self.cipher.open(conn["token_blob"])
             self.http.request("POST", self.cfg.revoke_url, form={"token": str(tokens["refresh_token"])})  # best effort
         self.store.save_tokens(mailbox_id, None, now)
-        self.store.set_status(mailbox_id, "TOKEN_REVOKED", now=now, error="revoked by operator",
-                              alert=("TOKEN_REVOKED", "connection revoked by an operator"))
+        self.store.set_status(mailbox_id, "AUTH_EXPIRED", now=now, error="revoked by operator",
+                              alert=("AUTH_EXPIRED", "connection revoked by an operator"))
 
     def pause(self, mailbox_id: str) -> None:
         self.store.set_status(mailbox_id, "PAUSED", now=iso(self.clock()), error="paused by operator")
@@ -195,5 +196,5 @@ class OAuthFlow:
     def resume(self, mailbox_id: str) -> None:
         conn = self.store.connection(mailbox_id)
         if conn is None or conn["token_blob"] is None:
-            raise OAuthError("TOKEN_REVOKED", "reconnect the mailbox first")
+            raise OAuthError("AUTH_EXPIRED", "reconnect the mailbox first")
         self.store.set_status(mailbox_id, "CONNECTED", now=iso(self.clock()))

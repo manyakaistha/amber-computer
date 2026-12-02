@@ -127,6 +127,11 @@ class MockGmail:
     def count(self, needle: str) -> int:
         return sum(1 for _, u in self.calls if needle in u)
 
+    def issue_access_token(self, email: str) -> str:
+        """A live bearer token for ``email`` (what the host's MCP credential flow would hand the adapter)."""
+        self.box(email)
+        return self._tokens(email, ["https://www.googleapis.com/auth/gmail.readonly"], None)["access_token"]
+
     def authorize(self, auth_url: str, email: str, *, scopes: list[str] | None = None, refresh: bool = True) -> tuple[str, str]:
         """The user consents in a browser: returns ``(code, state)`` as the redirect would carry them."""
         q = {k: v[0] for k, v in parse_qs(urlparse(auth_url).query).items()}

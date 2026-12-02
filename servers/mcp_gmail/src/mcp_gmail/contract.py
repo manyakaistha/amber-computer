@@ -49,8 +49,8 @@ DEFS: dict[str, Any] = {
     "gmail_sync_status_out": _obj(["mailboxes"], {"mailboxes": {"type": "array", "items": _obj(
         ["mailbox_id", "mailbox_address", "project_id", "status", "scopes", "message_count", "quarantine_open", "buffered",
          "pending_events", "alerts"],
-        {"mailbox_id": _S, "mailbox_address": _S, "project_id": _S, "status": {"enum": ["CONNECTED", "TOKEN_REVOKED", "SYNC_ERROR", "PAUSED"]},
-         "scopes": {"type": "array", "items": _S}, "history_id": _S, "sync_phase": _S, "last_sync_at": _S, "last_error": _S,
+        {"mailbox_id": _S, "mailbox_address": _S, "project_id": _S, "status": {"enum": ["CONNECTED", "AUTH_EXPIRED", "SYNC_ERROR", "PAUSED"]},
+         "scopes": {"type": "array", "items": _S}, "source": {"enum": ["MCP", "REST"]}, "endpoint": _S, "toolsets": {"type": "array", "items": _S}, "history_id": _S, "sync_phase": _S, "last_sync_at": _S, "last_error": _S,
          "message_count": _I, "quarantine_open": _I, "buffered": _I, "pending_events": _I,
          "alerts": {"type": "array", "items": _ALERT}})}}),
     "gmail_list_messages_in": _obj([], {"project_id": _S, "mailbox_id": _S, "job_id": _S, "thread_id": _S,

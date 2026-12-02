@@ -29,7 +29,9 @@ from mcp_gmail import contract
 from mcp_gmail.correlate import OutboundRecord, sign_correlation
 from mcp_gmail.mime_parser import email_span_citation, find_span, parse_rfc822, verify_span
 from mcp_gmail.mock_gmail import MockGmail, SimulatedCrash, make_email
+from mcp_gmail.mock_gmail_mcp import MockGmailMcp
 from mcp_gmail.oauth import SCOPE_READONLY, SCOPE_SEND, OAuthConfig, OAuthError, OAuthFlow, TokenCipher
+from mcp_gmail.remote_client import RemoteGmailClient, SealedCredentials
 from mcp_gmail.server import SERVER, build_server
 from mcp_gmail.store import GmailStore, IntegrityError
 from mcp_gmail.sync import IngestConfig, MailboxIngestor
@@ -208,13 +210,13 @@ def test_revoked_token_pauses_only_that_mailbox_and_records_an_alert(w: World):
     w.gmail.deliver(OPS_B, em(message_id="<b2@acme.example>", to=[OPS_B]))
     w.clock.advance(hours=2)  # access token is stale -> refresh -> invalid_grant
     ra = w.ing.sync_mailbox(a)
-    assert ra.skipped == "TOKEN_REVOKED" and ra.ingested == 0
-    assert w.store.connection(a)["status"] == "TOKEN_REVOKED" and w.store.connection(a)["token_blob"] is None
-    assert [r["code"] for r in w.store.alerts(a)] == ["TOKEN_REVOKED"] and w.store.alerts(b) == []
+    assert ra.skipped == "AUTH_EXPIRED" and ra.ingested == 0
+    assert w.store.connection(a)["status"] == "AUTH_EXPIRED" and w.store.connection(a)["token_blob"] is None
+    assert [r["code"] for r in w.store.alerts(a)] == ["AUTH_EXPIRED"] and w.store.alerts(b) == []
     rb = w.ing.sync_mailbox(b)
     assert rb.ingested == 1 and w.store.connection(b)["status"] == "CONNECTED"
     calls = len(w.gmail.calls)
-    assert w.ing.sync_mailbox(a).skipped == "TOKEN_REVOKED" and len(w.gmail.calls) == calls  # no further network use
+    assert w.ing.sync_mailbox(a).skipped == "AUTH_EXPIRED" and len(w.gmail.calls) == calls  # no further network use
     assert w.store.count_messages(a) == 1  # what was already ingested stays
 
 
@@ -226,7 +228,7 @@ def test_pause_resume_and_operator_revoke(w: World):
     w.flow.resume(a)
     assert w.ing.sync_mailbox(a).ingested == 1
     w.flow.revoke(a)
-    assert w.store.connection(a)["status"] == "TOKEN_REVOKED" and w.gmail.count("/revoke") == 1
+    assert w.store.connection(a)["status"] == "AUTH_EXPIRED" and w.gmail.count("/revoke") == 1
     with pytest.raises(OAuthError):
         w.flow.resume(a)
 
@@ -788,9 +790,250 @@ def test_sources_never_reach_the_network_or_send_mail():
     offenders = []
     for p in root.glob("*.py"):
         t = p.read_text()
-        if p.name not in ("transport.py", "__main__.py") and ("urllib.request" in t or "import socket" in t or "import requests" in t or "import httpx" in t):
+        if p.name not in ("transport.py", "__main__.py", "mock_gmail_mcp.py") and ("urllib.request" in t or "import socket" in t or "import requests" in t or "import httpx" in t):
             offenders.append(p.name)
-        if p.name != "mock_gmail.py" and ("messages/send" in t or "/modify" in t or "/trash" in t or "drafts" in t.lower()):
+        if not p.name.startswith("mock_") and ("messages/send" in t or "/modify" in t or "/trash" in t or "drafts" in t.lower()):
             offenders.append(p.name + ":write-api")
     assert offenders == []
+    import re
+    called = set(re.findall(r'_call\("([a-z_]+)"', (root / "remote_client.py").read_text()))
+    assert called == {"search_threads", "get_message", "get_thread"}  # read tools only; no send/reply/forward/draft/label/trash
     assert "UrllibTransport(" not in "".join(p.read_text() for p in root.glob("*.py") if p.name not in ("transport.py", "__main__.py"))
+
+
+# =====================================================================================================================
+# PRIMARY PATH: official remote Gmail MCP server over real Streamable HTTP (mock on 127.0.0.1) via remote_client
+# =====================================================================================================================
+@dataclass
+class RWorld:
+    gmail: MockGmail
+    mcp: MockGmailMcp
+    store: GmailStore
+    cipher: TokenCipher
+    creds: SealedCredentials
+    ing: MailboxIngestor
+    clock: FakeClock
+    path: Path
+    wrap: Any = None
+
+    def connect(self, email: str, project: str, tenant: str = "t1", **kw: Any) -> str:
+        return self.creds.register(tenant_id=tenant, project_id=project, mailbox_address=email,
+                                   access_token=self.gmail.issue_access_token(email),
+                                   endpoints=(self.mcp.url_v1, self.mcp.url_v1self), **kw)
+
+    def restart(self, **ingest_kw: Any) -> RWorld:
+        """A new process: fresh sqlite connection on the same file, no crash wrapper."""
+        self.store.close()
+        return build_rworld(self.path, gmail=self.gmail, mcp=self.mcp, cipher=self.cipher, clock=self.clock, **ingest_kw)
+
+
+def build_rworld(path: Path, *, gmail: MockGmail | None = None, mcp: MockGmailMcp | None = None, cipher: TokenCipher | None = None,
+                 clock: FakeClock | None = None, wrap: Any = None, refresher: Any = None, **ingest_kw: Any) -> RWorld:
+    gmail = gmail or MockGmail()
+    mcp = mcp or MockGmailMcp(gmail).start()
+    cipher = cipher or TokenCipher(TokenCipher.generate_key())
+    clock = clock or FakeClock()
+    store = GmailStore(path)
+    creds = SealedCredentials(store, cipher, refresher=refresher, clock=clock)
+
+    def factory(conn: Any) -> Any:
+        src = RemoteGmailClient(store, conn["mailbox_id"], creds, endpoints=(mcp.url_v1, mcp.url_v1self), timeout=20)
+        return wrap(src) if wrap else src
+    ing = MailboxIngestor(store, None, None, clock=clock, config=IngestConfig(correlation_secret=SECRET, **ingest_kw), source_factory=factory)
+    return RWorld(gmail, mcp, store, cipher, creds, ing, clock, path, wrap)
+
+
+class CrashAfterGets:
+    """Process-kill model around a real RemoteGmailClient: dies on the n-th ``get_raw`` of this process."""
+
+    def __init__(self, inner: Any, state: dict) -> None:
+        self.inner, self.state = inner, state
+        self.supports_history = inner.supports_history
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+    def get_raw(self, pid: str) -> Any:
+        if self.state["left"] <= 0:
+            raise SimulatedCrash("process killed mid-sync")
+        self.state["left"] -= 1
+        return self.inner.get_raw(pid)
+
+
+@pytest.fixture
+def rw(tmp_path: Path):
+    world = build_rworld(tmp_path / "gmail.db")
+    yield world
+    world.store.close()
+    world.mcp.stop()
+
+
+def rcount(w: RWorld, a: str) -> int:
+    return w.store.count_messages(a)
+
+
+def w_rows(w: Any, sql: str, *a: Any) -> list[tuple]:
+    return [tuple(r) for r in w.store.c.execute(sql, a).fetchall()]
+
+
+def test_mcp_connects_to_primary_records_toolsets_and_only_calls_read_tools(rw: RWorld):
+    a = rw.connect(OPS_A, "P1")
+    ids = [rw.gmail.deliver(OPS_A, em(message_id=f"<r{i}@acme.example>")) for i in range(3)]
+    r = rw.ing.sync_mailbox(a)
+    assert r.mode == "INITIAL" and r.ingested == 3 and r.complete and rcount(rw, a) == 3
+    c = rw.store.connection(a)
+    assert c["source"] == "MCP" and c["endpoint"] == rw.mcp.url_v1 and c["status"] == "CONNECTED"
+    assert json.loads(c["toolsets_json"]) == ["get_message", "get_thread", "search_threads", "send_message"]
+    assert {t for t, _ in rw.mcp.tool_calls} == {"search_threads", "get_message"}  # never send_message/reply/labels/trash
+    assert rw.mcp.count("get_message") == 3 and all(x["messageFormat"] == "RAW" for t, x in rw.mcp.tool_calls if t == "get_message")
+    assert sorted(x[0] for x in w_rows(rw, "SELECT provider_message_id FROM messages")) == sorted(ids)
+    # raw RFC822 is preserved byte-exact through the MCP tool result
+    m = rw.store.message(a, ids[0])
+    assert rw.store.get_blob(m["raw_sha256"]) == base64.urlsafe_b64decode(rw.gmail.box(OPS_A).messages[0]["raw"] + "==")
+
+
+def test_mcp_falls_back_to_v1self_when_the_primary_endpoint_is_unavailable(tmp_path: Path):
+    gmail = MockGmail()
+    mcp = MockGmailMcp(gmail).start(primary=False)
+    w = build_rworld(tmp_path / "g.db", gmail=gmail, mcp=mcp)
+    try:
+        a = w.connect(OPS_A, "P1")
+        gmail.deliver(OPS_A, em(message_id="<fb@acme.example>"))
+        assert w.ing.sync_mailbox(a).ingested == 1
+        c = w.store.connection(a)
+        assert c["endpoint"] == mcp.url_v1self and json.loads(c["toolsets_json"]) == ["get_message", "search_threads"]
+    finally:
+        w.store.close()
+        mcp.stop()
+
+
+def test_mcp_poll_cursor_is_a_watermark_and_idle_polls_fetch_nothing(rw: RWorld):
+    a = rw.connect(OPS_A, "P1")
+    rw.gmail.deliver(OPS_A, em(message_id="<p0@acme.example>"))
+    rw.ing.sync_mailbox(a)
+    newest = rw.store.c.execute("SELECT MAX(internal_ts) FROM messages").fetchone()[0]
+    assert rw.store.connection(a)["history_id"] == str(newest) and rw.store.connection(a)["sync_phase"] == "INCREMENTAL"
+    gets = rw.mcp.count("get_message")
+    r = rw.ing.sync_mailbox(a)
+    assert r.mode == "POLL" and r.ingested == 0 and r.duplicates == 1 and rw.mcp.count("get_message") == gets  # overlap is not re-fetched
+    rw.gmail.deliver(OPS_A, em(message_id="<p1@acme.example>"))
+    r = rw.ing.sync_mailbox(a)
+    assert r.ingested == 1 and r.duplicates == 1 and rcount(rw, a) == 2 and rw.mcp.count("get_message") == gets + 1
+    assert rw.store.connection(a)["history_id"] == str(rw.store.c.execute("SELECT MAX(internal_ts) FROM messages").fetchone()[0])
+
+
+def test_mcp_duplicate_delivery_and_cursor_reset_yield_exactly_one_message_each(rw: RWorld):
+    a = rw.connect(OPS_A, "P1")
+    ids = [rw.gmail.deliver(OPS_A, em(message_id=f"<dr{i}@acme.example>")) for i in range(4)]
+    rw.ing.sync_mailbox(a)
+    for _ in range(2):
+        rw.ing.sync_mailbox(a)  # at-least-once listing overlap
+    rw.store.c.execute("UPDATE connections SET history_id=NULL, sync_phase='NEW' WHERE mailbox_id=?", (a,))  # cursor reset / lost
+    gets = rw.mcp.count("get_message")
+    r = rw.ing.sync_mailbox(a)
+    assert r.mode == "INITIAL" and r.ingested == 0 and r.duplicates == 4 and rw.mcp.count("get_message") == gets
+    assert w_rows(rw, "SELECT COUNT(*), COUNT(DISTINCT provider_message_id) FROM messages") == [(4, 4)]
+    assert w_rows(rw, "SELECT COUNT(*) FROM blobs") == [(4,)]
+    assert sorted(x[0] for x in w_rows(rw, "SELECT provider_message_id FROM messages")) == sorted(ids)
+    assert rw.store.connection(a)["history_id"] is not None  # cursor rebuilt from persisted data
+
+
+def test_mcp_restart_mid_initial_sync_resumes_without_duplicates(tmp_path: Path):
+    state = {"left": 3}
+    w = build_rworld(tmp_path / "g.db", page_size=2, wrap=lambda s: CrashAfterGets(s, state))
+    try:
+        a = w.connect(OPS_A, "P1")
+        ids = [w.gmail.deliver(OPS_A, em(message_id=f"<mr{i}@acme.example>")) for i in range(5)]
+        with pytest.raises(SimulatedCrash):
+            w.ing.sync_mailbox(a)
+        assert rcount(w, a) == 3 and w.store.connection(a)["history_id"] is None  # cursor never ahead of persisted data
+        w = w.restart(page_size=2)  # fresh process
+        gets = w.mcp.count("get_message")
+        r = w.ing.sync_mailbox(a)
+        assert r.complete and rcount(w, a) == 5 and w.mcp.count("get_message") - gets == 2
+        assert sorted(x[0] for x in w_rows(w, "SELECT provider_message_id FROM messages")) == sorted(ids)
+        w.ing.sync_mailbox(a)
+        assert rcount(w, a) == 5
+    finally:
+        w.store.close()
+        w.mcp.stop()
+
+
+def test_mcp_crash_inside_the_ingest_transaction_leaves_nothing_behind(rw: RWorld, monkeypatch: pytest.MonkeyPatch):
+    a = rw.connect(OPS_A, "P1")
+    rw.gmail.deliver(OPS_A, em(message_id="<tx@acme.example>", attachments=[("q.csv", "text/csv", b"a,b\n1,2\n")]))
+    real, n = rw.store.next_seq, {"n": 0}
+
+    def flaky(name: str) -> int:
+        n["n"] += 1
+        if n["n"] == 1:
+            raise SimulatedCrash("killed between blob write and message row")
+        return real(name)
+    monkeypatch.setattr(rw.store, "next_seq", flaky)
+    with pytest.raises(SimulatedCrash):
+        rw.ing.sync_mailbox(a)
+    assert w_rows(rw, "SELECT (SELECT COUNT(*) FROM messages), (SELECT COUNT(*) FROM blobs), (SELECT COUNT(*) FROM attachments)") == [(0, 0, 0)]
+    assert rw.store.connection(a)["history_id"] is None
+    monkeypatch.undo()
+    assert rw.ing.sync_mailbox(a).ingested == 1 and rcount(rw, a) == 1
+
+
+def test_mcp_expired_credentials_pause_only_that_mailbox(rw: RWorld):
+    a, b = rw.connect(OPS_A, "P1"), rw.connect(OPS_B, "P2")
+    rw.gmail.deliver(OPS_A, em(message_id="<xa1@acme.example>"))
+    rw.gmail.deliver(OPS_B, em(message_id="<xb1@acme.example>", to=[OPS_B]))
+    assert rw.ing.sync_mailbox(a).ingested == 1 and rw.ing.sync_mailbox(b).ingested == 1
+    rw.gmail.expire_access_tokens(OPS_A)  # Google now answers 401 for A's bearer
+    rw.gmail.deliver(OPS_A, em(message_id="<xa2@acme.example>"))
+    rw.gmail.deliver(OPS_B, em(message_id="<xb2@acme.example>", to=[OPS_B]))
+    ra = rw.ing.sync_mailbox(a)
+    assert ra.skipped == "AUTH_EXPIRED" and ra.ingested == 0 and not ra.complete
+    assert rw.store.connection(a)["status"] == "AUTH_EXPIRED" and [x["code"] for x in rw.store.alerts(a)] == ["AUTH_EXPIRED"]
+    assert rw.ing.sync_mailbox(b).ingested == 1 and rw.store.connection(b)["status"] == "CONNECTED" and rw.store.alerts(b) == []
+    http_calls = len(rw.mcp.auth_log)
+    assert rw.ing.sync_mailbox(a).skipped == "AUTH_EXPIRED" and len(rw.mcp.auth_log) == http_calls  # no further network use
+    assert rcount(rw, a) == 1 and rcount(rw, b) == 2
+    # reconnecting with a fresh token resumes from the persisted watermark: only the missed message is fetched
+    rw.creds.register(tenant_id="t1", project_id="P1", mailbox_address=OPS_A, access_token=rw.gmail.issue_access_token(OPS_A),
+                      endpoints=(rw.mcp.url_v1,))
+    r = rw.ing.sync_mailbox(a)
+    assert r.ingested == 1 and rw.store.connection(a)["status"] == "CONNECTED" and rcount(rw, a) == 2
+
+
+def test_mcp_locally_expired_token_uses_the_injected_refresher_or_pauses(tmp_path: Path):
+    refreshed = {"n": 0}
+    w = build_rworld(tmp_path / "g.db")
+
+    def refresher(mbx: str, tokens: dict) -> dict:
+        refreshed["n"] += 1
+        return {"access_token": w.gmail.issue_access_token(OPS_A), "expires_at": "2099-01-01T00:00:00Z"}
+    try:
+        a = w.connect(OPS_A, "P1", expires_at=w.clock() + timedelta(minutes=30))
+        w.gmail.deliver(OPS_A, em(message_id="<lx1@acme.example>"))
+        assert w.ing.sync_mailbox(a).ingested == 1
+        w.clock.advance(hours=1)  # stored token is now past its expiry; no refresher configured
+        assert w.ing.sync_mailbox(a).skipped == "AUTH_EXPIRED" and w.store.connection(a)["status"] == "AUTH_EXPIRED"
+        w.creds.refresher = refresher
+        a = w.connect(OPS_A, "P1", expires_at=w.clock() + timedelta(minutes=30))
+        w.clock.advance(hours=1)
+        w.gmail.deliver(OPS_A, em(message_id="<lx2@acme.example>"))
+        assert w.ing.sync_mailbox(a).ingested == 1 and refreshed["n"] == 1
+        assert w.cipher.open(w.store.connection(a)["token_blob"])["expires_at"] == "2099-01-01T00:00:00Z"
+    finally:
+        w.store.close()
+        w.mcp.stop()
+
+
+def test_mcp_correlation_and_quarantine_run_on_the_same_pipeline(rw: RWorld):
+    a = rw.connect(OPS_A, "P1")
+    seed_directory(rw, a)
+    ok = rw.gmail.deliver(OPS_A, em(message_id="<mc1@acme.example>", in_reply_to=RFQ1))
+    bad = rw.gmail.deliver(OPS_A, em(message_id="<mc2@evil.example>", in_reply_to=RFQ1, auth_domain=None))
+    amb = rw.gmail.deliver(OPS_A, em(message_id="<mc3@acme.example>", in_reply_to=RFQ1, references=[RFQ1, RFQ2]))
+    rw.ing.sync_mailbox(a)
+    m = {p: rw.store.message(a, p) for p in (ok, bad, amb)}
+    assert (m[ok]["disposition"], m[ok]["job_id"]) == ("CORRELATED", "job_1")
+    assert (m[bad]["disposition"], m[bad]["reason"]) == ("QUARANTINED", "SPOOFED_SENDER")
+    assert (m[amb]["disposition"], m[amb]["reason"]) == ("QUARANTINED", "AMBIGUOUS_JOB")
+    assert w_rows(rw, "SELECT COUNT(*) FROM event_outbox") == [(1,)]
+    assert rw.mcp.count("send_message") == 0

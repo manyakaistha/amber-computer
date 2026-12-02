@@ -26,7 +26,7 @@ from typing import Any, Protocol
 
 from mcp_gmail.correlate import BUFFER, MATCH, Decision, Directory, Inbound, correlate
 from mcp_gmail.mime_parser import PARSER_VERSION, ParsedMessage, parse_rfc822, sha256_hex
-from mcp_gmail.oauth import GMAIL_API, OAuthError, OAuthFlow, TokenRevoked, iso, utcnow
+from mcp_gmail.oauth import GMAIL_API, AuthExpired, OAuthError, OAuthFlow, iso, utcnow
 from mcp_gmail.store import GmailStore, StoreDirectory
 from mcp_gmail.transport import HttpResponse, HttpTransport
 
@@ -81,7 +81,33 @@ class SyncReport:
     ids: list[str] = field(default_factory=list)
 
 
+class MailSource(Protocol):
+    """What the ingestor needs from a mailbox. Implemented by ``remote_client.RemoteGmailClient`` (official remote Gmail
+    MCP server, the primary path) and by ``GmailClient`` (optional direct REST fallback).
+
+    ``supports_history``: True when the source can replay changes from a stored cursor (``history``). False sources are
+    polled: the cursor is the newest ingested ``internalDate`` (ms) and each pass lists ``after:`` that point."""
+
+    supports_history: bool
+
+    def baseline(self) -> str | None: ...
+    def list_messages(self, *, page_token: str | None, q: str | None, max_results: int) -> dict[str, Any]: ...
+    def get_raw(self, provider_id: str) -> dict[str, Any] | None: ...
+    def history(self, *, start: str, page_token: str | None, max_results: int) -> dict[str, Any]: ...
+    def close(self) -> None: ...
+
+
 class GmailClient:
+    """OPTIONAL direct REST fallback source (Gmail REST + the OAuth flow in ``oauth.py``)."""
+
+    supports_history = True
+
+    def baseline(self) -> str | None:
+        return str(self.profile()["historyId"])
+
+    def close(self) -> None:
+        return None
+
     def __init__(self, transport: HttpTransport, oauth: OAuthFlow, mailbox_id: str) -> None:
         self.http, self.oauth, self.mailbox_id = transport, oauth, mailbox_id
 
@@ -131,13 +157,15 @@ class GmailClient:
 
 
 def _b64url(s: str) -> bytes:
+    s = s.replace("+", "-").replace("/", "_")  # tolerate standard base64
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
 class MailboxIngestor:
     def __init__(self, store: GmailStore, oauth: OAuthFlow, transport: HttpTransport, *, config: IngestConfig | None = None,
-                 clock: Callable[[], datetime] = utcnow) -> None:
+                 clock: Callable[[], datetime] = utcnow, source_factory: Callable[[Any], MailSource] | None = None) -> None:
         self.store, self.oauth, self.http = store, oauth, transport
+        self._source_factory = source_factory
         self.cfg, self.clock = config or IngestConfig(), clock
         self.directory: Directory = StoreDirectory(store)
 
@@ -151,29 +179,43 @@ class MailboxIngestor:
         if conn is None:
             rep.skipped = "UNKNOWN_MAILBOX"
             return rep
-        if conn["status"] in ("TOKEN_REVOKED", "PAUSED"):
+        if conn["status"] in ("AUTH_EXPIRED", "PAUSED"):
             rep.skipped = conn["status"]  # no network, no cursor movement; other mailboxes are unaffected
             rep.history_id = conn["history_id"]
             return rep
-        client = GmailClient(self.http, self.oauth, mailbox_id)
+        if self._source_factory is not None:
+            client = self._source_factory(conn)
+        elif conn["source"] == "REST" and self.oauth is not None:
+            client = GmailClient(self.http, self.oauth, mailbox_id)
+        else:
+            raise RuntimeError(f"mailbox {mailbox_id} uses source {conn['source']} but no source_factory was configured")
         try:
-            if conn["sync_phase"] in ("INITIAL", "RESYNC"):
+            if conn["sync_phase"] in ("INITIAL", "RESYNC", "POLL"):
                 self._listing(client, mailbox_id, rep, conn["sync_phase"])
             elif conn["history_id"] is None:
                 self._begin_listing(client, mailbox_id, "INITIAL", None)
                 self._listing(client, mailbox_id, rep, "INITIAL")
+            elif not client.supports_history:  # poll from the newest-ingested watermark (dedupe makes the overlap harmless)
+                slack = int(self.cfg.resync_slack.total_seconds())
+                self._begin_listing(client, mailbox_id, "POLL", f"after:{max(0, int(conn['history_id']) // 1000 - slack)}")
+                self._listing(client, mailbox_id, rep, "POLL")
             else:
                 self._incremental(client, mailbox_id, rep)
             if rep.complete:
                 self.store.update_sync_state(mailbox_id, last_sync_at=self._now(), last_error=None)
                 if self.store.connection(mailbox_id)["status"] == "SYNC_ERROR":
                     self.store.set_status(mailbox_id, "CONNECTED", now=self._now())
-        except TokenRevoked as e:
-            rep.skipped, rep.error, rep.complete = "TOKEN_REVOKED", str(e), False
+        except AuthExpired as e:
+            rep.skipped, rep.error, rep.complete = "AUTH_EXPIRED", str(e), False
+            if self.store.connection(mailbox_id)["status"] != "AUTH_EXPIRED":  # sources that do not own the store (MCP)
+                self.store.set_status(mailbox_id, "AUTH_EXPIRED", now=self._now(), error=str(e)[:300],
+                                      alert=("AUTH_EXPIRED", str(e)[:300]))
         except (GmailHttpError, OAuthError) as e:
             rep.error, rep.complete = str(e), False
             self.store.set_status(mailbox_id, "SYNC_ERROR", now=self._now(), error=str(e)[:300],
                                   alert=("SYNC_ERROR", str(e)[:300]))
+        finally:
+            client.close()
         self.release_buffer(mailbox_id)
         rep.history_id = self.store.connection(mailbox_id)["history_id"]
         return rep
@@ -203,11 +245,11 @@ class MailboxIngestor:
         return out
 
     # ---- listing phases (INITIAL / RESYNC) ----------------------------------------------------------------------
-    def _begin_listing(self, client: GmailClient, mailbox_id: str, phase: str, q: str | None) -> None:
-        baseline = str(client.profile()["historyId"])  # taken BEFORE listing; anything newer is replayed by history
+    def _begin_listing(self, client: MailSource, mailbox_id: str, phase: str, q: str | None) -> None:
+        baseline = client.baseline()  # taken BEFORE listing (None for poll-only sources); newer changes are replayed afterwards
         self.store.update_sync_state(mailbox_id, sync_phase=phase, baseline_history_id=baseline, page_token=None, list_query=q)
 
-    def _listing(self, client: GmailClient, mailbox_id: str, rep: SyncReport, phase: str) -> None:
+    def _listing(self, client: MailSource, mailbox_id: str, rep: SyncReport, phase: str) -> None:
         rep.mode = phase
         conn = self.store.connection(mailbox_id)
         pages = 0
@@ -227,14 +269,19 @@ class MailboxIngestor:
             if nxt:
                 self.store.update_sync_state(mailbox_id, page_token=nxt)  # checkpoint AFTER the page is persisted
                 continue
-            self.store.advance_history(mailbox_id, conn["baseline_history_id"])
+            if client.supports_history:
+                final = conn["baseline_history_id"]
+            else:  # watermark = newest ingested internalDate (ms); "0" for an empty mailbox
+                final = str(self.store.c.execute("SELECT COALESCE(MAX(internal_ts), 0) FROM messages WHERE mailbox_id=?",
+                                                 (mailbox_id,)).fetchone()[0])
+            self.store.advance_history(mailbox_id, final)
             self.store.update_sync_state(mailbox_id, sync_phase="INCREMENTAL", baseline_history_id=None, page_token=None, list_query=None)
             if phase == "RESYNC":
                 self.store.add_alert(mailbox_id, "HISTORY_EXPIRED_RESYNCED", f"resynced {rep.fetched} listed ids", self._now())
             return
 
     # ---- incremental ---------------------------------------------------------------------------------------------
-    def _incremental(self, client: GmailClient, mailbox_id: str, rep: SyncReport) -> None:
+    def _incremental(self, client: MailSource, mailbox_id: str, rep: SyncReport) -> None:
         rep.mode = "INCREMENTAL"
         token: str | None = None
         while True:
@@ -272,7 +319,7 @@ class MailboxIngestor:
             return
 
     # ---- one message -----------------------------------------------------------------------------------------------
-    def _ingest_one(self, client: GmailClient, mailbox_id: str, pid: str, rep: SyncReport) -> None:
+    def _ingest_one(self, client: MailSource, mailbox_id: str, pid: str, rep: SyncReport) -> None:
         if self.store.has_message(mailbox_id, pid):
             rep.duplicates += 1
             return

@@ -20,16 +20,17 @@ from typing import Any
 
 from mcp_gmail.correlate import OutboundRecord
 
-STATUSES = ("CONNECTED", "TOKEN_REVOKED", "SYNC_ERROR", "PAUSED")
+STATUSES = ("CONNECTED", "AUTH_EXPIRED", "SYNC_ERROR", "PAUSED")
 
 DDL = """
 CREATE TABLE IF NOT EXISTS connections (
   mailbox_id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_address TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('CONNECTED','TOKEN_REVOKED','SYNC_ERROR','PAUSED')),
+  status TEXT NOT NULL CHECK (status IN ('CONNECTED','AUTH_EXPIRED','SYNC_ERROR','PAUSED')),
   scopes TEXT NOT NULL DEFAULT '', token_blob BLOB,
   history_id TEXT, sync_phase TEXT NOT NULL DEFAULT 'NEW', baseline_history_id TEXT, page_token TEXT, list_query TEXT,
   last_sync_at TEXT, last_error TEXT, wake_pending INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'REST' CHECK (source IN ('REST','MCP')), endpoint TEXT, toolsets_json TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
   UNIQUE (tenant_id, project_id, mailbox_address));
 CREATE TABLE IF NOT EXISTS pending_auth (
@@ -166,6 +167,10 @@ class GmailStore:
         if mailbox_id:
             return self.c.execute("SELECT * FROM health_alerts WHERE mailbox_id=? ORDER BY alert_id", (mailbox_id,)).fetchall()
         return self.c.execute("SELECT * FROM health_alerts ORDER BY alert_id").fetchall()
+
+    def set_source(self, mailbox_id: str, *, source: str, endpoint: str | None = None, toolsets: list[str] | None = None) -> None:
+        self.c.execute("UPDATE connections SET source=?, endpoint=COALESCE(?, endpoint), toolsets_json=COALESCE(?, toolsets_json) WHERE mailbox_id=?",
+                       (source, endpoint, json.dumps(sorted(toolsets)) if toolsets is not None else None, mailbox_id))
 
     def save_tokens(self, mailbox_id: str, token_blob: bytes | None, now: str) -> None:
         self.c.execute("UPDATE connections SET token_blob=?, updated_at=? WHERE mailbox_id=?", (token_blob, now, mailbox_id))
