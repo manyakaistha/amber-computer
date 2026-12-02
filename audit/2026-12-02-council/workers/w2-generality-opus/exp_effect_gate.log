@@ -1,0 +1,7 @@
+E1 job: [{'status': 'SUCCEEDED'}]
+E1 hitl rows: [{'n': 0}]
+E1 ledger: [{'connector': 'email', 'action': 'send_email', 'mode': 'COMMIT', 'status': 'COMMITTED'}]
+E1 outbound mail: [{'to_addrs': '["invented.person@example.invalid"]', 'subject': 'Panel moved'}]
+E2 ticket question/proposed_diff: [('Send it?', '{"inputs":"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}')]
+E2 job: [{'status': 'SUCCEEDED'}]
+E2 outbound mail (all): [{'to_addrs': '["invented.person@example.invalid"]', 'subject': 'Panel moved'}, {'to_addrs': '["someone.else@example.invalid"]', 'subject': 'Different payload'}]

@@ -1,0 +1,4 @@
+E3 ticket: Send one RFQ to each vendor in the pool and follow up in-thread only? | proposed_diff: {"inputs":"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+E3 outbound: [{'to_addrs': '["rfq+V-X@vendors.sandbox.invalid"]', 'subject': 'RFQ: switchgear'}]
+E3 ledger: [{'node_id': 'rfq_send:V-X', 'action': 'send_rfq', 'status': 'COMMITTED'}]
+E3 job: [{'status': 'WAITING_EXTERNAL'}]

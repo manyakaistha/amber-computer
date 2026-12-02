@@ -1,0 +1,9 @@
+full_in_schemas: ops=40 chars=12908 approx_tokens=3227
+compact_arg_names: ops=40 chars=4483 approx_tokens=1120
+mcp-schedule.get_schedule {"req": [], "args": []}
+mcp-schedule.need_date {"req": ["package_id"], "args": ["package_id"]}
+mcp-erp.update_submittal {"req": ["idempotency_key", "submittal_id", "patch", "mode"], "args": ["idempotency_key", "mode", "patch", "submittal_id"]}
+mcp-erp.list_submittals {"req": [], "args": ["due_before", "spec_section", "status_not_in"]}
+mcp-schedule-risk.impact_on_successors {"req": ["schedule_ref", "task_code", "new_finish_date"], "args": ["new_finish_date", "schedule_ref", "task_code"]}
+mcp-email.list_inbound {"req": [], "args": ["limit", "since_cursor", "thread_id"]}
+mcp-schedule.propose_update {"req": ["idempotency_key", "task_code", "proposed_finish", "basis", "citation_ids"], "args": ["basis", "citation_ids", "idempotency_key", "proposed_finish", "task_code"]}
