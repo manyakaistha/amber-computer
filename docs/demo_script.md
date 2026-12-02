@@ -63,7 +63,7 @@ Times are cumulative from the first frame. Narration is written for about 150 wo
 | 4:42 to 4:48 | Job switcher: "Job #2 · Chase late submittals · SUCCEEDED". Ledger & timeline. | "Same engine, a different job: chase every late submittal. Five emails, none duplicated, none to anyone with nothing overdue." |
 | 4:48 to 4:55 | End card with the repo URL and `make demo`. | "The README has the setup, the run command and the eval commands. Thank you." |
 
-Timing check: `{{TBD: stopwatch time of the final take}}` (to be timed at the recording rehearsal, by a human).
+Timing check: the running time of the final take has not been measured. The team times it during the recording rehearsal.
 
 ## Evidence for each beat
 

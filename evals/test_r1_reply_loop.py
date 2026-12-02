@@ -79,6 +79,19 @@ def test_correlation_needs_the_chaser_message_id_and_a_recipient_as_sender():
         None, "SENDER_NOT_A_CHASER_RECIPIENT")
 
 
+def test_correlation_follows_the_references_chain_to_a_chaser_id_sent_by_us():
+    chasers = {"<c1@amber>": {"to_addrs": ["rfq@v-a.example"], "party": "V-A"}}
+    frm = "rfq@v-a.example"
+    first = {"in_reply_to": "<mid2@v>", "references": ["<c1@amber>", "<mid1@v>", "<mid2@v>"], "thread_id": "<root@v>", "from_addr": frm}
+    middle = {"in_reply_to": "<mid2@v>", "references": ["<root@v>", "<c1@amber>", "<mid2@v>"], "from_addr": frm}
+    header = {"in_reply_to": "<mid2@v>", "references": "<root@v> <c1@amber>\n <mid2@v>", "from_addr": frm}
+    for r in (first, middle, header):
+        assert correlate(r, chasers) == (chasers["<c1@amber>"], "OK")
+    assert correlate({**first, "from_addr": "mallory@evil.example"}, chasers) == (None, "SENDER_NOT_A_CHASER_RECIPIENT")
+    assert correlate({"in_reply_to": "<mid2@v>", "references": ["<root@v>", "<x@other>"], "from_addr": frm}, chasers) == (
+        None, "NO_CHASER_MATCH")
+
+
 def test_outcomes_and_changes_follow_the_exposure():
     base = {"submittal_id": "S", "kind": "COMMITTED_DATE", "committed_date": "2027-03-20", "citation": {"quote": "q"},
             "received_at": RECEIVED}

@@ -117,13 +117,22 @@ def plan_change(f: dict[str, Any], *, as_of: str) -> dict[str, Any] | None:
             "committed_date": f["committed_date"], "citation": f["citation"], "party": f.get("party")}
 
 
+def _chain(reply: dict[str, Any]) -> list[str]:
+    """Every Message-ID the reply points at: in_reply_to, References (list or header string), thread_id."""
+    refs = reply.get("references")
+    if isinstance(refs, str):
+        refs = re.findall(r"<[^<>\s]+>", refs) or refs.split()
+    return [r for r in [reply.get("in_reply_to"), *(refs or []), reply.get("thread_id")] if r]
+
+
 def correlate(reply: dict[str, Any], chasers: dict[str, dict[str, Any]]) -> tuple[dict[str, Any] | None, str]:
     """The chaser (keyed by Message-ID) this reply answers, plus why it was or was not accepted.
 
-    Accepted only when the reply's ``in_reply_to`` or ``thread_id`` is a chaser Message-ID and the sender is one of
-    that chaser's recipients (a stranger quoting the thread is not the vendor)."""
-    for ref in (reply.get("in_reply_to"), reply.get("thread_id")):
-        chaser = chasers.get(ref) if ref else None
+    Accepted only when some id in the reply's thread (``in_reply_to``, the full ``References`` chain, ``thread_id``)
+    is a chaser Message-ID and the sender is one of that chaser's recipients (a stranger quoting the thread is not
+    the vendor). A reply to an intermediate message still carries the chaser id in its References."""
+    for ref in _chain(reply):
+        chaser = chasers.get(ref)
         if chaser is not None:
             sender = str(reply.get("from_addr", "")).strip().lower()
             if sender not in {a.lower() for a in chaser["to_addrs"]}:
