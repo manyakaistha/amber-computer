@@ -125,6 +125,11 @@ CAPABILITY_CATALOG: dict[tuple[str, str], ToolCapability] = {
     **_caps("mcp-schedule-risk", {t: _RO for t in ("forecast_delivery", "critical_path", "impact_on_successors")}),
     **_caps("mcp-email", {"send_email": ("external_send", "key_required", "lookup_send"), "lookup_send": _RO,
                           "list_inbound": _RO}),
+    # E2 (#36): mailbox reads are read-only; assigning/dismissing a quarantined message changes Amber state only
+    # (never sends), keyed by its quarantine_id, so it is classed like cancel_job.
+    **_caps("mcp-gmail", {"gmail_sync_status": _RO, "gmail_list_messages": _RO, "gmail_get_message": _RO,
+                          "gmail_list_quarantine": _RO, "gmail_project_history": _RO,
+                          "gmail_assign_quarantine": ("draft", "key_required")}),
     **_caps("mcp-erp", {
         "list_vendors": _RO, "get_budget": _RO, "list_submittals": _RO, "list_project_parties": _RO,
         "lookup_effect": _RO, "create_rfq": ("draft", "key_required", "lookup_effect"),

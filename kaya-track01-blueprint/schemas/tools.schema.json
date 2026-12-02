@@ -3692,6 +3692,597 @@
           ]
         }
       }
+    },
+    "gmail_message_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mailbox_id",
+        "provider_message_id",
+        "direction",
+        "from_addr",
+        "subject",
+        "received_at",
+        "disposition",
+        "raw_artifact_id",
+        "attachment_count"
+      ],
+      "properties": {
+        "mailbox_id": {
+          "type": "string"
+        },
+        "provider_message_id": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "INBOUND",
+            "OUTBOUND"
+          ]
+        },
+        "from_addr": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "received_at": {
+          "type": "string"
+        },
+        "disposition": {
+          "enum": [
+            "CORRELATED",
+            "QUARANTINED",
+            "BUFFERED",
+            "OUTBOUND",
+            "ASSIGNED"
+          ]
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "raw_artifact_id": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "attachment_count": {
+          "type": "integer"
+        },
+        "ingested_seq": {
+          "type": "integer"
+        }
+      }
+    },
+    "gmail_sync_status_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "mailbox_id": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        }
+      }
+    },
+    "gmail_sync_status_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mailboxes"
+      ],
+      "properties": {
+        "mailboxes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mailbox_id",
+              "mailbox_address",
+              "project_id",
+              "status",
+              "scopes",
+              "message_count",
+              "quarantine_open",
+              "buffered",
+              "pending_events",
+              "alerts"
+            ],
+            "properties": {
+              "mailbox_id": {
+                "type": "string"
+              },
+              "mailbox_address": {
+                "type": "string"
+              },
+              "project_id": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "CONNECTED",
+                  "AUTH_EXPIRED",
+                  "SYNC_ERROR",
+                  "PAUSED"
+                ]
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "source": {
+                "enum": [
+                  "MCP",
+                  "REST"
+                ]
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "toolsets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "history_id": {
+                "type": "string"
+              },
+              "sync_phase": {
+                "type": "string"
+              },
+              "last_sync_at": {
+                "type": "string"
+              },
+              "last_error": {
+                "type": "string"
+              },
+              "message_count": {
+                "type": "integer"
+              },
+              "quarantine_open": {
+                "type": "integer"
+              },
+              "buffered": {
+                "type": "integer"
+              },
+              "pending_events": {
+                "type": "integer"
+              },
+              "alerts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "detail",
+                    "created_at"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "gmail_list_messages_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "project_id": {
+          "type": "string"
+        },
+        "mailbox_id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": "string"
+        },
+        "disposition": {
+          "enum": [
+            "CORRELATED",
+            "QUARANTINED",
+            "BUFFERED",
+            "OUTBOUND",
+            "ASSIGNED"
+          ]
+        },
+        "since_cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      }
+    },
+    "gmail_list_messages_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "messages",
+        "next_cursor"
+      ],
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gmail_message_summary"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "gmail_get_message_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mailbox_id",
+        "provider_message_id"
+      ],
+      "properties": {
+        "mailbox_id": {
+          "type": "string"
+        },
+        "provider_message_id": {
+          "type": "string"
+        },
+        "span": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "char_start",
+            "char_end"
+          ],
+          "properties": {
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "gmail_get_message_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message",
+        "body",
+        "attachments",
+        "citation_ids"
+      ],
+      "properties": {
+        "message": {
+          "$ref": "#/$defs/gmail_message_summary"
+        },
+        "to_addrs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "in_reply_to": {
+          "type": "string"
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "trust",
+            "text",
+            "source",
+            "length"
+          ],
+          "properties": {
+            "trust": {
+              "const": "UNTRUSTED_EXTERNAL"
+            },
+            "text": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            },
+            "length": {
+              "type": "integer"
+            }
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "part_id",
+              "filename",
+              "artifact_id",
+              "mime_type",
+              "size",
+              "extract_status"
+            ],
+            "properties": {
+              "part_id": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              },
+              "artifact_id": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              },
+              "mime_type": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "extract_status": {
+                "type": "string"
+              },
+              "mime_mismatch": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "citation_ids": {
+          "$ref": "#/$defs/cids"
+        }
+      }
+    },
+    "gmail_list_quarantine_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "project_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OPEN",
+            "ASSIGNED",
+            "DISMISSED"
+          ]
+        },
+        "limit": {
+          "type": "integer"
+        }
+      }
+    },
+    "gmail_list_quarantine_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "quarantine_id",
+              "mailbox_id",
+              "provider_message_id",
+              "project_id",
+              "reason",
+              "reasons",
+              "status",
+              "from_addr",
+              "subject",
+              "received_at"
+            ],
+            "properties": {
+              "quarantine_id": {
+                "type": "integer"
+              },
+              "mailbox_id": {
+                "type": "string"
+              },
+              "provider_message_id": {
+                "type": "string"
+              },
+              "project_id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "enum": [
+                  "OPEN",
+                  "ASSIGNED",
+                  "DISMISSED"
+                ]
+              },
+              "assigned_job_id": {
+                "type": "string"
+              },
+              "from_addr": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "received_at": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "gmail_assign_quarantine_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quarantine_id",
+        "action",
+        "reviewer"
+      ],
+      "properties": {
+        "quarantine_id": {
+          "type": "integer"
+        },
+        "action": {
+          "enum": [
+            "ASSIGN",
+            "DISMISS"
+          ]
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "reviewer": {
+          "type": "string"
+        }
+      }
+    },
+    "gmail_assign_quarantine_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "quarantine_id",
+        "status"
+      ],
+      "properties": {
+        "quarantine_id": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "ASSIGNED",
+            "DISMISSED"
+          ]
+        },
+        "job_id": {
+          "type": "string"
+        }
+      }
+    },
+    "gmail_project_history_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id"
+      ],
+      "properties": {
+        "project_id": {
+          "type": "string"
+        },
+        "job_id": {
+          "type": "string"
+        },
+        "since_cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      }
+    },
+    "gmail_project_history_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "project_id",
+        "messages",
+        "quarantined_open",
+        "next_cursor"
+      ],
+      "properties": {
+        "project_id": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "summary",
+              "untrusted_excerpt"
+            ],
+            "properties": {
+              "summary": {
+                "$ref": "#/$defs/gmail_message_summary"
+              },
+              "untrusted_excerpt": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "quarantined_open": {
+          "type": "integer"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     }
   },
   "x-tool-registry": {
@@ -3912,6 +4503,32 @@
       "financial_flags": {
         "in": "#/$defs/financial_flags_in",
         "out": "#/$defs/financial_flags_out"
+      }
+    },
+    "mcp-gmail": {
+      "gmail_sync_status": {
+        "in": "#/$defs/gmail_sync_status_in",
+        "out": "#/$defs/gmail_sync_status_out"
+      },
+      "gmail_list_messages": {
+        "in": "#/$defs/gmail_list_messages_in",
+        "out": "#/$defs/gmail_list_messages_out"
+      },
+      "gmail_get_message": {
+        "in": "#/$defs/gmail_get_message_in",
+        "out": "#/$defs/gmail_get_message_out"
+      },
+      "gmail_list_quarantine": {
+        "in": "#/$defs/gmail_list_quarantine_in",
+        "out": "#/$defs/gmail_list_quarantine_out"
+      },
+      "gmail_assign_quarantine": {
+        "in": "#/$defs/gmail_assign_quarantine_in",
+        "out": "#/$defs/gmail_assign_quarantine_out"
+      },
+      "gmail_project_history": {
+        "in": "#/$defs/gmail_project_history_in",
+        "out": "#/$defs/gmail_project_history_out"
       }
     }
   }
