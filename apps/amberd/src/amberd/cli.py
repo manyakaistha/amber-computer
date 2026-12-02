@@ -111,7 +111,13 @@ async def _serve_http(server, host: str, port: int, *, engine: Engine | None = N
     app = server.streamable_http_app(host=host)
     if engine is not None:
         app = mount_api(app, build_api(engine, server, economics_dir=economics_dir))
-    if token is None:
+    from amberd.auth import identity_auth_from_env  # enterprise path: opt-in via AMBER_IDENTITY_DB (issue #35)
+
+    identity_app = identity_auth_from_env(app, os.environ, engine)
+    if identity_app is not None:
+        app = identity_app
+        log.warning("amberd HTTP auth enabled: tenant/project identity + RBAC")
+    elif token is None:
         log.warning("amberd HTTP auth disabled: AMBER_TOKEN is unset (local open mode)")
     else:
         app = BearerAuth(app, token)

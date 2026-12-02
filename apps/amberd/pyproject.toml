@@ -3,7 +3,7 @@ name = "amberd"
 version = "0.1.0"
 description = "Inbound amber-computer MCP server (Streamable HTTP + stdio) backed by the durable engine."
 requires-python = ">=3.12,<3.14"
-dependencies = ["amber-schemas", "amber-harness", "amber-connectors-sdk", "mcp==2.3.0", "uvicorn>=0.30"]
+dependencies = ["amber-schemas", "amber-harness", "amber-connectors-sdk", "mcp==2.3.0", "uvicorn>=0.30", "cryptography>=46", "pyjwt>=2.8", "lxml>=5"]
 
 [project.scripts]
 amberd = "amberd.cli:main"
