@@ -7,9 +7,11 @@ it is re-run from the start when woken, which is safe because reads are pure and
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
+from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_harness import core, ledger
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for, wait_id_for
@@ -35,6 +37,15 @@ class NodeReopened(Suspend):
 
     def __init__(self) -> None:
         super().__init__(wait_id="reopened", kind="EVENT", spec={})
+
+
+class ConnectorRateLimited(ConnectorUnavailable):
+    """A specialist hit a provider usage limit (``LlmRateLimited``). The engine parks the node until ``reset_at`` (default
+    backoff when None) WITHOUT consuming an attempt and never marks it FAILED; past a bound it opens a ticket."""
+
+    def __init__(self, message: str, reset_at: datetime | None = None):
+        super().__init__(message)
+        self.reset_at = reset_at
 
 
 class NodeRejected(Exception):

@@ -18,6 +18,9 @@ Method (also written into the report):
   Attempts that only parked (outcome WAITING) are counted but not timed as work.
 * cost per run = amberd LLM spans (priced by config/pricing.yaml) + specialist LLM usage that the harness copies
   from each specialist envelope's ``LLM_USAGE`` warning into ``MCP_CALL`` span attrs (``specialist_usage``).
+* ``--provider claude_code|codex_cli`` (subscription CLIs, local testing only): the cost verdict is
+  TOKENS_MEASURED_COST_IMPUTED, never MEASURED: tokens are measured, cost is imputed at pricing.yaml list price and
+  is not a billed amount. Same preconditions as MEASURED otherwise.
 * verdict MEASURED only if: ``--live``, a production provider, zero errored runs, the specialist-usage channel
   was present on every specialist call, and at least one LLM call was observed. Otherwise INCONCLUSIVE.
 
@@ -54,6 +57,9 @@ PERCENTILE_METHOD = "linear interpolation between closest ranks (numpy 'linear')
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b"
 REPLAY_COST = "INCONCLUSIVE (not a live run)"
+SUBSCRIPTION_PROVIDERS = ("claude_code", "codex_cli")  # logged-in CLIs: tokens measured, cost imputed at list price
+SUBSCRIPTION_VERDICT = "TOKENS_MEASURED_COST_IMPUTED"
+SUBSCRIPTION_COST_BASIS = "SUBSCRIPTION (imputed at list API price)"
 
 
 # ----------------------------------------------------------------------------- statistics
@@ -110,6 +116,8 @@ def configure(live: bool, provider: str | None, model: str | None) -> dict[str, 
         if provider is None:
             raise SystemExit("--live needs a production provider key: set ANTHROPIC_API_KEY or OPENAI_API_KEY "
                              "(or pass --provider groq with GROQ_API_KEY for a NON-production test run)")
+    if provider in SUBSCRIPTION_PROVIDERS:
+        return configure_subscription(provider, model, pricing)
     key_var = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "groq": "GROQ_API_KEY"}[provider]
     if not os.environ.get(key_var):
         raise SystemExit(f"--provider {provider} needs {key_var} in the environment")
@@ -136,6 +144,25 @@ def configure(live: bool, provider: str | None, model: str | None) -> dict[str, 
             "copy_key": {"OPENAI_API_KEY": "GROQ_API_KEY"} if provider == "groq" else {},
             "pricing_version": pricing["pricing_version"],
             "pricing_note": "price for this model is an unverified ASSUMPTION in config/pricing.yaml" if provider == "groq" else None}
+
+
+def configure_subscription(provider: str, model: str | None, pricing: dict[str, Any]) -> dict[str, Any]:
+    """claude_code / codex_cli: no API key (the CLI's own login is used); API keys are REMOVED from the children."""
+    from amber_specialist_common.cli_providers import CLAUDE_DEFAULT_MODEL, CODEX_DEFAULT_MODEL
+    if provider == "codex_cli" and not os.environ.get("AMBER_CODEX_HOME"):
+        raise SystemExit("--provider codex_cli needs AMBER_CODEX_HOME (an isolated, logged-in CODEX_HOME with no MCP servers or proxies)")
+    if provider == "claude_code":
+        used, model_var = model or os.environ.get("AMBER_CLAUDE_MODEL") or CLAUDE_DEFAULT_MODEL, "AMBER_CLAUDE_MODEL"
+    else:
+        used, model_var = model or os.environ.get("AMBER_CODEX_MODEL") or CODEX_DEFAULT_MODEL, "AMBER_CODEX_MODEL"
+    env = {"AMBER_QUOTE_EXTRACTOR": provider, "AMBER_SPEC_EXTRACTOR": provider, "AMBER_PARAM_MAPPER": provider,
+           "AMBER_LLM_PROVIDERS": provider, model_var: used, "AMBER_CONFIG_DIR": str(ROOT / "config")}
+    if used not in pricing["models"]:
+        raise SystemExit(f"model {used!r} has no price in config/pricing.yaml; its imputed cost would be unavailable")
+    return {"label": "live", "provider": provider, "production": False, "subscription": True, "models_configured": [used],
+            "env_set": env, "env_unset": [*SECRET_VARS, "AMBER_LLM_RECORD", "AMBER_LLM_REPLAY_DIR"], "copy_key": {},
+            "pricing_version": pricing["pricing_version"],
+            "pricing_note": "subscription run: tokens measured, cost IMPUTED at list API price (not billed); local testing only"}
 
 
 def child_env(cfg: dict[str, Any], run_dir: Path) -> dict[str, str]:
@@ -323,7 +350,7 @@ def build_report(args: argparse.Namespace, cfg: dict[str, Any], runs: list[dict[
     cost_reasons: list[str] = []
     if cfg["label"] == "replay":
         cost_reasons.append("not a live run (replay/offline: no LLM called)")
-    elif cfg["production"] is False:
+    elif cfg["production"] is False and not cfg.get("subscription"):
         cost_reasons.append(f"provider {cfg['provider']!r} is a NON-production test provider; its price in config/pricing.yaml is an unverified assumption")
     if errored:
         reasons.append(f"{len(errored)} of {len(runs)} runs errored (runs {errored})")
@@ -335,11 +362,14 @@ def build_report(args: argparse.Namespace, cfg: dict[str, Any], runs: list[dict[
         cost_reasons.append(f"{spec_uncosted} specialist LLM usage record(s) with llm_calls > 0 lack a complete cost_usd (message truncated or malformed); their cost is not in the total")
     if cfg["label"] == "live" and llm_calls_total == 0:
         cost_reasons.append("live run observed 0 LLM calls (extractors did not call a model)")
-    cost_verdict = "INCONCLUSIVE" if (reasons or cost_reasons) else "MEASURED"
+    ok_verdict = SUBSCRIPTION_VERDICT if cfg.get("subscription") else "MEASURED"
+    cost_verdict = "INCONCLUSIVE" if (reasons or cost_reasons) else ok_verdict
     latency_verdict = "INCONCLUSIVE" if errored else "MEASURED"
 
     cost_block: dict[str, Any] = {"verdict": cost_verdict, "reasons": reasons + cost_reasons}
-    if cost_verdict == "MEASURED":
+    if cfg.get("subscription"):
+        cost_block["basis"] = SUBSCRIPTION_COST_BASIS
+    if cost_verdict == ok_verdict:
         cost_block["usd_per_run"] = {"mean": round(sum(per_run_cost) / len(per_run_cost), 6), "min": min(per_run_cost),
                                      "max": max(per_run_cost), "per_run": per_run_cost}
     else:
@@ -356,9 +386,13 @@ def build_report(args: argparse.Namespace, cfg: dict[str, Any], runs: list[dict[
         "mode": cfg["label"],
         "provider": cfg["provider"],
         "production_provider": cfg["production"],
-        "non_production_warning": "NON-PRODUCTION test provider (groq): numbers are plumbing checks, never T-17 evidence"
+        "non_production_warning": (f"SUBSCRIPTION provider ({cfg['provider']}): tokens measured, cost imputed at list API price, "
+                                   "not billed; local testing only, never T-17 evidence")
+                                  if cfg.get("subscription") else
+                                  "NON-PRODUCTION test provider (groq): numbers are plumbing checks, never T-17 evidence"
                                   if cfg["production"] is False else None,
-        "verdict": "INCONCLUSIVE" if (reasons or cost_reasons) else "MEASURED",
+        "cost_basis": SUBSCRIPTION_COST_BASIS if cfg.get("subscription") else None,
+        "verdict": "INCONCLUSIVE" if (reasons or cost_reasons) else ok_verdict,
         "verdict_reasons": reasons + cost_reasons,
         "command": "python " + shlex.join(sys.argv),
         "python": sys.executable,
@@ -468,8 +502,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--runs", type=int, default=10, help="Alpha flow executions (default 10, as in T-17)")
     ap.add_argument("--live", action="store_true", help="real LLM extractors; needs a provider key in the environment")
-    ap.add_argument("--provider", choices=["anthropic", "openai", "groq"], help="with --live; default: anthropic if ANTHROPIC_API_KEY else openai. groq is a NON-production test provider")
-    ap.add_argument("--model", help="model id for --provider openai (must be priced in config/pricing.yaml)")
+    ap.add_argument("--provider", choices=["anthropic", "openai", "groq", *SUBSCRIPTION_PROVIDERS],
+                    help="with --live; default: anthropic if ANTHROPIC_API_KEY else openai. groq is a NON-production test provider; "
+                         "claude_code / codex_cli drive the logged-in CLIs (verdict TOKENS_MEASURED_COST_IMPUTED, local testing only)")
+    ap.add_argument("--model", help="model id for --provider openai / claude_code / codex_cli (must be priced in config/pricing.yaml)")
     ap.add_argument("--out", default="var/economics", help="output directory (default var/economics/)")
     ap.add_argument("--timeout-s", type=int, default=900, help="per-run timeout")
     ap.add_argument("--prune-runs", action="store_true", help="delete each run's basetemp (DBs, blobs, logs) after reading it")

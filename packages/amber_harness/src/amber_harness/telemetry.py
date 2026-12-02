@@ -118,6 +118,9 @@ class SpanRecorder:
             sp.attrs["pricing_version"] = self.pricing.version
         else:
             sp.attrs["cost_unavailable"] = True
+        if getattr(usage, "subscription", False):
+            # Subscription CLI provider: tokens are measured, cost is imputed at list price (never billed).
+            sp.attrs["cost_basis"] = "SUBSCRIPTION (imputed at list API price)"
         await self.store.tx(lambda c: self._write(c, sp, duration_ms))
 
     @staticmethod

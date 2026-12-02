@@ -33,7 +33,10 @@ pytestmark = [pytest.mark.e2e, pytest.mark.anyio]
 # The specialist launcher is hermetic (it drops AMBER_* and ANTHROPIC_API_KEY). T-17 live runs opt in explicitly.
 LIVE_SPECIALIST_VARS = ("AMBER_QUOTE_EXTRACTOR", "AMBER_SPEC_EXTRACTOR", "AMBER_PARAM_MAPPER", "AMBER_LLM_MODEL",
                         "AMBER_LLM_REPLAY_DIR", "AMBER_LLM_RECORD", "AMBER_GROQ_BASE_URL", "AMBER_OPENAI_BASE_URL",
-                        "ANTHROPIC_API_KEY")
+                        "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY",
+                        # subscription CLI providers (claude_code / codex_cli): model, effort, isolated CODEX_HOME, cap, timeout
+                        "AMBER_CLAUDE_MODEL", "AMBER_CODEX_MODEL", "AMBER_CODEX_EFFORT", "AMBER_CODEX_HOME",
+                        "AMBER_CLI_LLM_CONCURRENCY", "AMBER_CLI_LLM_TIMEOUT_S")
 
 
 def live_specialist_env() -> dict[str, str]:

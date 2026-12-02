@@ -14,7 +14,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -22,11 +24,38 @@ import yaml
 from amber_connectors_sdk.tools import ToolFailure
 
 MODEL = "claude-sonnet-5-5"
+SUBSCRIPTION_COST_LABEL = "SUBSCRIPTION (imputed at list API price)"
 
 
 class LlmUnavailable(ToolFailure):
     def __init__(self, message: str, retryable: bool = False):
         super().__init__("UPSTREAM_ERROR", message, retryable)
+
+
+class LlmRateLimited(LlmUnavailable):
+    """A subscription usage limit was hit (``claude_code`` / ``codex_cli``). Distinct and always retryable: the
+    engine must park the node until ``reset_at`` (or open a ticket), never mark it FAILED. ``reset_at`` is a
+    timezone-aware datetime, or None when the CLI gave no parseable time. It travels over MCP inside the envelope
+    error message as ``reset_at=<ISO-8601>`` (see ``parse_reset_at_from_message``)."""
+
+    def __init__(self, message: str, reset_at: datetime | None = None):
+        suffix = f" reset_at={reset_at.isoformat()}" if reset_at else ""
+        super().__init__(f"LLM_RATE_LIMITED: {message}{suffix}", retryable=True)
+        self.reset_at = reset_at
+
+
+_RESET_AT = re.compile(r"reset_at=(\S+)")
+
+
+def parse_reset_at_from_message(message: str) -> datetime | None:
+    """Inverse of ``LlmRateLimited``'s message suffix, for the harness side of the envelope boundary."""
+    m = _RESET_AT.search(message or "")
+    if not m:
+        return None
+    try:
+        return datetime.fromisoformat(m.group(1))
+    except ValueError:
+        return None
 
 
 class ReplayCacheMiss(LlmUnavailable):
@@ -41,6 +70,7 @@ class LlmUsage:
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
     models: list[str] = field(default_factory=list)
+    subscription: bool = False  # tokens measured on a logged-in CLI subscription; cost is imputed at list API price
 
     def add(self, other: LlmUsage) -> None:
         self.calls += other.calls
@@ -48,6 +78,7 @@ class LlmUsage:
         self.output_tokens += other.output_tokens
         self.cache_read_tokens += other.cache_read_tokens
         self.cache_write_tokens += other.cache_write_tokens
+        self.subscription = self.subscription or other.subscription
         for m in other.models:
             if m not in self.models:
                 self.models.append(m)
@@ -74,25 +105,34 @@ class Pricing:
                 return cls.load(c)
         raise FileNotFoundError("config/pricing.yaml not found (set AMBER_CONFIG_DIR)")
 
-    def cost_usd(self, u: LlmUsage) -> float:
-        total = 0.0
-        # usage is accumulated across models; the live client records one model per call, so price by the first
-        # (and only, in practice) model; unknown models raise rather than silently costing 0.
-        for m in u.models or []:
-            if m not in self.models:
-                raise KeyError(f"model {m!r} missing from pricing.yaml")
+    def priced(self, u: LlmUsage) -> bool:
+        return all(m in self.models for m in u.models)
+
+    def cost_usd(self, u: LlmUsage) -> float | None:
+        """List-price cost, or None (``cost_unavailable``) when any model is missing from pricing.yaml (R-57):
+        an unpriced model must never raise and must never silently cost 0."""
         if not u.models:
             return 0.0
+        if not self.priced(u):
+            return None
+        # usage is accumulated across models; the live client records one model per call, so price by the first.
         p = self.models[u.models[0]]
-        total += u.input_tokens * p["input"] / 1e6
+        total = u.input_tokens * p["input"] / 1e6
         total += u.output_tokens * p["output"] / 1e6
         total += u.cache_read_tokens * p["cache_read"] / 1e6
         total += u.cache_write_tokens * p["input"] * self.write_mult / 1e6
         return round(total, 6)
 
     def telemetry(self, u: LlmUsage) -> dict[str, Any]:
-        t: dict[str, Any] = {"llm_calls": u.calls, "input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
-                             "cost_usd": self.cost_usd(u), "pricing_version": self.version}
+        t: dict[str, Any] = {"llm_calls": u.calls, "input_tokens": u.input_tokens, "output_tokens": u.output_tokens}
+        cost = self.cost_usd(u)
+        if cost is None:
+            t["cost_unavailable"] = True
+        else:
+            t["cost_usd"] = cost
+        t["pricing_version"] = self.version
+        if u.subscription:
+            t["cost_basis"] = SUBSCRIPTION_COST_LABEL
         if u.models:
             t["models"] = list(u.models)
         return t

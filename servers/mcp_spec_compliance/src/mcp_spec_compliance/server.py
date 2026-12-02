@@ -38,7 +38,14 @@ def select_requirements_extractor(name: str | None = None) -> RequirementsExtrac
         extractor = ClaudeRequirementsExtractor(llm)
         extractor.cache_id = f"{name}:{llm.model}:v1"
         return extractor
-    raise ValueError(f"unknown AMBER_SPEC_EXTRACTOR {name!r} (clause | claude | groq | openai)")
+    if name in {"claude_code", "codex_cli"}:  # subscription CLIs: opt-in, local testing only
+        from amber_specialist_common.cli_providers import cli_llm
+        from mcp_spec_compliance.claude_impl import ClaudeRequirementsExtractor
+        llm = cli_llm(name)
+        extractor = ClaudeRequirementsExtractor(llm)
+        extractor.cache_id = f"{name}:{llm.model}:v1"
+        return extractor
+    raise ValueError(f"unknown AMBER_SPEC_EXTRACTOR {name!r} (clause | claude | groq | openai | claude_code | codex_cli)")
 
 
 def select_param_mapper(name: str | None = None) -> ParamMapper:
@@ -55,7 +62,11 @@ def select_param_mapper(name: str | None = None) -> ParamMapper:
         from amber_specialist_common.llm import OpenAICompatibleStructuredLLM
         from mcp_spec_compliance.claude_impl import ClaudeParamMapper
         return ClaudeParamMapper(OpenAICompatibleStructuredLLM(provider=name))
-    raise ValueError(f"unknown AMBER_PARAM_MAPPER {name!r} (regex | claude | groq | openai)")
+    if name in {"claude_code", "codex_cli"}:
+        from amber_specialist_common.cli_providers import cli_llm
+        from mcp_spec_compliance.claude_impl import ClaudeParamMapper
+        return ClaudeParamMapper(cli_llm(name))
+    raise ValueError(f"unknown AMBER_PARAM_MAPPER {name!r} (regex | claude | groq | openai | claude_code | codex_cli)")
 
 
 def build_server(*, requirements_extractor: RequirementsExtractor | None = None, mapper: ParamMapper | None = None,

@@ -19,7 +19,7 @@ from typing import Any
 from amber_harness import core, ledger
 from amber_harness.clock import Clock, SystemClock, iso, parse_iso
 from amber_harness.completion import completion
-from amber_harness.context import NodeContext, NodeHandler, NodeRejected, Suspend
+from amber_harness.context import ConnectorRateLimited, NodeContext, NodeHandler, NodeRejected, Suspend
 from amber_harness.core import EngineError
 from amber_harness.events import DONE, canonical, sha256_hex
 from amber_harness.ids import new_job_id, ulid
@@ -82,6 +82,42 @@ class Engine:
 
     def wake(self) -> None:
         self._wake.set()
+
+    rate_limit_max_parks = 12
+    rate_limit_max_wait = timedelta(hours=24)
+
+    async def _park_rate_limited(self, ctx: Any, cl: dict[str, Any], e: ConnectorRateLimited, sp: Any, *, reads: Any) -> bool:
+        """A provider usage limit never FAILS a node: park until ``reset_at`` (default backoff when unknown) without
+        consuming an attempt. Past ``rate_limit_max_parks`` parks, or a reset more than 24h away, open a ticket instead."""
+        job_id, node_id = ctx.job_id, ctx.node_id
+        parks = await self.store.read(lambda c: c.execute(
+            "SELECT COUNT(*) FROM event_log WHERE job_id=? AND node_id=? AND event_type='NODE_RETRY_SCHEDULED'"
+            " AND json_extract(payload,'$.rate_limited')=1", (job_id, node_id)).fetchone()[0])
+        now = self.clock.now()
+        if (e.reset_at is not None and e.reset_at > now + self.rate_limit_max_wait) or parks >= self.rate_limit_max_parks:
+            try:
+                await ctx.ask_human(
+                    trigger_type="MISSING_DATA", severity="HIGH", title="LLM provider usage limit keeps blocking this step",
+                    question=f"{e}. Wait for the limit to reset, switch provider, or cancel?",
+                    options=[{"option_id": "approve", "label": "Retry", "effect": "Retry the step"},
+                             {"option_id": "reject", "label": "Stop", "effect": "Fail this step"}], key="rate-limit")
+            except Suspend as s:
+                sp.attrs["outcome"] = "WAITING"
+                await self._tx(lambda c: core.suspend_on_wait(
+                    c, job_id, node_id, wait_id=s.wait_id, kind=s.kind, spec=s.spec, quorum_n=s.quorum_n,
+                    wake_at=s.wake_at, reads=reads, hitl=s.ticket, attempt=cl["attempt"]))
+                return True
+            return False
+        if e.reset_at is not None:
+            when = max(e.reset_at, now)
+        else:
+            when = now + timedelta(seconds=min(self.retry_max, self.retry_base * 2 ** parks))
+        sp.attrs["outcome"] = "RETRY"
+        sp.attrs["rate_limited"] = True
+        sp.status = "ERROR"
+        await self._tx(lambda c: core.fail_node(c, job_id, node_id, error=f"{type(e).__name__}: {e}", retry_at=iso(when),
+                                                reads=reads, attempt=cl["attempt"], rate_limited=True))
+        return True
 
     async def _tx(self, fn: Any) -> Any:
         out = await self.store.tx(fn)
@@ -310,6 +346,8 @@ class Engine:
                         wake_at=s.wake_at, reads=ctx.reads_list(), hitl=s.ticket, attempt=cl["attempt"]))
                     return
                 except Exception as e:
+                    if isinstance(e, ConnectorRateLimited) and await self._park_rate_limited(ctx, cl, e, sp, reads=ctx.reads_list()):
+                        return
                     invalid_request = (isinstance(e, EngineError) and not e.retryable
                                        and e.code in ("INVALID_INPUT", "SCHEMA_VALIDATION_FAILED"))
                     retryable = not (invalid_request or isinstance(e, (NodeRejected, ledger.PermanentRefusal)))
