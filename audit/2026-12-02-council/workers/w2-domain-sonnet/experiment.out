@@ -1,0 +1,74 @@
+== 1. parse_money
+  '$1,234,567.89'              -> None
+  '$1,234,567.00'              -> 1234567
+  '$1,234,567'                 -> 1234567
+  'USD 1.2M'                   -> None
+  '1.2M'                       -> None
+  '$1.2 million'               -> None
+  'USD 1,234,567'              -> 1234567
+  '$ 1 234 567'                -> 1
+  '1.234.567,89 EUR'           -> None
+  '$0 - included'              -> 0
+  '($12,000)'                  -> 12000
+  '-$12,000'                   -> 12000
+  'TBD'                        -> None
+  '$1,234,567 +/- 5%'          -> 1234567
+  '$1,2OO,000'                 -> 12
+  1234567.89                   -> None
+== 2. TEXT_LINE / TOTAL_LINE on money text lines
+  '1 Main section $286,400'                line=('1', 'Main section', '286,400')  total=False
+  '1 Main section $286,400.50'             line=False  total=False
+  '2 Tie section USD 214,300'              line=('2', 'Tie section USD', '214,300')  total=False
+  '3 Dist sections $1.2M'                  line=False  total=False
+  'Total $1,234,567'                       line=False  total=('1,234,567',)
+  'Total $1,234,567.89'                    line=False  total=False
+  'Total: USD 1,234,567'                   line=False  total=False
+  'Total USD 1.2M'                         line=False  total=False
+  'Quote total $1,128,400 USD'             line=False  total=('1,128,400',)
+== 3. quote table with cents / 'USD 1.2M' amounts
+-- cents in table
+   lines: [(2, 'Startup', 10000)] | total: None
+   scope: {'freight_to_jobsite': ('MISSING', None), 'startup_field_service': ('INCLUDED_PRICED', 10000)}
+   lead: None
+-- USD 1.2M style
+   lines: [(2, 'Startup', 10000)] | total: None
+   scope: {'freight_to_jobsite': ('MISSING', None), 'startup_field_service': ('INCLUDED_PRICED', 10000)}
+   lead: None
+-- whole-dollar baseline
+   lines: [(1, 'Switchgear lineup', 1234567), (2, 'Startup', 10000)] | total: 1244567
+   scope: {'freight_to_jobsite': ('MISSING', None), 'startup_field_service': ('INCLUDED_PRICED', 10000)}
+   lead: None
+== 4. line-item exclusion: price table says Freight $0, footnote excludes it; and 'freight priced as separate line'
+-- freight line $0 + exclusion footnote
+   lines: [(1, 'Switchgear lineup', 1000000), (2, 'Freight to jobsite', 0)] | total: 1000000
+   scope: {'freight_to_jobsite': ('AMBIGUOUS', None), 'startup_field_service': ('MISSING', None)}
+   lead: None
+-- freight excluded only in a table cell of its own line (desc says 'EXCLUDED')
+   lines: [(1, 'Switchgear lineup', 1000000), (2, 'Freight to jobsite - EXCLUDED', 0)] | total: 1000000
+   scope: {'freight_to_jobsite': ('AMBIGUOUS', None), 'startup_field_service': ('MISSING', None)}
+   lead: None
+-- alternate/adder: 'Alternate 1: add $50,000 for aluminum bus' + 'optional start-up'
+   lines: [(1, 'Switchgear lineup', 1000000)] | total: 1000000
+   scope: {'freight_to_jobsite': ('MISSING', None), 'startup_field_service': ('EXCLUDED', None)}
+   lead: None
+-- escalation + tax + validity text only
+   lines: [(1, 'Switchgear lineup', 1000000)] | total: 1000000
+   scope: {'freight_to_jobsite': ('MISSING', None), 'startup_field_service': ('MISSING', None)}
+   lead: None
+== 5. lead-time grammar
+  '34-38 weeks ARO after approved submittals'                            -> {'raw': '34-38 weeks ARO after approved submittals', 'basis': 'ARO_AFTER_APPROVED_SUBMITTALS', 'lo_weeks': 34, 'hi_weeks': 38}
+  '28 to 32 wks after approved submittals'                               -> {'raw': '28 to 32 wks after approved submittals', 'basis': 'ARO_AFTER_APPROVED_SUBMITTALS', 'lo_weeks': 28, 'hi_weeks': 32}
+  'Lead time: 40 weeks'                                                  -> {'raw': '40 weeks', 'basis': 'UNSTATED', 'lo_weeks': 40, 'hi_weeks': 40}
+  'Ship 10/15/2027 provided approved submittals returned by 03/05/2027'  -> {'raw': 'Ship 10/15/2027 provided approved submittals returned by 03/05/2027', 'basis': 'FIXED_SHIP_DATE_CONDITIONAL', 'ship_date': '2027-10-15', 'approval_deadline': '2027-03-05'}
+  'Ships 2027-10-15'                                                     -> {'raw': 'Ships 2027-10-15', 'basis': 'FIXED_SHIP_DATE', 'ship_date': '2027-10-15'}
+  'approx. 9 months ARO'                                                 -> None
+  'Delivery 12-14 months'                                                -> None
+  'Lead time 260 days ARO'                                               -> None
+== 6. spec clause extractor
+  expected numbering           reqs=[('R-02', 'interrupting_rating_kA_480V', '>=', 100, True), ('R-10', 'warranty_months', '>=', 24, False)] unmapped=[]
+  no numbering                 reqs=[] unmapped=[]
+  paren numbering 2.1(a)       reqs=[] unmapped=[]
+  section-style 'A.' bullet    reqs=[] unmapped=[]
+  single-level '1.' numbering  reqs=[] unmapped=[]
+  prose sentence               reqs=[] unmapped=[]
+  three-level w/o label        reqs=[('R-01', 'standard', '==', 'UL 1558', True)] unmapped=[]

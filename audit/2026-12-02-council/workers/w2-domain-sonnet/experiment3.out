@@ -1,0 +1,16 @@
+REJECTED UNSTATED -> INVALID_INPUT lead_time.basis must be one of ['ARO_AFTER_APPROVED_SUBMITTALS', 'FIXED_SHIP_DATE_CONDITIO
+REJECTED ARO -> INVALID_INPUT lead_time.basis must be one of ['ARO_AFTER_APPROVED_SUBMITTALS', 'FIXED_SHIP_DATE_CONDITIO
+REJECTED FIXED_SHIP_DATE -> INVALID_INPUT lead_time.basis must be one of ['ARO_AFTER_APPROVED_SUBMITTALS', 'FIXED_SHIP_DATE_CONDITIO
+accepted ARO_AFTER_APPROVED_SUBMITTALS
+2027-01-11 V-A P80 2027-12-13 P(on time) 0.6162 float@P80 -12 True
+2027-01-11 V-B P80 2027-10-18 P(on time) 1.0 float@P80 44 False
+2027-01-11 V-C P80 2027-11-12 P(on time) 0.9984 float@P80 19 False
+2027-03-15 V-A P80 2028-02-14 P(on time) 0.0 float@P80 -75 True
+2027-03-15 V-B P80 2027-12-20 P(on time) 0.3656 float@P80 -19 True
+2027-03-15 V-C P80 2028-01-09 P(on time) 0.0001 float@P80 -39 True
+2027-05-01 V-A P80 2028-04-01 P(on time) 0.0 float@P80 -122 True
+2027-05-01 V-B P80 2028-02-05 P(on time) 0.0 float@P80 -66 True
+2027-05-01 V-C P80 2028-02-25 P(on time) 0.0 float@P80 -86 True
+need 2027-06-01 V-A P80 2027-12-13 float -195 ['Production-slot reservation (r', 'Early submittal release: start', 'Expedited A/E review (1 week)', 'Split shipment / air-ride expe']
+need 2027-06-01 V-B P80 2027-10-18 float -139 ['Early submittal release: start', 'Expedited A/E review (1 week)', 'Production-slot reservation (r', 'Split shipment / air-ride expe']
+need 2027-06-01 V-C P80 2027-11-12 float -164 ['Split shipment / air-ride expe', 'Early submittal release: start', 'Expedited A/E review (1 week)']

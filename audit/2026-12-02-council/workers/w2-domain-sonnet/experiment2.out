@@ -1,0 +1,9 @@
+-- one line with cents, whole-dollar printed total (vendor rounded)
+   lines=[(1, 'Switchgear lineup', 1000000)] line_sum=1000000 printed_total=1004500  warnings=[]
+-- credit/discount line written as ($12,000)
+   lines=[(1, 'Switchgear lineup', 1000000), (2, 'Early-pay discount', 12000)] line_sum=1012000 printed_total=988000  warnings=[]
+-- credit written as -$12,000
+   lines=[(1, 'Switchgear lineup', 1000000), (2, 'Volume discount', 12000)] line_sum=1012000 printed_total=988000  warnings=[]
+-- all amounts whole (control)
+   lines=[(1, 'Switchgear lineup', 1000000), (2, 'Startup', 4500)] line_sum=1004500 printed_total=1004500  warnings=[]
+-- unnumbered spec: requirements=0 meta={'dropped': 0, 'unmapped': []}
