@@ -21,9 +21,10 @@ from amber_harness.clock import FileClock
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.outbound import (
-    PROCUREMENT_SERVERS, ContractMismatch, McpEndpoint, McpErpConnector, McpLedgeredConnector, McpScheduleConnector,
+    PROCUREMENT_SERVERS, ContractMismatch, McpEndpoint, McpLedgeredConnector, McpScheduleConnector,
     endpoints_from_config, outbound_handlers,
 )
+from amber_harness.submittal_nodes import McpErpSubmittalConnector
 from amber_harness.store import HarnessStore
 from amber_harness.telemetry import Pricing
 from amber_harness.templates import load_templates
@@ -68,7 +69,7 @@ async def serve(a: argparse.Namespace) -> None:
     mail = None if "mcp-email" in endpoints else standalone_mail(a.mail_db, a.erp_db, eval_fixtures=a.eval_fixtures)
     connectors = {"email": mail if mail is not None else McpLedgeredConnector(endpoints["mcp-email"])}
     if "mcp-erp" in endpoints:
-        connectors["erp"] = McpErpConnector(endpoints["mcp-erp"])
+        connectors["erp"] = McpErpSubmittalConnector(endpoints["mcp-erp"])
     if "mcp-schedule" in endpoints:
         connectors["schedule"] = McpScheduleConnector(endpoints["mcp-schedule"])
     clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
