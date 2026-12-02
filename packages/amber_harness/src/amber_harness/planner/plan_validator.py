@@ -16,6 +16,9 @@ V4 approval     every path from a source to an ``effect.email`` crosses a ``hitl
                 approval that gates no effect is rejected.
 V5 sink         exactly one ``complete.check``, the single node with no children, with every other node as an ancestor.
 V6 non-trivial  at least one ``mcp.call`` read.
+V7 directory    (``validate_recipients_in_directory``, fed the live directory by ``compose_plan``) every vendor id / role an
+                effect resolves, and every email address the goal quotes, must exist in the ERP / project directory, so a
+                name absent from it is rejected here instead of rendering an empty approval packet and failing the send.
 """
 from __future__ import annotations
 
@@ -243,3 +246,41 @@ def _check_effect(i: str, params: dict[str, Any], byid: dict[str, dict[str, Any]
             errs.append(f"V3 {i}: {key} must be a string of at most 4000 characters")
     if params.get("mode", "COMMIT") not in ("COMMIT", "DRAFT"):
         errs.append(f"V3 {i}: mode must be COMMIT or DRAFT")
+
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def has_effects(plan: dict[str, Any]) -> bool:
+    return any(n.get("type") in EFFECT_TYPES for n in plan.get("nodes", []))
+
+
+def validate_recipients_in_directory(plan: dict[str, Any], *, goal_text: str, goal_spec: dict[str, Any],
+                                     vendors: list[dict[str, Any]], parties: list[dict[str, Any]]) -> list[str]:
+    """V7: recipients named (or addresses quoted) in the goal must exist in the directory. Same eligibility the run
+    uses (``ComposedEmail._resolve``): an ACTIVE prequalified vendor, or a party with an address."""
+    errs: list[str] = []
+    by_id = {v.get("vendor_id"): v for v in vendors}
+    roles = {str(p.get("role", "")).casefold() for p in parties if p.get("email")}
+    known = {str(v.get("rfq_email", "")).casefold() for v in vendors} | {str(p.get("email", "")).casefold() for p in parties}
+    for n in plan.get("nodes", []):
+        if n.get("type") not in EFFECT_TYPES:
+            continue
+        params = n.get("params", {})
+        sel = params.get("vendor_ids")
+        if _is_binding(sel) and sel.get("$constraint") == "vendor_pool":
+            sel = goal_spec.get("vendor_pool") or []
+        for vid in sel if isinstance(sel, list) else []:
+            v = by_id.get(vid)
+            if v is None:
+                errs.append(f"V7 {n['id']}: vendor {vid!r} is not in the ERP vendor directory (MISSING_DATA: nothing can be sent to it)")
+            elif not v.get("prequalified") or v.get("status") != "ACTIVE":
+                errs.append(f"V7 {n['id']}: vendor {vid!r} is not an ACTIVE prequalified vendor in the directory")
+        for role in params.get("party_roles") or []:
+            if str(role).casefold() not in roles:
+                errs.append(f"V7 {n['id']}: role {role!r} has no address in the project directory (MISSING_DATA)")
+    if has_effects(plan):
+        for addr in dict.fromkeys(_EMAIL.findall(goal_text)):
+            if addr.casefold() not in known:
+                errs.append(f"V7 the goal quotes {addr!r}, which is not an address in the ERP / project directory (MISSING_DATA)")
+    return errs

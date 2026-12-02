@@ -23,6 +23,7 @@ def goal_validator() -> Draft202012Validator:
                                 format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
+_CLI_MISSING = "CLI not found on PATH"  # amber_specialist_common.cli_providers.resolve_binary's message
 _DATE_FIELDS = frozenset({"order_by_date", "required_on_site_date"})
 
 
@@ -48,7 +49,19 @@ INTENT_CATALOG_NEEDS: dict[str, list[str]] = {
 }
 
 _NOUN_ORDERS = re.compile(r"\b(?:purchase|work|change|sales|standing|open|existing)\s+orders?\b|\bPOs?\b", re.I)
-_SUBMITTAL_CHASE = re.compile(r"\b(?:chase|overdue|late|behind|past due|follow[- ]?up)\b")
+_SUBMITTAL_CHASE = re.compile(
+    r"\b(?:chase|chasing|overdue|late|behind|past due|follow[- ]?up|remind\w*|nudg\w+|expedit\w+|escalat\w+|outstanding"
+    r"|pending|still waiting|missing)\b"
+    r"|\b(?:ha(?:ve|s)n'?t|not|never)\s+(?:yet\s+)?(?:been\s+)?(?:received|returned|submitted|responded|approved)\b")
+# A negation cue within two words (no punctuation between) before an action verb cancels that verb:
+# "do not procure this package", "don't buy it yet", "no need to order", "hold off on purchasing", "never chase".
+_NEG_CUE = (r"\b(?:do\s+not|don'?t|dont|never|not|no\s+need\s+to|no\s+longer|need\s+not|without|avoid\w*|stop|cancel\w*|skip\w*"
+            r"|hold(?:ing)?\s+off(?:\s+on)?|shouldn'?t|should\s+not|must\s+not|mustn'?t|won'?t|will\s+not|isn'?t\s+to|not\s+to)"
+            r"(?:\s+[\w'-]+){0,2}?\s+")
+_CHASE_VERBS = r"(?:chase|chasing|follow[- ]?up|remind|nudg|expedit|escalat)\w*\b"
+_NEGATION = re.compile(_NEG_CUE + r"(?:procure|purchas|buy|bought|order|acquire|rfq)\w*\b|" + _NEG_CUE + _CHASE_VERBS)
+# a negated chase verb disowns the rest of its clause too ("do not chase the late submittals")
+_NEG_CHASE_CLAUSE = re.compile(_NEG_CUE + _CHASE_VERBS + r"[^.;!?]*")
 _DELIVERY_CONFIRM = re.compile(
     r"\bdelivery\s+confirmations?\b|\bconfirm(?:ed|ing)?\s+(?:the\s+)?(?:delivery|ship(?:ping)?\s+dates?)\b"
     r"|\b(?:ship|delivery)\s+date\s+confirmations?\b|\bwithout\s+a\s+confirmed\s+(?:ship|delivery)\b")
@@ -57,21 +70,30 @@ _PLACE_ORDER = re.compile(r"\bplace\s+(?:an?|the)\s+order\b")
 _NOT_ACQUIRE = re.compile(r"\border\s+(?:status|confirmation|number|history|of magnitude)\b"
                           r"|\b(?:the|of|an?|in|this|that|their|our)\s+orders?\b")
 _PACKAGE = re.compile(r"\bpackages?\b")
-_BUDGET = re.compile(r"\bwithin\s+(?:a\s+)?budget\b|\bbudget\s+(?:of\s+)?(?:\$|x\b|usd)|\bunder\s+\$")
+_BUDGET = re.compile(r"\bwithin\s+(?:a\s+)?budget\b|\bbudget\s+(?:of\s+)?(?:\$|x\b|usd)|\bunder\s+\$"
+                     r"|\bbudget\s+(?:cap(?:ped)?\s+)?(?:at\s+)?\$|\bcapped\s+at\s+\$|\bnot\s+to\s+exceed\s+\$")
+_BY_DATE = re.compile(r"\b(?:by|before)\s+\d{4}-\d{2}-\d{2}\b")
+_RFQ = re.compile(r"\brfqs?\b|\brequests?\s+(?:for\s+)?quot(?:e|ation)s?\b|\bsolicit\w*\s+(?:bids|quot\w+)\b")
 
 
 def classify_job_type(text: str) -> str:
     """Deterministic intent: ``chase_late_submittals`` | ``procure_package`` | ``chase_delivery_confirmations`` |
     ``generic``. A delivery-confirmation chase mentions purchase orders but is not a procurement (R-04), and
     "get/order the ... package ... by DATE within budget" is one (R-58)."""
-    low = text.casefold()
+    # A negated instruction ("do not procure this package", "no need to chase") is not an instruction at all.
+    low = _PLACE_ORDER.sub("procure", text.casefold())
+    # a negated chase verb disowns the rest of its clause too ("do not chase the late submittals")
+    low = _NEG_CHASE_CLAUSE.sub(" ", low)
+    low = _NEGATION.sub(" ", low)
     if "submittal" in low and _SUBMITTAL_CHASE.search(low):
         return "chase_late_submittals"
     if _DELIVERY_CONFIRM.search(low):
         return "chase_delivery_confirmations"
     # "open purchase orders" / "the order status" are nouns, not an instruction to buy
-    bare = _NOT_ACQUIRE.sub(" ", _NOUN_ORDERS.sub(" ", _PLACE_ORDER.sub("procure", low)).casefold())
-    if _ACQUIRE.search(bare) and (_PACKAGE.search(bare) or _BUDGET.search(bare)):
+    bare = _NOT_ACQUIRE.sub(" ", _NOUN_ORDERS.sub(" ", low).casefold())
+    if _ACQUIRE.search(bare) and (_PACKAGE.search(bare) or _BUDGET.search(bare) or _BY_DATE.search(bare)):
+        return "procure_package"
+    if _RFQ.search(bare) and _PACKAGE.search(bare):
         return "procure_package"
     if re.search(r"\bprocure\w*", bare):
         return "procure_package"
@@ -143,7 +165,12 @@ async def parse_goal(text: str, overrides: dict, templates: dict, router=None) -
                 system="Classify the user's request. Copy only grounded goal fields. Use null for missing values.",
                 messages=[{"role": "user", "content": text}], schema=schema,
             )
-        except LlmUnavailable:
+        except LlmUnavailable as e:
+            # A configured but absent `claude` / `codex` CLI is an operator error, not "no LLM": fail loudly with the
+            # provider's own message (the catalog planner surfaces the same text in its gap ticket). Every other
+            # unavailability (replay miss, offline, rate limit) keeps the offline-capable local classification.
+            if _CLI_MISSING in str(e):
+                raise
             result = None
         if result is not None:
             # The call was made and billed even when its reply is unusable, so its usage is always reported.
