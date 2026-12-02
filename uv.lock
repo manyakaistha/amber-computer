@@ -126,7 +126,10 @@ dependencies = [
     { name = "amber-connectors-sdk" },
     { name = "amber-harness" },
     { name = "amber-schemas" },
+    { name = "cryptography" },
+    { name = "lxml" },
     { name = "mcp" },
+    { name = "pyjwt" },
     { name = "uvicorn" },
 ]
 
@@ -135,7 +138,10 @@ requires-dist = [
     { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
     { name = "amber-harness", editable = "packages/amber_harness" },
     { name = "amber-schemas", editable = "packages/amber_schemas" },
+    { name = "cryptography", specifier = ">=46" },
+    { name = "lxml", specifier = ">=5" },
     { name = "mcp", specifier = "==2.3.0" },
+    { name = "pyjwt", specifier = ">=2.8" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 
