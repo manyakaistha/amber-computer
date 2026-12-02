@@ -58,7 +58,8 @@ async def waiting_job(eng: Engine, tmp: Path, rid: str) -> tuple[str, str]:
     await eng.submit_plan(job_id, PLAN)
     send = PLAN["nodes"][0]["params"]  # R1-M1b: the RFQ send needs an approved receipt (no approval node in this plan)
     await approve_effects(eng, job_id, [email_effect(send["to_addrs"], send["subject"], send["body_text"],
-                                                     mode=send["mode"], action=send["action"])], key="rfq")
+                                                     mode=send["mode"], action=send["action"])], key="rfq",
+                          for_node="rfq_send:V-A")
     await eng.run_until_quiescent()
     assert statuses(tmp) == {"rfq_send:V-A": "SUCCEEDED", "await_quotes": "WAITING", "collate_quotes": "PENDING"}
     c = sqlite3.connect(tmp / "harness.db")
