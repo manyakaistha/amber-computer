@@ -6,7 +6,7 @@ import os
 from typing import Any
 
 from amber_specialist_common.llm import (
-    MODEL, AnthropicStructuredLLM, LlmResult, LlmUnavailable, LlmUsage,
+    MODEL, AnthropicStructuredLLM, LlmRateLimited, LlmResult, LlmUnavailable, LlmUsage,
     ReplayCache, ReplayCacheMiss, StructuredLLM, request_key,
 )
 
@@ -80,16 +80,22 @@ class RoutedStructuredLLM:
 
     async def complete(self, *, system: str, messages: list[dict[str, Any]], schema: dict[str, Any]) -> LlmResult:
         errors = []
+        limited: LlmRateLimited | None = None
         for provider in self.providers:
             try:
                 return await provider.complete(system=system, messages=messages, schema=schema)
+            except LlmRateLimited as e:  # keep the distinct type (and reset_at) if every provider fails
+                limited = limited or e
+                errors.append(str(e))
             except LlmUnavailable as e:
                 errors.append(str(e))
+        if limited is not None:
+            raise LlmRateLimited("all LLM providers failed: " + "; ".join(errors), limited.reset_at)
         raise LlmUnavailable("all LLM providers failed: " + "; ".join(errors))
 
 
 def structured_llm_from_env() -> RoutedStructuredLLM:
-    """AMBER_LLM_PROVIDERS is a comma-separated list of anthropic and/or openai."""
+    """AMBER_LLM_PROVIDERS is a comma-separated list of anthropic, openai, claude_code and/or codex_cli."""
     providers: list[StructuredLLM] = []
     for name in os.environ.get("AMBER_LLM_PROVIDERS", "anthropic").split(","):
         name = name.strip().lower()
@@ -100,6 +106,9 @@ def structured_llm_from_env() -> RoutedStructuredLLM:
                 model=os.environ.get("AMBER_OPENAI_MODEL", "gpt-5.4-mini"),
                 base_url=os.environ.get("AMBER_OPENAI_BASE_URL", "https://api.openai.com/v1"),
                 api_key=os.environ.get("OPENAI_API_KEY")))
+        elif name in {"claude_code", "codex_cli"}:  # subscription CLIs: opt-in, local testing only
+            from amber_specialist_common.cli_providers import cli_llm
+            providers.append(cli_llm(name))
         else:
             raise ValueError(f"unknown LLM provider {name!r}")
     return RoutedStructuredLLM(providers)

@@ -9,3 +9,6 @@ models:
   claude-haiku-5-5:  {input: 0.10, output: 0.50,  cache_read: 0.01}
   # Groq test provider. ASSUMPTION: unverified list price, not used for any reported T-17 number.
   openai/gpt-oss-120b: {input: 0.15, output: 0.60, cache_read: 0.075}
+  # Codex CLI default model (subscription provider codex_cli; cost is IMPUTED at these list prices, never billed).
+  # ASSUMPTION: unverified list price, a placeholder so usage is labelled rather than cost_unavailable; confirm before quoting.
+  gpt-5.4-mini: {input: 0.75, output: 4.50, cache_read: 0.075}
