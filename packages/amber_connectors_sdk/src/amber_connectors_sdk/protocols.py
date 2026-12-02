@@ -48,3 +48,94 @@ class EmailConnector(LedgeredConnector, Protocol):
                          attachment_artifact_ids: list[str] | None = None) -> dict[str, Any]: ...
 
     async def lookup_send(self, *, idempotency_key: str) -> dict[str, Any]: ...
+
+
+# --------------------------------------------------------------------------------------------------
+# amber.mcp.v1: versioned MCP interface + capability metadata (E3, features 56/57).
+#
+# The catalog below is a DECLARATION made by E3 for the tools in ``tools.schema.json``'s
+# ``x-tool-registry``; it is not read from, and not enforced by, the individual server modules
+# (tests assert catalog <-> contract parity so drift fails CI). Reconciliation = "a read-only lookup
+# tool exists that answers 'did this idempotency_key already take effect?'".
+# --------------------------------------------------------------------------------------------------
+from dataclasses import dataclass  # noqa: E402
+
+PROTOCOL_VERSION = "amber.mcp.v1"
+PROTOCOL_HEADER = "amber-mcp-protocol"
+SideEffect = Literal["read_only", "draft", "external_send", "commit"]
+Idempotency = Literal["natural", "key_required", "none"]
+SIDE_EFFECTS: tuple[str, ...] = ("read_only", "draft", "external_send", "commit")
+
+PERMISSION_BY_SIDE_EFFECT: dict[str, str] = {
+    "read_only": "amber.mcp.read", "draft": "amber.mcp.draft",
+    "external_send": "amber.mcp.send", "commit": "amber.mcp.commit",
+}
+
+# Backward-compatibility rules for ``amber.mcp.v1`` (published verbatim in the manifest).
+COMPATIBILITY_RULES: tuple[str, ...] = (
+    "Within amber.mcp.v1 a tool's input schema may only gain OPTIONAL properties; removing/renaming a property, "
+    "narrowing a type or adding a required property requires a new protocol version (amber.mcp.v2).",
+    "Output (result) schemas may gain properties; consumers MUST ignore unknown properties; existing properties "
+    "keep their meaning and type.",
+    "A tool's side_effect class may only move toward LESS risk within v1 (commit > external_send > draft > read_only); "
+    "increasing it is a breaking change.",
+    "Tools are never silently removed: deprecate in one minor manifest revision before removal in the next major.",
+    f"Clients send their expected protocol in the '{PROTOCOL_HEADER}' header; a server that does not speak it "
+    "answers UNSUPPORTED_PROTOCOL rather than guessing.",
+)
+
+
+@dataclass(frozen=True)
+class ToolCapability:
+    server: str
+    tool: str
+    side_effect: SideEffect
+    idempotency: Idempotency
+    reconcile_tool: str | None = None  # read-only lookup tool answering "did this key already take effect?"
+
+    @property
+    def required_permission(self) -> str:
+        return PERMISSION_BY_SIDE_EFFECT[self.side_effect]
+
+    @property
+    def supports_reconciliation(self) -> bool:
+        return self.reconcile_tool is not None
+
+    def metadata(self) -> dict[str, Any]:
+        return {"server": self.server, "tool": self.tool, "side_effect": self.side_effect,
+                "required_permission": self.required_permission, "idempotency": self.idempotency,
+                "supports_reconciliation": self.supports_reconciliation, "reconcile_tool": self.reconcile_tool}
+
+
+def _caps(server: str, rows: dict[str, tuple]) -> dict[tuple[str, str], ToolCapability]:
+    return {(server, t): ToolCapability(server, t, *spec) for t, spec in rows.items()}
+
+
+_RO = ("read_only", "natural")
+CAPABILITY_CATALOG: dict[tuple[str, str], ToolCapability] = {
+    **_caps("amber-computer", {
+        "create_procurement_job": ("draft", "key_required"), "get_job_state": _RO,
+        "submit_external_event": ("draft", "key_required"),
+        "resolve_hitl_approval": ("commit", "key_required"), "steer_job": ("draft", "key_required"),
+        "get_verified_report": _RO, "replay_audit_trace": _RO, "cancel_job": ("draft", "key_required"),
+        "list_capabilities": _RO}),
+    **_caps("mcp-doc-parser", {t: _RO for t in ("parse_document", "parse_email", "parse_xlsx", "get_block")}),
+    **_caps("mcp-bid-leveler", {t: _RO for t in ("extract_quote", "level_bids", "diff_revisions")}),
+    **_caps("mcp-spec-compliance", {t: _RO for t in ("extract_requirements", "check_compliance")}),
+    **_caps("mcp-schedule-risk", {t: _RO for t in ("forecast_delivery", "critical_path", "impact_on_successors")}),
+    **_caps("mcp-email", {"send_email": ("external_send", "key_required", "lookup_send"), "lookup_send": _RO,
+                          "list_inbound": _RO}),
+    **_caps("mcp-erp", {
+        "list_vendors": _RO, "get_budget": _RO, "list_submittals": _RO, "list_project_parties": _RO,
+        "lookup_effect": _RO, "create_rfq": ("draft", "key_required", "lookup_effect"),
+        "record_quote": ("draft", "key_required", "lookup_effect"),
+        "create_po_draft": ("draft", "key_required", "lookup_effect"),
+        "void_po": ("commit", "key_required", "lookup_effect"),
+        "update_submittal": ("commit", "key_required", "lookup_effect")}),
+    **_caps("mcp-vault", {"vault_put": ("draft", "key_required"), "vault_get": _RO, "vault_versions": _RO,
+                          "vault_supersede": ("commit", "key_required")}),
+    **_caps("mcp-schedule", {"get_task": _RO, "need_date": _RO, "get_schedule": _RO, "lookup_proposal": _RO,
+                             "propose_update": ("draft", "key_required", "lookup_proposal")}),
+    **_caps("mcp-notify", {t: ("external_send", "key_required") for t in ("post_ticket", "update_ticket", "post_summary")}),
+    **_caps("mcp-vendor-intel", {t: _RO for t in ("vendor_history", "registry_check", "financial_flags")}),
+}
