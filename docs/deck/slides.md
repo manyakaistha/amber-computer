@@ -5,7 +5,9 @@ paginate: true
 title: Amber Computer, Kaya AI Grand Challenge Track 01
 ---
 
-<!-- Every number on a slide traces to a path named in that slide's speaker notes. A value written as {{TBD: ...}} comes from a Wave 4 run that has not finished. All placeholders are listed at the end of this file. -->
+<!-- Most numbers trace to a path named in that slide's speaker notes; numbers marked ESTIMATE or INCONCLUSIVE do not. Only the team names on slide 10 are placeholders. -->
+
+<!-- R1-FINALIZE (phase 2, after #22/#23/#25 merge): confirm every figure on slides 3, 7 and 9 against the final demo run, and set the Challenge 1.3 declaration (slide 2 notes) to the final M3 state. -->
 
 # 1. Problem: long-lead procurement runs for months
 
@@ -27,10 +29,10 @@ Speaker notes
 # 2. What Amber Computer does
 
 ```
-goal (plain English)
+goal (demo seeds goal_overrides)
    |
    v
-typed plan (DAG of nodes) --> human approves the communication envelope
+YAML template -> DAG of typed nodes --> human approves the communication envelope
    |
    v
 specialists over MCP: parse documents, level bids, check compliance, forecast delivery
@@ -42,8 +44,11 @@ side effects through an idempotency ledger (email, ERP, vault)
 human approves irreversible steps --> award packet + DRAFT purchase order
 ```
 
-- One goal in. One cited award packet out. The agent never issues a purchase order.
+- One goal in. One cited award packet out. The agent never issues a purchase order. The demo selects a shipped template and seeds its parameters (`goal_overrides`); it does not compile free-text goals into plans.
+- MCP-compatible; independent implementation; not connected to or endorsed by Kaya's Amber / Amber Computer product.
 - A durable event log lets the job resume after a crash.
+
+<!-- R1-FINALIZE: Challenge 1.3 declaration and PO figure. Target after #22 merges: DRAFT PO at the vendor price $1,294,350 versus the $1,318,350 leveled total. Phase 2 sets both from the final run. Until then claim neither as shipped. -->
 
 <!--
 Speaker notes
@@ -63,11 +68,9 @@ Speaker notes
 | Critical finding | 65 kAIC (kilo-amperes interrupting capacity) offered against 100 kA required, shown with both citations in the compliance matrix. | `evals/test_t06_compliance_oracle.py` |
 | Citations | Click a number, see the PDF page with the box drawn on it. | `evals/test_t04_docs_anchors.py` |
 
-{{TBD: four stills from the final demo take, one per row}}
-
 <!--
 Speaker notes
-- Sources: the Eval column paths, plus docs/demo_script.md for the order of beats.
+- Sources: the Eval column paths, plus docs/demo_script.md for the order of beats. Stills from the final take can be added when it is recorded.
 - Gate numbers behind these rows (PROGRESS.md, row W1.2): T-01 ran with a real SIGKILL in two ledger windows, 1 mail per vendor, resume reconciles. T-03 re-ran 8 nodes, satisfied 3, left 3 pending and 20 untouched, equal to the oracle, and a stale nonce returned STALE_NONCE with the event sequence unchanged. Both gates were green on 10 of 10 repeat runs.
 - The stills are placeholders until the final take is recorded.
 -->
@@ -80,11 +83,11 @@ Speaker notes
 - Specialists and connectors are separate MCP servers over Streamable HTTP. Specialists are stateless. Each connector owns its own database file.
 - The engine pins each server's tool contract on connect. A tampered schema parks the work and opens a blocking ticket.
 - Three mechanisms carry the guarantees: the event log (replay), the idempotency ledger (no duplicate effects), and the invalidator (selective re-run).
-- Seven endpoints are enabled for the procurement job. The tool registry has 49 tools across 11 servers.
+- The connected demo launches the servers and enables the endpoints it needs for procurement; the shipped `config/servers.yaml` has every endpoint `enabled: false`, so standalone `amberd serve` is not a full agent (README). The tool registry has 49 tools across 11 servers.
 
 <!--
 Speaker notes
-- Sources: blueprint section 4 (process model); config/servers.yaml (seven endpoints) and PROGRESS.md section "Wave 2 procurement"; decisions.tsv row dated 2026-11-24T07:35:58Z "contract" (49 tools across 11 servers); evals/test_wave2_procurement_e2e.py::test_amberd_parks_work_for_a_tampered_mcp_schema (tampered schema).
+- Sources: blueprint section 4 (process model); config/servers.yaml (all disabled; the demo enables them) and PROGRESS.md section "Wave 2 procurement"; decisions.tsv row dated 2026-11-24T07:35:58Z "contract" (49 tools across 11 servers); evals/test_wave2_procurement_e2e.py::test_amberd_parks_work_for_a_tampered_mcp_schema (tampered schema).
 - The full diagram and prose are in docs/architecture.md, written by a separate worker. Use its figure here.
 - The Windows port keeps the single-owner lock on msvcrt: decisions.tsv row 2026-11-24T09:53:25Z.
 -->
@@ -97,7 +100,7 @@ Speaker notes
 - Arithmetic, dates, percentiles and exclusion sweeps run in Python. No model produces a total.
 - Confidence bands are constants in `servers/specialist_common/.../confidence.py`: 0.85 for high and 0.60 for medium. `config/policy.yaml` repeats them but no code reads it.
 - A critical finding is recorded in the compliance matrix with two citations: the spec clause and the vendor data sheet. The recommendation step (`Recommend`) then excludes that vendor. A separate ticket that asks the project manager (PM) what to do is planned, not built: specialist `hitl` blocks do not become tickets today.
-- A guard rejects any vendor, product or model string that is absent from the sources. V-X, an unsolicited bidder, is never contacted.
+- A guard rejects any vendor, product or model string that is absent from the sources. V-X, an unsolicited bidder, is not contacted: mail is refused for any recipient outside the ERP vendor directory (`evals/test_r1_containment.py`, `evals/test_t08_vendors_never_invented.py`).
 - Irreversible actions always wait for a human. A decision carries a nonce, and an old nonce returns STALE_NONCE.
 
 <!--
@@ -143,7 +146,7 @@ Results that exist in the repo today. All of them run against the single Alpha f
 | Delivery percentiles equal the oracle with the fixture seed | pass | `evals/test_t09_schedule_forecast.py` |
 | Late-submittal chase (Job #2): 9 late items, 5 emails, 0 duplicates | pass | `evals/test_job2_late_submittals_e2e.py` |
 
-**No variant-suite accuracy report exists.** The blueprint plans 30 generated variants and an `accuracy_report.py` (section 13, day 5). Neither `fixtures/variants.py` nor `accuracy_report.py` is in the repository, so there are no recall, precision or critical-finding numbers over variants. The command that will produce them is `{{TBD: variant-suite accuracy command, once fixtures/variants.py and accuracy_report.py land}}`.
+**No variant-suite accuracy report exists.** The blueprint plans 30 generated variants and an `accuracy_report.py` (section 13, day 5). Neither `fixtures/variants.py` nor `accuracy_report.py` is in the repository, so there are no recall, precision or critical-finding numbers over variants. Until they land, no variant numbers are claimed.
 
 Command for the checks above, on an idle machine:
 
@@ -167,15 +170,15 @@ Speaker notes
 |---|---|
 | Totals, dates, percentiles, exclusion sweep, citation check | Python, no model |
 | Quote extraction, spec requirements, parameter mapping | Deterministic extractors by default. An LLM extractor is opt-in through `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` and `AMBER_LLM_PROVIDERS`. |
-| The one model named in code | `claude-sonnet-5-5` (`servers/specialist_common/.../llm.py`) |
+| Models named in code | `claude-sonnet-5-5` (specialist extractor, `servers/specialist_common/.../llm.py`); `gpt-5.4-mini` (default `AMBER_OPENAI_MODEL`, `packages/amber_harness/src/amber_harness/llm.py`); `openai/gpt-oss-120b` (Groq provider default, test-only) |
 
-Planned, not built: the blueprint routes inbound triage to Haiku 5.5, extraction to Sonnet 5.5 and plan compile and award memo to Opus 5.5. No `config/routing.yaml` exists.
+The default run makes 0 paid model calls. Planned, not built: the blueprint routes inbound triage to Haiku 5.5, extraction to Sonnet 5.5 and plan compile and award memo to Opus 5.5. No `config/routing.yaml` exists.
 
 - **ESTIMATE, not measured.** The blueprint's planning figure is $1.09 of LLM cost per flagship run and about 2.5 minutes of demo wall-clock at 1 simulated day per 10 s.
 - **T-17 is INCONCLUSIVE.** The only key available is a Groq free-tier key capped at 8,000 tokens per minute. The quote requests are about 17,000 tokens, so the live call returned HTTP 413. No Anthropic or OpenAI production key was available.
 - Replay and Groq runs are never reported as MEASURED.
 - T-17 replay numbers (non-LLM, flow timing only; `evals/report_economics.py --runs 3`, `main` at `399af27`, Windows 11, 3 of 3 runs exit 0, verdict INCONCLUSIVE because replay calls no LLM): Alpha flow wall clock p50 72.4 s (min 68.3, max 79.7). Per node type, p50 / p95: `procurement.quote` 1,492 / 16,032 ms, `mcp.call` 171 / 7,548 ms, `procurement.forecast` 302 / 424 ms, `email.rfq` 74 / 160 ms. The limiter is `mcp-doc-parser` (91.5% of MCP call time, OCR of the V-C scan).
-- Demo wall-clock from the final take: `{{TBD: demo timings}}`.
+- Demo wall-clock from a final take is not recorded; claim none.
 
 Command that produces a MEASURED verdict, given a production key:
 
@@ -200,7 +203,7 @@ Before: a project manager reads four bids by hand, builds the bid tab in a sprea
 
 After: the PM states a goal, approves the plan and the award, and reviews the compliance matrix. A ticket for critical findings is planned. Each number links to its source.
 
-Built today: three templates run on one engine, `procure_package`, `chase_late_submittals` and `rfq_round`. Two job types, procurement and a late-submittal chase, run with no engine change between them.
+Built today: three templates run on one engine, `procure_package`, `chase_late_submittals` and `rfq_round`. Procurement and a late-submittal chase run on the same engine; `rfq_round` is eval-only (`amberd serve --eval-fixtures`). Whether any engine change was needed between them is not claimed.
 
 Planned, not built: how the connectors would map to other products. These templates and connectors do not exist.
 
@@ -230,6 +233,7 @@ Speaker notes
   3. Parse vendor replies in Job #2 and move submittal updates from DRAFT to COMMIT.
   4. Count specialist LLM cost against the per-job guard.
 - Team: `{{TBD: team names and affiliations}}`.
+- Scope: MCP-compatible; independent implementation; not connected to or endorsed by Kaya's Amber / Amber Computer product. Fixture lead times (28 to 38 weeks) are synthetic and optimistic against public 44 to 80+ week figures.
 
 <!--
 Speaker notes
@@ -238,13 +242,4 @@ Speaker notes
 - The final test count replaces 288 once the Wave 4 gate has run.
 -->
 
----
-
-## Placeholders to fill
-
-| Placeholder | Slide | Produced by |
-|---|---|---|
-| `{{TBD: four stills from the final demo take, one per row}}` | 3 | The final demo recording |
-| `{{TBD: variant-suite accuracy command, once fixtures/variants.py and accuracy_report.py land}}` | 7 | A future variant-suite slice |
-| `{{TBD: demo timings}}` | 8 | The final demo take (stopwatch) |
-| `{{TBD: team names and affiliations}}` | 10 | The team |
+<!-- Placeholders: only `{{TBD: team names and affiliations}}` on slide 10 remains. -->

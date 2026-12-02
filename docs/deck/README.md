@@ -20,6 +20,7 @@ Alternatively, install the Marp for VS Code extension and use its preview and ex
 ## Notes
 
 - The generated PDF and PPTX are build outputs. Do not commit them unless the submission needs the file.
-- The last slide of `slides.md` lists every `{{TBD: ...}}` placeholder. Search the file for `{{TBD` before exporting, and fill each one from the run named in that table.
+- Only the team names on slide 10 are `{{TBD: ...}}`. Search for `{{TBD` and `R1-FINALIZE` before exporting.
+- The deck must render at most 10 slides (10 here: 11 `---` lines = 2 front-matter + 9 separators).
 - Slide 2 uses an ASCII diagram. Replace it with the figure from `docs/architecture.md` once that file lands.
 - HTML comments do not render on slides. Marp treats them as speaker notes unless they are directives.
