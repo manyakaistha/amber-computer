@@ -4,41 +4,116 @@ Durable, long-horizon procurement agent for the Kaya AI Grand Challenge (Track 0
 [`kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md`](kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md)
 (frozen reference; never edited). Build status lives in [`PROGRESS.md`](PROGRESS.md).
 
-## Setup and verify
+## Quick start: the connected demo
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.13 (3.12 also supported).
-
-```bash
-make verify     # fresh venvs from uv.lock: blueprint verifier, codegen drift, lint, all non-live tests
-make sync       # local dev env (.venv) with every workspace member
-make serve      # inbound amber-computer MCP server on http://127.0.0.1:8700/mcp
-```
-
-## Demo
-
-One command, Windows or POSIX (Node 20+ and npm needed for the UI; `npm ci` runs on first use):
+Requires [uv](https://docs.astral.sh/uv/), Python 3.13 (3.12 also works), Node 20+ with npm (for the UI; `npm ci` runs
+on first use) and [Tesseract](#tesseract-ocr-required-for-the-scanned-quote). Windows has no `make`; every `make` target
+below has a `uv` equivalent.
 
 ```bash
-make demo ARGS="--fresh"                                    # where make exists
-uv run --all-packages python scripts/demo.py --fresh        # everywhere (no make needed)
+uv run --all-packages python scripts/demo.py --fresh     # Windows, macOS, Linux
+make demo ARGS="--fresh"                                 # same thing, where make exists
 ```
 
 It starts the MCP servers, amberd (`:8700`), the Mission Control UI (`:5173`) and the demo-control service
 (`:8710`: `GET /demo/status`, `POST /demo/inject-rev-b|crash|resume`), then drives Job #1 (Alpha procurement: Rev B
-flips the recommendation, the award ticket is left OPEN) and Job #2 (chase late submittals). It prints the URLs and a
-masked bearer token and stays up until Ctrl+C, which kills every child process tree. State lives in `var/demo`.
+flips the recommendation and the award ticket is left OPEN, so procurement stays WAITING_HUMAN unless you pass
+`--finish`) and Job #2 (chase late submittals). It prints the URLs and a masked bearer token and stays up until Ctrl+C,
+which kills every child process tree. State lives in `var/demo`.
 
-| Flag | Effect |
+| Flag (`scripts/demo.py`) | Effect |
 |---|---|
-| `--fresh` | wipe `var/demo` first (required when it is not empty) |
+| `--fresh` | wipe the data dir first (required when it is not empty) |
+| `--dir PATH` | data dir for db, blobs, logs (default `var/demo`) |
 | `--manual-rev-b` | stop before Rev B; click **Inject Rev B** in the Demo panel |
 | `--finish` | also approve the Rev B award ticket |
 | `--ui dev\|preview\|none` | Vite dev server (default), `vite build` + preview, or no UI |
-| `--live` | live LLM: pass `AMBER_*` / provider env through (default is deterministic replay) |
+| `--live` | pass `AMBER_*` / provider env through (default is deterministic replay; see Models below) |
 | `--token T` | bearer token (default `$AMBER_TOKEN` or random per run) |
+| `--amberd-port N`, `--demo-port N`, `--ui-port N` | override `8700`, `8710`, `5173` |
+| `--no-hold` | tear down right after the scripted run |
 
-Demo input is limited to `fixtures/rendered`; the crash button is a real `kill -9` / `TerminateProcess` and Resume
-restarts amberd on the same db and blob dir so the ledger reconciles. A transcript is in `docs/demo_transcript.txt`.
+Honest scope: the workflows come from the shipped YAML templates and the demo seeds `goal_overrides`; it does not
+compile a free-text goal into a plan. Scripted approvals are recorded under a script identity and people approvals stay
+human (`evals/test_r1_containment.py::test_script_approvals_are_labelled_script_and_people_stay_human`). Demo input is
+limited to `fixtures/rendered`; the crash button is a real `kill -9` / `TerminateProcess` and Resume restarts amberd on
+the same db and blob dir so the ledger reconciles. A transcript is in `docs/demo_transcript.txt`.
+
+## Verify
+
+```bash
+make verify                                              # POSIX: ./scripts/verify.sh (fresh venvs, full gate)
+uv sync --all-packages                                   # = make sync (local .venv with every workspace member)
+uv run --all-packages python scripts/codegen.py          # = make codegen
+uv run --all-packages python scripts/lint_invariants.py  # = make lint
+uv run --all-packages python -m pytest -m "not live"     # = make test
+```
+
+## Standalone `amberd serve` is not a full agent
+
+`make serve` (`uv run --all-packages amberd serve --db var/harness.db --port 8700`) starts only the inbound
+`amber-computer` MCP server on `http://127.0.0.1:8700/mcp`. With the shipped `config/servers.yaml` every endpoint is
+`enabled: false`, so no specialist or connector is pinned, and `apps/amberd/src/amberd/cli.py` (around lines 60-61)
+drops the `procure_package` template because its servers are not all present. Use the connected demo above for the
+working agent. This is documented, not changed.
+
+- `rfq_round` is eval-only: it is admitted only with `amberd serve --eval-fixtures`
+  (`evals/test_r1_containment.py::test_rfq_round_via_goal_overrides_is_refused_at_public_admission` and
+  `::test_rfq_round_stays_available_as_an_explicit_eval_fixture`).
+- Standalone mail needs `--erp-db PATH`. Without it the guard refuses every recipient
+  (`evals/test_r1_containment.py::test_standalone_serve_mail_is_directory_guarded_and_fails_closed`).
+
+## Tesseract OCR (required for the scanned quote)
+
+Vendor V-C's quote is a scanned PDF. The doc parser OCRs it through `ocrmypdf`, which needs the `tesseract` binary on
+`PATH`. Without it the page yields no text and the parser emits an explicit low-confidence warning
+(`servers/mcp_doc_parser/src/mcp_doc_parser/pdfparse.py`), so the V-C quote fails downstream (`OCR_UNAVAILABLE`).
+
+| OS | Install |
+|---|---|
+| Windows | `winget install UB-Mannheim.TesseractOCR`, add `C:\Program Files\Tesseract-OCR` to `PATH`, reopen the shell |
+| macOS | `brew install tesseract` |
+| Debian/Ubuntu | `sudo apt-get install tesseract-ocr` |
+
+Check with `tesseract --version`. The last recorded gate used Tesseract 5.4 (`PROGRESS.md`, row W4.0).
+
+## Environment variables
+
+Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them.
+
+| Variable | Used by | Needed? |
+|---|---|---|
+| `AMBER_TOKEN` | amberd bearer auth (`apps/amberd`); demo passes it on | optional (unset = local open mode, warning logged) |
+| `ANTHROPIC_API_KEY` | specialist Claude extractor (`servers/specialist_common/.../llm.py`) | live runs only |
+| `OPENAI_API_KEY`, `AMBER_OPENAI_BASE_URL`, `AMBER_OPENAI_MODEL` | harness OpenAI-compatible LLM (`packages/amber_harness/src/amber_harness/llm.py`) | live runs only |
+| `GROQ_API_KEY`, `AMBER_GROQ_BASE_URL`, `AMBER_LLM_MODEL` | specialist OpenAI-compatible provider (`<PROVIDER>_API_KEY`, `AMBER_<PROVIDER>_BASE_URL`) | test-only, optional |
+| `AMBER_LLM_PROVIDERS`, `AMBER_ANTHROPIC_MODEL` | provider list; Claude model id | optional |
+| `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` | opt in to LLM extractors | optional |
+| `AMBER_LLM_RECORD`, `AMBER_LLM_REPLAY_DIR` | record/replay LLM responses (default dir `var/llm_replay`) | optional |
+| `AMBER_BLOB_DIR`, `AMBER_CONFIG_DIR`, `AMBER_FIXTURE` | blob root (`var/blobs`), config dir, scenario fixture | optional |
+| `AMBER_MAIL_DB`, `AMBER_ERP_DB`, `AMBER_VAULT_DB`, `AMBER_SCHEDULE_DB` | connector sqlite files | optional |
+| `AMBER_EMAIL_CHAOS_FILE`, `AMBER_CHAOS_KILL`, `AMBER_E2E_LIVE`, `AMBER_REPO_ROOT` | chaos and eval harnesses | tests only |
+| `VITE_AMBERD_URL`, `VITE_DEMO_URL` | Mission Control build-time URLs | optional |
+
+## Models and cost per run
+
+- **Default (deterministic replay): 0 paid model calls.** Totals, dates, percentiles, the exclusion sweep and citation
+  checks are Python. Extractors are deterministic unless you opt in with `AMBER_*_EXTRACTOR`. `--live` only passes env
+  through and is mostly inert (audit R-57).
+- **Models configured in code:** `claude-sonnet-5-5` (specialist extractor, `servers/specialist_common/.../llm.py`),
+  `gpt-5.4-mini` (default `AMBER_OPENAI_MODEL`, `packages/amber_harness/src/amber_harness/llm.py`) and
+  `openai/gpt-oss-120b` (default for the Groq provider; **test-only**, free tier). `config/pricing.yaml` also prices
+  `claude-opus-5-5` and `claude-haiku-5-5`, but nothing routes to them (no `config/routing.yaml`).
+- **Live cost per run: INCONCLUSIVE.** No production-key run is recorded; the one Groq free-tier attempt hit HTTP 413
+  (deck slide 8). Replay timing, not cost, comes from `uv run --all-packages python evals/report_economics.py --runs 3`.
+- The `$5` per-job budget in `config/policy.yaml` is stored but not enforced.
+
+## Fixture disclosure and naming
+
+- All data is synthetic (`fixtures/scenario_alpha.json`). Fixture lead times of 28-38 weeks are synthetic and
+  **optimistic** against public 44-80+ week figures for switchgear (audit R-69).
+- **MCP-compatible; independent implementation; not connected to or endorsed by Kaya's Amber / Amber Computer
+  product.** No Kaya API, SDK or credentials were used. The `amber-computer` MCP server speaks standard MCP only.
 
 ## Layout
 

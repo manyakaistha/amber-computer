@@ -1,4 +1,4 @@
-# HITL / engine policy (blueprint 4.5, 4.2). Read by amber_harness at boot.
+# HITL / engine policy (blueprint 4.5, 4.2). NOT read at runtime: no code loads this file (audit R-40); the values are documentation. Confidence bands live in servers/specialist_common confidence.py.
 confidence_bands: {high: 0.85, medium: 0.60}
 budget: {default_max_usd: 5.0, default_max_llm_calls: 200, warning_ratio: 0.8}
 engine:
