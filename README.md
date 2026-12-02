@@ -92,6 +92,7 @@ Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them
 | `AMBER_CODEX_HOME`, `AMBER_CLAUDE_MODEL`, `AMBER_CODEX_MODEL`, `AMBER_CLI_LLM_CONCURRENCY`, `AMBER_CLI_LLM_TIMEOUT_S` | subscription CLI providers (see "Models and cost per run") | optional |
 | `AMBER_LLM_RECORD`, `AMBER_LLM_REPLAY_DIR` | record/replay LLM responses (default dir `var/llm_replay`) | optional |
 | `AMBER_BLOB_DIR`, `AMBER_CONFIG_DIR`, `AMBER_FIXTURE` | blob root (`var/blobs`), config dir, scenario fixture | optional |
+| `AMBER_RECEIPT_TTL_HOURS` | lifetime of an approval's dispatch receipt on the engine clock (default `24`). An expired, unclaimed receipt re-opens a fresh re-rendered approval ticket; it never fails or skips the send | optional |
 | `AMBER_MAIL_DB`, `AMBER_ERP_DB`, `AMBER_VAULT_DB`, `AMBER_SCHEDULE_DB` | connector sqlite files | optional |
 | `AMBER_EMAIL_CHAOS_FILE`, `AMBER_CHAOS_KILL`, `AMBER_E2E_LIVE`, `AMBER_REPO_ROOT` | chaos and eval harnesses | tests only |
 | `VITE_AMBERD_URL`, `VITE_DEMO_URL` | Mission Control build-time URLs | optional |
