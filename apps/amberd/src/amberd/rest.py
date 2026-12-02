@@ -22,6 +22,7 @@ The router is mounted inside the MCP Starlette app, which ``amberd.cli`` wraps i
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -131,6 +132,37 @@ def _span_row(r: Any) -> dict[str, Any]:
             "duration_ms": r["duration_ms"], "status": r["status"], "attrs": _json(r["attrs"])}
 
 
+# ----------------------------------------------------------------------------- human-readable timeline
+_TIMELINE = {
+    "JOB_CREATED": "Job created", "PLAN_COMPILED": "Plan prepared", "PLAN_REVISED": "Plan revised",
+    "NODE_STARTED": "Started step", "NODE_SUCCEEDED": "Finished step", "NODE_FAILED": "Step failed",
+    "NODE_RETRY_SCHEDULED": "Step will be retried", "NODE_INVALIDATED": "Step needs a recheck",
+    "NODE_WAITING": "Waiting", "NODE_WOKEN": "Resumed after waiting", "SIDE_EFFECT_PREPARED": "Prepared outside action",
+    "SIDE_EFFECT_COMMITTED": "Outside action completed", "SIDE_EFFECT_COMPENSATED": "Outside action undone",
+    "ARTIFACT_INGESTED": "Received a document", "ARTIFACT_SUPERSEDED": "A document was replaced",
+    "EXTERNAL_EVENT_RECEIVED": "Received an outside update", "HITL_OPENED": "Decision requested",
+    "HITL_RESOLVED": "Decision recorded", "CONSTRAINT_CHANGED": "Instructions changed",
+    "BUDGET_WARNING": "Budget warning", "BUDGET_EXCEEDED": "Budget exceeded", "JOB_SUCCEEDED": "Job finished",
+    "JOB_FAILED": "Job failed", "JOB_CANCELLED": "Job cancelled",
+}
+_TIMELINE_QUIET = {"NODE_READY", "NODE_OUTPUT", "MCP_CALL_STARTED", "MCP_CALL_INTERRUPTED"}  # noise for operators
+
+
+def _timeline_entry(e: dict[str, Any]) -> dict[str, Any] | None:
+    kind = e["event_type"]
+    if kind in _TIMELINE_QUIET:
+        return None
+    text = _TIMELINE.get(kind, kind.replace("_", " ").capitalize())
+    if e["node_id"] and kind.startswith(("NODE_", "SIDE_EFFECT")):
+        text = f"{text}: {e['node_id']}"
+    reason = (e["payload"] or {}).get("reason")
+    category = ("decision" if kind.startswith("HITL") else "delay" if kind in ("NODE_WAITING", "NODE_RETRY_SCHEDULED")
+                else "revision" if kind in ("PLAN_REVISED", "ARTIFACT_SUPERSEDED", "NODE_INVALIDATED", "CONSTRAINT_CHANGED")
+                else "problem" if kind in ("NODE_FAILED", "BUDGET_EXCEEDED", "JOB_FAILED") else "action")
+    return {"seq": e["seq"], "at": e["created_at"], "event_type": kind, "text": text, "category": category,
+            "actor": e["actor"], "node_id": e["node_id"], "reason": reason if isinstance(reason, str) else None}
+
+
 # ----------------------------------------------------------------------------- citations
 def _find_citations(value: Any, out: dict[str, dict[str, Any]]) -> None:
     if isinstance(value, dict):
@@ -154,9 +186,13 @@ def _table_cell_bbox(doc: dict[str, Any] | None, cit: dict[str, Any]) -> list[fl
 
 
 class Api:
-    def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None) -> None:
+    def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None, *,
+                 identity_store: Any = None, registry: Any = None) -> None:
         self.engine = engine
         self.server = server
+        self.identity_store = identity_store  # amberd.identity.store.IdentityStore when AMBER_IDENTITY_DB is wired
+        self.registry = registry  # amber_connectors_sdk.registry.SpecialistRegistry when a specialist registry is wired
+        self._mcp_connections: dict[str, dict[str, Any]] = {}  # STUB (#37 remote_mcp.py): in-memory, never persisted
         self.economics_dir = Path(economics_dir) if economics_dir else None
         self._blob_json: dict[str, Any] = {}  # content-addressed => immutable => safe to memoize
 
@@ -456,6 +492,250 @@ class Api:
                                 for c in body["citations"] if c["citation_id"] in known}
         return JSONResponse(body, status_code=resp.status_code)
 
+    # ------------------------------------------------------------------ E8 operator workspace (issue #42)
+    # Every route below reads data that already exists (jobs, HITL, ledger, citations, event log, identity store,
+    # specialist registry, capability manifest, proof/cost export). Where the backing system has not landed
+    # (Gmail #36 quarantine, outbound provider evidence #39, remote MCP client #37) the response says so with
+    # ``source: "unavailable" | "stub"`` and never invents a live status.
+    async def ws_sources(self, request: Request) -> Response:
+        """Which workspace panels are backed by real data, so the UI can label stubs honestly."""
+        return JSONResponse({"sources": {
+            "jobs": "live", "next_actions": "live", "plan_review": "live", "approval_packets": "live",
+            "timeline": "live", "evidence_search": "live", "completion": "live", "audit_export": "live",
+            "reconciliation": "live",
+            "projects": "identity_store" if self.identity_store is not None else "jobs_only",
+            "connection_health": "registry" if self.registry is not None else "unavailable",
+            "quarantine": "unavailable", "mcp_connections": "stub", "assignments": "unavailable"}})
+
+    async def ws_next_actions(self, request: Request) -> Response:
+        """Prioritised cross-job queue: open decisions, failed steps and waiting inputs (severity, then age)."""
+        def _r(c: Any) -> list[dict[str, Any]]:
+            items: list[dict[str, Any]] = []
+            for r in c.execute("SELECT h.*, j.goal_text FROM hitl_requests h JOIN jobs j USING(job_id)"
+                               " WHERE h.status='OPEN' ORDER BY h.created_at"):
+                kind = ("missing_info" if r["trigger_type"] == "MISSING_DATA"
+                        else "conflict" if r["trigger_type"] == "EVIDENCE_CONFLICT" else "decision")
+                items.append({"kind": kind, "job_id": r["job_id"], "ref": r["hitl_id"], "node_id": r["node_id"],
+                              "severity": r["severity"], "title": r["title"], "detail": r["question"],
+                              "created_at": r["created_at"]})
+            for r in c.execute("SELECT n.job_id, n.node_id, n.last_error, n.updated_at FROM dag_nodes n"
+                               " JOIN jobs j USING(job_id) WHERE n.status='FAILED' ORDER BY n.updated_at"):
+                items.append({"kind": "failed_step", "job_id": r["job_id"], "ref": r["node_id"], "node_id": r["node_id"],
+                              "severity": "HIGH", "title": f"Step {r['node_id']} failed",
+                              "detail": r["last_error"] or "", "created_at": r["updated_at"]})
+            return items
+        rank = {s: i for i, s in enumerate(("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"))}
+        items = sorted(await self._read(_r), key=lambda i: (rank.get(i["severity"], 9), i["created_at"]))
+        counts: dict[str, int] = defaultdict(int)
+        for i in items:
+            counts[i["kind"]] += 1
+        return JSONResponse({"items": items, "counts": dict(counts), "total": len(items)})
+
+    async def ws_projects(self, request: Request) -> Response:
+        """E1 tenants/projects (identity store when wired) and the role -> permission matrix from policy.yaml."""
+        from amberd.identity.rbac import load_role_permissions
+
+        roles = {r.value: sorted(p.value for p in perms) for r, perms in load_role_permissions().items()}
+        if self.identity_store is not None:
+            def _s() -> dict[str, Any]:
+                with self.identity_store.lock:
+                    conn = self.identity_store.conn
+                    return {"tenants": [{"tenant_id": r["tenant_id"], "name": r["name"]}
+                                        for r in conn.execute("SELECT tenant_id, name FROM tenants ORDER BY name")],
+                            "projects": [{"tenant_id": r["tenant_id"], "project_id": r["project_id"], "name": r["name"]}
+                                         for r in conn.execute("SELECT tenant_id, project_id, name FROM projects ORDER BY name")]}
+            return JSONResponse({"source": "identity_store", **await asyncio.to_thread(_s), "roles": roles})
+        tenants = await self._read(lambda c: [r[0] for r in c.execute("SELECT DISTINCT tenant_id FROM jobs ORDER BY 1")])
+        return JSONResponse({"source": "jobs_only", "tenants": [{"tenant_id": t, "name": t} for t in tenants],
+                             "projects": [], "roles": roles,
+                             "note": "AMBER_IDENTITY_DB is not wired; projects are not managed on this amberd"})
+
+    async def ws_capabilities(self, request: Request) -> Response:
+        from amber_connectors_sdk.registry import contract_capability_manifest
+
+        return JSONResponse({"source": "contract", **await asyncio.to_thread(contract_capability_manifest)})
+
+    async def ws_connection_health(self, request: Request) -> Response:
+        if self.registry is None:
+            return JSONResponse({"source": "unavailable", "specialists": {},
+                                 "reason": "no specialist registry is wired into this amberd"})
+        health = await asyncio.to_thread(self.registry.health)
+        return JSONResponse({"source": "registry", "specialists": health})
+
+    async def ws_reconciliation(self, request: Request) -> Response:
+        """Effects whose outcome is not known: ledger rows that are neither COMMITTED, FAILED nor COMPENSATED."""
+        def _r(c: Any) -> list[dict[str, Any]]:
+            return [{**_ledger_row(r), "provider_evidence": None} for r in c.execute(
+                "SELECT * FROM idempotency_ledger WHERE status NOT IN ('COMMITTED','FAILED','COMPENSATED')"
+                " ORDER BY prepared_at, idem_key")]
+        rows = await self._read(_r)
+        return JSONResponse({"source": "ledger", "items": rows,
+                             "note": "provider evidence needs the outbound adapter (#39); until then it is null"})
+
+    async def ws_quarantine(self, request: Request) -> Response:
+        return JSONResponse({"source": "unavailable", "items": [],
+                             "reason": "inbound mailbox quarantine lands with the Gmail adapter (#36)"})
+
+    # -- remote MCP onboarding (STUB: the real client is #37's remote_mcp.py; nothing here opens a network connection)
+    MCP_PRESETS = (
+        {"preset_id": "gmail", "label": "Gmail MCP", "url": "https://gmailmcp.googleapis.com/mcp/v1", "auth": "oauth"},
+        {"preset_id": "slack", "label": "Slack MCP", "url": None, "auth": "oauth"},
+        {"preset_id": "jira", "label": "Atlassian Jira MCP", "url": "https://mcp.atlassian.com/v2/mcp", "auth": "oauth"},
+        {"preset_id": "linear", "label": "Linear MCP", "url": None, "auth": "oauth"},
+        {"preset_id": "m365", "label": "Microsoft 365 MCP", "url": None, "auth": "oauth"},
+        {"preset_id": "custom", "label": "Custom enterprise MCP", "url": None, "auth": "bearer"},
+    )
+
+    @staticmethod
+    def _public_connection(c: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in c.items() if k != "_credential"}  # credentials are write-only: never stored or rendered
+
+    async def ws_mcp_presets(self, request: Request) -> Response:
+        return JSONResponse({"presets": list(self.MCP_PRESETS), "stub": True})
+
+    async def ws_mcp_connections(self, request: Request) -> Response:
+        return JSONResponse({"connections": [self._public_connection(c) for c in self._mcp_connections.values()],
+                             "stub": True})
+
+    async def ws_mcp_connect(self, request: Request) -> Response:
+        body = await _body(request)
+        preset = next((p for p in self.MCP_PRESETS if p["preset_id"] == body.get("preset_id")), None)
+        url = str(body.get("url") or (preset or {}).get("url") or "").strip()
+        if not re.fullmatch(r"https://[^\s/]+(/[^\s]*)?", url):
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "an https:// MCP endpoint URL is required"}},
+                                status_code=422)
+        credential = body.get("credential")
+        cid = "mcp_" + hashlib.sha256(url.encode()).hexdigest()[:12]
+        conn = {"connection_id": cid, "preset_id": preset["preset_id"] if preset else "custom", "url": url,
+                "credential_present": bool(credential), "status": "PENDING_BACKEND", "stub": True,
+                "health": {"state": "unknown", "detail": "remote MCP client (#37 remote_mcp.py) is not installed; "
+                                                         "no connection was attempted"},
+                "toolsets": []}  # the secret is deliberately not retained by the stub
+        self._mcp_connections[cid] = conn
+        return JSONResponse(self._public_connection(conn), status_code=202)
+
+    # -- per-job workspace views
+    async def ws_plan_review(self, request: Request) -> Response:
+        """Proposed steps, missing information and approval gates, from the compiled DAG (before/while executing)."""
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+
+        def _r(c: Any) -> dict[str, Any]:
+            job = _job_row(c.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone())
+            nodes = [_node_row(r) for r in c.execute("SELECT * FROM dag_nodes WHERE job_id=? ORDER BY node_id", (job_id,))]
+            edges = [(r[0], r[1]) for r in c.execute("SELECT from_node, to_node FROM dag_edges WHERE job_id=?", (job_id,))]
+            tickets = [_hitl_row(r) for r in c.execute(
+                "SELECT * FROM hitl_requests WHERE job_id=? AND status='OPEN' ORDER BY created_at", (job_id,))]
+            return {"job": job, "nodes": nodes, "edges": edges, "tickets": tickets}
+        d = await self._read(_r)
+        steps = [{"node_id": n["node_id"], "node_type": n["node_type"], "status": n["status"],
+                  "side_effecting": n["side_effecting"],
+                  "needs_approval": n["node_type"].startswith("hitl") or n["side_effecting"]} for n in d["nodes"]]
+        gates = [{"node_id": s["node_id"], "node_type": s["node_type"], "status": s["status"], "kind":
+                  "approval_node" if s["node_type"].startswith("hitl") else "side_effect"}
+                 for s in steps if s["needs_approval"]]
+        missing = [{"hitl_id": t["hitl_id"], "title": t["title"], "question": t["question"]}
+                   for t in d["tickets"] if t["trigger_type"] == "MISSING_DATA"]
+        spec = d["job"]["goal_spec"]
+        return JSONResponse({"job_id": job_id, "goal_text": d["job"]["goal_text"], "status": d["job"]["status"],
+                             "plan_version": d["job"]["plan_version"], "max_usd": d["job"]["max_usd"],
+                             "deadlines": {k: spec.get(k) for k in ("order_by_date", "required_on_site_date")},
+                             "approvers": (spec.get("approval_policy") or {}).get("approvers") or [],
+                             "steps": steps, "edges": [{"from": a, "to": b} for a, b in d["edges"]],
+                             "approval_gates": gates, "missing_info": missing,
+                             "ready_to_execute": not missing and d["job"]["status"] not in ("FAILED", "CANCELLED")})
+
+    async def ws_approval_packets(self, request: Request) -> Response:
+        """Exact-effect packets: the rendered outbound effects each OPEN ticket would authorise, plus linked evidence."""
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        rows = await self._read(lambda c: [_hitl_row(r) for r in c.execute(
+            "SELECT * FROM hitl_requests WHERE job_id=? ORDER BY created_at, hitl_id", (job_id,))])
+        packets = []
+        for t in rows:
+            diff = t["proposed_diff"] if isinstance(t["proposed_diff"], dict) else {}
+            effects = [e for e in (diff.get("effects") or []) if isinstance(e, dict)]
+            packets.append({"hitl_id": t["hitl_id"], "status": t["status"], "title": t["title"], "question": t["question"],
+                            "trigger_type": t["trigger_type"], "severity": t["severity"], "actionable": t["actionable"],
+                            "decision_nonce": t["decision_nonce"], "citation_ids": t["citation_ids"] or [],
+                            "source": "elicitation" if t["trigger_type"] == "MISSING_DATA" else "approval",
+                            "effects": effects})
+        return JSONResponse({"packets": packets})
+
+    async def ws_timeline(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        rows = await self._read(lambda c: [_event_row(r) for r in c.execute(
+            "SELECT * FROM event_log WHERE job_id=? ORDER BY seq", (job_id,))])
+        return JSONResponse({"entries": [e for e in map(_timeline_entry, rows) if e is not None]})
+
+    async def ws_evidence_search(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        q = (request.query_params.get("q") or "").strip().lower()
+        cits = await self._job_citations(job_id)
+        hits = []
+        for c in cits:
+            hay = " ".join(str(c.get(k) or "") for k in ("quoted_text", "source_label", "citation_id", "anchor_type")).lower()
+            art = c.get("artifact") or {}
+            hay += " " + str(art.get("logical_name") or "").lower()
+            if not q or q in hay:
+                hits.append({"citation_id": c["citation_id"], "anchor_type": c.get("anchor_type"),
+                             "quoted_text": c.get("quoted_text"), "source_label": c.get("source_label"),
+                             "artifact_id": c.get("artifact_id"), "page": c.get("page"), "bbox": c.get("bbox"),
+                             "coordinate_space": c.get("coordinate_space"), "blob_url": c.get("blob_url"),
+                             "node_ids": c.get("node_ids"), "verified": c.get("verified"),
+                             "span": c.get("span") if c.get("anchor_type") == "EMAIL_SPAN" else None})
+        return JSONResponse({"query": q, "total": len(cits), "hits": hits})
+
+    async def ws_completion(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+
+        def _r(c: Any) -> dict[str, Any]:
+            from amber_harness.completion import completion
+            out = completion(c, job_id)
+            ledger = c.execute("SELECT mode, status, COUNT(*) FROM idempotency_ledger WHERE job_id=? GROUP BY mode, status",
+                               (job_id,)).fetchall()
+            return {"outcome": out, "ledger": [(m, s, n) for m, s, n in ledger]}
+        d = await self._read(_r)
+
+        def n(mode: str) -> int:
+            return sum(k for m, s, k in d["ledger"] if m == mode and s == "COMMITTED")
+
+        unavailable = {"count": None, "source": "unavailable", "reason": "needs provider receipts (#39)"}
+        return JSONResponse({"job_id": job_id, "outcome": d["outcome"]["outcome"],
+                             "states": {"drafted": {"count": n("DRAFT"), "source": "ledger"},
+                                        "issued": {"count": n("COMMIT"), "source": "ledger"},
+                                        "accepted": unavailable, "delivered": unavailable,
+                                        "handed_off": {"count": len(d["outcome"]["handed_off"]), "source": "ledger"}},
+                             "met": d["outcome"]["met"], "handed_off": d["outcome"]["handed_off"]})
+
+    async def ws_audit_export(self, request: Request) -> Response:
+        """JSON/Markdown audit export from the proof exporter (E0): timeline, chains, receipts, trace, cost."""
+        from amber_harness.proof_export import build_proof, render_markdown
+
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        fmt = (request.query_params.get("format") or "json").lower()
+        if fmt not in ("json", "markdown", "md"):
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "format must be json or markdown"}}, status_code=422)
+        path = self.engine.store.path
+        if path == ":memory:":
+            return JSONResponse({"error": {"code": "UNAVAILABLE", "message": "in-memory store cannot be exported"}}, status_code=503)
+        proof = await asyncio.to_thread(build_proof, path, job_id)
+        if fmt == "json":
+            return Response(json.dumps(proof, indent=2, sort_keys=True, default=str), media_type="application/json",
+                            headers={"Content-Disposition": f'attachment; filename="audit_{job_id}.json"'})
+        return Response(render_markdown(proof), media_type="text/markdown; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="audit_{job_id}.md"'})
+
+    # -- job composer: the registered create_procurement_job tool is the only write path
+    async def ws_create_job(self, request: Request) -> Response:
+        body = await _body(request)
+        keep = ("goal_text", "client_request_id", "project_ref", "goal_overrides", "max_usd", "dry_run")
+        return await self._tool("create_procurement_job", {k: body[k] for k in keep if k in body})
+
     # ------------------------------------------------------------------ writes: the registered inbound MCP tools
     async def _tool(self, name: str, args: dict[str, Any]) -> Response:
         try:
@@ -576,8 +856,9 @@ async def _engine_error(request: Request, exc: Exception) -> Response:
     return JSONResponse({"error": {"code": code, "message": str(exc)}}, status_code=HTTP_STATUS.get(code, 500))
 
 
-def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None) -> Starlette:
-    api = Api(engine, server, economics_dir)
+def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None,
+              identity_store: Any = None, registry: Any = None) -> Starlette:
+    api = Api(engine, server, economics_dir, identity_store=identity_store, registry=registry)
     routes = [
         Route("/health", api.health),
         Route("/jobs", api.list_jobs),
@@ -598,6 +879,23 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/artifacts/{artifact_id}/blob", api.artifact_blob),
         Route("/economics", api.economics),
         Route("/economics/report", api.economics_report),
+        Route("/workspace/sources", api.ws_sources),
+        Route("/workspace/next-actions", api.ws_next_actions),
+        Route("/workspace/projects", api.ws_projects),
+        Route("/workspace/capabilities", api.ws_capabilities),
+        Route("/workspace/connections/health", api.ws_connection_health),
+        Route("/workspace/reconciliation", api.ws_reconciliation),
+        Route("/workspace/quarantine", api.ws_quarantine),
+        Route("/workspace/mcp/presets", api.ws_mcp_presets),
+        Route("/workspace/mcp/connections", api.ws_mcp_connections),
+        Route("/workspace/mcp/connections", api.ws_mcp_connect, methods=["POST"]),
+        Route("/jobs", api.ws_create_job, methods=["POST"]),
+        Route("/jobs/{job_id}/plan-review", api.ws_plan_review),
+        Route("/jobs/{job_id}/approval-packets", api.ws_approval_packets),
+        Route("/jobs/{job_id}/timeline", api.ws_timeline),
+        Route("/jobs/{job_id}/evidence/search", api.ws_evidence_search),
+        Route("/jobs/{job_id}/completion", api.ws_completion),
+        Route("/jobs/{job_id}/audit-export", api.ws_audit_export),
     ]
     return Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
 
