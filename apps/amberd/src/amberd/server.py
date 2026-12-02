@@ -22,6 +22,7 @@ from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for
 from amber_harness.llm import structured_llm_from_env
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
+from amber_harness.planner.catalog_planner import catalog_planner_enabled, compose_plan
 from amber_harness.planner.goals import INTENT_CATALOG_NEEDS, goal_validator, parse_goal
 from amber_harness.planner.steering import steer
 from amber_harness.reports import verified_report
@@ -69,15 +70,24 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
             raise ToolFailure("NOT_FOUND", f"job {job_id} not found", job_id=job_id)
 
     # ------------------------------------------------------------------ intake: plan or honest tickets
-    def intake_plan(gs: dict[str, Any], dry_run: bool) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    def has_template(jt: str) -> bool:
+        return jt in templates and (allow_eval_fixtures or jt not in EVAL_ONLY_JOB_TYPES)
+
+    def intake_plan(gs: dict[str, Any], dry_run: bool, composed: dict[str, Any] | None = None,
+                    planner_note: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
         """Compile the goal, or say exactly why it cannot be compiled: one MISSING_DATA ticket per unresolved field,
-        or one capability-gap ticket for a job type with no template. Never guesses a plan (R-01/R-02)."""
+        or one capability-gap ticket for a job type with no template. Never guesses a plan (R-01/R-02).
+        ``composed`` is a plan the flagged catalog planner already composed AND the deterministic validator accepted
+        (#27 B, ``AMBER_CATALOG_PLANNER=1``); it is used only on the no-template branch. ``planner_note`` says why the
+        planner declined, and is appended to the gap ticket. Both are None when the flag is off (the resume path too)."""
         if not goal_schema.is_valid(gs):
             raise EngineError("INVALID_INPUT", "Goal does not satisfy the GoalSpec contract")
         jt = gs["job_type"]
         t = templates.get(jt) if (allow_eval_fixtures or jt not in EVAL_ONLY_JOB_TYPES) else None
         if t is None:
-            return None, [_capability_gap_ticket(gs)]
+            if composed is not None:
+                return composed, []
+            return None, [_capability_gap_ticket(gs, planner_note)]
         try:
             return compile_template(t, gs, dry_run=dry_run, side_effecting_types=engine.side_effecting_types()), []
         except TemplateError as e:
@@ -93,18 +103,23 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
                              "open field is answered. Nothing has been sent or ordered."),
                 "detail": {"job_type": t.job_type}}
 
-    def _capability_gap_ticket(gs: dict[str, Any]) -> dict[str, Any]:
+    def _capability_gap_ticket(gs: dict[str, Any], planner_note: dict[str, Any] | None = None) -> dict[str, Any]:
         jt = gs["job_type"]
         have = {f"{srv}.{tool}" for srv, tools in registry().items() for tool in tools}
         needed = INTENT_CATALOG_NEEDS.get(jt, [])
         missing = [op for op in needed if op not in have] or ["a job template covering this goal"]
         types = sorted(x for x in templates if allow_eval_fixtures or x not in EVAL_ONLY_JOB_TYPES)
-        return {"field": "capability_gap", "title": f"Capability gap: no catalog plan for job type {jt!r}",
-                "question": (f"Amber cannot plan \"{gs['objective'][:200]}\" safely: missing catalog operations "
-                             f"{missing}. Supported job types: {types}. Nothing was sent, ordered or recorded. "
-                             "To reroute, resolve with decision=edit and constraint_patch "
-                             "{\"job_type\": \"<supported type>\"}; otherwise reject to cancel this job."),
-                "detail": {"job_type": jt, "missing_operations": missing, "supported_job_types": types}}
+        ticket = {"field": "capability_gap", "title": f"Capability gap: no catalog plan for job type {jt!r}",
+                  "question": (f"Amber cannot plan \"{gs['objective'][:200]}\" safely: missing catalog operations "
+                               f"{missing}. Supported job types: {types}. Nothing was sent, ordered or recorded. "
+                               "To reroute, resolve with decision=edit and constraint_patch "
+                               "{\"job_type\": \"<supported type>\"}; otherwise reject to cancel this job."),
+                  "detail": {"job_type": jt, "missing_operations": missing, "supported_job_types": types}}
+        if planner_note is not None:  # flag on, and the catalog planner declined: say why, still no guessed plan
+            why = "".join(f"; {e}" for e in planner_note["errors"][:3])
+            ticket["question"] += f" The catalog planner produced no plan ({planner_note['outcome']}: {planner_note['detail']}{why})."
+            ticket["detail"]["catalog_planner"] = planner_note
+        return ticket
 
     engine.intake_planner = intake_plan
 
@@ -118,7 +133,12 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
             raise ToolFailure("INVALID_INPUT", f"job_type {gs['job_type']!r} is an eval fixture and is not available "
                                                "through public admission")
         dry_run = bool(a.get("dry_run"))
-        plan, tickets = intake_plan(gs, dry_run)
+        composed, planned = None, None
+        if catalog_planner_enabled() and not has_template(gs["job_type"]):  # #27 B: flag off => this line is inert
+            planned = await compose_plan(a["goal_text"], gs, router, dry_run=dry_run,
+                                         available_servers=None if endpoints is None else set(endpoints))
+            composed = planned.plan
+        plan, tickets = intake_plan(gs, dry_run, composed, planned.note if planned is not None else None)
         unresolved = set(gs.get("unresolved_fields", [])) | {"job_type" if tk["field"] == "capability_gap" else tk["field"] for tk in tickets}
         if unresolved:
             gs["unresolved_fields"] = sorted(unresolved)
@@ -127,6 +147,8 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
                                                   intake_tickets=tickets, dry_run=dry_run)
         if usage is not None:  # every live planner call is billed, including an idempotent retry's
             await engine.spans.observe_llm(job_id, "planner.goal", *usage)
+        if planned is not None and planned.usage is not None:
+            await engine.spans.observe_llm(job_id, "planner.catalog", *planned.usage)
         if plan is not None:
             await engine.submit_plan(job_id, plan, if_absent=True)  # crash between create and plan => re-submitted
         st = await engine.job_state(job_id)

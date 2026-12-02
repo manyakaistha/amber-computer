@@ -108,6 +108,7 @@ Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them
 | `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` | opt in to LLM extractors (`claude`, `openai`, `groq`, or local-only `claude_code`, `codex_cli`) | optional |
 | `AMBER_CODEX_HOME`, `AMBER_CLAUDE_MODEL`, `AMBER_CODEX_MODEL`, `AMBER_CLI_LLM_CONCURRENCY`, `AMBER_CLI_LLM_TIMEOUT_S` | subscription CLI providers (see "Models and cost per run") | optional |
 | `AMBER_LLM_RECORD`, `AMBER_LLM_REPLAY_DIR` | record/replay LLM responses (default dir `var/llm_replay`) | optional |
+| `AMBER_CATALOG_PLANNER` | `1` = for a job type with no template, an LLM may compose a validated plan from cataloged read tools plus approval-gated email (record/replay; otherwise the capability-gap ticket). Stretch, bounded catalog; not "any job" | optional, default off |
 | `AMBER_BLOB_DIR`, `AMBER_CONFIG_DIR`, `AMBER_FIXTURE` | blob root (`var/blobs`), config dir, scenario fixture | optional |
 | `AMBER_RECEIPT_TTL_HOURS` | lifetime of an approval's dispatch receipt on the engine clock (default `24`). An expired, unclaimed receipt re-opens a fresh re-rendered approval ticket; it never fails or skips the send | optional |
 | `AMBER_MAIL_DB`, `AMBER_ERP_DB`, `AMBER_VAULT_DB`, `AMBER_SCHEDULE_DB` | connector sqlite files | optional |
