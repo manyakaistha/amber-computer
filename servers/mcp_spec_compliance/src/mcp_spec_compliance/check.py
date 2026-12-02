@@ -103,27 +103,28 @@ def _merge(readings: list[Reading]) -> list[Reading]:
     return list(out.values())
 
 
-async def load_requirements(store: BlobStore, ref: str, ex: RequirementsExtractor) -> tuple[dict[str, Any], dict[str, dict[str, Any]], LlmUsage]:
+async def load_requirements(store: BlobStore, ref: str, ex: RequirementsExtractor) -> tuple[dict[str, Any], dict[str, dict[str, Any]], LlmUsage, list[str]]:
     """spec_ref is a spec ParsedDocument (requirements extracted + cached per revision) or an extract_requirements envelope."""
     obj = get_json(store, ref, "spec")
     if isinstance(obj, dict) and "requirements" in obj.get("result", obj) and "blocks" not in obj:
         res = obj.get("result", obj)
-        return res, {c["citation_id"]: c for c in obj.get("citations", [])}, LlmUsage()
+        unc = [w["message"] for w in obj.get("warnings") or [] if w.get("code") == "UNNUMBERED_REQUIREMENT_TEXT"]
+        return res, {c["citation_id"]: c for c in obj.get("citations", [])}, LlmUsage(), unc
     doc = load_parsed_document(store, ref)
     cache = RequirementsCache(store)
     hit = cache.get(doc["artifact_id"], ex.cache_id)
     if hit:
-        return hit["result"], {c["citation_id"]: c for c in hit["citations"]}, LlmUsage()
+        return hit["result"], {c["citation_id"]: c for c in hit["citations"]}, LlmUsage(), (hit.get("meta") or {}).get("uncovered", [])
     src = SourceSet([doc], [ref])
     result, meta, draft = await build_requirements(src, ex)
     cits = src.citation_objects({r["citation_id"] for r in result["requirements"]})
     cache.put(doc["artifact_id"], ex.cache_id, {"result": result, "citations": cits, "meta": meta})
-    return result, {c["citation_id"]: c for c in cits}, draft.usage
+    return result, {c["citation_id"]: c for c in cits}, draft.usage, meta.get("uncovered", [])
 
 
 async def check_compliance_impl(args: dict[str, Any], store: BlobStore, req_ex: RequirementsExtractor,
                                 mapper: ParamMapper, pricing: Pricing | None) -> ToolOutcome:
-    spec, pool, usage = await load_requirements(store, args["spec_ref"], req_ex)
+    spec, pool, usage, uncovered = await load_requirements(store, args["spec_ref"], req_ex)
     reqs = spec["requirements"]
     rec = load_quote_record(store, args["quote_ref"])
     if rec.quote is None:
@@ -242,6 +243,15 @@ async def check_compliance_impl(args: dict[str, Any], store: BlobStore, req_ex: 
         cross_source_agreement=1.0 - conflicts / max(1, len(reqs)),
         method="deterministic" if mapper.deterministic and req_ex.deterministic else "rule_composite",
         rationale=f"{len(reqs)} requirements compared in Python; {conflicts} with conflicting evidence")
+    if uncovered:
+        # extraction flagged requirement-like text outside numbered clauses: never a clean verdict on a partial requirement set
+        blocking = True
+        if result["verdict"] in ("COMPLIANT", "COMPLIANT_WITH_CLARIFICATIONS"):
+            result["verdict"] = "INCOMPLETE"
+        reasons.append({"trigger_type": "MISSING_DATA", "severity": "HIGH", "message": (
+            f"{len(uncovered)} requirement-like spec line(s) outside numbered clauses were not extracted "
+            f"(e.g. {uncovered[0]!r}); a human must confirm they impose no further requirements")[:400]})
+        warnings.extend({"code": "UNNUMBERED_REQUIREMENT_TEXT", "message": m} for m in uncovered)
     hitl = {"required": True, "blocking": blocking, "reasons": reasons} if reasons else None
     return ToolOutcome(result=result, status="NEEDS_HUMAN" if blocking else "OK", hitl=hitl,
                        citations=[pool[c] for c in sorted(referenced) if c in pool], warnings=warnings or None,

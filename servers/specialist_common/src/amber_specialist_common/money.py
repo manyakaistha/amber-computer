@@ -34,3 +34,24 @@ def parse_money(v: Any) -> int | None:
     if frac and Decimal(f"0.{frac}") != 0:
         return None  # cents are not whole dollars; refuse rather than round
     return int(whole)
+
+
+# ------------------------------------------------------------------------------------------------ signed, cents-exact
+# Shared by bid leveler quote extraction and harness citation checks. ``parse_money`` above stays whole-dollar/unsigned.
+_AMOUNT = re.compile(r"(?P<open>\(|-|−|–)?\s*\$?\s*(?P<neg2>-|−)?\s*(?P<whole>\d[\d,]*)(?:\.(?P<frac>\d+))?\s*(?P<close>\))?")
+
+
+def parse_amount(v: Any) -> Decimal | None:
+    """``$1,294,350.50`` -> Decimal; ``($12,000)`` / ``-$12,000`` / ``$-12,000`` -> negative; no figure -> ``None``."""
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, int):
+        return Decimal(v)
+    if isinstance(v, float):
+        return Decimal(str(v))
+    m = _AMOUNT.search(str(v))
+    if not m:
+        return None
+    amount = Decimal(m["whole"].replace(",", "") + ("." + m["frac"] if m["frac"] else ""))
+    negative = bool(m["neg2"]) or m["open"] in ("-", "−", "–") or (m["open"] == "(" and m["close"] == ")")
+    return -amount if negative else amount

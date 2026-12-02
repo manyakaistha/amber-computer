@@ -7,29 +7,11 @@ REPORTED (``AmountNote``) so the harness can flag it; it is never rounded silent
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-# optional opening "(" / "-" / minus sign, "$", optional "-" after the "$", digits with commas, optional cents, optional ")"
-_AMOUNT = re.compile(r"(?P<open>\(|-|−|–)?\s*\$?\s*(?P<neg2>-|−)?\s*(?P<whole>\d[\d,]*)(?:\.(?P<frac>\d+))?\s*(?P<close>\))?")
-
-
-def parse_amount(v: Any) -> Decimal | None:
-    """``$1,294,350.50`` -> Decimal; ``($12,000)`` / ``-$12,000`` / ``$-12,000`` -> negative; no figure -> ``None``."""
-    if isinstance(v, bool) or v is None:
-        return None
-    if isinstance(v, int):
-        return Decimal(v)
-    if isinstance(v, float):
-        return Decimal(str(v))
-    m = _AMOUNT.search(str(v))
-    if not m:
-        return None
-    amount = Decimal(m["whole"].replace(",", "") + ("." + m["frac"] if m["frac"] else ""))
-    negative = bool(m["neg2"]) or m["open"] in ("-", "−", "–") or (m["open"] == "(" and m["close"] == ")")
-    return -amount if negative else amount
+from amber_specialist_common.money import parse_amount  # noqa: F401  (re-exported; one shared implementation)
 
 
 @dataclass(frozen=True)

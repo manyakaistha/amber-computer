@@ -61,3 +61,14 @@ async def test_unnumbered_requirement_text_beside_numbered_clauses_is_needs_huma
     # a cache hit must not launder the flag away
     again = await T.call_checked(client, SERVER, "extract_requirements", {"spec_ref": put_json(store, mixed_spec())})
     assert again["status"] == "NEEDS_HUMAN" and "CACHE_HIT" in [w["code"] for w in again["warnings"]]
+
+
+async def test_check_compliance_never_returns_a_clean_verdict_when_extraction_flagged_uncovered_text(client, store, make_quote):
+    quote = make_quote("V-G", [("bus_material", "copper", "Bus material: copper"),
+                               ("interrupting_rating_kA_480V", 100, "Interrupting rating: 100 kA at 480 V")])
+    env = await T.call_checked(client, SERVER, "check_compliance", {
+        "spec_ref": put_json(store, mixed_spec()), "quote_ref": put_json(store, quote)})
+    assert env["result"]["verdict"] == "INCOMPLETE"                       # would be COMPLIANT on the 2 numbered clauses
+    assert env["status"] == "NEEDS_HUMAN" and env["hitl"]["blocking"]
+    assert any(r["trigger_type"] == "MISSING_DATA" and "outside numbered clauses" in r["message"] for r in env["hitl"]["reasons"])
+    assert "UNNUMBERED_REQUIREMENT_TEXT" in [w["code"] for w in env["warnings"]]
