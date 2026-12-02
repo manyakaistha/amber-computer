@@ -166,6 +166,40 @@ async def test_verbatim_1_2_per_field_tickets_resume_the_same_job(rig):
         assert goal["package_id"] == "SWG-480V-DC02" and "unresolved_fields" not in goal
 
 
+async def test_verbatim_1_2_extracts_order_by_date_but_budget_x_stays_a_ticket(rig):
+    async with Client(rig.server) as c:
+        r = await rig.create(c, S12)
+        assert r["goal_spec"]["order_by_date"] == "2027-03-15"
+        assert "order_by_date" not in r["goal_spec"]["unresolved_fields"]
+        st = await rig.state(c, r["job_id"])
+        titles = sorted(t["title"].split()[1] for t in st["open_hitl"])
+        assert "budget_cap_usd" in titles and "order_by_date" not in titles and len(titles) == 4
+
+
+async def test_numeric_budget_variant_has_no_budget_ticket(rig):
+    async with Client(rig.server) as c:
+        r = await rig.create(c, "Get the 480 V switchgear package for Project Alpha ordered by 2027-03-15 "
+                                "within budget $1,250,000")
+        assert r["goal_spec"]["budget_cap_usd"] == 1250000 and r["goal_spec"]["order_by_date"] == "2027-03-15"
+        st = await rig.state(c, r["job_id"])
+        assert sorted(t["title"].split()[1] for t in st["open_hitl"]) == ["package_id", "spec_section", "vendor_pool"]
+        assert "package_id" not in r["goal_spec"] and "vendor_pool" not in r["goal_spec"]  # never invented
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Order the package by 2027-03-15 within budget $1,250,000", {"order_by_date": "2027-03-15", "budget_cap_usd": 1250000}),
+    ("Get the package ordered by March 15, 2027, budget of $1.25M", {"order_by_date": "2027-03-15", "budget_cap_usd": 1250000}),
+    ("Procure the package, budget of 1,250,000 USD", {"budget_cap_usd": 1250000}),
+    ("Buy the package under $900k by Dec 1st, 2027", {"order_by_date": "2027-12-01", "budget_cap_usd": 900000}),
+    ("Order the package within budget X", {}),
+    ("Order the package by 2027-02-30 within budget $250.50", {}),
+    ("Order the package within budget of 3 weeks", {}),
+])
+def test_constraint_extraction(text, want):
+    from amber_harness.planner.goals import extract_constraints
+    assert extract_constraints(text) == want, text
+
+
 async def test_one_patch_can_answer_every_field(rig):
     async with Client(rig.server) as c:
         r = await rig.create(c, S12)

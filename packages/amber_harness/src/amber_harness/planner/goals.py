@@ -80,10 +80,51 @@ def classify_job_type(text: str) -> str:
     return "generic"
 
 
+_MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
+     "december"], 1)}
+_ORDER_BY_ISO = re.compile(r"\b(?:order(?:ed|ing)?|placed?|get\s+it)?\s*\bby\s+(\d{4}-\d{2}-\d{2})\b")
+_ORDER_BY_TEXT = re.compile(r"\bby\s+(?:the\s+)?([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b")
+_MONEY = re.compile(r"(?:\$\s*(\d[\d,]*(?:\.\d+)?)|\b(\d[\d,]*(?:\.\d+)?))\s*(million|thousand|mm|m|k)?\b(?:\s*(?:usd|dollars))?")
+_BUDGET_CUE = re.compile(r"\b(?:budget|cap(?:ped)?|not\s+to\s+exceed|under|within)\b")
+
+
+def extract_constraints(text: str) -> dict[str, Any]:
+    """Deterministic, grounded constraints stated in the goal text: ``order_by_date`` (ISO, or "by March 15, 2027")
+    and ``budget_cap_usd`` (whole USD; "$1,250,000", "$1.25M", "1,250,000 USD"). A placeholder ("budget X"), a
+    non-numeric or impossible value yields nothing, so intake asks for it."""
+    out: dict[str, Any] = {}
+    low = text.casefold()
+    m = _ORDER_BY_ISO.search(low)
+    iso = m.group(1) if m else None
+    if iso is None and (t := _ORDER_BY_TEXT.search(low)):
+        month = next((i for name, i in _MONTHS.items() if name == t.group(1) or (len(t.group(1)) == 3 and name.startswith(t.group(1)))), None)
+        if month:
+            iso = f"{t.group(3)}-{month:02d}-{int(t.group(2)):02d}"
+    if iso:
+        try:
+            out["order_by_date"] = date.fromisoformat(iso).isoformat()
+        except ValueError:
+            pass
+    for cue in _BUDGET_CUE.finditer(low):
+        mm = _MONEY.search(low, cue.end(), cue.end() + 40)
+        if not mm or (mm.group(2) and not (mm.group(3) or "usd" in mm.group(0) or "dollars" in mm.group(0)
+                                           or "," in mm.group(2))):
+            continue
+        n = float((mm.group(1) or mm.group(2)).replace(",", ""))
+        n *= {"million": 1e6, "mm": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}.get(mm.group(3) or "", 1)
+        if n > 0 and abs(n - round(n)) < 1e-6:
+            out["budget_cap_usd"] = int(round(n))
+            break
+    return out
+
+
 async def parse_goal(text: str, overrides: dict, templates: dict, router=None) -> tuple[dict, Any | None]:
     goal = {"job_type": "generic", "objective": text[:2000]}
     # Conservative local intent detection still permits an offline setup.
     goal["job_type"] = classify_job_type(text)
+    if goal["job_type"] == "procure_package":
+        goal.update(extract_constraints(text))  # only what the text states; never package, spec or vendors
 
     usage = None
     if router is not None and "job_type" not in overrides:
