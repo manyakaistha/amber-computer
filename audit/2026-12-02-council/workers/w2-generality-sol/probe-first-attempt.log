@@ -1,0 +1,79 @@
+case | human intent | parsed type | template compile | request
+01 | procure_package | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Procure package SWGR for the data hall under $450,000.
+02 | procure_package | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Purchase AHU-7 by 2027-03-15.
+03 | procure_package | generic | no template | Buy the 2 MW standby generator for Plant 4.
+04 | procure_package | generic | no template | Place an order for twenty isolation valves for the chilled-water skid.
+05 | procure_package | generic | no template | Source and award the rooftop air-handler package to a compliant supplier.
+06 | chase_late_submittals | chase_late_submittals | missing package_id, spec_section | Chase every submittal more than a week late, update the log as vendors reply, and tell me which ones put the schedule at risk
+07 | chase_late_submittals | chase_late_submittals | missing package_id, spec_section | Find overdue steel shop drawing submittals and follow up with the fabricator.
+08 | chase_late_submittals | generic | no template | Follow up with the engineer on submittals stuck in review for 12 days.
+09 | chase_late_submittals | generic | no template | Nudge the architect about outstanding firestop mockup approvals.
+10 | rfq_round | generic | no template | Request competitive bids for precast panels from V-A and V-B.
+11 | generic | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Get delivery confirmations for all open purchase orders and escalate any that will miss site need.
+12 | generic | generic | no template | Draft an RFI for the slab opening shown on S-212 but omitted on M-103.
+13 | generic | chase_late_submittals | missing package_id, spec_section | Chase the overdue RFI on the submittal routing procedure without changing the submittal log.
+14 | generic | generic | no template | Track inbound generator shipments and flag trucks that miss their booked delivery slots.
+15 | generic | generic | no template | Compile the O&M manuals and warranties for the building handover package.
+16 | generic | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Reconcile change order CO-017 with the existing purchase order and quantify the delta.
+17 | generic | generic | no template | Verify completion photos for open punch-list items on Level 2.
+18 | generic | generic | no template | Review the electrical subcontractor's pay application against stored-material invoices.
+19 | generic | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Do not purchase anything. Reconcile the warehouse count for conduit.
+20 | generic | chase_late_submittals | missing package_id, spec_section | Calculate submittal review slates for next week's owner meeting.
+offline_unknown ["ERROR", "INVALID_INPUT", "tools.schema.json#/$defs/create_procurement_job_in: 'unknown' is too short (at /client_request_id)"]
+offline_literal_chase ["ERROR", "INVALID_INPUT", "tools.schema.json#/$defs/create_procurement_job_in: 'chase' is too short (at /client_request_id)"]
+explicit_unknown_override ["OK", true, "expedite_delivery", ["job_type"], "PLANNING", 0, {}, [], []]
+empty_probe ["OK", true, "empty_probe", [], "PLANNING", 1, {}, [], []]
+no_handler_probe ["ERROR", "INVALID_INPUT", "unknown node types: ['audit.unregistered']"]
+bad_derived_probe ["OK", true, "bad_derived_probe", [], "PLANNING", 0, {}, [], []]
+cycle_probe ["ERROR", "INVALID_INPUT", "plan has a cycle: [('n', 'n')]"]
+durable_fixture_rows [["bad_derived_probe", "PLANNING", 0], ["empty_probe", "PLANNING", 1], ["no_handler_probe", "PLANNING", 0]]
+literal_after_boot_and_tick ["ERROR", "INVALID_INPUT", "tools.schema.json#/$defs/create_procurement_job_in: 'chase' is too short (at /client_request_id)"]
+same_id_changed_payload ["ERROR", "INVALID_INPUT", "tools.schema.json#/$defs/create_procurement_job_in: 'unknown' is too short (at /client_request_id)"]
+  + Exception Group Traceback (most recent call last):
+  |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w2-generality-sol/probe.py", line 185, in <module>
+  |     asyncio.run(main(Path(path)))
+  |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+  |     return runner.run(main)
+  |            ~~~~~~~~~~^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+  |     return self._loop.run_until_complete(task)
+  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w2-generality-sol/probe.py", line 114, in main
+  |     async with Client(build_server(engine, templates=templates, servers_cfg=[])) as client:
+  |                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/client.py", line 480, in __aexit__
+  |     await self._exit_stack.__aexit__(exc_type, exc_val, exc_tb)
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 768, in __aexit__
+  |     raise exc
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 751, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 751, in __aexit__
+    |     cb_suppress = await cb(*exc_details)
+    |                   ^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w2-generality-sol/probe.py", line 131, in main
+      |     job_id = retry["result"]["job_id"]
+      |              ~~~~~~~~~~~~~~~^^^^^^^^^^
+      | KeyError: 'job_id'
+      +------------------------------------

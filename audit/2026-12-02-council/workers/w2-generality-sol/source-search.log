@@ -1,0 +1,343 @@
+
+$ rg -n order_by_date apps packages servers config scripts
+packages/amber_schemas/src/amber_schemas/models/tools.py:125:    order_by_date: Date | None = None
+packages/amber_schemas/src/amber_schemas/contracts/tools.schema.json:76:        "order_by_date": {
+packages/amber_harness/src/amber_harness/planner/goals.py:16:    "order_by_date": "string", "required_on_site_date": "string", "vendor_pool": "array",
+packages/amber_harness/src/amber_harness/planner/goals.py:26:_DATE_FIELDS = frozenset({"order_by_date", "required_on_site_date"})
+[rg exit 0]
+
+$ rg -n project_ref\|unresolved_fields\|MISSING_DATA\|submit_plan\\\( apps/amberd/src packages/amber_harness/src packages/amber_schemas/src/amber_schemas/contracts/tools.schema.json
+packages/amber_schemas/src/amber_schemas/contracts/tools.schema.json:137:        "unresolved_fields": {
+packages/amber_schemas/src/amber_schemas/contracts/tools.schema.json:142:          "description": "Fields the goal parser could not ground; each becomes a MISSING_DATA HITL before planning."
+packages/amber_schemas/src/amber_schemas/contracts/tools.schema.json:165:        "project_ref": {
+apps/amberd/src/amberd/server.py:71:        unresolved = set(gs.get("unresolved_fields", []))
+apps/amberd/src/amberd/server.py:83:            gs["unresolved_fields"] = sorted(unresolved)
+apps/amberd/src/amberd/server.py:89:            await engine.submit_plan(job_id, plan, if_absent=True)  # crash between create and plan => re-submitted
+packages/amber_harness/src/amber_harness/cli.py:34:        await engine.submit_plan(job_id, plan, if_absent=True)
+packages/amber_harness/src/amber_harness/core.py:67:def submit_plan(c: sqlite3.Connection, job_id: str, plan: dict[str, Any], known_types: set[str],
+packages/amber_harness/src/amber_harness/engine.py:95:    async def submit_plan(self, job_id: str, plan: dict[str, Any], *, if_absent: bool = False) -> list[str]:
+packages/amber_harness/src/amber_harness/engine.py:96:        return await self._tx(lambda c: core.submit_plan(c, job_id, plan, set(self.handlers),
+packages/amber_harness/src/amber_harness/outbound.py:131:            trigger_type="MISSING_DATA", severity="HIGH", title=f"Specialist unavailable: {server}",
+packages/amber_harness/src/amber_harness/planner/goals.py:90:                goal["unresolved_fields"] = sorted(dropped)
+[rg exit 0]
+
+$ rg -n INSERT\(\ OR\ \[A-Z\]+\)\?\ INTO\ dag_\|DELETE\ FROM\ dag_\|UPDATE\ dag_nodes.\*params\|\"plan_version\":\ \[0-9\]\|UPDATE\ jobs\ SET\ plan_version\|PLAN_COMPILED\|PLAN_REVISED apps/amberd/src packages/amber_harness/src
+packages/amber_harness/src/amber_harness/core.py:80:    proj: list[dict[str, Any]] = [{"t": "job", "plan_version": 1}]
+packages/amber_harness/src/amber_harness/core.py:87:    emit(c, job_id, "PLAN_COMPILED", payload={"node_count": len(nodes), "edge_count": len(edges)}, proj=proj)
+packages/amber_harness/src/amber_harness/events.py:24:    "JOB_CREATED", "PLAN_COMPILED", "PLAN_REVISED", "NODE_READY", "NODE_STARTED", "NODE_SUCCEEDED",
+packages/amber_harness/src/amber_harness/events.py:85:            c.execute("INSERT INTO dag_nodes(job_id,node_id,node_type,status,params,side_effecting,max_attempts,"
+packages/amber_harness/src/amber_harness/events.py:96:        c.execute("INSERT INTO dag_edges(job_id,from_node,to_node,edge_kind) VALUES (?,?,?,?)",
+packages/amber_harness/src/amber_harness/events.py:127:            c.execute("UPDATE jobs SET plan_version=? WHERE job_id=?", (p["plan_version"], job_id))
+packages/amber_harness/src/amber_harness/events.py:136:    return {"job": {"plan_version": 0, "cancelled": False}, "nodes": {}, "edges": [], "hitl": {}, "waits": {}}
+[rg exit 0]
+
+$ rg -n -i timeout_at\|send_reminder\|reminder\|vendor_pool\|quorum config/templates packages/amber_harness/src/amber_harness/context.py packages/amber_harness/src/amber_harness/nodes.py packages/amber_harness/src/amber_harness/outbound.py packages/amber_harness/src/amber_harness/templates.py packages/amber_harness/src/amber_harness/core.py
+packages/amber_harness/src/amber_harness/context.py:25:    def __init__(self, *, wait_id: str, kind: str, spec: dict[str, Any], quorum_n: int | None = None,
+packages/amber_harness/src/amber_harness/context.py:28:        self.wait_id, self.kind, self.spec, self.quorum_n, self.wake_at, self.ticket = (
+packages/amber_harness/src/amber_harness/context.py:29:            wait_id, kind, spec, quorum_n, wake_at, ticket)
+packages/amber_harness/src/amber_harness/context.py:122:                       quorum: int | None = None, distinct: str | None = None,
+packages/amber_harness/src/amber_harness/context.py:123:                       timeout_at: str | None = None) -> dict[str, Any]:
+packages/amber_harness/src/amber_harness/context.py:125:        if kind not in ("EVENT", "QUORUM", "TIMER"):
+packages/amber_harness/src/amber_harness/context.py:135:        raise Suspend(wait_id=wid, kind=kind, spec=spec, quorum_n=quorum, wake_at=timeout_at)
+packages/amber_harness/src/amber_harness/core.py:301:def _quorum_met(events: list[tuple[int, dict[str, Any]]], n: int, distinct: str | None) -> bool:
+packages/amber_harness/src/amber_harness/core.py:313:    if w["status"] == "SATISFIED" and w["satisfied_by"] is not None and spec.get("kind") != "QUORUM":
+packages/amber_harness/src/amber_harness/core.py:320:                    spec: dict[str, Any], quorum_n: int | None, wake_at: str | None,
+packages/amber_harness/src/amber_harness/core.py:347:    already = bool(evs) if kind in ("EVENT", "HITL") else (kind == "QUORUM" and _quorum_met(evs, quorum_n or 1, spec.get("distinct")))
+packages/amber_harness/src/amber_harness/core.py:350:                     "quorum_n": quorum_n, "wake_at": wake_at, "status": "OPEN"})
+packages/amber_harness/src/amber_harness/core.py:374:        if w["wait_kind"] == "QUORUM" and not _quorum_met(evs, w["quorum_n"] or 1, spec.get("distinct")):
+packages/amber_harness/src/amber_harness/outbound.py:55:        if action not in ("send_email", "send_rfq", "send_clarification", "send_reminder"):
+packages/amber_harness/src/amber_harness/templates.py:4:(e.g. ``quorum: {majority_of: vendor_pool}``) and ``nodes``. Node fields:
+config/templates/rfq_round.yaml:2:# (plan approval HITL -> ledgered RFQ per vendor -> quorum wait on vendor quotes -> collate).
+config/templates/rfq_round.yaml:4:# Vendor ids come ONLY from the caller's GoalSpec.vendor_pool (never invented). Recipient addresses
+config/templates/rfq_round.yaml:7:description: "Approve the plan, send one ledgered RFQ per vendor in vendor_pool, wait for a majority of quotes, collate them."
+config/templates/rfq_round.yaml:8:params: [vendor_pool]
+config/templates/rfq_round.yaml:10:  quorum: {majority_of: vendor_pool}
+config/templates/rfq_round.yaml:20:    for_each: vendor_pool
+config/templates/rfq_round.yaml:33:      quorum: "{quorum}"
+config/templates/rfq_round.yaml:39:      logical_names: {for_each: vendor_pool, value: "quote:{item}"}
+packages/amber_harness/src/amber_harness/nodes.py:81:    """Ledgered email (RFQ, reminder, clarification). Output is the stable Message-ID only."""
+packages/amber_harness/src/amber_harness/nodes.py:103:    awaited message must answer (In-Reply-To). QUORUM via ``quorum`` + ``distinct``."""
+packages/amber_harness/src/amber_harness/nodes.py:112:        kind = "QUORUM" if params.get("quorum") else "EVENT"
+packages/amber_harness/src/amber_harness/nodes.py:113:        res = await ctx.wait_for(where=where, kind=kind, quorum=params.get("quorum"), distinct=params.get("distinct"),
+packages/amber_harness/src/amber_harness/nodes.py:114:                                 timeout_at=params.get("timeout_at"))
+config/templates/procure_package.yaml:3:params: [package_id, spec_section, budget_cap_usd, vendor_pool]
+config/templates/procure_package.yaml:48:    for_each: vendor_pool
+config/templates/procure_package.yaml:57:    for_each: vendor_pool
+config/templates/procure_package.yaml:63:    for_each: vendor_pool
+config/templates/procure_package.yaml:73:    for_each: vendor_pool
+[rg exit 0]
+
+$ rg -n list_inbound\|update_submittal\|submittals\\. apps/amberd/src packages/amber_harness/src config/templates servers/mcp_email/src servers/mcp_erp/src
+config/templates/chase_late_submittals.yaml:32:    type: submittals.context
+config/templates/chase_late_submittals.yaml:36:    type: submittals.select
+config/templates/chase_late_submittals.yaml:40:    type: submittals.approval
+config/templates/chase_late_submittals.yaml:44:    type: submittals.chase
+config/templates/chase_late_submittals.yaml:48:    type: submittals.report
+servers/mcp_email/src/mcp_email/store.py:72:    async def list_inbound(self, since_cursor: str | None = None, thread_id: str | None = None,
+servers/mcp_email/src/mcp_email/store.py:77:                raise ToolFailure("INVALID_INPUT", f"since_cursor {since_cursor!r} is not a cursor from list_inbound")
+servers/mcp_email/src/mcp_email/server.py:1:"""``mcp-email`` MCP server: ``send_email`` / ``lookup_send`` / ``list_inbound`` over the guarded sandbox mail system."""
+servers/mcp_email/src/mcp_email/server.py:17:                "list_inbound pages vendor replies with an opaque cursor.")
+servers/mcp_email/src/mcp_email/server.py:31:    async def list_inbound(a: dict[str, Any]) -> ToolOutcome:
+servers/mcp_email/src/mcp_email/server.py:32:        return ToolOutcome(result=await store.list_inbound(a.get("since_cursor"), a.get("thread_id"), a.get("limit")))
+servers/mcp_email/src/mcp_email/server.py:37:        ("list_inbound", list_inbound, RO, "Delivered inbound mail in delivery order, resumable with next_cursor."),
+servers/mcp_email/src/mcp_email/inbound.py:9:  sequence AT RELEASE TIME, so ``list_inbound``'s cursor follows delivery order (a late-released scheduled row is
+servers/mcp_erp/src/mcp_erp/store.py:279:    # ---------------------------------------------------------------- update_submittal (DRAFT | COMMIT)
+servers/mcp_erp/src/mcp_erp/store.py:280:    async def update_submittal(self, *, idempotency_key: str, submittal_id: str, patch: dict[str, Any],
+servers/mcp_erp/src/mcp_erp/store.py:292:        rh = request_hash("update_submittal", {"submittal_id": submittal_id, "patch": patch, "mode": mode})
+servers/mcp_erp/src/mcp_erp/store.py:295:            prior = self._replay(c, idempotency_key, "update_submittal", rh)
+servers/mcp_erp/src/mcp_erp/store.py:307:            self._remember(c, idempotency_key, "update_submittal", rh, res)
+servers/mcp_erp/src/mcp_erp/server.py:67:    async def update_submittal(a: dict[str, Any]) -> ToolOutcome:
+servers/mcp_erp/src/mcp_erp/server.py:68:        return ToolOutcome(result=await store.update_submittal(**a))
+servers/mcp_erp/src/mcp_erp/server.py:80:        ("update_submittal", update_submittal, IDEMPOTENT, "Patch a submittal: DRAFT records the patch, COMMIT applies it."),
+packages/amber_harness/src/amber_harness/outbound.py:206:            *(("mcp-erp", action) for action in ("create_rfq", "record_quote", "create_po_draft", "void_po", "update_submittal")),
+servers/mcp_erp/src/mcp_erp/connector.py:6:    void_po         -> po_number      update_submittal -> submittal_id
+servers/mcp_erp/src/mcp_erp/connector.py:25:             "update_submittal": "submittal_id"}
+servers/mcp_erp/src/mcp_erp/connector.py:44:        elif action == "update_submittal":
+servers/mcp_erp/src/mcp_erp/connector.py:45:            out = await s.update_submittal(idempotency_key=k, mode=mode, **args)
+packages/amber_harness/src/amber_harness/submittal_nodes.py:26:    node_type = "submittals.context"
+packages/amber_harness/src/amber_harness/submittal_nodes.py:44:    node_type = "submittals.select"
+packages/amber_harness/src/amber_harness/submittal_nodes.py:87:    node_type = "submittals.approval"
+packages/amber_harness/src/amber_harness/submittal_nodes.py:112:    node_type = "submittals.chase"
+packages/amber_harness/src/amber_harness/submittal_nodes.py:139:    node_type = "submittals.report"
+[rg exit 0]
+
+$ rg -n -i list_open_po\|list_purchase_orders\|get_purchase_order\|issue_po\|list_deliveries\|update_delivery\|list_rfis\|create_rfi\|list_pay_apps\|list_pay_applications\|verify_pay_application\|list_invoices\|list_change_orders packages/amber_schemas/src/amber_schemas/contracts/tools.schema.json apps/amberd/src packages/amber_harness/src servers
+[rg exit 1]
+
+$ nl -ba packages/amber_schemas/src/amber_schemas/contracts/tools.schema.json | sed -n "3650,3885p"
+  3650	            "const": true
+  3651	          }
+  3652	        }
+  3653	      },
+  3654	      "then": {
+  3655	        "required": [
+  3656	          "external_ref"
+  3657	        ]
+  3658	      },
+  3659	      "else": {
+  3660	        "not": {
+  3661	          "required": [
+  3662	            "external_ref"
+  3663	          ]
+  3664	        }
+  3665	      }
+  3666	    }
+  3667	  },
+  3668	  "x-tool-registry": {
+  3669	    "_doc": "server -> tool -> (input def, result def). Contract pinning hashes these defs; verify_blueprint.py check 8 resolves every ref and cross-checks blueprint section 5.",
+  3670	    "amber-computer": {
+  3671	      "create_procurement_job": {
+  3672	        "in": "#/$defs/create_procurement_job_in",
+  3673	        "out": "#/$defs/create_procurement_job_out"
+  3674	      },
+  3675	      "get_job_state": {
+  3676	        "in": "#/$defs/get_job_state_in",
+  3677	        "out": "#/$defs/get_job_state_out"
+  3678	      },
+  3679	      "submit_external_event": {
+  3680	        "in": "#/$defs/submit_external_event_in",
+  3681	        "out": "#/$defs/submit_external_event_out"
+  3682	      },
+  3683	      "resolve_hitl_approval": {
+  3684	        "in": "#/$defs/resolve_hitl_approval_in",
+  3685	        "out": "#/$defs/resolve_hitl_approval_out"
+  3686	      },
+  3687	      "steer_job": {
+  3688	        "in": "#/$defs/steer_job_in",
+  3689	        "out": "#/$defs/steer_job_out"
+  3690	      },
+  3691	      "get_verified_report": {
+  3692	        "in": "#/$defs/get_verified_report_in",
+  3693	        "out": "#/$defs/get_verified_report_out"
+  3694	      },
+  3695	      "replay_audit_trace": {
+  3696	        "in": "#/$defs/replay_audit_trace_in",
+  3697	        "out": "#/$defs/replay_audit_trace_out"
+  3698	      },
+  3699	      "cancel_job": {
+  3700	        "in": "#/$defs/cancel_job_in",
+  3701	        "out": "#/$defs/cancel_job_out"
+  3702	      },
+  3703	      "list_capabilities": {
+  3704	        "in": "#/$defs/list_capabilities_in",
+  3705	        "out": "#/$defs/list_capabilities_out"
+  3706	      }
+  3707	    },
+  3708	    "mcp-doc-parser": {
+  3709	      "parse_document": {
+  3710	        "in": "#/$defs/parse_document_in",
+  3711	        "out": "#/$defs/ParsedDocument"
+  3712	      },
+  3713	      "parse_email": {
+  3714	        "in": "#/$defs/parse_email_in",
+  3715	        "out": "#/$defs/ParsedEmail"
+  3716	      },
+  3717	      "parse_xlsx": {
+  3718	        "in": "#/$defs/parse_xlsx_in",
+  3719	        "out": "#/$defs/ParsedDocument"
+  3720	      },
+  3721	      "get_block": {
+  3722	        "in": "#/$defs/get_block_in",
+  3723	        "out": "#/$defs/get_block_out"
+  3724	      }
+  3725	    },
+  3726	    "mcp-bid-leveler": {
+  3727	      "extract_quote": {
+  3728	        "in": "#/$defs/extract_quote_in",
+  3729	        "out": "#/$defs/QuoteExtraction"
+  3730	      },
+  3731	      "level_bids": {
+  3732	        "in": "#/$defs/level_bids_in",
+  3733	        "out": "#/$defs/level_bids_out"
+  3734	      },
+  3735	      "diff_revisions": {
+  3736	        "in": "#/$defs/diff_revisions_in",
+  3737	        "out": "#/$defs/diff_revisions_out"
+  3738	      }
+  3739	    },
+  3740	    "mcp-spec-compliance": {
+  3741	      "extract_requirements": {
+  3742	        "in": "#/$defs/extract_requirements_in",
+  3743	        "out": "#/$defs/extract_requirements_out"
+  3744	      },
+  3745	      "check_compliance": {
+  3746	        "in": "#/$defs/check_compliance_in",
+  3747	        "out": "#/$defs/check_compliance_out"
+  3748	      }
+  3749	    },
+  3750	    "mcp-schedule-risk": {
+  3751	      "forecast_delivery": {
+  3752	        "in": "#/$defs/forecast_delivery_in",
+  3753	        "out": "#/$defs/forecast_delivery_out"
+  3754	      },
+  3755	      "critical_path": {
+  3756	        "in": "#/$defs/critical_path_in",
+  3757	        "out": "#/$defs/critical_path_out"
+  3758	      },
+  3759	      "impact_on_successors": {
+  3760	        "in": "#/$defs/impact_on_successors_in",
+  3761	        "out": "#/$defs/impact_on_successors_out"
+  3762	      }
+  3763	    },
+  3764	    "mcp-email": {
+  3765	      "send_email": {
+  3766	        "in": "#/$defs/send_email_in",
+  3767	        "out": "#/$defs/send_email_out"
+  3768	      },
+  3769	      "lookup_send": {
+  3770	        "in": "#/$defs/lookup_send_in",
+  3771	        "out": "#/$defs/lookup_send_out"
+  3772	      },
+  3773	      "list_inbound": {
+  3774	        "in": "#/$defs/list_inbound_in",
+  3775	        "out": "#/$defs/list_inbound_out"
+  3776	      }
+  3777	    },
+  3778	    "mcp-erp": {
+  3779	      "list_vendors": {
+  3780	        "in": "#/$defs/list_vendors_in",
+  3781	        "out": "#/$defs/list_vendors_out"
+  3782	      },
+  3783	      "get_budget": {
+  3784	        "in": "#/$defs/get_budget_in",
+  3785	        "out": "#/$defs/get_budget_out"
+  3786	      },
+  3787	      "create_rfq": {
+  3788	        "in": "#/$defs/create_rfq_in",
+  3789	        "out": "#/$defs/create_rfq_out"
+  3790	      },
+  3791	      "record_quote": {
+  3792	        "in": "#/$defs/record_quote_in",
+  3793	        "out": "#/$defs/record_quote_out"
+  3794	      },
+  3795	      "create_po_draft": {
+  3796	        "in": "#/$defs/create_po_draft_in",
+  3797	        "out": "#/$defs/create_po_draft_out"
+  3798	      },
+  3799	      "void_po": {
+  3800	        "in": "#/$defs/void_po_in",
+  3801	        "out": "#/$defs/void_po_out"
+  3802	      },
+  3803	      "list_submittals": {
+  3804	        "in": "#/$defs/list_submittals_in",
+  3805	        "out": "#/$defs/list_submittals_out"
+  3806	      },
+  3807	      "list_project_parties": {
+  3808	        "in": "#/$defs/list_project_parties_in",
+  3809	        "out": "#/$defs/list_project_parties_out"
+  3810	      },
+  3811	      "update_submittal": {
+  3812	        "in": "#/$defs/update_submittal_in",
+  3813	        "out": "#/$defs/update_submittal_out"
+  3814	      },
+  3815	      "lookup_effect": {
+  3816	        "in": "#/$defs/lookup_effect_in",
+  3817	        "out": "#/$defs/lookup_effect_out"
+  3818	      }
+  3819	    },
+  3820	    "mcp-vault": {
+  3821	      "vault_put": {
+  3822	        "in": "#/$defs/vault_put_in",
+  3823	        "out": "#/$defs/vault_put_out"
+  3824	      },
+  3825	      "vault_get": {
+  3826	        "in": "#/$defs/vault_get_in",
+  3827	        "out": "#/$defs/vault_get_out"
+  3828	      },
+  3829	      "vault_versions": {
+  3830	        "in": "#/$defs/vault_versions_in",
+  3831	        "out": "#/$defs/vault_versions_out"
+  3832	      },
+  3833	      "vault_supersede": {
+  3834	        "in": "#/$defs/vault_supersede_in",
+  3835	        "out": "#/$defs/vault_supersede_out"
+  3836	      }
+  3837	    },
+  3838	    "mcp-schedule": {
+  3839	      "get_task": {
+  3840	        "in": "#/$defs/get_task_in",
+  3841	        "out": "#/$defs/get_task_out"
+  3842	      },
+  3843	      "need_date": {
+  3844	        "in": "#/$defs/need_date_in",
+  3845	        "out": "#/$defs/need_date_out"
+  3846	      },
+  3847	      "get_schedule": {
+  3848	        "in": "#/$defs/get_schedule_in",
+  3849	        "out": "#/$defs/get_schedule_out"
+  3850	      },
+  3851	      "propose_update": {
+  3852	        "in": "#/$defs/propose_update_in",
+  3853	        "out": "#/$defs/propose_update_out"
+  3854	      },
+  3855	      "lookup_proposal": {
+  3856	        "in": "#/$defs/lookup_proposal_in",
+  3857	        "out": "#/$defs/lookup_proposal_out"
+  3858	      }
+  3859	    },
+  3860	    "mcp-notify": {
+  3861	      "post_ticket": {
+  3862	        "in": "#/$defs/post_ticket_in",
+  3863	        "out": "#/$defs/post_ticket_out"
+  3864	      },
+  3865	      "update_ticket": {
+  3866	        "in": "#/$defs/update_ticket_in",
+  3867	        "out": "#/$defs/update_ticket_out"
+  3868	      },
+  3869	      "post_summary": {
+  3870	        "in": "#/$defs/post_summary_in",
+  3871	        "out": "#/$defs/post_summary_out"
+  3872	      }
+  3873	    },
+  3874	    "mcp-vendor-intel": {
+  3875	      "vendor_history": {
+  3876	        "in": "#/$defs/vendor_history_in",
+  3877	        "out": "#/$defs/vendor_history_out"
+  3878	      },
+  3879	      "registry_check": {
+  3880	        "in": "#/$defs/registry_check_in",
+  3881	        "out": "#/$defs/registry_check_out"
+  3882	      },
+  3883	      "financial_flags": {
+  3884	        "in": "#/$defs/financial_flags_in",
+  3885	        "out": "#/$defs/financial_flags_out"

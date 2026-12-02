@@ -1,0 +1,43 @@
+case | human intent | parsed type | template compile | request
+01 | procure_package | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Procure package SWGR for the data hall under $450,000.
+02 | procure_package | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Purchase AHU-7 by 2027-03-15.
+03 | procure_package | generic | no template | Buy the 2 MW standby generator for Plant 4.
+04 | procure_package | generic | no template | Place an order for twenty isolation valves for the chilled-water skid.
+05 | procure_package | generic | no template | Source and award the rooftop air-handler package to a compliant supplier.
+06 | chase_late_submittals | chase_late_submittals | missing package_id, spec_section | Chase every submittal more than a week late, update the log as vendors reply, and tell me which ones put the schedule at risk
+07 | chase_late_submittals | chase_late_submittals | missing package_id, spec_section | Find overdue steel shop drawing submittals and follow up with the fabricator.
+08 | chase_late_submittals | generic | no template | Follow up with the engineer on submittals stuck in review for 12 days.
+09 | chase_late_submittals | generic | no template | Nudge the architect about outstanding firestop mockup approvals.
+10 | rfq_round | generic | no template | Request competitive bids for precast panels from V-A and V-B.
+11 | generic | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | For Project Alpha, collect delivery confirmations for every open purchase order due in the next 30 days, flag any without a confirmed ship date, and draft a status summary for the PM.
+12 | generic | generic | no template | Draft an RFI for the slab opening shown on S-212 but omitted on M-103.
+13 | generic | chase_late_submittals | missing package_id, spec_section | Chase the overdue RFI on the submittal routing procedure without changing the submittal log.
+14 | generic | generic | no template | Track inbound generator shipments and flag trucks that miss their booked delivery slots.
+15 | generic | generic | no template | Compile the O&M manuals and warranties for the building handover package.
+16 | generic | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Reconcile change order CO-017 with the existing purchase order and quantify the delta.
+17 | generic | generic | no template | Verify completion photos for open punch-list items on Level 2.
+18 | generic | generic | no template | Review the electrical subcontractor's pay application against stored-material invoices.
+19 | generic | procure_package | missing package_id, spec_section, budget_cap_usd, vendor_pool | Do not purchase anything. Reconcile the warehouse count for conduit.
+20 | generic | chase_late_submittals | missing package_id, spec_section | Calculate submittal review slates for next week's owner meeting.
+offline_unknown ["OK", true, "generic", ["job_type"], "PLANNING", 0, {}, [], []]
+offline_literal_chase ["OK", true, "chase_late_submittals", ["package_id", "spec_section"], "PLANNING", 0, {}, [], []]
+explicit_unknown_override ["OK", true, "expedite_delivery", ["job_type"], "PLANNING", 0, {}, [], []]
+empty_probe ["OK", true, "empty_probe", [], "PLANNING", 1, {}, [], []]
+no_handler_probe ["ERROR", "INVALID_INPUT", "unknown node types: ['audit.unregistered']"]
+bad_derived_probe ["OK", true, "bad_derived_probe", [], "PLANNING", 0, {}, [], []]
+cycle_probe ["ERROR", "INVALID_INPUT", "plan has a cycle: [('n', 'n')]"]
+durable_fixture_rows [["w2-audit-bad_derived_probe", "PLANNING", 0], ["w2-audit-empty_probe", "PLANNING", 1], ["w2-audit-no_handler_probe", "PLANNING", 0]]
+literal_after_boot_and_tick ["OK", false, "chase_late_submittals", ["package_id", "spec_section"], "PLANNING", 0, {}, [], []]
+same_id_changed_payload ["OK", false, "generic", ["job_type"], "RUNNING", 1, {"PENDING": 4, "READY": 1}, [], []]
+resubmit_running ["CONFLICT", "CONFLICT: job job_01M8TPWMYX74FHRW0CM891JV0M already has a plan"]
+resubmit_if_absent []
+patch_result ["OK", "EDITED", []]
+patched_goal_vs_dag [["V-A", "V-B", "V-C", "V-D"], [["await_quotes", "WAITING", 0], ["collate_quotes", "PENDING", 0], ["hitl_plan", "SUCCEEDED", 1], ["rfq_send:V-A", "SUCCEEDED", 1], ["rfq_send:V-B", "SUCCEEDED", 1]], [["HITL", "SATISFIED", null, null], ["QUORUM", "OPEN", 2, null]]]
+non_quote_revision_1 ["OK", "WAITING_EXTERNAL", 1, {"PENDING": 1, "SUCCEEDED": 3, "WAITING": 1}, [{"node_id": "await_quotes", "wait_kind": "QUORUM"}]]
+non_quote_revision_2 ["OK", "SUCCEEDED", 1, {"SUCCEEDED": 5}, []]
+causal_outputs [["await_quotes", "SATISFIED", 0], ["collate_quotes", "SATISFIED", 0], ["hitl_plan", "SATISFIED", 1], ["rfq_send:V-A", "SATISFIED", 1], ["rfq_send:V-B", "SUCCEEDED", 1]]
+router_valid_generic_cannot_override_local ["OK", true, "procure_package", ["budget_cap_usd", "package_id", "spec_section", "vendor_pool"], "PLANNING", 0, {}, [], []]
+router_out_of_enum ["OK", true, "generic", ["job_type"], "PLANNING", 0, {}, [], []]
+router_known_with_dropped_date ["OK", true, "rfq_round", ["order_by_date"], "RUNNING", 1, {"PENDING": 4, "READY": 1}, [], []]
+router_cache_miss ["OK", true, "procure_package", ["budget_cap_usd", "package_id", "spec_section", "vendor_pool"], "PLANNING", 0, {}, [], []]
+compiler_and_submit_accept_missing_gate_and_invalid_arguments [{"edges": [], "nodes": [{"id": "mail", "params": {"to_addrs": "wrong-type"}, "type": "email.send"}]}, ["mail"]]
