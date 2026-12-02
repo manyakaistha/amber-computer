@@ -1,0 +1,70 @@
+INFO:     Started server process [517765]
+INFO:     Waiting for application startup.
+[12/02/26 11:56:55] INFO     StreamableHTTP       streamable_http_manager.py:162
+                             session manager
+                             started
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:19073 (Press CTRL+C to quit)
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+                    INFO     StreamableHTTP       streamable_http_manager.py:166
+                             session manager
+                             shutting down
+INFO:     Application shutdown complete.
+INFO:     Finished server process [517765]
+vault: jobs succeeded=2 index revisions= 1 ledger= 0 MCP_CALL spans= 2 SIDE_EFFECT events= 0
+Traceback (most recent call last):
+  File "/home/manya/amber-computer/servers/mcp_erp/src/mcp_erp/store.py", line 74, in _tx
+    return await self.db.tx(fn)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/manya/amber-computer/packages/amber_connectors_sdk/src/amber_connectors_sdk/sqlite_actor.py", line 76, in tx
+    return await asyncio.get_running_loop().run_in_executor(self._ex, self._run_tx, fn)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/concurrent/futures/thread.py", line 59, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/home/manya/amber-computer/packages/amber_connectors_sdk/src/amber_connectors_sdk/sqlite_actor.py", line 62, in _run_tx
+    out = fn(c)
+  File "/home/manya/amber-computer/servers/mcp_erp/src/mcp_erp/store.py", line 208, in _tx
+    c.execute("INSERT INTO quotes(quote_id, rfq_id, vendor_id, rev, artifact_id, leveled_total_usd, received_at)"
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              " VALUES (?,?,?,?,?,?,?)", (quote_id, rfq_id, vendor_id, rev, artifact_id, leveled_total_usd, now_iso()))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.IntegrityError: UNIQUE constraint failed: quotes.quote_id
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w2-durability-sol/provider_probe.py", line 90, in <module>
+    asyncio.run(main())
+    ~~~~~~~~~~~^^^^^^^^
+  File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w2-durability-sol/provider_probe.py", line 86, in main
+    await quote_probe(root)
+  File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w2-durability-sol/provider_probe.py", line 71, in quote_probe
+    await erp.record_quote(idempotency_key="4" * 64, rfq_id=ids[1], vendor_id="V-B", rev="A", artifact_id=aid)
+  File "/home/manya/amber-computer/servers/mcp_erp/src/mcp_erp/store.py", line 216, in record_quote
+    return await self._tx(_tx)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/manya/amber-computer/servers/mcp_erp/src/mcp_erp/store.py", line 76, in _tx
+    raise ToolFailure("CONFLICT", f"constraint violated: {e}") from e
+amber_connectors_sdk.tools.ToolFailure: constraint violated: UNIQUE constraint failed: quotes.quote_id

@@ -1,0 +1,28 @@
+INFO:     Started server process [518080]
+INFO:     Waiting for application startup.
+[12/02/26 11:57:17] INFO     StreamableHTTP       streamable_http_manager.py:162
+                             session manager
+                             started
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:19073 (Press CTRL+C to quit)
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+                    INFO     StreamableHTTP       streamable_http_manager.py:166
+                             session manager
+                             shutting down
+INFO:     Application shutdown complete.
+INFO:     Finished server process [518080]
+vault: jobs succeeded=2 index revisions= 1 ledger= 0 MCP_CALL spans= 2 SIDE_EFFECT events= 0
+quote: distinct RFQs= ['RFQ-DC02-2601', 'RFQ-DC02-2602'] first quote= Q-V-B-A second error= constraint violated: UNIQUE constraint failed: quotes.quote_id

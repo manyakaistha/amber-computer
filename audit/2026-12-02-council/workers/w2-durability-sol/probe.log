@@ -1,0 +1,29 @@
+INFO:     Started server process [517044]
+INFO:     Waiting for application startup.
+[12/02/26 11:56:14] INFO     StreamableHTTP       streamable_http_manager.py:162
+                             session manager
+                             started
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:19073 (Press CTRL+C to quit)
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+                    INFO     HTTP Request: POST                  _client.py:1917
+                             http://127.0.0.1:19073/mcp
+                             "HTTP/1.1 200 OK"
+kill remote: parse_email reached remote handler
+kill exit: -9 spans: [] events: [('JOB_CREATED',), ('PLAN_COMPILED',), ('NODE_READY',), ('NODE_STARTED',)]
+restart reclaimed: ['parse']
+control remote: parse_email reached remote handler
+control exit: 0 spans: [('MCP_CALL', 'mcp-doc-parser/parse_email', 'ERROR'), ('NODE', 'mcp.call', 'ERROR')] events: [('JOB_CREATED',), ('PLAN_COMPILED',), ('NODE_READY',), ('NODE_STARTED',), ('NODE_FAILED',), ('JOB_FAILED',)]
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+[12/02/26 11:56:18] INFO     StreamableHTTP       streamable_http_manager.py:166
+                             session manager
+                             shutting down
+INFO:     Application shutdown complete.
+INFO:     Finished server process [517044]
+unrelated woken: [] changed payload duplicate: True same seq: True before restart: {'WAITING': 2}
+after 3 simulated days and restart: [('deadline', 'TIMED_OUT'), ('reply', 'OPEN')] state: WAITING_EXTERNAL
+matching event woken: ['reply'] terminal state: SUCCEEDED full fold == checkpoint + tail == projected subset: True audit event summary characters: 300
+cancel kill: durable job status: CANCELLED retry compensations: [] ledger: [('DRAFT', 'COMMITTED')] sandbox delivery flags: [(0,)]
