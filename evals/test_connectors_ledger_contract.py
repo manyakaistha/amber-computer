@@ -165,3 +165,47 @@ async def test_a_non_vendor_recipient_is_refused_before_any_mail_row_or_ledger_c
         await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-X", connector="email", action="send_rfq", args=bad)
     assert count(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == 0
     assert all(r[4] != "COMMITTED" for r in ledger_rows(tmp))
+
+
+class CrashAfterAct:
+    """Production-order crash: the REAL provider acts under the key the ledger already recorded as PREPARED, then the
+    process 'dies' before COMMITTED (a non-EngineError escapes ``ledger.side_effect`` and leaves the row PREPARED)."""
+
+    def __init__(self, inner) -> None:
+        self.inner, self.name = inner, inner.name
+        self.armed = True
+
+    async def act(self, action, args, *, idempotency_key, mode):
+        out = await self.inner.act(action, args, idempotency_key=idempotency_key, mode=mode)
+        if self.armed:
+            raise RuntimeError("simulated crash after the provider acted, before COMMITTED")
+        return out
+
+    async def lookup(self, action, *, idempotency_key):
+        return await self.inner.lookup(action, idempotency_key=idempotency_key)
+
+
+async def test_production_order_prepared_then_act_then_crash_then_lookup_hit_reconciles(world):
+    """#31 item 13: unlike the hand-built fixtures above (provider first, PREPARED second), this runs the ledger in its
+    real order: PREPARED (+ receipt claim) is recorded BEFORE the provider acts, then the crash, then a lookup hit."""
+    eng, job, tmp = world
+    rfq = {"to_addrs": [VB], "subject": "RFQ production order", "body_text": "SYNTHETIC"}
+    await approve_one(eng, job, "email", "send_rfq", rfq, for_node="rfq_send:V-B")
+    real = eng.connectors["email"]
+    eng.connectors["email"] = crashing = CrashAfterAct(real)
+    seen_prepared = []
+    orig_act = real.act
+
+    async def spy(action, args, *, idempotency_key, mode):  # PREPARED must already be durable when the provider acts
+        seen_prepared.append(ledger_rows(tmp)[-1][4])
+        return await orig_act(action, args, idempotency_key=idempotency_key, mode=mode)
+    real.act = spy
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-B", connector="email", action="send_rfq", args=rfq)
+    assert seen_prepared == ["PREPARED"]
+    assert [r[4] for r in ledger_rows(tmp)] == ["PREPARED"] and count(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == 1
+    crashing.armed = False
+    out = await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-B", connector="email", action="send_rfq", args=rfq)
+    assert out["external_ref"] and commit_vias(tmp) == ["reconcile"]  # lookup hit: no second send
+    assert count(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == 1
+    assert [r[4] for r in ledger_rows(tmp)] == ["COMMITTED"]

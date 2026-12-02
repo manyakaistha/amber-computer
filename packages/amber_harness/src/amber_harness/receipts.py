@@ -3,7 +3,8 @@
     approve (APPROVED ticket, never EDITED)  ->  mint one receipt per ``proposed_diff.effects[*]`` (per effect NODE)
     ledger.side_effect, first dispatch         ->  claim a receipt in the SAME tx that inserts PREPARED
     PREPARED re-run, lookup hit                ->  reconciliation: records what already happened, no receipt
-    PREPARED re-run, lookup miss               ->  re-validate the receipt this key already consumed
+    PREPARED re-run, lookup miss               ->  re-validate the receipt this key already consumed, INCLUDING its
+                                                   expiry: an expired one re-opens the approval (``reauthorize``)
     immediately before conn.act                ->  re-validate again (cancel / invalidation that landed since the claim)
 
 A receipt is bound to the effect node, ``request_hash`` (= the ledger hash of connector/action/args/mode, i.e. the exact
@@ -136,3 +137,32 @@ def expired_receipt(c: sqlite3.Connection, *, job_id: str, node_id: str, request
         if _valid(c, r, now=now, check_expiry=False) is None and parse_iso(r["expires_at"]) <= parse_iso(_now(now)):
             return r
     return None
+
+
+def reauthorize(c: sqlite3.Connection, *, job_id: str, key: str, node_id: str, request_hash: str,
+                now: str | None = None) -> tuple[str | None, sqlite3.Row | None]:
+    """A PREPARED row whose lookup MISSED is a first dispatch again, so the receipt it consumed must still be fresh.
+    Returns ``(None, None)`` when authorized. A receipt that expired (or was invalidated) while the row sat PREPARED is
+    swapped for a fresh ACTIVE one if the approval was already re-opened and re-approved (the dead receipt is dropped so
+    its key is free); otherwise ``(reason, expired_row)`` where ``expired_row`` is the receipt whose ONLY defect is its
+    age (the caller re-opens that approval) or None."""
+    if c.execute("SELECT status FROM jobs WHERE job_id=?", (job_id,)).fetchone()["status"] == "CANCELLED":
+        return "job is CANCELLED", None
+    old = c.execute("SELECT * FROM dispatch_receipts WHERE consumed_idem_key=?", (key,)).fetchone()
+    if old is None:
+        return "no receipt was consumed for this effect", None
+    why = _valid(c, old, now=now, check_expiry=True)
+    if why is None:
+        return None, None
+    fresh = [r for r in c.execute(
+        "SELECT * FROM dispatch_receipts WHERE job_id=? AND effect_node_id=? AND request_hash=? AND status='ACTIVE'"
+        " ORDER BY minted_at DESC, receipt_id", (job_id, node_id, request_hash)).fetchall()
+        if _valid(c, r, now=now, check_expiry=True) is None]
+    if fresh:
+        c.execute("DELETE FROM dispatch_receipts WHERE receipt_id=?", (old["receipt_id"],))
+        c.execute("UPDATE dispatch_receipts SET status='CONSUMED', consumed_idem_key=?, consumed_at=? WHERE receipt_id=?",
+                  (key, _now(now), fresh[0]["receipt_id"]))
+        return None, None
+    if _valid(c, old, now=now, check_expiry=False) is None:
+        return why, old
+    return why, None
