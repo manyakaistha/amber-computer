@@ -23,7 +23,7 @@ def main() -> int:
     a = ap.parse_args()
     proof = build_proof(a.db, a.job, mail_db=a.mail_db, erp_db=a.erp_db)
     j, m = write_proof(proof, a.out)
-    print(f"{j}\n{m}\nchecks: {proof['checks']}")
+    print(f"{j}\n{m}\nchecks: {proof['checks']}\nownership: {proof['ownership']['counts']}\ncost: {proof['cost']['total']['status']}")
     return 0
 
 

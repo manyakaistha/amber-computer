@@ -7,10 +7,16 @@ dead one. It lays out, for one job:
   engine-clock instant (``at``) they fired on, receipts carry engine-clock mint/expiry, waits carry their ``wake_at``;
 * ``chains``: for every ledgered effect the evidence -> approval -> receipt -> effect chain (the approval node's recorded
   reads, the ticket and who resolved it, the receipt and the ledger key that consumed it, the provider row it produced);
-* ``logical_sends``: effects counted by (connector, action, vendor, phase), NOT by idempotency key;
-* ``provider_deltas``: exact rows in mail_messages / purchase_orders, joined both ways to the ledger;
-* ``checks``: the predicates a judge can re-run (0 repeated logical sends, every committed effect has a consumed receipt
-  and a provider row, no provider row without a ledger row).
+* ``logical_sends``: effects counted by (connector, action, vendor, phase), NOT by idempotency key (informational);
+* ``logical_actions``: the duplicate-detection identity, (connector, action, party/recipient set, phase, target_ref), NOT
+  the idempotency key: five chases to five recipients are five actions, two sends to one recipient are one repeated action;
+* ``provider_deltas``: exact rows in mail_messages / purchase_orders, joined both ways to the GLOBAL ledger;
+* ``ownership``: every provider row is ``owned_by_target_job``, ``owned_by_other_job`` (provider files are shared between
+  jobs) or ``unledgered_orphan`` (no committed ledger row in any job: the only bucket that fails);
+* ``checks``: the predicates a judge can re-run (0 repeated logical actions, every committed effect has a consumed receipt
+  and a provider row, no provider row without a ledger row in ANY job);
+* ``trace`` (job events / spans / approvals / receipts / provider effects joined) and ``cost`` (MEASURED / ESTIMATE /
+  UNAVAILABLE / INCONCLUSIVE, never a silent $0.00).
 
     uv run --all-packages python scripts/proof_export.py --db var/demo/harness.db --job job_... [--mail-db ..] [--erp-db ..]
 """
@@ -23,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from amber_harness.completion import completion
+from amber_harness.telemetry import _trace_bundle, cost_report
 
 
 def _ro(path: str | Path) -> sqlite3.Connection:
@@ -53,6 +60,29 @@ def _table(path: str | Path, name: str) -> list[dict[str, Any]]:
         return []
     finally:
         c.close()
+
+
+def _addr_set(v: Any) -> tuple[str, ...]:
+    """Normalised, order-independent recipient set from a JSON list / comma string / list."""
+    v = _json(v)
+    if isinstance(v, str):
+        v = [x for x in v.split(",")]
+    if not isinstance(v, list | tuple):
+        return ()
+    return tuple(sorted({str(x).strip().lower() for x in v if str(x).strip()}))
+
+
+def logical_identity(effect: dict[str, Any], provider_row: dict[str, Any] | None,
+                     ticket_effect: dict[str, Any] | None) -> tuple[Any, ...]:
+    """(connector, action, party_or_recipient_set, phase, target_ref) of one committed effect.
+
+    Recipients come from the provider row (what was really delivered), else the approved ticket effect. For a non-mail
+    effect (a PO) the party is the vendor. ``target_ref`` is the vendor the node is addressed to, else the node id, so the
+    one ``chase`` node sending to five different parties is five logical actions."""
+    recipients = _addr_set((provider_row or {}).get("to_addrs")) or _addr_set((ticket_effect or {}).get("to_addrs"))
+    vendor = effect["vendor"] or (provider_row or {}).get("vendor_id") or (ticket_effect or {}).get("vendor_id")
+    party = recipients or ((str(vendor),) if vendor else ())
+    return (effect["connector"], effect["action"], party, effect["phase"], vendor or effect["node_id"])
 
 
 def build_proof(harness_db: str | Path, job_id: str, *, mail_db: str | Path | None = None,
@@ -113,11 +143,31 @@ def build_proof(harness_db: str | Path, job_id: str, *, mail_db: str | Path | No
                                                 "request_hash", "packet_hash", "status")} if rc else None),
                 "provider_row": mail_by_ref.get(ref) or po_by_ref.get(ref)})
         committed = [c for c in chains if c["effect"]["status"] == "COMMITTED"]
+        ticket_fx = {e["request_hash"]: e for t in tickets for e in t["effects"] if e.get("request_hash")}
+        req_hash = {r["idem_key"]: r["request_hash"] for r in h.execute(
+            "SELECT idem_key, request_hash FROM idempotency_ledger WHERE job_id=?", (job_id,))}
+        idents = Counter(logical_identity(c["effect"], c["provider_row"], ticket_fx.get(req_hash.get(c["effect"]["idem_key"])))
+                         for c in committed)
+        actions = [{"connector": k[0], "action": k[1], "party": list(k[2]), "phase": k[3], "target_ref": k[4], "count": n}
+                   for k, n in sorted(idents.items(), key=lambda kv: str(kv[0]))]
         sends = Counter((c["effect"]["connector"], c["effect"]["action"], c["effect"]["vendor"], c["effect"]["phase"])
                         for c in committed)
         logical = [{"connector": k[0], "action": k[1], "vendor": k[2], "phase": k[3], "count": n}
                    for k, n in sorted(sends.items(), key=lambda kv: tuple(str(x) for x in kv[0]))]
         committed_refs = {c["effect"]["external_ref"] for c in committed}
+        # GLOBAL ledger: provider files are shared between jobs, so a row is an orphan only if NO job committed it
+        owner: dict[str, str] = {}
+        for r in h.execute("SELECT job_id, external_ref FROM idempotency_ledger WHERE status='COMMITTED'"
+                           " AND external_ref IS NOT NULL ORDER BY prepared_at, idem_key"):
+            owner.setdefault(r["external_ref"], r["job_id"])
+        provider_rows = ([("mail_messages", m["message_id"]) for m in mail if m["direction"] == "OUTBOUND"]
+                         + [("purchase_orders", p["po_number"]) for p in erp])
+        buckets = {"owned_by_target_job": [], "owned_by_other_job": [], "unledgered_orphan": []}
+        for table, ref in provider_rows:
+            who = owner.get(ref)
+            key = ("unledgered_orphan" if who is None else "owned_by_target_job" if who == job_id else "owned_by_other_job")
+            buckets[key].append({"table": table, "ref": ref, **({"job_id": who} if who and who != job_id else {})})
+        ownership = {"counts": {k: len(v) for k, v in buckets.items()}, **buckets}
         base = baseline or {}
         deltas = {
             "mail_messages": {"count": len(mail) - base.get("mail_messages", 0),
@@ -131,20 +181,21 @@ def build_proof(harness_db: str | Path, job_id: str, *, mail_db: str | Path | No
         reopened = sum(1 for e in timeline if e["event_type"] == "NODE_INVALIDATED"
                        and (e["payload"] or {}).get("reason") == "receipt_expired")
         checks = {
-            "repeated_logical_sends": sum(n > 1 for n in sends.values()),
+            "repeated_logical_sends": sum(n > 1 for n in idents.values()),
             "committed_effects_without_consumed_receipt": sum(c["receipt"] is None for c in committed),
             "committed_effects_without_provider_row": sum(c["provider_row"] is None for c in committed) if have_provider else None,
-            "provider_rows_without_ledger_row": (
-                sum(1 for m in mail if m["direction"] == "OUTBOUND" and m["message_id"] not in committed_refs)
-                + sum(1 for p in erp if p["po_number"] not in committed_refs)) if have_provider else None,
+            "provider_rows_without_ledger_row": len(buckets["unledgered_orphan"]) if have_provider else None,
             "receipts_minted": len(all_receipts), "receipts_consumed": len(receipts),
             "approvals_reopened_after_receipt_expiry": reopened}
+        trace = _trace_bundle(h, job_id)
+        cost = cost_report(h, job_id)
         outcome = completion(h, job_id)
         return {"job_id": job_id, "goal_text": job["goal_text"], "status": job["status"], "created_at": job["created_at"],
                 "outcome": outcome["outcome"], "outcomes": {"met": outcome["met"], "handed_off": outcome["handed_off"]},
                 "clock_note": ("recorded_at is wall time; engine-clock (simulated) instants are in waits.wake_at, "
                                "NODE_WOKEN.payload.at, receipts.minted_at/expires_at"),
                 "waits": waits, "tickets": tickets, "chains": chains, "logical_sends": logical,
+                "logical_actions": actions, "ownership": ownership, "trace": trace, "cost": cost,
                 "provider_deltas": deltas, "checks": checks, "timeline": timeline}
     finally:
         h.close()
@@ -158,6 +209,15 @@ def render_markdown(proof: dict[str, Any]) -> str:
     out += ["", "## Logical sends (connector / action / vendor / phase)", ""]
     out += [f"- {s['connector']}/{s['action']} vendor={s['vendor']} phase={s['phase']}: {s['count']}"
             for s in proof["logical_sends"]]
+    out += ["", "## Logical actions (connector / action / party / phase / target)", ""]
+    out += [f"- {a['connector']}/{a['action']} party={','.join(a['party']) or None} phase={a['phase']} "
+            f"target={a['target_ref']}: {a['count']}" for a in proof["logical_actions"]]
+    out += ["", "## Provider row ownership", ""] + [f"- {k}: {v}" for k, v in proof["ownership"]["counts"].items()]
+    cost = proof["cost"]["total"]
+    out += ["", "## Cost", "", f"- status: {cost['status']}  cost_usd: {cost['cost_usd']}  runs: {cost['runs']}  "
+            f"pricing: {', '.join(cost['pricing_versions']) or None}  reason: {cost['reason']}"]
+    tc = proof["trace"]["counts"]
+    out += ["", "## Trace", "", f"- trace_id {proof['trace']['trace_id']}: {tc}"]
     out += ["", "## Evidence -> approval -> receipt -> effect", ""]
     for c in proof["chains"]:
         e, a, r = c["effect"], c["approval"], c["receipt"]
@@ -190,4 +250,5 @@ def write_proof(proof: dict[str, Any], out_dir: str | Path) -> tuple[Path, Path]
     j, m = d / f"proof_{proof['job_id']}.json", d / f"proof_{proof['job_id']}.md"
     j.write_text(json.dumps(proof, indent=2, sort_keys=True, default=str))
     m.write_text(render_markdown(proof))
+    (d / f"trace_{proof['job_id']}.json").write_text(json.dumps(proof["trace"], indent=2, sort_keys=True, default=str))
     return j, m
