@@ -91,11 +91,12 @@ nodes:
         budget_cap_usd: {$constraint: budget_cap_usd}
   - id: recommend
     type: decide.recommend
-    after: ["quote:*", "schedule_risk:*", level_bids, need_date]
+    after: ["quote:*", "schedule_risk:*", level_bids, need_date, project_context]
     params:
       level: level_bids
       quote_prefix: "quote:"
       need_date: {$out: need_date, path: result.need_date}
+      award_date: {$out: project_context, path: award_date}
   - id: hitl_award
     type: procurement.award_approval
     after: [recommend]
