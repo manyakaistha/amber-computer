@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import sqlite3
 import sys
 import time
 from contextlib import ExitStack
@@ -20,10 +21,23 @@ from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE, hard_kill
 from mcp import Client
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_connectors_harness import ROOT, ServerProc, rows  # noqa: E402
+from test_connectors_harness import ROOT, ServerProc  # noqa: E402
+from test_connectors_harness import rows as _rows  # noqa: E402
 from test_wave2_procurement_e2e import World, approve, receive, start_job, submit_context, ticket  # noqa: E402
 
 pytestmark = [pytest.mark.e2e, pytest.mark.anyio]
+
+
+def rows(db, sql, *a, attempts: int = 50):
+    """``rows`` that rides out a just-killed writer: on Windows its WAL/-shm can stay locked for a moment and a read then
+    fails with ``disk I/O error``. Bounded retry on that error only; the query and every assertion are unchanged."""
+    for n in range(attempts):
+        try:
+            return _rows(db, sql, *a)
+        except sqlite3.OperationalError:
+            if n == attempts - 1:
+                raise
+            time.sleep(0.1)
 
 
 async def poll(predicate, *, what: str, timeout: float = 60.0):
