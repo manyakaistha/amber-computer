@@ -4,6 +4,8 @@ and never be re-sent on restart. Real harness.db + real sandbox mail.db."""
 from __future__ import annotations
 
 import sqlite3
+import sys
+from pathlib import Path
 
 import pytest
 from amber_connectors_sdk.sandbox_mail import SandboxMail
@@ -13,6 +15,9 @@ from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.store import HarnessStore
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evals"))
+from gate_helpers import approve_effects, email_effect  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 ALLOWED = {"rfq@northline.sandbox.invalid"}
@@ -52,6 +57,8 @@ async def test_permanent_refusal_marks_ledger_failed_and_is_never_resent(tmp_pat
         job_id, _ = await eng.create_job(goal_text="ledger refusal regression", client_request_id="req-refusal-0001",
                                          goal_spec={"job_type": "generic", "objective": "t"})
         await eng.submit_plan(job_id, plan)
+        await approve_effects(eng, job_id, [email_effect(["sales@apex-gear.example"], "RFQ", "", action="send_rfq"),
+                                            email_effect(["rfq@northline.sandbox.invalid"], "RFQ", "", action="send_rfq")])
         await eng.run_until_quiescent()
     finally:
         await eng.close()

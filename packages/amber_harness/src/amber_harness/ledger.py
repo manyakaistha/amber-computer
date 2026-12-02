@@ -9,6 +9,11 @@
                 PREPARED  -> connector.lookup(key) first; found -> COMMITTED (via reconcile); else act()
                 FAILED    -> the provider permanently refused this request: raise, never re-send (#6)
                 same key, different request_hash -> refuse (programming error; never re-send)
+
+Dispatch gate (R-28): a first dispatch (no ledger row) must claim a single-use receipt minted from an APPROVED ticket
+(``receipts.py``) in the SAME tx that inserts PREPARED, so an unauthorized effect leaves no ledger row and a cancel can
+never interleave between authorization and PREPARED. A PREPARED row whose lookup HITS is reconciliation (it records
+something already done: no receipt). A lookup MISS is a first dispatch again and re-validates the receipt this key consumed.
 """
 from __future__ import annotations
 
@@ -17,7 +22,7 @@ from typing import Any
 
 from amber_connectors_sdk.protocols import LedgeredConnector
 
-from amber_harness import chaos
+from amber_harness import chaos, receipts
 from amber_harness.core import EngineError
 from amber_harness.events import DuplicateEvent, canonical, emit, sha256_hex
 
@@ -26,8 +31,19 @@ class PermanentRefusal(EngineError):
     """The provider rejected an effect and the ledger recorded it as terminal."""
 
 
+class DispatchRefused(PermanentRefusal):
+    """No valid single-use receipt authorizes this effect (never retried: a retry cannot make it approved)."""
+
+    def __init__(self, connector: str, action: str, reason: str):
+        super().__init__("CONFLICT", f"dispatch refused for {connector}/{action}: {reason}")
+
+
 def idem_key(job_id: str, node_id: str, action: str, args: dict[str, Any]) -> str:
     return sha256_hex(f"{job_id}|{node_id}|{action}|{canonical(args)}")
+
+
+def request_hash(connector: str, action: str, args: dict[str, Any], mode: str) -> str:
+    return receipts.effect_hash(connector, action, args, mode)
 
 
 def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, action: str, request_hash: str,
@@ -47,7 +63,14 @@ def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, act
                canonical(compensation) if compensation is not None else None))
     emit(c, job_id, "SIDE_EFFECT_PREPARED", node_id=node_id,
          payload={"key": key, "connector": connector, "action": action, "mode": mode}, dedupe_key=f"prepare:{key}")
+    if (why := receipts.authorize(c, job_id=job_id, key=key, request_hash=request_hash, claim=True)) is not None:
+        raise DispatchRefused(connector, action, why)  # rolls back the PREPARED row and its event: nothing was recorded
     return "NEW", None
+
+
+def _revalidate(c: Any, *, key: str, job_id: str, connector: str, action: str) -> None:
+    if (why := receipts.authorize(c, job_id=job_id, key=key, request_hash="", claim=False)) is not None:
+        raise DispatchRefused(connector, action, why)
 
 
 def _fail(c: Any, *, key: str, error: dict[str, Any]) -> None:
@@ -76,9 +99,9 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
     if conn is None:
         raise EngineError("UPSTREAM_ERROR", f"no connector named {connector!r}")
     key = idem_key(job_id, node_id, action, args)
-    request_hash = sha256_hex(canonical({"connector": connector, "action": action, "args": args, "mode": mode}))
+    rhash = request_hash(connector, action, args, mode)
     state, stored = await engine.store.tx(lambda c: _prepare(
-        c, key=key, job_id=job_id, node_id=node_id, connector=connector, action=action, request_hash=request_hash,
+        c, key=key, job_id=job_id, node_id=node_id, connector=connector, action=action, request_hash=rhash,
         mode=mode, compensation=compensation))
     if state == "COMMITTED":
         return dict(stored or {})
@@ -95,6 +118,8 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
                 await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=found,
                                                        via="reconcile"))
                 return found
+            # lookup miss: nothing was delivered, so this is a first dispatch and must still be authorized
+            await engine.store.tx(lambda c: _revalidate(c, key=key, job_id=job_id, connector=connector, action=action))
         chaos.maybe_kill("after_prepare", node_id)
         try:
             resp = await conn.act(action, args, idempotency_key=key, mode=mode)

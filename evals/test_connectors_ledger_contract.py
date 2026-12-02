@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,9 @@ from mcp_erp.store import ErpStore
 from mcp_schedule.connector import ScheduleConnector
 from mcp_schedule.seed import seed_database as seed_schedule
 from mcp_schedule.store import ScheduleStore
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gate_helpers import approve_one  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 VB = "rfq@meridian-power-systems.sandbox.invalid"
@@ -95,6 +99,7 @@ async def test_replay_is_one_effect_per_connector_and_the_ledger_stores_the_exte
     for conn, node, action, args, mode in [("email", "rfq_send:V-B", "send_rfq", rfq, "COMMIT"),
                                            ("erp", "po_draft", "create_po_draft", po, "DRAFT"),
                                            ("schedule", "schedule_proposal", "propose_update", prop, "DRAFT")]:
+        await approve_one(eng, job, conn, action, args, mode)  # every first dispatch needs an approved packet (R-28)
         a = await ledger.side_effect(eng, job_id=job, node_id=node, connector=conn, action=action, args=args, mode=mode)
         b = await ledger.side_effect(eng, job_id=job, node_id=node, connector=conn, action=action, args=args, mode=mode)
         assert a == b and a["external_ref"]  # the second call is answered from the COMMITTED ledger row, no provider call
@@ -119,6 +124,7 @@ async def test_crash_between_act_and_commit_reconciles_through_lookup_without_a_
         key = ledger.idem_key(job, node, action, args)
         rh = ledger.sha256_hex(ledger.canonical({"connector": conn, "action": action, "args": args, "mode": mode}))
         # the crash window: the provider already acted, the ledger only says PREPARED
+        await approve_one(eng, job, conn, action, args, mode)
         await eng.connectors[conn].act(action, args, idempotency_key=key, mode=mode)
         await eng.store.tx(lambda c, key=key, node=node, conn=conn, action=action, rh=rh, mode=mode: ledger._prepare(  # noqa: SLF001
             c, key=key, job_id=job, node_id=node, connector=conn, action=action, request_hash=rh, mode=mode, compensation=None))
@@ -139,6 +145,7 @@ async def test_cancel_never_dispatches_and_leaves_the_draft_po_in_place(world):
           "terms": {}, "hitl_approval_id": "hitl_award_1"}
     key = ledger.idem_key(job, "po_draft", "create_po_draft", po)
     comp = {"connector": "erp", "action": "void_po", "args": {"create_idempotency_key": key, "reason": "job cancelled"}}
+    await approve_one(eng, job, "erp", "create_po_draft", po, "DRAFT")
     out = await ledger.side_effect(eng, job_id=job, node_id="po_draft", connector="erp", action="create_po_draft", args=po,
                                    mode="DRAFT", compensation=comp)
     assert count(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status='DRAFT'") == 1
@@ -152,8 +159,9 @@ async def test_cancel_never_dispatches_and_leaves_the_draft_po_in_place(world):
 
 async def test_a_non_vendor_recipient_is_refused_before_any_mail_row_or_ledger_commit(world):
     eng, job, tmp = world
+    bad = {"to_addrs": ["rfq@apex-gear-partners.sandbox.invalid"], "subject": "RFQ", "body_text": "x"}
+    await approve_one(eng, job, "email", "send_rfq", bad)  # approved, but the provider guard still refuses
     with pytest.raises(ToolFailure, match="RECIPIENT_NOT_AN_ERP_VENDOR"):
-        await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-X", connector="email", action="send_rfq",
-                                 args={"to_addrs": ["rfq@apex-gear-partners.sandbox.invalid"], "subject": "RFQ", "body_text": "x"})
+        await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-X", connector="email", action="send_rfq", args=bad)
     assert count(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == 0
     assert all(r[4] != "COMMITTED" for r in ledger_rows(tmp))

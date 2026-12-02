@@ -31,6 +31,7 @@ from mcp import Client
 from mcp_erp.seed import seed_database
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gate_helpers import approve_one  # noqa: E402
 from test_connectors_harness import ROOT, ServerProc  # noqa: E402
 
 sys.path.insert(0, str(ROOT))
@@ -85,6 +86,7 @@ async def prepared_then_acted(eng: Engine, job: str, node: str, conn: str, actio
     """The crash window: the provider already acted, the ledger only says PREPARED. Returns the idempotency key."""
     key = ledger.idem_key(job, node, action, args)
     rh = ledger.sha256_hex(ledger.canonical({"connector": conn, "action": action, "args": args, "mode": mode}))
+    await approve_one(eng, job, conn, action, args, mode)  # the first dispatch needed (and consumed) an approved receipt
     await eng.connectors[conn].act(action, args, idempotency_key=key, mode=mode)
     await eng.store.tx(lambda c: ledger._prepare(c, key=key, job_id=job, node_id=node, connector=conn, action=action,  # noqa: SLF001
                                                  request_hash=rh, mode=mode, compensation=None))
@@ -130,6 +132,9 @@ PO = {"vendor_id": "V-B", "erp_item_id": "EQ-26-2300-002", "budget_code": "26-23
 
 async def test_email_over_http_through_the_real_ledger_incl_503_crash_and_refusal(world):
     eng, job, tmp, mail, erp, chaos = world
+    await approve_one(eng, job, "email", "send_rfq", RFQ)
+    await approve_one(eng, job, "email", "reminder", {**RFQ, "subject": "Reminder RFQ"})
+    await approve_one(eng, job, "email", "send_rfq", {**RFQ, "to_addrs": ["rfq@apex-gear-partners.sandbox.invalid"]})
     a = await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-B", connector="email", action="send_rfq", args=RFQ)
     b = await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-B", connector="email", action="send_rfq", args=RFQ)
     assert a == b and a["external_ref"].startswith("<") and q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(1,)]
@@ -170,6 +175,8 @@ async def test_email_over_http_through_the_real_ledger_incl_503_crash_and_refusa
 
 async def test_erp_over_http_through_the_real_ledger_lookup_reconciles_without_replaying_create(world):
     eng, job, tmp, mail, erp, chaos = world
+    await approve_one(eng, job, "erp", "create_po_draft", PO, "DRAFT")
+    await approve_one(eng, job, "erp", "create_po_draft", {**PO, "vendor_id": "V-X"}, "DRAFT")
     first = await ledger.side_effect(eng, job_id=job, node_id="po_draft", connector="erp", action="create_po_draft", args=PO, mode="DRAFT")
     assert first == await ledger.side_effect(eng, job_id=job, node_id="po_draft", connector="erp", action="create_po_draft", args=PO, mode="DRAFT")
     assert first["external_ref"] == "PO-DC02-000123" and first["status"] == "DRAFT"

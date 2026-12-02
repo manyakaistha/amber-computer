@@ -141,6 +141,14 @@ async def test_chase_late_submittals_selects_groups_sends_once_and_replays_clean
             assert rows(world.harness, "SELECT action,status,COUNT(*) FROM idempotency_ledger GROUP BY 1,2") == [
                 ("send_email", "COMMITTED", 5)]
             assert log_snapshot(world) == before  # chasing never edits the submittal log
+            # R-28 / T-15: ONE approval, ONE consumed receipt per send, covering every recipient class (vendor + roles)
+            packet = json.loads(diff)["effects"]
+            assert sorted(e["to_addrs"][0] for e in packet) == sorted(a for [a] in expected_addr.values())
+            assert rows(world.harness, "SELECT COUNT(DISTINCT hitl_id), COUNT(*), SUM(status='CONSUMED'),"
+                                       " COUNT(DISTINCT consumed_idem_key) FROM dispatch_receipts") == [(1, 5, 5, 5)]
+            assert rows(world.harness, "SELECT COUNT(*) FROM dispatch_receipts r JOIN idempotency_ledger l"
+                                       " ON l.idem_key=r.consumed_idem_key AND l.request_hash=r.request_hash"
+                                       " AND l.status='COMMITTED' AND l.action='send_email'") == [(5,)]
 
             # ---- replay: same request id, same event, then a full amberd restart; no second message
             again = await start_job(c, request_id="job2-late-submittals")

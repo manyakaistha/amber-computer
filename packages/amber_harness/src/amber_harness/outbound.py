@@ -12,6 +12,8 @@ from amber_harness.context import NodeContext, NodeRejected
 from amber_harness.core import EngineError
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
+from amber_harness.nodes import email_effect
+from amber_harness.receipts import effect_record
 
 
 def _ok(server: str, tool: str, env: dict[str, Any]) -> dict[str, Any]:
@@ -189,6 +191,20 @@ async def bind(ctx: NodeContext, spec: Any) -> Any:
     return spec
 
 
+READ_TOOLS: dict[str, frozenset[str]] = {
+    "mcp-doc-parser": frozenset({"parse_document", "parse_email", "parse_xlsx", "get_block"}),
+    "mcp-bid-leveler": frozenset({"level_bids", "extract_quote", "diff_revisions"}),
+    "mcp-spec-compliance": frozenset({"check_compliance", "extract_requirements"}),
+    "mcp-schedule-risk": frozenset({"forecast_delivery", "critical_path", "impact_on_successors"}),
+    "mcp-erp": frozenset({"list_vendors", "get_budget", "list_submittals", "list_project_parties", "lookup_effect"}),
+    "mcp-schedule": frozenset({"get_task", "need_date", "get_schedule", "lookup_proposal"}),
+    "mcp-email": frozenset({"lookup_send", "list_inbound"}),
+    "mcp-vault": frozenset({"vault_get", "vault_versions"}),  # vault_put/vault_supersede are writes: ledgered nodes only
+    "mcp-vendor-intel": frozenset({"vendor_history", "registry_check", "financial_flags"}),
+    "mcp-notify": frozenset({"lookup_effect"}),
+}
+
+
 class McpCall:
     node_type = "mcp.call"
     version = "0.1.0"
@@ -199,13 +215,8 @@ class McpCall:
 
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         server, tool = params["server"], params["tool"]
-        if (server, tool) in {
-            ("mcp-email", "send_email"),
-            ("mcp-schedule", "propose_update"),
-            *(("mcp-notify", action) for action in ("post_summary", "post_ticket", "update_ticket")),
-            *(("mcp-erp", action) for action in ("create_rfq", "record_quote", "create_po_draft", "void_po", "update_submittal")),
-        }:
-            raise EngineError("INVALID_INPUT", f"{server}.{tool} requires a ledgered node")
+        if tool not in READ_TOOLS.get(server, frozenset()):  # R-30: an allowlist, so a new write tool is closed by default
+            raise EngineError("INVALID_INPUT", f"{server}.{tool} is not an allowlisted read tool; effects need a ledgered node")
         env = await _call(ctx, self.endpoints, server, tool, await bind(ctx, params.get("args", {})))
         result = env["result"]
         return {"server": server, "tool": tool, "status": env["status"], "result": result, "result_ref": _put(ctx, result),
@@ -328,17 +339,53 @@ class VendorRfqEmail:
     def __init__(self, endpoints: dict[str, McpEndpoint]) -> None:
         self.endpoints = endpoints
 
-    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+    @staticmethod
+    async def _vendor(ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any] | None:
         directory = (await ctx.upstream(params["directory"]))["result"]["vendors"]
-        vid = params["vendor_id"]
-        row = next((v for v in directory if v["vendor_id"] == vid), None)
+        row = next((v for v in directory if v["vendor_id"] == params["vendor_id"]), None)
         if row is None or not row.get("prequalified") or row.get("status") != "ACTIVE":
+            return None
+        return row
+
+    @staticmethod
+    def _effect(row: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        return email_effect([row["rfq_email"]], params["subject"], params.get("body_text", ""),
+                            mode=params.get("mode", "COMMIT"), vendor_id=row["vendor_id"])
+
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        row = await self._vendor(ctx, params)
+        return [] if row is None else [self._effect(row, params)]  # an invalid vendor is refused by run() itself
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        vid = params["vendor_id"]
+        row = await self._vendor(ctx, params)
+        if row is None:
             raise EngineError("INVALID_INPUT", f"vendor {vid!r} is not an ACTIVE prequalified ERP vendor; RFQ refused")
-        to = [row["rfq_email"]]
-        args = {"to_addrs": to, "subject": params["subject"], "body_text": params.get("body_text", "")}
+        e = self._effect(row, params)
         async with _park_on_outage(ctx, self.endpoints["mcp-email"]):
-            r = await ctx.side_effect("email", "send_email", args, mode=params.get("mode", "COMMIT"))
-        return {"message_id": r["external_ref"], "to_addrs": to, "vendor_id": vid, "erp_ref": row["db_ref"]}
+            r = await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"])
+        return {"message_id": r["external_ref"], "to_addrs": e["to_addrs"], "vendor_id": vid, "erp_ref": row["db_ref"]}
+
+
+def _award_facts(ctx: NodeContext, rows: list[dict[str, Any]], quotes: dict[str, Any], best: dict[str, Any]) -> dict[str, Any]:
+    """Deterministic money for the award (R-10): the PO carries the vendor's QUOTED price; the owner's leveling adders
+    and the leveled total are shown beside it, never substituted for it. Terms and citations come from the quote."""
+    row = next(r for r in rows if r["vendor_id"] == best["vendor_id"])
+    quote = json.loads(ctx.engine.store.blobs.get(quotes[best["vendor_id"]]["result_ref"]))["result"]
+    price = sum(li["amount"] for li in quote["line_items"])
+    adders = [{"scope_item": a["scope_item"], "amount": a["amount"], "reason": a["reason"]} for a in row["adders"]]
+    adder_sum = sum(a["amount"] for a in adders)
+    if price != row["line_item_sum"] or price + adder_sum != row["leveled_total"]:
+        raise EngineError("INTERNAL", f"{best['vendor_id']}: quote price {price} + adders {adder_sum} != leveled {row['leveled_total']}")
+    lt = quote["lead_time"]
+    terms = {"quote_rev": quote["rev"], "price_basis": "vendor quoted price (line-item sum); owner leveling adders excluded",
+             "printed_total_usd": quote["printed_total"]["amount"],
+             "lead_time": {k: lt.get(k) for k in ("raw", "basis", "lo_weeks", "hi_weeks", "ship_date", "approval_deadline")},
+             "scope_not_in_quote": sorted(a["scope_item"] for a in adders)}
+    cids = {quote["printed_total"]["citation_id"], lt["citation_id"], *(li["citation_id"] for li in quote["line_items"]),
+            *(c for a in row["adders"] for c in a["citation_ids"])}
+    return {"recommended_price_usd": price, "owner_adders_usd": adder_sum, "owner_adders": adders,
+            "recommended_terms": terms, "award_citation_ids": sorted(cids)}
 
 
 class Recommend:
@@ -381,7 +428,9 @@ class Recommend:
                              "eligible": not why, "reasons": why})
         best = next((x for x in verdicts if x["eligible"]), None)
         cheapest = rows[0]["vendor_id"] if rows else None
-        return {"recommended_vendor": best["vendor_id"] if best else None,
+        award = _award_facts(ctx, rows, quotes, best) if best else {}
+        return {**award,
+                "recommended_vendor": best["vendor_id"] if best else None,
                 "recommended_rev": best["rev"] if best else None,
                 "recommended_total_usd": best["leveled_total"] if best else None,
                 "cheapest_leveled_vendor": cheapest,
@@ -391,23 +440,43 @@ class Recommend:
 
 
 
+def po_effect(rec: dict[str, Any], hitl_id: str, project: dict[str, Any]) -> dict[str, Any]:
+    """The one canonical PO DRAFT: shown in the award ticket, hashed into its receipt, and dispatched by ``po_draft``."""
+    args = {"vendor_id": rec["recommended_vendor"], "erp_item_id": project["erp_item_id"],
+            "budget_code": project["budget_code"], "amount_usd": rec["recommended_price_usd"],
+            "terms": rec["recommended_terms"], "hitl_approval_id": hitl_id}
+    return effect_record("erp", "create_po_draft", args, "DRAFT", vendor_id=args["vendor_id"],
+                         amount_usd=args["amount_usd"], terms=args["terms"], owner_adders_usd=rec["owner_adders_usd"],
+                         leveled_total_usd=rec["recommended_total_usd"])
+
+
 class ApproveAward:
     node_type = "procurement.award_approval"
     version = "0.1.0"
     side_effecting = False
+    approval = True
 
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         rec = await ctx.upstream(params["recommendation"])
         vendor = rec["recommended_vendor"]
         if vendor is None:
             raise EngineError("INVALID_INPUT", "no eligible vendor to approve")
+
+        async def packet(hitl_id: str) -> dict[str, Any]:
+            return {**rec, "pricing": {"vendor_price_usd": rec["recommended_price_usd"],
+                                       "owner_adders_usd": rec["owner_adders_usd"],
+                                       "leveled_total_usd": rec["recommended_total_usd"]},
+                    "effects": await ctx.gated_effects(pending={"hitl_id": hitl_id, **rec})}
+
         result = await ctx.ask_human(
             trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
             title=f"Approve {vendor} Rev {rec['recommended_rev']}",
-            question=f"Create a purchase order draft for {vendor} at USD {rec['recommended_total_usd']:,}?",
+            question=(f"Create a purchase order draft for {vendor} at USD {rec['recommended_price_usd']:,} (vendor quote). "
+                      f"Owner adders USD {rec['owner_adders_usd']:,} give the leveled comparison total "
+                      f"USD {rec['recommended_total_usd']:,}."),
             options=[{"option_id": "approve", "label": "Approve", "effect": "Create the draft"},
                      {"option_id": "reject", "label": "Reject", "effect": "Stop the award"}],
-            proposed_diff=rec)
+            citation_ids=rec["award_citation_ids"], proposed_diff=packet)
         if result["status"] != "APPROVED":
             raise NodeRejected("Award was not approved")
         return {"hitl_id": result["hitl_id"], **rec}
@@ -421,15 +490,17 @@ class DraftPurchaseOrder:
     def __init__(self, endpoints: dict[str, McpEndpoint]) -> None:
         self.endpoints = endpoints
 
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        if pending is None or ctx.node_id != params["approval"]:
+            return []  # only the award approval can render this PO; any other gate leaves it without a receipt
+        return [po_effect(pending, pending["hitl_id"], await ctx.upstream(params["context"]))]
+
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         approval = await ctx.upstream(params["approval"])
         project = await ctx.upstream(params["context"])
+        e = po_effect(approval, approval["hitl_id"], project)
         async with _park_on_outage(ctx, self.endpoints["mcp-erp"]):
-            return await ctx.side_effect("erp", "create_po_draft", {
-                "vendor_id": approval["recommended_vendor"], "erp_item_id": project["erp_item_id"],
-                "budget_code": project["budget_code"], "amount_usd": approval["recommended_total_usd"],
-                "terms": {}, "hitl_approval_id": approval["hitl_id"],
-            }, mode="DRAFT")
+            return await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"])
 
 
 PROCUREMENT_SERVERS = {"mcp-doc-parser", "mcp-bid-leveler", "mcp-spec-compliance", "mcp-schedule-risk",

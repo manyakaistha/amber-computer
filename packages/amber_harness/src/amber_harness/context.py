@@ -34,6 +34,9 @@ class NodeRejected(Exception):
 
 
 class NodeHandler(Protocol):
+    """``preview`` (effect nodes only) renders the exact effects ``run`` will dispatch, from the same code path, so an
+    approval ticket can bind them. ``approval`` (handlers that gate effects) marks a node that opens such tickets."""
+
     node_type: str
     version: str
     side_effecting: bool
@@ -134,17 +137,50 @@ class NodeContext:
             return res
         raise Suspend(wait_id=wid, kind=kind, spec=spec, quorum_n=quorum, wake_at=timeout_at)
 
+    async def gated_effects(self, pending: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        """Canonical effect records of every effect node downstream of this approval node (stopping at the next
+        approval, which gates what lies beyond it). ``pending`` = this node's would-be output (it is not stored yet)."""
+        edges, nodes = await self.engine.store.read(lambda c: (
+            [(r[0], r[1]) for r in c.execute("SELECT from_node, to_node FROM dag_edges WHERE job_id=?", (self.job_id,))],
+            {r[0]: (r[1], json.loads(r[2])) for r in c.execute(
+                "SELECT node_id, node_type, params FROM dag_nodes WHERE job_id=?", (self.job_id,))}))
+        out: list[dict[str, Any]] = []
+        seen, frontier = {self.node_id}, [self.node_id]
+        while frontier:
+            cur = frontier.pop()
+            for src, dst in sorted(edges):
+                if src != cur or dst in seen or dst not in nodes:
+                    continue
+                seen.add(dst)
+                ntype, params = nodes[dst]
+                handler = self.engine.handlers[ntype]
+                if getattr(handler, "approval", False):
+                    continue
+                if hasattr(handler, "preview"):
+                    for e in await handler.preview(self, params, pending):
+                        out.append({**e, "node_id": dst})
+                frontier.append(dst)
+        return sorted(out, key=lambda e: (e["node_id"], e["request_hash"]))
+
     async def ask_human(self, *, trigger_type: str, severity: str, title: str, question: str,
                         options: list[dict[str, Any]], citation_ids: list[str] | None = None,
                         proposed_diff: Any = None, key: str = "") -> dict[str, Any]:
+        """Open (or read back) a ticket. ``proposed_diff`` may be ``async (hitl_id) -> diff``: it runs on EVERY re-run so
+        the reads that define the evidence revision are re-recorded identically. An EDITED ticket never authorizes
+        (R-59): the node re-renders and opens a fresh ticket for the same decision."""
         gen = await self._generation()
-        hid = hitl_id_for(self.job_id, self.node_id, gen, key)
-        row = await self.engine.store.read(
-            lambda c: c.execute("SELECT status, resolution FROM hitl_requests WHERE hitl_id=?", (hid,)).fetchone())
-        if row is not None and row["status"] in ("APPROVED", "REJECTED", "EDITED"):
+        for n in range(20):
+            hid = hitl_id_for(self.job_id, self.node_id, gen, key if n == 0 else f"{key}#edit{n}")
+            row = await self.engine.store.read(
+                lambda c, h=hid: c.execute("SELECT status, resolution FROM hitl_requests WHERE hitl_id=?", (h,)).fetchone())
+            if row is None or row["status"] != "EDITED":
+                break
+        diff = await proposed_diff(hid) if callable(proposed_diff) else proposed_diff
+        if row is not None and row["status"] in ("APPROVED", "REJECTED"):
             return {"hitl_id": hid, "status": row["status"], **json.loads(row["resolution"])}
         ticket = None if row is not None else core.new_ticket(
             self.job_id, self.node_id, gen, trigger_type=trigger_type, severity=severity, title=title,
-            question=question, options=options, citation_ids=citation_ids, proposed_diff=proposed_diff, key=key)
+            question=question, options=options, citation_ids=citation_ids, proposed_diff=diff,
+            key=key if n == 0 else f"{key}#edit{n}")
         wid = core.ticket_wait_id(self.job_id, self.node_id, gen, hid)
         raise Suspend(wait_id=wid, kind="HITL", spec={"event_type": "HITL_RESOLVED", "hitl_id": hid}, ticket=ticket)

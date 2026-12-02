@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,9 @@ from amberd.server import build_server, load_servers_cfg
 from mcp import Client
 from mcp_email.guard import GuardedMail, RecipientPolicy
 from mcp_erp.seed import seed_database as seed_erp
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gate_helpers import approve_effects, email_effect  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +65,7 @@ async def test_cancel_a_dry_run_job_never_dispatches_or_claims_compensation(worl
     draft = {"id": "rfq_send:V-B", "type": "email.send",
              "params": {"to_addrs": [VB], "subject": "RFQ", "body_text": "x", "action": "send_rfq", "mode": "DRAFT"}}
     job_id = await job_with(eng, [draft], "req-r1-cancel-0001")
+    await approve_effects(eng, job_id, [email_effect([VB], "RFQ", "x", mode="DRAFT", action="send_rfq")])
     await eng.run_until_quiescent()
     mail = tmp / "mail.db"
     assert rows(mail, "SELECT COUNT(*), COALESCE(SUM(delivered),0) FROM mail_messages") == [(1, 0)]
