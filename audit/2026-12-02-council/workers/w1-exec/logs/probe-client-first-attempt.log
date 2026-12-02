@@ -1,0 +1,69 @@
+start: AMBER_TOKEN=<generated> uv run --all-packages amberd serve --db var/audit-w1/probe/harness.db --mail-db var/audit-w1/probe/mail.db --port 18701
+  + Exception Group Traceback (most recent call last):
+  |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w1-exec/probe.py", line 61, in <module>
+  |     asyncio.run(main(sys.argv[1]))
+  |     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+  |     return runner.run(main)
+  |            ~~~~~~~~~~^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+  |     return self._loop.run_until_complete(task)
+  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w1-exec/probe.py", line 32, in main
+  |     async with streamable_http_client(url, http_client=http) as (read, write):
+  |                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "/home/manya/.local/share/uv/python/cpython-3.13.18-linux-x86_64-gnu/lib/python3.13/contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/streamable_http.py", line 788, in streamable_http_client
+    |     yield read_stream, write_stream
+    |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w1-exec/probe.py", line 33, in main
+    |     async with ClientSession(read, write) as session:
+    |                ~~~~~~~~~~~~~^^^^^^^^^^^^^
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/mcp/client/session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 871, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w1-exec/probe.py", line 39, in main
+      |     log(f"tool {tool.name}", tool.inputSchema)
+      |                              ^^^^^^^^^^^^^^^^
+      |   File "/home/manya/amber-computer/.venv/lib/python3.13/site-packages/pydantic/main.py", line 1110, in __getattr__
+      |     raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')
+      | AttributeError: 'Tool' object has no attribute 'inputSchema'. Did you mean: 'input_schema'?
+      +------------------------------------
+stopped owned amberd process group 511706, exit=143
+Traceback (most recent call last):
+  File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w1-exec/run-probe.py", line 59, in <module>
+    main()
+    ~~~~^^
+  File "/home/manya/amber-computer/audit/2026-12-02-council/workers/w1-exec/run-probe.py", line 43, in main
+    subprocess.run(
+    ~~~~~~~~~~~~~~^
+        ["uv", "run", "--all-packages", "python", str(worker / "probe.py"), str(port)],
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        env=env, check=True, timeout=45,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/lib/python3.14/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['uv', 'run', '--all-packages', 'python', '/home/manya/amber-computer/audit/2026-12-02-council/workers/w1-exec/probe.py', '18701']' returned non-zero exit status 1.

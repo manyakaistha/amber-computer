@@ -1,0 +1,57 @@
+Directory: var/audit-w1/probe
+=== harness.db tables ===
+       name
+------------------
+artifacts
+checkpoints
+citations
+dag_edges
+dag_nodes
+entities
+entity_aliases
+event_log
+hitl_requests
+idempotency_ledger
+jobs
+node_reads
+sqlite_sequence
+telemetry_spans
+waits
+=== mail.db tables ===
+    name
+-------------
+mail_messages
+=== harness.db jobs, nodes, waits, tickets, ledger ===
+            job_id              client_request_id        job_type          status   plan_version        unresolved_fields
+------------------------------  -----------------  ---------------------  --------  ------------  -----------------------------
+job_01M8TPG3A0KZNN9V1DVFKQTH8B  audit-w1-goal-1    procure_package        PLANNING             0  ["job_type"]
+job_01M8TPG3E0Y2QWXMMR66QN7BGN  audit-w1-goal-2    chase_late_submittals  PLANNING             0  ["package_id","spec_section"]
+            job_id              node_count
+------------------------------  ----------
+job_01M8TPG3A0KZNN9V1DVFKQTH8B           0
+job_01M8TPG3E0Y2QWXMMR66QN7BGN           0
+job_id  status  n
+------  ------  -
+job_id  node_id  node_type  status  attempt  plan_version
+------  -------  ---------  ------  -------  ------------
+job_id  node_id  wait_kind  status
+------  -------  ---------  ------
+job_id  node_id  hitl_id  trigger_type  status  title
+------  -------  -------  ------------  ------  -----
+job_id  connector  action  mode  status  n
+------  ---------  ------  ----  ------  -
+job_id  node_id  connector  action  mode  status  idem_key  external_ref
+------  -------  ---------  ------  ----  ------  --------  ------------
+event_dedupe_keys  distinct_event_dedupe_keys
+-----------------  --------------------------
+                2                           2
+=== mail.db outbound messages ===
+outbound_count  distinct_outbound_keys  null_outbound_keys
+--------------  ----------------------  ------------------
+             0                       0
+to_addrs  n
+--------  -
+message_id  idempotency_key  to_addrs  subject
+----------  ---------------  --------  -------
+idempotency_key  n
+---------------  -

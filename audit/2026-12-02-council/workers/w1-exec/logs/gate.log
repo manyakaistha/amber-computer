@@ -1,0 +1,77 @@
+./scripts/verify.sh
+== [1/4] blueprint verifier (fresh venv, kaya-track01-blueprint/ untouched)
+PASS  1. harness.sql builds + enforces invariants                                          harness 15 tables + connectors 11 tables; 9 constraint violations correctly rejected; economics view = (2, 1500, 0.0041)
+PASS  2. JSON Schemas valid + ground truth fits contracts + negatives rejected             2 schema files valid; 7 positive instances from ground truth OK; 6/6 negatives rejected
+PASS  3. ground truth reproducible                                                         ground_truth.json reproducible: OK
+PASS  4. kill -9 => exactly one email (both crash windows)                                 2 crash windows PASS
+PASS  5. inbound MCP smoke: codegen models -> MCPServer -> envelope validated (mcp 2.3.0)  generated AmberEnvelope via structuredContent validates against both schema files; idempotent create; if/then gap caught by jsonschema
+PASS  6. cost estimator runs                                                               ESTIMATED LLM cost per flagship run: $1.09
+PASS  7. blueprint covers every required section                                           36 required headings present; 1040 lines
+PASS  8. every tool in blueprint section 5 has an in/out schema (and vice versa)           49 tools across 11 servers; all refs resolve; blueprint section 5 and registry agree (49 names checked)
+== [2/4] fresh workspace venv from uv.lock
+OK codegen: committed models match fresh generation
+== [3/4] static invariant lint
+OK lint: 166 runtime files; no oracle refs, no stdout prints, no bare tool decorators
+== [4/4] pytest (not live)
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/manya/amber-computer
+configfile: pyproject.toml
+testpaths: tests, evals, servers
+plugins: platformdirs-4.14.8, typeguard-4.6.1, anyio-4.16.0
+collected 322 items / 5 deselected / 317 selected
+
+tests/contracts/test_contracts.py ...............                        [  4%]
+tests/contracts/test_register_tool.py ......                             [  6%]
+tests/engine/test_engine.py ..........                                   [  9%]
+tests/engine/test_ledger_refusal.py .                                    [ 10%]
+evals/test_connectors_e2e.py ........                                    [ 12%]
+evals/test_connectors_http_ledger.py ..                                  [ 13%]
+evals/test_connectors_ledger_contract.py .....                           [ 14%]
+evals/test_connectors_sim.py ...                                         [ 15%]
+evals/test_inbound_mcp_e2e.py .                                          [ 16%]
+evals/test_interrogate_fixes.py ......................                   [ 23%]
+evals/test_job2_late_submittals_e2e.py ..                                [ 23%]
+evals/test_job2_submittal_selection.py ....                              [ 24%]
+evals/test_rendered_specialists.py .                                     [ 25%]
+evals/test_report_economics.py .....                                     [ 26%]
+evals/test_t01_kill9_resume.py ..                                        [ 27%]
+evals/test_t03_rev_b_invalidation.py .                                   [ 27%]
+evals/test_t04_docs_anchors.py .....                                     [ 29%]
+evals/test_t04_docs_downstream.py ...                                    [ 30%]
+evals/test_t04_docs_generate.py ..                                       [ 30%]
+evals/test_t04_docs_roundtrip.py .......                                 [ 33%]
+evals/test_t04_docs_sweep.py ..                                          [ 33%]
+evals/test_t04_docs_vc_ocr.py ...                                        [ 34%]
+evals/test_t05_leveling_oracle.py ........                               [ 37%]
+evals/test_t06_compliance_oracle.py ...........                          [ 40%]
+evals/test_t08_vendors_never_invented.py .                               [ 41%]
+evals/test_t09_schedule_forecast.py ...                                  [ 41%]
+evals/test_t12_outage_recovery.py ..                                     [ 42%]
+evals/test_w3_bearer_auth.py ...                                         [ 43%]
+evals/test_w3_extractor_providers.py .                                   [ 43%]
+evals/test_w3_planner_steer_report.py ..                                 [ 44%]
+evals/test_w4_mission_control_api.py .......                             [ 46%]
+evals/test_wave2_procurement_e2e.py ..                                   [ 47%]
+servers/mcp_bid_leveler/tests/test_e2e_http.py .                         [ 47%]
+servers/mcp_bid_leveler/tests/test_extract_quote.py .................... [ 53%]
+.....                                                                    [ 55%]
+servers/mcp_bid_leveler/tests/test_level_and_diff.py ..............      [ 59%]
+servers/mcp_bid_leveler/tests/test_scope_and_disagreement.py ........... [ 63%]
+.............                                                            [ 67%]
+servers/mcp_doc_parser/tests/test_e2e_http.py .....                      [ 69%]
+servers/mcp_doc_parser/tests/test_parse.py ....................          [ 75%]
+servers/mcp_email/tests/test_email.py .........                          [ 78%]
+servers/mcp_erp/tests/test_erp.py .........                              [ 81%]
+servers/mcp_schedule/tests/test_schedule.py .......                      [ 83%]
+servers/mcp_schedule_risk/tests/test_schedule_risk.py .........          [ 86%]
+servers/mcp_spec_compliance/tests/test_check_compliance.py ............. [ 90%]
+.........                                                                [ 93%]
+servers/mcp_spec_compliance/tests/test_e2e_http.py .                     [ 93%]
+servers/mcp_spec_compliance/tests/test_requirements.py ...               [ 94%]
+servers/mcp_vault/tests/test_vault.py ....                               [ 95%]
+servers/mcp_vendor_intel/tests/test_vendor_intel.py ......               [ 97%]
+servers/specialist_common/tests/test_common.py ........                  [100%]
+
+================ 317 passed, 5 deselected in 400.44s (0:06:40) =================
+== verify: ALL GREEN (/home/manya/amber-computer)

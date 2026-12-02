@@ -1,0 +1,11 @@
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*   
+LISTEN 0      4096      172.17.0.1:53         0.0.0.0:*   
+LISTEN 0      4096       127.0.0.1:631        0.0.0.0:*   
+LISTEN 0      4096         0.0.0.0:3010       0.0.0.0:*   
+LISTEN 0      511        127.0.0.1:3773       0.0.0.0:*    users:(("t3code",pid=6876,fd=47))
+LISTEN 0      4096      127.0.0.54:53         0.0.0.0:*   
+LISTEN 0      4096       127.0.0.1:35393      0.0.0.0:*    users:(("cloudflared",pid=7287,fd=7))
+LISTEN 0      4096       127.0.0.1:35351      0.0.0.0:*   
+LISTEN 0      4096           [::1]:631           [::]:*   
+LISTEN 0      4096            [::]:3010          [::]:*   

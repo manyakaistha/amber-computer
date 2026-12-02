@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "failed": [],
+  "checks": [
+    {
+      "name": "load",
+      "status": "OK",
+      "detail": "load1=0.16 load5=0.12 on 4 CPUs (4% of capacity)",
+      "cpu_pct": 4.1
+    },
+    {
+      "name": "tesseract",
+      "status": "OK",
+      "detail": "/usr/bin/tesseract: tesseract 5.5.3"
+    },
+    {
+      "name": "uv",
+      "status": "OK",
+      "detail": "uv 0.13.7 (x86_64-unknown-linux-gnu)"
+    },
+    {
+      "name": "node",
+      "status": "OK",
+      "detail": "v26.12.0"
+    },
+    {
+      "name": "strays",
+      "status": "OK",
+      "count": 0,
+      "detail": "no other pytest/amberd/mcp-server/report_economics processes"
+    },
+    {
+      "name": "git",
+      "status": "WARN",
+      "paths": [
+        "?? audit/",
+        "?? reports/",
+        "?? research_notes/"
+      ],
+      "detail": "main@8218547: working tree DIRTY (3 paths); a green gate would not describe a commit"
+    },
+    {
+      "name": "eol",
+      "status": "OK",
+      "detail": "working-tree line endings match the index"
+    }
+  ]
+}

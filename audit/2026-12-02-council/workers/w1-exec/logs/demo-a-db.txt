@@ -1,0 +1,239 @@
+Directory: var/audit-w1/demo-a
+=== erp.db tables ===
+      name
+----------------
+budget_lines
+equipment_items
+erp_idempotency
+erp_meta
+po_approvals
+po_voids
+project_parties
+purchase_orders
+quotes
+rfq_invitations
+rfq_packages
+submittal_drafts
+submittals
+vendors
+=== harness.db tables ===
+       name
+------------------
+artifacts
+checkpoints
+citations
+dag_edges
+dag_nodes
+entities
+entity_aliases
+event_log
+hitl_requests
+idempotency_ledger
+jobs
+node_reads
+sqlite_sequence
+telemetry_spans
+waits
+=== mail.db tables ===
+     name
+---------------
+mail_inbound
+mail_messages
+sqlite_sequence
+=== schedule.db tables ===
+       name
+-------------------
+package_tasks
+proposal_keys
+sched_meta
+sched_relationships
+sched_tasks
+schedule_proposals
+=== vault.db tables ===
+     name
+---------------
+artifacts
+sqlite_sequence
+vault_meta
+=== harness.db jobs, nodes, waits, tickets, ledger ===
+            job_id               client_request_id          job_type            status      plan_version  unresolved_fields
+------------------------------  --------------------  ---------------------  -------------  ------------  -----------------
+job_01M8TPD18YBB911F95QYD1RWG3  alpha-wave2           procure_package        WAITING_HUMAN             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  mission-control-job2  chase_late_submittals  SUCCEEDED                 1
+            job_id              node_count
+------------------------------  ----------
+job_01M8TPD18YBB911F95QYD1RWG3          27
+job_01M8TPDGZKMNZJKZTHHE6R3YRF           9
+            job_id               status    n
+------------------------------  ---------  --
+job_01M8TPD18YBB911F95QYD1RWG3  PENDING     1
+job_01M8TPD18YBB911F95QYD1RWG3  SUCCEEDED  25
+job_01M8TPD18YBB911F95QYD1RWG3  WAITING     1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  SUCCEEDED   9
+            job_id                   node_id               node_type            status    attempt  plan_version
+------------------------------  -----------------  --------------------------  ---------  -------  ------------
+job_01M8TPD18YBB911F95QYD1RWG3  allowances         mcp.call                    SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  await_context      wait.event                  SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-A    wait.event                  SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-B    wait.event                  SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-C    wait.event                  SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-D    wait.event                  SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  directory          mcp.call                    SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_award         procurement.award_approval  WAITING          2             1
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_plan          hitl.approval               SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  level_bids         mcp.call                    SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  need_date          mcp.call                    SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  po_draft           procurement.po_draft        PENDING          0             1
+job_01M8TPD18YBB911F95QYD1RWG3  project_context    procurement.context         SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  quote:V-A          procurement.quote           SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  quote:V-B          procurement.quote           SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  quote:V-C          procurement.quote           SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  quote:V-D          procurement.quote           SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  recommend          decide.recommend            SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-A       email.rfq                   SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-B       email.rfq                   SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-C       email.rfq                   SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-D       email.rfq                   SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  schedule_risk:V-A  procurement.forecast        SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  schedule_risk:V-B  procurement.forecast        SUCCEEDED        2             1
+job_01M8TPD18YBB911F95QYD1RWG3  schedule_risk:V-C  procurement.forecast        SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  schedule_risk:V-D  procurement.forecast        SUCCEEDED        1             1
+job_01M8TPD18YBB911F95QYD1RWG3  spec               mcp.call                    SUCCEEDED        1             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  await_context      wait.event                  SUCCEEDED        2             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  chase              submittals.chase            SUCCEEDED        1             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  directory          mcp.call                    SUCCEEDED        1             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  hitl_followups     submittals.approval         SUCCEEDED        2             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  late               submittals.select           SUCCEEDED        1             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  need_date          mcp.call                    SUCCEEDED        1             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  parties            mcp.call                    SUCCEEDED        1             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  report             submittals.report           SUCCEEDED        1             1
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  window             submittals.context          SUCCEEDED        1             1
+            job_id                  node_id      wait_kind   status
+------------------------------  ---------------  ---------  ---------
+job_01M8TPD18YBB911F95QYD1RWG3  await_context    EVENT      SATISFIED
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-A  EVENT      SATISFIED
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-B  EVENT      SATISFIED
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-C  EVENT      SATISFIED
+job_01M8TPD18YBB911F95QYD1RWG3  await_quote:V-D  EVENT      SATISFIED
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_award       HITL       CANCELLED
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_award       HITL       OPEN
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_plan        HITL       SATISFIED
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  await_context    EVENT      SATISFIED
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  hitl_followups   HITL       SATISFIED
+            job_id                 node_id                  hitl_id                 trigger_type        status                                                                 title
+------------------------------  --------------  -------------------------------  -------------------  ----------  -------------------------------------------------------------------------------------------------------------------------------
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_plan       hitl_0NQT5F5RCPND6MB0M6STQENA3V  IRREVERSIBLE_ACTION  APPROVED    Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_award      hitl_75EC32QRKRPX3MWPNXSK3W46GA  IRREVERSIBLE_ACTION  SUPERSEDED  Approve V-C Rev A
+job_01M8TPD18YBB911F95QYD1RWG3  hitl_award      hitl_0GQ0MAAHJ84ED3J2M02CMSBZK8  IRREVERSIBLE_ACTION  OPEN        Approve V-B Rev B
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  hitl_followups  hitl_ZWEK7M30R6W0SY9JKC8NGD6B67  IRREVERSIBLE_ACTION  APPROVED    Approve 5 submittal follow-up email(s)
+            job_id              connector    action     mode    status    n
+------------------------------  ---------  ----------  ------  ---------  -
+job_01M8TPD18YBB911F95QYD1RWG3  email      send_email  COMMIT  COMMITTED  4
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  email      send_email  COMMIT  COMMITTED  5
+            job_id                node_id     connector    action     mode    status                                idem_key                                                               external_ref
+------------------------------  ------------  ---------  ----------  ------  ---------  ----------------------------------------------------------------  ------------------------------------------------------------------------------
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-A  email      send_email  COMMIT  COMMITTED  91c2d8e63bcd75aee5c743dce9623fae03618ac879d0890aed35c2768b61f636  <68010563cfb5a5b48c5dc8234cb579e754947d61f99b6f68019ffde740c7483f@amber.local>
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-B  email      send_email  COMMIT  COMMITTED  866420c669b4c4eb5b0897057872a69cb2ce52fef934f278a60237c2e424eded  <4a77e8313ace17a515bf8550968e9077844a31f3a52b217a2a10b5c5421aa19b@amber.local>
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-C  email      send_email  COMMIT  COMMITTED  7382859e8876d0e662d1a72932ead5175930185d17c418f4229ff5c4cb20ea6e  <5700c46a142f3c25c9bb50b04623f7a823c2a4ade9f6d6d89c363be4d978f771@amber.local>
+job_01M8TPD18YBB911F95QYD1RWG3  rfq_send:V-D  email      send_email  COMMIT  COMMITTED  8bb1e7de3ed38a8dc4671d5a3267c5cc8d452048eef83e3ffc263b4903b26e3d  <82edb3d91032084e3cfb0d94fe1edb4bd0d1d523cf7953cec07158e04ab86b9d@amber.local>
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  chase         email      send_email  COMMIT  COMMITTED  0934678f22ffa9cf7fadcc6e904c4b5fdb1300190dfc9751fe36cd23f1338135  <b793a368b587c8db5a294f00349bd1b1ac89a012c10a5482b13ab56822f7bbd3@amber.local>
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  chase         email      send_email  COMMIT  COMMITTED  3a266bd542a2eaad4dcaf960cfbd1397c777cd6c22c2e78994cd4dc1ae1161ec  <dfcf11fd8989e5b8483d5b2676d05fa560741b9854fb2adacdd7c3e8ba8a28e8@amber.local>
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  chase         email      send_email  COMMIT  COMMITTED  48bb9b4e4eb39bef3cf46f4d9d8d1ebf3c85ece2a3d0f6839df84a4f7d4df907  <22b5fddc3680a32c9333e2d53b7a454c811798e506ad99b05bb62b128d09aa1f@amber.local>
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  chase         email      send_email  COMMIT  COMMITTED  6a9d913fd22eaeb12aec80216d801060218673d2488eaca20a48aa81ec2ad736  <5c52a5b291e9fc1ef5f670b77c75cd7667f570221a8d544168e1636a0b52dca7@amber.local>
+job_01M8TPDGZKMNZJKZTHHE6R3YRF  chase         email      send_email  COMMIT  COMMITTED  dead20c5ceccc488897d3f481cb852d294e7c388eeee028c3e51d1dfe639ea54  <cdd01078e3854eec8153f75cdadbfb5bcf7be6fc95969adbf79d8501749d7f50@amber.local>
+event_dedupe_keys  distinct_event_dedupe_keys
+-----------------  --------------------------
+               30                          30
+=== mail.db outbound messages ===
+outbound_count  distinct_outbound_keys  null_outbound_keys
+--------------  ----------------------  ------------------
+             9                       9                   0
+                           to_addrs                              n
+---------------------------------------------------------------  -
+["architect@project-alpha-data-center-phase-2.sandbox.invalid"]  1
+["engineer@project-alpha-data-center-phase-2.sandbox.invalid"]   1
+["gc@project-alpha-data-center-phase-2.sandbox.invalid"]         1
+["owner@project-alpha-data-center-phase-2.sandbox.invalid"]      1
+["rfq@cobalt-switchgear-co.sandbox.invalid"]                     1
+["rfq@meridian-power-systems.sandbox.invalid"]                   1
+["rfq@northline-electrical-supply.sandbox.invalid"]              2
+["rfq@ridgeway-electric-mfg.sandbox.invalid"]                    1
+                                  message_id                                                            idempotency_key                                                      to_addrs                                                                                    subject
+------------------------------------------------------------------------------  ----------------------------------------------------------------  ---------------------------------------------------------------  -------------------------------------------------------------------------------------------------------------------
+<5c52a5b291e9fc1ef5f670b77c75cd7667f570221a8d544168e1636a0b52dca7@amber.local>  6a9d913fd22eaeb12aec80216d801060218673d2488eaca20a48aa81ec2ad736  ["architect@project-alpha-data-center-phase-2.sandbox.invalid"]  Overdue submittals (2) awaiting ARCHITECT as of 2027-03-01
+<b793a368b587c8db5a294f00349bd1b1ac89a012c10a5482b13ab56822f7bbd3@amber.local>  0934678f22ffa9cf7fadcc6e904c4b5fdb1300190dfc9751fe36cd23f1338135  ["engineer@project-alpha-data-center-phase-2.sandbox.invalid"]   Overdue submittals (1) awaiting ENGINEER as of 2027-03-01
+<22b5fddc3680a32c9333e2d53b7a454c811798e506ad99b05bb62b128d09aa1f@amber.local>  48bb9b4e4eb39bef3cf46f4d9d8d1ebf3c85ece2a3d0f6839df84a4f7d4df907  ["gc@project-alpha-data-center-phase-2.sandbox.invalid"]         Overdue submittals (2) awaiting GC as of 2027-03-01
+<dfcf11fd8989e5b8483d5b2676d05fa560741b9854fb2adacdd7c3e8ba8a28e8@amber.local>  3a266bd542a2eaad4dcaf960cfbd1397c777cd6c22c2e78994cd4dc1ae1161ec  ["owner@project-alpha-data-center-phase-2.sandbox.invalid"]      Overdue submittals (1) awaiting OWNER as of 2027-03-01
+<5700c46a142f3c25c9bb50b04623f7a823c2a4ade9f6d6d89c363be4d978f771@amber.local>  7382859e8876d0e662d1a72932ead5175930185d17c418f4229ff5c4cb20ea6e  ["rfq@cobalt-switchgear-co.sandbox.invalid"]                     RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear
+<4a77e8313ace17a515bf8550968e9077844a31f3a52b217a2a10b5c5421aa19b@amber.local>  866420c669b4c4eb5b0897057872a69cb2ce52fef934f278a60237c2e424eded  ["rfq@meridian-power-systems.sandbox.invalid"]                   RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear
+<cdd01078e3854eec8153f75cdadbfb5bcf7be6fc95969adbf79d8501749d7f50@amber.local>  dead20c5ceccc488897d3f481cb852d294e7c388eeee028c3e51d1dfe639ea54  ["rfq@northline-electrical-supply.sandbox.invalid"]              Overdue submittals (3) awaiting V-A as of 2027-03-01
+<68010563cfb5a5b48c5dc8234cb579e754947d61f99b6f68019ffde740c7483f@amber.local>  91c2d8e63bcd75aee5c743dce9623fae03618ac879d0890aed35c2768b61f636  ["rfq@northline-electrical-supply.sandbox.invalid"]              RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear
+<82edb3d91032084e3cfb0d94fe1edb4bd0d1d523cf7953cec07158e04ab86b9d@amber.local>  8bb1e7de3ed38a8dc4671d5a3267c5cc8d452048eef83e3ffc263b4903b26e3d  ["rfq@ridgeway-electric-mfg.sandbox.invalid"]                    RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear
+idempotency_key  n
+---------------  -
+=== erp.db POs and submittal log ===
+po_rows  po_drafts  po_issues
+-------  ---------  ---------
+      0          0          0
+po_number  status  vendor_id  erp_item_id  budget_code  amount_usd  idempotency_key  issued_at
+---------  ------  ---------  -----------  -----------  ----------  ---------------  ---------
+approval_rows
+-------------
+            0
+po_number  hitl_approval_id
+---------  ----------------
+void_rows
+---------
+        0
+idempotency_key  action  result
+---------------  ------  ------
+submittal_draft_rows
+--------------------
+                   0
+submittal_id  idempotency_key  patch
+------------  ---------------  -----
+submittal_rows  rows_with_activity
+--------------  ------------------
+            40                  40
+submittal_id  spec_section                     title                     responsible_vendor_id  ball_in_court   due_date        status          last_activity_at
+------------  ------------  -------------------------------------------  ---------------------  -------------  ----------  -----------------  --------------------
+26 05 26-001  26 05 26      Grounding layout drawings                                           ARCHITECT      2027-02-19  IN_REVIEW          2027-02-19T00:00:00Z
+26 05 26-002  26 05 26      Ground fault test plan                                              ENGINEER       2027-02-28  IN_REVIEW          2027-02-28T00:00:00Z
+26 05 26-003  26 05 26      Bonding details                                                     ENGINEER       2027-02-09  APPROVED_AS_NOTED  2027-02-10T00:00:00Z
+26 05 26-004  26 05 26      Test well details                                                   OWNER          2027-03-06  NOT_SUBMITTED      2027-02-14T00:00:00Z
+26 05 26-005  26 05 26      Ground bar sizing                                                   ENGINEER       2027-02-27  APPROVED           2027-02-28T00:00:00Z
+26 05 26-006  26 05 26      Grounding as-builts                                                 OWNER          2027-04-04  NOT_SUBMITTED      2027-02-28T00:00:00Z
+26 05 33-001  26 05 33      Raceway routing coordination drawings                               ARCHITECT      2027-02-04  REVISE_RESUBMIT    2027-02-04T00:00:00Z
+26 05 33-002  26 05 33      Cable tray supports                                                 OWNER          2027-02-01  APPROVED           2027-02-02T00:00:00Z
+26 05 33-003  26 05 33      Sleeve and seal schedule                                            GC             2027-03-08  SUBMITTED          2027-02-25T00:00:00Z
+26 05 33-004  26 05 33      Fire-stopping details                                               OWNER          2027-03-13  NOT_SUBMITTED      2027-02-17T00:00:00Z
+26 05 33-005  26 05 33      Conduit schedule                                                    ARCHITECT      2027-02-26  APPROVED           2027-02-27T00:00:00Z
+26 05 33-006  26 05 33      Wire and cable data                                                 OWNER          2027-02-28  APPROVED           2027-02-28T00:00:00Z
+26 23 00-001  26 23 00      Switchgear product data                      V-A                    VENDOR         2027-02-08  NOT_SUBMITTED      2027-01-20T00:00:00Z
+26 23 00-002  26 23 00      Switchgear shop drawings                     V-A                    VENDOR         2027-02-17  REVISE_RESUBMIT    2027-02-09T00:00:00Z
+26 23 00-003  26 23 00      Short-circuit and coordination study inputs  V-A                    VENDOR         2027-01-30  NOT_SUBMITTED      2027-01-15T00:00:00Z
+26 23 00-004  26 23 00      Warranty and O&M documentation                                      GC             2027-02-21  SUBMITTED          2027-02-21T00:00:00Z
+26 23 00-005  26 23 00      Factory test procedures review                                      GC             2027-02-14  IN_REVIEW          2027-02-14T00:00:00Z
+26 23 00-006  26 23 00      Seismic anchorage calculations                                      ENGINEER       2027-02-20  IN_REVIEW          2027-02-20T00:00:00Z
+26 23 00-007  26 23 00      Nameplate schedule                           V-A                    VENDOR         2027-02-22  NOT_SUBMITTED      2027-02-22T00:00:00Z
+26 23 00-008  26 23 00      Finish and color samples                     V-B                    GC             2027-02-26  SUBMITTED          2027-02-26T00:00:00Z
+26 23 00-009  26 23 00      Spare parts list                             V-C                    VENDOR         2027-02-27  NOT_SUBMITTED      2027-02-27T00:00:00Z
+26 23 00-010  26 23 00      Installation instructions                    V-A                    ARCHITECT      2026-12-31  APPROVED           2027-01-05T00:00:00Z
+26 23 00-011  26 23 00      Arc-flash labels                             V-B                    OWNER          2027-01-15  APPROVED_AS_NOTED  2027-01-20T00:00:00Z
+26 23 00-012  26 23 00      Test reports                                 V-C                    GC             2027-01-27  APPROVED           2027-01-30T00:00:00Z
+26 23 00-013  26 23 00      Commissioning plan                           V-A                    VENDOR         2027-03-15  NOT_SUBMITTED      2027-01-30T00:00:00Z
+26 23 00-014  26 23 00      Training agenda                              V-B                    VENDOR         2027-03-22  NOT_SUBMITTED      2027-01-30T00:00:00Z
+26 23 00-015  26 23 00      Delivery and rigging plan                    V-C                    VENDOR         2027-03-31  NOT_SUBMITTED      2027-01-30T00:00:00Z
+26 23 00-016  26 23 00      Metering interface points                    V-A                    ENGINEER       2027-03-04  IN_REVIEW          2027-02-27T00:00:00Z
+26 23 00-017  26 23 00      Bus bracing data                             V-A                    ARCHITECT      2027-02-24  APPROVED           2027-02-25T00:00:00Z
+26 23 00-018  26 23 00      Breaker trip curves                          V-B                    ENGINEER       2027-02-25  APPROVED           2027-02-26T00:00:00Z
+26 23 00-019  26 23 00      Enclosure details                            V-C                    ARCHITECT      2027-02-23  APPROVED_AS_NOTED  2027-02-24T00:00:00Z
+26 23 00-020  26 23 00      Control power schematic                      V-A                    ENGINEER       2027-02-25  APPROVED           2027-02-26T00:00:00Z
+26 23 00-021  26 23 00      Record drawings                              V-A                    OWNER          2027-03-31  NOT_SUBMITTED      2027-02-28T00:00:00Z
+26 23 00-022  26 23 00      Maintenance data                             V-B                    OWNER          2027-04-01  NOT_SUBMITTED      2027-02-28T00:00:00Z
+26 23 00-023  26 23 00      Spare fuse data                              V-C                    GC             2027-04-02  NOT_SUBMITTED      2027-02-28T00:00:00Z
+26 24 13-001  26 24 13      Switchboard prequalification data package                           OWNER          2027-01-20  SUBMITTED          2027-01-20T00:00:00Z
+26 24 13-002  26 24 13      Panelboard schedules                         V-D                    VENDOR         2027-03-01  NOT_SUBMITTED      2027-02-24T00:00:00Z
+26 24 13-003  26 24 13      Load schedule                                V-D                    VENDOR         2027-03-11  NOT_SUBMITTED      2027-01-30T00:00:00Z
+26 24 13-004  26 24 13      Mounting details                             V-D                    ARCHITECT      2027-02-26  APPROVED           2027-02-27T00:00:00Z
+26 24 13-005  26 24 13      As-built schedules                           V-D                    OWNER          2027-04-03  NOT_SUBMITTED      2027-02-28T00:00:00Z
