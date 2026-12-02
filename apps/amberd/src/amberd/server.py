@@ -40,6 +40,11 @@ IDEMPOTENT = ToolAnnotations(readOnlyHint=False, idempotentHint=True, destructiv
 DESTRUCTIVE = ToolAnnotations(readOnlyHint=False, idempotentHint=False, destructiveHint=True, openWorldHint=False)
 
 
+# Job types that exist only as eval fixtures: their templates carry sandbox recipients and no engine-level send
+# gate, so public admission refuses them (R-25/R-65). Evals opt in explicitly via ``amberd serve --eval-fixtures``.
+EVAL_ONLY_JOB_TYPES = frozenset({"rfq_round"})
+
+
 def _hitl_trigger(open_hitl: list[dict[str, Any]]) -> dict[str, Any] | None:
     if not open_hitl:
         return None
@@ -49,7 +54,7 @@ def _hitl_trigger(open_hitl: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg: list[dict[str, Any]],
-                 endpoints: dict[str, McpEndpoint] | None = None) -> MCPServer:
+                 endpoints: dict[str, McpEndpoint] | None = None, allow_eval_fixtures: bool = False) -> MCPServer:
     s = MCPServer(name=SERVER, version=VERSION, instructions=INSTRUCTIONS)
     router = structured_llm_from_env() if os.environ.get("AMBER_LLM_PROVIDERS") else None
     goal_schema = goal_validator()
@@ -68,6 +73,9 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         gs, usage = await parse_goal(a["goal_text"], overrides, templates, router)
         if not goal_schema.is_valid(gs):
             raise ToolFailure("INVALID_INPUT", "Parsed goal does not satisfy the GoalSpec contract")
+        if gs["job_type"] in EVAL_ONLY_JOB_TYPES and not allow_eval_fixtures:
+            raise ToolFailure("INVALID_INPUT", f"job_type {gs['job_type']!r} is an eval fixture and is not available "
+                                               "through public admission")
         unresolved = set(gs.get("unresolved_fields", []))
         plan = None
         t = templates.get(gs["job_type"])
@@ -181,7 +189,15 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     async def cancel_job(a: dict[str, Any]) -> ToolOutcome:
         await require_job(a["job_id"])
         r = await engine.cancel_job(a["job_id"], reason=a["reason"], requested_by=a["requested_by"])
-        return ToolOutcome(result=r, job_id=a["job_id"])
+        left, local = r.pop("drafts_left_in_place"), r.pop("drafts_discarded_local")
+        warnings = []  # the frozen cancel_job_out has no field for this: say what really happened as warnings
+        if left:
+            warnings.append({"code": "DRAFTS_LEFT_IN_PLACE", "message": "Provider drafts were NOT voided or retracted "
+                             f"(nothing was dispatched on cancel); they remain as drafts: {left}"})
+        if local:
+            warnings.append({"code": "DISCARDED_LOCAL", "message": f"{len(local)} local draft(s) discarded; no provider "
+                             "call was made"})
+        return ToolOutcome(result=r, job_id=a["job_id"], warnings=warnings or None)
 
     # ------------------------------------------------------------------ list_capabilities
     async def list_capabilities(a: dict[str, Any]) -> ToolOutcome:
@@ -193,7 +209,8 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
             servers.append({"server": sc["server"], "kind": sc["kind"], "tools": tools,
                             "healthy": sc["server"] in outbound and outbound[sc["server"]].healthy,
                             "contract_hash": sha256_hex(canonical({t: contract_hash(sc["server"], t) for t in tools}))})
-        jt = [{"job_type": t.job_type, "description": t.description, "params": t.params} for t in templates.values()]
+        jt = [{"job_type": t.job_type, "description": t.description, "params": t.params} for t in templates.values()
+              if allow_eval_fixtures or t.job_type not in EVAL_ONLY_JOB_TYPES]
         warnings = None if any(s["healthy"] for s in servers) else [
             {"code": "SPECIALISTS_OFFLINE", "message": "No specialist or connector endpoint is pinned."}]
         return ToolOutcome(result={"job_templates": jt, "servers": servers}, warnings=warnings)
@@ -210,7 +227,7 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         ("steer_job", steer_job, DESTRUCTIVE, "Natural-language mid-flight steering (Wave 3)."),
         ("get_verified_report", get_verified_report, RO, "Verified bid tab / compliance / risk / award reports (Wave 3)."),
         ("replay_audit_trace", replay_audit_trace, RO, "Paged event log, plus folded state as of any sequence number."),
-        ("cancel_job", cancel_job, DESTRUCTIVE, "Cancel a job and compensate its DRAFT side effects."),
+        ("cancel_job", cancel_job, DESTRUCTIVE, "Cancel a job. Never dispatches: drafts are discarded locally or left in place at the provider, never voided."),
         ("list_capabilities", list_capabilities, RO, "Job templates, specialists and connectors this server offers."),
     ]:
         register_tool(s, server_name=SERVER, tool=name, fn=fn, description=desc, tool_version=VERSION, annotations=ann)

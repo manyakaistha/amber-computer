@@ -46,7 +46,7 @@ class Amberd:
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "amberd.cli", "serve", "--db", str(self.tmp / "harness.db"), "--mail-db",
              str(self.tmp / "mail.db"), "--config", str(ROOT / "config"), "--port", str(self.port),
-             "--retry-base-seconds", "0.05"], stdout=self.log, stderr=self.log, env=dict(os.environ))
+             "--retry-base-seconds", "0.05", "--eval-fixtures"], stdout=self.log, stderr=self.log, env=dict(os.environ))
         deadline = time.time() + 20
         while time.time() < deadline:
             assert self.proc.poll() is None, (self.tmp / "amberd.log").read_text()[-3000:]

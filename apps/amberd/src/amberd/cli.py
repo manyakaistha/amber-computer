@@ -16,6 +16,7 @@ from pathlib import Path
 
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.sandbox_mail import SandboxMail
+from amber_connectors_sdk.tools import ToolFailure
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.outbound import (
@@ -29,6 +30,24 @@ from amber_harness.templates import load_templates
 from amberd.server import build_server, load_servers_cfg
 
 log = logging.getLogger("amberd")
+
+
+def standalone_mail(mail_db: str, erp_db: str | None, *, eval_fixtures: bool = False):
+    """The standalone (no ``mcp-email`` endpoint) mail connector, behind the same ERP-directory recipient guard as the
+    connected email server, fail-closed: with no ``erp_db`` every send is refused. ``eval_fixtures`` alone keeps the
+    bare sandbox mail (its templates address ``.invalid`` placeholders) and is never the default (R-25)."""
+    mail = SandboxMail(mail_db)
+    if eval_fixtures and not erp_db:
+        log.warning("amberd standalone mail is UNGUARDED: --eval-fixtures without --erp-db")
+        return mail
+    from mcp_email.guard import GuardedMail, RecipientPolicy  # one enforcement point with the connected server
+
+    class _DenyAll(RecipientPolicy):
+        def check(self, to_addrs: list[str]) -> list[str]:
+            raise ToolFailure("INVALID_INPUT", "RECIPIENT_NOT_AN_ERP_VENDOR: standalone amberd has no --erp-db; "
+                                               f"refusing to send to {to_addrs}")
+
+    return GuardedMail(mail, RecipientPolicy(erp_db) if erp_db else _DenyAll(None))
 
 
 async def serve(a: argparse.Namespace) -> None:
@@ -45,7 +64,7 @@ async def serve(a: argparse.Namespace) -> None:
 
     await asyncio.gather(*(pin(endpoint) for endpoint in endpoints.values()))
     store = HarnessStore(a.db, blob_dir=a.blob_dir)
-    mail = None if "mcp-email" in endpoints else SandboxMail(a.mail_db)
+    mail = None if "mcp-email" in endpoints else standalone_mail(a.mail_db, a.erp_db, eval_fixtures=a.eval_fixtures)
     connectors = {"email": mail if mail is not None else McpLedgeredConnector(endpoints["mcp-email"])}
     if "mcp-erp" in endpoints:
         connectors["erp"] = McpErpConnector(endpoints["mcp-erp"])
@@ -59,7 +78,8 @@ async def serve(a: argparse.Namespace) -> None:
     templates = load_templates(cfg / "templates")
     if not PROCUREMENT_SERVERS <= endpoints.keys():
         templates.pop("procure_package", None)
-    server = build_server(engine, templates=templates, servers_cfg=servers, endpoints=endpoints)
+    server = build_server(engine, templates=templates, servers_cfg=servers, endpoints=endpoints,
+                          allow_eval_fixtures=a.eval_fixtures)
     stop = asyncio.Event()
     runner = asyncio.create_task(engine.run_forever(stop), name="scheduler")
     try:
@@ -104,6 +124,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--db", default="var/harness.db")
     s.add_argument("--blob-dir", help="Blob directory shared by the configured MCP servers")
     s.add_argument("--mail-db", default="var/mail.db")
+    s.add_argument("--erp-db", help="ERP db whose vendors/project_parties are the only allowed standalone mail recipients")
+    s.add_argument("--eval-fixtures", action="store_true",
+                   help="EVAL ONLY: admit the rfq_round fixture job type (and, without --erp-db, unguarded sandbox mail)")
     s.add_argument("--config", default="config")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8700)

@@ -128,35 +128,25 @@ class Engine:
                 proj.append({"t": "wait", "id": r[0], "status": "CANCELLED"})
             for r in c.execute("SELECT hitl_id FROM hitl_requests WHERE job_id=? AND status='OPEN'", (job_id,)):
                 proj.append({"t": "hitl", "id": r[0], "status": "CANCELLED"})
-            drafts = [dict(r) for r in c.execute("SELECT idem_key, external_ref, compensation FROM idempotency_ledger"
+            drafts = [dict(r) for r in c.execute("SELECT idem_key, external_ref FROM idempotency_ledger"
                                                  " WHERE job_id=? AND mode='DRAFT' AND status='COMMITTED'", (job_id,))]
+            # Cancel never dispatches (R-33/R-32): no connector call, no COMPENSATED. A draft with a provider record
+            # (external_ref) is left in place there, untouched; one with none was only ever local state.
+            disposition = {d["idem_key"]: "drafts_left_in_place" if d["external_ref"] else "discarded_local" for d in drafts}
             core.emit(c, job_id, "JOB_CANCELLED", payload={"reason": reason, "requested_by": requested_by,
-                                                            "draft_keys": [d["idem_key"] for d in drafts]},
+                                                            "draft_keys": [d["idem_key"] for d in drafts],
+                                                            "draft_disposition": disposition},
                       proj=proj, actor=f"human:{requested_by}", dedupe_key=f"cancel:{job_id}")
             return {"drafts": drafts}
         try:
             out = await self._tx(_tx)
         except core.DuplicateEvent:
             out = {"drafts": []}
-        voided, comps = [], []
-        for d in out["drafts"]:  # compensate DRAFT effects through the ledger (idempotent on its own key)
-            comp = json.loads(d["compensation"]) if d["compensation"] else None
-            if comp and comp.get("connector") in self.connectors:
-                await self.connectors[comp["connector"]].act(comp["action"], comp.get("args", {}),
-                                                             idempotency_key=sha256_hex(d["idem_key"] + "|compensate"),
-                                                             mode="COMMIT")
-
-            def _mark(c: Any, d: dict[str, Any] = d) -> None:
-                c.execute("UPDATE idempotency_ledger SET status='COMPENSATED' WHERE idem_key=?", (d["idem_key"],))
-                core.emit(c, job_id, "SIDE_EFFECT_COMPENSATED", payload={"key": d["idem_key"]},
-                          dedupe_key=f"compensate:{d['idem_key']}")
-            try:
-                await self._tx(_mark)
-            except core.DuplicateEvent:
-                pass
-            voided.append(d["external_ref"] or d["idem_key"])
-            comps.append(d["idem_key"])
-        return {"job_id": job_id, "status": "CANCELLED", "drafts_voided": voided, "compensations_run": comps}
+        left = [d["external_ref"] for d in out["drafts"] if d["external_ref"]]
+        local = [d["idem_key"] for d in out["drafts"] if not d["external_ref"]]
+        # drafts_voided / compensations_run are the frozen contract's fields: nothing was voided or compensated.
+        return {"job_id": job_id, "status": "CANCELLED", "drafts_voided": [], "compensations_run": [],
+                "drafts_left_in_place": left, "drafts_discarded_local": local}
 
     async def job_state(self, job_id: str, include: list[str] | None = None) -> dict[str, Any]:
         """Shape of tools.schema.json#/$defs/get_job_state_out (SATISFIED is reported as SUCCEEDED there)."""

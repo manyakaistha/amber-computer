@@ -155,7 +155,7 @@ async def ticket(c, world, job, title):
 async def approve(c, t, error=None):
     return await call(c, AMBERD, "resolve_hitl_approval", {
         "hitl_id": t["hitl_id"], "decision_nonce": t["decision_nonce"], "decision": "approve",
-        "resolved_by": "alpha-reviewer",
+        "resolved_by": "script:alpha-reviewer",
     }, error=error)
 
 

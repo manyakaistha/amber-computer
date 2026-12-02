@@ -1,6 +1,6 @@
 """Each Wave 2 connector adapter driven by the REAL Wave 1 side-effect ledger (``amber_harness.ledger.side_effect``) on real
 SQLite files: ``act`` once per key, replay short-circuits, a crash between act and COMMIT reconciles through ``lookup`` (no
-second effect), and cancel compensates DRAFT effects through the connector. No mocks; assertions are on DB rows and events."""
+second effect), and cancel never dispatches (drafts stay in place, never COMPENSATED). No mocks; assertions are on DB rows and events."""
 from __future__ import annotations
 
 import json
@@ -132,7 +132,8 @@ async def test_crash_between_act_and_commit_reconciles_through_lookup_without_a_
     assert [r[4] for r in ledger_rows(tmp)] == ["COMMITTED"] * 3
 
 
-async def test_cancel_compensates_the_draft_po_through_the_erp_connector(world):
+async def test_cancel_never_dispatches_and_leaves_the_draft_po_in_place(world):
+    """R-33/R-32: cancel makes no provider call. The draft PO stays DRAFT (not VOID) and the ledger never says COMPENSATED."""
     eng, job, tmp = world
     po = {"vendor_id": "V-B", "erp_item_id": "EQ-26-2300-002", "budget_code": "26-2300-002", "amount_usd": 1_294_350,
           "terms": {}, "hitl_approval_id": "hitl_award_1"}
@@ -142,10 +143,11 @@ async def test_cancel_compensates_the_draft_po_through_the_erp_connector(world):
                                    mode="DRAFT", compensation=comp)
     assert count(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status='DRAFT'") == 1
     res = await eng.cancel_job(job, reason="PM cancelled", requested_by="pm")
-    assert res["drafts_voided"] == [out["external_ref"]] and res["status"] == "CANCELLED"
-    assert count(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status='VOID'") == 1
-    assert count(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status='ISSUED'") == 0
-    assert [r[4] for r in ledger_rows(tmp)] == ["COMPENSATED"]
+    assert res["status"] == "CANCELLED" and res["drafts_voided"] == [] and res["compensations_run"] == []
+    assert res["drafts_left_in_place"] == [out["external_ref"]] and res["drafts_discarded_local"] == []
+    assert count(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status='DRAFT'") == 1
+    assert count(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders WHERE status IN ('VOID','ISSUED')") == 0
+    assert [r[4] for r in ledger_rows(tmp)] == ["COMMITTED"]
 
 
 async def test_a_non_vendor_recipient_is_refused_before_any_mail_row_or_ledger_commit(world):
