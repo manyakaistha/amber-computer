@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import logging
 import os
@@ -59,6 +60,9 @@ class Engine:
         self.owner = f"amberd:{os.getpid()}:{ulid()[-6:]}"
         self._wake = asyncio.Event()
         self._running: dict[tuple[str, str], asyncio.Task[None]] = {}
+        self._inflight: dict[str, int] = {}  # job_id -> effects between the final receipt look and COMMITTED/FAILED
+        self._cancelling: set[str] = set()
+        self._inflight_changed = asyncio.Condition()
         self.started = False
         # (goal_spec, dry_run) -> (plan | None, intake ticket specs); installed by amberd, which owns the templates
         self.intake_planner: Any = None
@@ -94,9 +98,10 @@ class Engine:
             "SELECT COUNT(*) FROM event_log WHERE job_id=? AND node_id=? AND event_type='NODE_RETRY_SCHEDULED'"
             " AND json_extract(payload,'$.rate_limited')=1", (job_id, node_id)).fetchone()[0])
         now = self.clock.now()
+        approved_retry = False
         if (e.reset_at is not None and e.reset_at > now + self.rate_limit_max_wait) or parks >= self.rate_limit_max_parks:
             try:
-                await ctx.ask_human(
+                decision = await ctx.ask_human(
                     trigger_type="MISSING_DATA", severity="HIGH", title="LLM provider usage limit keeps blocking this step",
                     question=f"{e}. Wait for the limit to reset, switch provider, or cancel?",
                     options=[{"option_id": "approve", "label": "Retry", "effect": "Retry the step"},
@@ -107,9 +112,13 @@ class Engine:
                     c, job_id, node_id, wait_id=s.wait_id, kind=s.kind, spec=s.spec, quorum_n=s.quorum_n,
                     wake_at=s.wake_at, reads=reads, hitl=s.ticket, attempt=cl["attempt"]))
                 return True
-            return False
+            if decision.get("status") != "APPROVED":
+                return False  # the human chose Stop: fail this step
+            approved_retry = True  # a human already approved Retry: a further limit parks again (never exhausts attempts)
         if e.reset_at is not None:
             when = max(e.reset_at, now)
+            if approved_retry:
+                when = min(when, now + self.rate_limit_max_wait)
         else:
             when = now + timedelta(seconds=min(self.retry_max, self.retry_base * 2 ** parks))
         sp.attrs["outcome"] = "RETRY"
@@ -162,7 +171,38 @@ class Engine:
         kw.setdefault("side_effecting_types", self.side_effecting_types())
         return await self._tx(lambda c: core.resolve_hitl(c, **kw))
 
+    cancel_inflight_wait_seconds = 30.0
+
+    @contextlib.asynccontextmanager
+    async def dispatching(self, job_id: str, connector: str, action: str) -> Any:
+        """Mark one effect in flight for ``job_id`` (see ledger.side_effect). Refused while a cancel is pending."""
+        if job_id in self._cancelling:
+            raise ledger.DispatchRefused(connector, action, "job is being CANCELLED")
+        self._inflight[job_id] = self._inflight.get(job_id, 0) + 1
+        try:
+            yield
+        finally:
+            async with self._inflight_changed:
+                self._inflight[job_id] -= 1
+                self._inflight_changed.notify_all()
+
     async def cancel_job(self, job_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:
+        """Cancel waits for (never races) a dispatch already past its last receipt check: it blocks until that effect's
+        ledger row is final, then commits the cancel. If the wait exceeds ``cancel_inflight_wait_seconds`` the cancel is
+        refused with CONFLICT (nothing changed) and can be retried."""
+        self._cancelling.add(job_id)
+        try:
+            async with self._inflight_changed:
+                try:
+                    await asyncio.wait_for(self._inflight_changed.wait_for(lambda: self._inflight.get(job_id, 0) == 0),
+                                           self.cancel_inflight_wait_seconds)
+                except asyncio.TimeoutError as e:
+                    raise EngineError("CONFLICT", f"job {job_id} has an external effect in flight; retry the cancel") from e
+            return await self._cancel_job(job_id, reason=reason, requested_by=requested_by)
+        finally:
+            self._cancelling.discard(job_id)
+
+    async def _cancel_job(self, job_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:
         def _tx(c: Any) -> dict[str, Any]:
             core.job_row(c, job_id)
             proj: list[dict[str, Any]] = [{"t": "job", "cancelled": True}]

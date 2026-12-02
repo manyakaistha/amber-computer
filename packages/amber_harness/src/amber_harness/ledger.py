@@ -86,6 +86,18 @@ def _revalidate(c: Any, *, key: str, job_id: str, connector: str, action: str, n
         raise DispatchRefused(connector, action, why)
 
 
+def _revalidate_recovered(c: Any, *, key: str, job_id: str, node_id: str, connector: str, action: str,
+                          request_hash: str, now: str | None = None) -> None:
+    """Lookup MISS on a PREPARED row = first dispatch again: the receipt it consumed must not have expired meanwhile.
+    An expired one re-opens a re-rendered approval (``ReceiptExpired``), exactly as an expired unclaimed receipt does."""
+    why, expired = receipts.reauthorize(c, job_id=job_id, key=key, node_id=node_id, request_hash=request_hash, now=now)
+    if why is None:
+        return
+    if expired is not None:
+        raise ReceiptExpired(connector, action, why, approval_node_id=expired["approval_node_id"], hitl_id=expired["hitl_id"])
+    raise DispatchRefused(connector, action, why)
+
+
 def _fail(c: Any, *, key: str, error: dict[str, Any]) -> None:
     """Permanent (non-retryable) refusal: terminal FAILED row, so a re-run never re-sends (#6)."""
     c.execute("UPDATE idempotency_ledger SET status='FAILED', response_json=? WHERE idem_key=? AND status='PREPARED'",
@@ -131,19 +143,26 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
                 await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=found,
                                                        via="reconcile"))
                 return found
-            # lookup miss: nothing was delivered, so this is a first dispatch and must still be authorized
+            # lookup miss: nothing was delivered, so this is a first dispatch and must still be authorized, expiry included
+            await engine.store.tx(lambda c: _revalidate_recovered(
+                c, key=key, job_id=job_id, node_id=node_id, connector=connector, action=action, request_hash=rhash,
+                now=iso(engine.clock.now())))
         chaos.maybe_kill("after_prepare", node_id)
-        # last look before the connector: a cancel or an invalidation that landed since the claim stops the send (R-28)
-        await engine.store.tx(lambda c: _revalidate(c, key=key, job_id=job_id, connector=connector, action=action,
-                                                    now=iso(engine.clock.now())))
-        try:
-            resp = await conn.act(action, args, idempotency_key=key, mode=mode)
-        except EngineError as e:
-            if e.retryable:
-                raise  # PREPARED stays: the retry reconciles with the SAME key
-            await engine.store.tx(lambda c: _fail(c, key=key, error={"code": e.code, "message": e.message}))
-            raise PermanentRefusal(e.code, e.message) from e
-        chaos.maybe_kill("after_send", node_id)
-        sp.attrs["via"] = "act"
-        await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=resp, via="act"))
-        return resp
+        # Cancel vs dispatch (#31 item 3): the dispatch is registered in flight BEFORE the last receipt look and stays so
+        # until the ledger row is COMMITTED/FAILED. engine.cancel_job waits for in-flight dispatches of its job (and new
+        # ones are refused once a cancel is pending), so a cancel can never land between the final revalidation and
+        # connector.act: the effect either never starts (cancel first) or finishes consistently before the cancel commits.
+        async with engine.dispatching(job_id, connector, action):
+            await engine.store.tx(lambda c: _revalidate(c, key=key, job_id=job_id, connector=connector, action=action,
+                                                        now=iso(engine.clock.now())))
+            try:
+                resp = await conn.act(action, args, idempotency_key=key, mode=mode)
+            except EngineError as e:
+                if e.retryable:
+                    raise  # PREPARED stays: the retry reconciles with the SAME key
+                await engine.store.tx(lambda c: _fail(c, key=key, error={"code": e.code, "message": e.message}))
+                raise PermanentRefusal(e.code, e.message) from e
+            chaos.maybe_kill("after_send", node_id)
+            sp.attrs["via"] = "act"
+            await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=resp, via="act"))
+            return resp

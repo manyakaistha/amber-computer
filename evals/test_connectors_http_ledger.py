@@ -198,3 +198,30 @@ async def test_erp_over_http_through_the_real_ledger_lookup_reconciles_without_r
         await ledger.side_effect(eng, job_id=job, node_id="po_x", connector="erp", action="create_po_draft",
                                  args={**PO, "vendor_id": "V-X"}, mode="DRAFT")
     assert e.value.code == "NOT_FOUND" and q(tmp / "erp.db", "SELECT COUNT(*) FROM purchase_orders") == [(2,)]
+
+
+async def test_http_production_order_prepared_then_act_then_crash_then_lookup_hit(world):
+    """#31 item 13: the ledger's real order over HTTP: PREPARED recorded first, the provider acts, the process crashes
+    before COMMITTED, the restart finds the send through lookup_send (no second email)."""
+    eng, job, tmp, mail, erp, chaos = world
+    args = {**RFQ, "subject": "Production order"}
+    await approve_one(eng, job, "email", "send_rfq", args, for_node="rfq_send:V-B")
+    real = eng.connectors["email"]
+    orig_act, armed, seen = real.act, [True], []
+
+    async def crashing_act(action, a, *, idempotency_key, mode):
+        seen.append(q(tmp / "harness.db", "SELECT status FROM idempotency_ledger WHERE idem_key=?", idempotency_key))
+        out = await orig_act(action, a, idempotency_key=idempotency_key, mode=mode)
+        if armed[0]:
+            raise RuntimeError("simulated crash after the provider acted, before COMMITTED")
+        return out
+    real.act = crashing_act
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-B", connector="email", action="send_rfq", args=args)
+    assert seen == [[("PREPARED",)]]  # PREPARED was durable BEFORE the provider acted
+    assert q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(1,)]
+    armed[0] = False
+    out = await ledger.side_effect(eng, job_id=job, node_id="rfq_send:V-B", connector="email", action="send_rfq", args=args)
+    assert out["status"] == "SENT" and vias(tmp) == ["reconcile"]
+    assert q(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(1,)]
+    assert q(tmp / "harness.db", "SELECT status FROM idempotency_ledger") == [("COMMITTED",)]
