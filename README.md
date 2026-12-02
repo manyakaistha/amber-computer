@@ -16,7 +16,7 @@ make demo ARGS="--fresh"                                 # same thing, where mak
 ```
 
 It starts the MCP servers, amberd (`:8700`), the Mission Control UI (`:5173`) and the demo-control service
-(`:8710`: `GET /demo/status`, `POST /demo/inject-rev-b|crash|resume`), then drives Job #1 (Alpha procurement: Rev B
+(`:8710`: `GET /demo/status`, `POST /demo/inject-rev-b|crash|resume|advance`, `GET /demo/proof`), then drives Job #1 (Alpha procurement: Rev B
 flips the recommendation and the award ticket is left OPEN, so procurement stays WAITING_HUMAN unless you pass
 `--finish`) and Job #2 (chase late submittals). It prints the URLs and a masked bearer token and stays up until Ctrl+C,
 which kills every child process tree. State lives in `var/demo`.
@@ -32,6 +32,23 @@ which kills every child process tree. State lives in `var/demo`.
 | `--token T` | bearer token (default `$AMBER_TOKEN` or random per run) |
 | `--amberd-port N`, `--demo-port N`, `--ui-port N` | override `8700`, `8710`, `5173` |
 | `--no-hold` | tear down right after the scripted run |
+
+## What the demo proves (Round 1)
+
+Claim | Evidence
+---|---
+Every external effect needs a single-use receipt from an APPROVED ticket bound to the rendered packet; an ungated plan sends 0 mail and writes 0 ledger rows | `evals/test_r1_dispatch_gate.py`
+Award ticket for V-B Rev B shows vendor price $1,294,350, owner adders $24,000 and leveled total $1,318,350; the DRAFT PO is `amount_usd=1294350` with terms | `evals/test_r1_dates_award.py`, `evals/test_r1_dispatch_gate.py::test_po_effect_carries_the_vendor_quote_price_not_the_leveled_total`
+Specialist concerns become escalation tickets before the award (Rev A opens three: V-A $54,000 discrepancy, V-C critical non-compliance, V-C evidence conflict; Rev B re-opens the V-A discrepancy). The demo acknowledges them as `script:alpha-reviewer`, i.e. scripted | `evals/test_wave2_procurement_e2e.py`, `evals/test_r1_containment.py`
+Verdicts list all four vendors (V-D excluded: NO_BID) | `evals/test_wave2_procurement_e2e.py`
+Intake: both official goal sentences plan, or open per-field MISSING_DATA tickets that compile on the same job; an unknown goal opens one capability-gap ticket. "Any job" is not claimed | `evals/test_r1_intake.py`
+Days-long run (scenario test on a simulated clock, not the default demo): day 0 RFQs, day 3 exactly 1 approved reminder, day 5 exactly 1 escalation, late Rev B re-runs the frozen dirty set, ERP outage parks, `kill -9`, restart ends SUCCEEDED with outcome `COMPLETED_WITH_HANDOFF`, 1 PO, 0 repeated logical sends; an expired receipt re-opens a fresh approval and sends exactly once | `evals/test_r1_days_scenario.py`
+V-B forecast P80 is 2027-11-01 at the Jan 11 award and 2028-01-03 at the Mar 15 `order_by` (sensitivity only) | `evals/test_r1_dates_award.py`
+
+The demo amberd runs on a simulated clock: `POST http://127.0.0.1:8710/demo/advance` with `{"days": N}` moves it, and
+`GET /demo/proof.md?job=<id>` (JSON at `/demo/proof`; CLI `scripts/proof_export.py`) exports the proof. In the default
+Alpha demo every quote arrives before the deadline, so advancing days shows the clock and the proof export but no
+reminder; the reminder and escalation are proven by the scenario test above.
 
 Honest scope: the workflows come from the shipped YAML templates and the demo seeds `goal_overrides`; it does not
 compile a free-text goal into a plan. Scripted approvals are recorded under a script identity and people approvals stay

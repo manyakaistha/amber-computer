@@ -7,8 +7,6 @@ title: Amber Computer, Kaya AI Grand Challenge Track 01
 
 <!-- Most numbers trace to a path named in that slide's speaker notes; numbers marked ESTIMATE or INCONCLUSIVE do not. Only the team names on slide 10 are placeholders. -->
 
-<!-- R1-FINALIZE (phase 2, after #22/#23/#25 merge): confirm every figure on slides 3, 7 and 9 against the final demo run, and set the Challenge 1.3 declaration (slide 2 notes) to the final M3 state. -->
-
 # 1. Problem: long-lead procurement runs for months
 
 - A 480V low-voltage switchgear package (UL 1558, spec 26 23 00) is bought once per data center phase.
@@ -44,14 +42,15 @@ side effects through an idempotency ledger (email, ERP, vault)
 human approves irreversible steps --> award packet + DRAFT purchase order
 ```
 
-- One goal in. One cited award packet out. The agent never issues a purchase order. The demo selects a shipped template and seeds its parameters (`goal_overrides`); it does not compile free-text goals into plans.
+- **We declare Challenge 1.3, work that takes days.** One goal in, one cited award packet out, with the waiting, reminding and escalating done by a durable engine. The agent never issues a purchase order: the DRAFT PO carries V-B's quoted price, $1,294,350. The award ticket shows three figures: vendor price $1,294,350, owner adders $24,000, leveled total $1,318,350.
+- Intake is honest, not "any job": both official goal sentences plan, or open per-field MISSING_DATA tickets that compile on the same job. An unknown goal opens one capability-gap ticket. The demo seeds `goal_overrides` and does not compile free text.
+- Every external effect needs a single-use receipt from an APPROVED ticket bound to the rendered packet. An ungated plan sends 0 mail and writes 0 ledger rows.
 - MCP-compatible; independent implementation; not connected to or endorsed by Kaya's Amber / Amber Computer product.
 - A durable event log lets the job resume after a crash.
 
-<!-- R1-FINALIZE: Challenge 1.3 declaration and PO figure. Target after #22 merges: DRAFT PO at the vendor price $1,294,350 versus the $1,318,350 leveled total. Phase 2 sets both from the final run. Until then claim neither as shipped. -->
-
 <!--
 Speaker notes
+- Challenge 1.3 rests on `evals/test_r1_days_scenario.py` (day 0 RFQs; day 3 exactly 1 approved reminder; day 5 exactly 1 escalation; late Rev B re-runs the frozen dirty set; ERP outage parks; kill -9; restart ends SUCCEEDED with outcome COMPLETED_WITH_HANDOFF, 1 PO, 0 repeated logical sends). That is a scenario test on a simulated clock, not the default demo. Intake: `evals/test_r1_intake.py`. Gate: `evals/test_r1_dispatch_gate.py`. Three figures: `evals/test_r1_dates_award.py` and `evals/test_r1_dispatch_gate.py::test_po_effect_carries_the_vendor_quote_price_not_the_leveled_total`. Say plainly: we do not claim any job.
 - Sources: blueprint section 2.1 (the goal text) and section 4 (architecture). The agent stops at a DRAFT purchase order: blueprint section 2.2, last row (po_commits = 0), and evals/test_wave2_procurement_e2e.py.
 - The inbound MCP server exposes 9 tools: evals/test_inbound_mcp_e2e.py (asserts exactly the 9 registry tools).
 - Replace the ASCII diagram with the Mermaid diagram from docs/architecture.md if that file lands before the deck is rendered.
@@ -59,7 +58,7 @@ Speaker notes
 
 ---
 
-# 3. Four proof moments
+# 3. Five proof moments
 
 | Moment | What the demo shows | Eval that proves it |
 |---|---|---|
@@ -67,11 +66,13 @@ Speaker notes
 | Rev B replan | Only the V-B branch re-runs. A stale approval is refused. | `evals/test_t03_rev_b_invalidation.py` |
 | Critical finding | 65 kAIC (kilo-amperes interrupting capacity) offered against 100 kA required, shown with both citations in the compliance matrix. | `evals/test_t06_compliance_oracle.py` |
 | Citations | Click a number, see the PDF page with the box drawn on it. | `evals/test_t04_docs_anchors.py` |
+| Days of waiting | Day 3: one approved reminder. Day 5: one escalation. Late Rev B re-runs the frozen set. Outage, `kill -9`, restart: 1 PO, 0 repeated sends. | `evals/test_r1_days_scenario.py` |
 
 <!--
 Speaker notes
 - Sources: the Eval column paths, plus docs/demo_script.md for the order of beats. Stills from the final take can be added when it is recorded.
 - Gate numbers behind these rows (PROGRESS.md, row W1.2): T-01 ran with a real SIGKILL in two ledger windows, 1 mail per vendor, resume reconciles. T-03 re-ran 8 nodes, satisfied 3, left 3 pending and 20 untouched, equal to the oracle, and a stale nonce returned STALE_NONCE with the event sequence unchanged. Both gates were green on 10 of 10 repeat runs.
+- The days row is a scenario test on a simulated clock. In the default demo all Alpha quotes arrive before the deadline, so `POST /demo/advance {"days":N}` shows the clock and `GET /demo/proof.md?job=<id>` shows the proof export, not a reminder. Say that.
 - The stills are placeholders until the final take is recorded.
 -->
 
@@ -99,13 +100,14 @@ Speaker notes
 - Every extracted number carries a citation: artifact, page, bounding box (PDF points, top-left origin). The viewer reads the text layer under the box and reports a mismatch.
 - Arithmetic, dates, percentiles and exclusion sweeps run in Python. No model produces a total.
 - Confidence bands are constants in `servers/specialist_common/.../confidence.py`: 0.85 for high and 0.60 for medium. `config/policy.yaml` repeats them but no code reads it.
-- A critical finding is recorded in the compliance matrix with two citations: the spec clause and the vendor data sheet. The recommendation step (`Recommend`) then excludes that vendor. A separate ticket that asks the project manager (PM) what to do is planned, not built: specialist `hitl` blocks do not become tickets today.
+- A critical finding is recorded in the compliance matrix with two citations: the spec clause and the vendor data sheet. The recommendation step (`Recommend`) excludes that vendor, and the verdicts list all four vendors (V-D is excluded as NO_BID).
+- Specialist concerns reach a person as escalation tickets before the award. Rev A opens three (V-A $54,000 arithmetic discrepancy, V-C critical non-compliance, V-C evidence conflict). Rev B re-opens the V-A discrepancy before "Approve V-B Rev B". The demo driver acknowledges them as `script:alpha-reviewer`: scripted, not a person.
 - A guard rejects any vendor, product or model string that is absent from the sources. V-X, an unsolicited bidder, is not contacted: mail is refused for any recipient outside the ERP vendor directory (`evals/test_r1_containment.py`, `evals/test_t08_vendors_never_invented.py`).
-- Irreversible actions always wait for a human. A decision carries a nonce, and an old nonce returns STALE_NONCE.
+- Irreversible actions always wait for a human, and an approval authorizes only the packet it showed. A decision carries a nonce, and an old nonce returns STALE_NONCE. Receipts expire (`AMBER_RECEIPT_TTL_HOURS`, default 24): an expired receipt re-opens a fresh approval and the send happens exactly once.
 
 <!--
 Speaker notes
-- Sources: servers/specialist_common confidence.py (bands 0.85 and 0.60; config/policy.yaml is not read by code); packages/amber_harness/src/amber_harness/outbound.py, class Recommend (critical finding excludes the vendor; no CRITICAL ticket) and docs/architecture.md (gap notes); apps/mission_control/README.md (bbox coordinates, text-layer check, HTTP 409 for STALE_NONCE); evals/test_t05_leveling_oracle.py (exact to $1, no invented vendor, manufacturer or model strings); evals/test_t08_vendors_never_invented.py (every recipient is an ERP vendor, V-X never contacted); evals/test_t04_docs_anchors.py (citation boxes against the generator's oracle).
+- Sources: servers/specialist_common confidence.py (bands 0.85 and 0.60; config/policy.yaml is not read by code); packages/amber_harness/src/amber_harness/outbound.py, class Recommend (critical finding excludes the vendor); escalation tickets: evals/test_wave2_procurement_e2e.py (R-22 block, resolved_by script:alpha-reviewer); evals/test_r1_dispatch_gate.py; evals/test_r1_days_scenario.py::test_expired_receipt_reopens_a_fresh_approval_and_sends_exactly_once; docs/architecture.md; apps/mission_control/README.md (bbox coordinates, text-layer check, HTTP 409 for STALE_NONCE); evals/test_t05_leveling_oracle.py (exact to $1, no invented vendor, manufacturer or model strings); evals/test_t08_vendors_never_invented.py (every recipient is an ERP vendor, V-X never contacted); evals/test_t04_docs_anchors.py (citation boxes against the generator's oracle).
 - Known limit to state if asked: verify/narrative_numbers.py does nothing until model prose reaches the reports (PROGRESS.md, "Known Wave 3 limits").
 -->
 
@@ -144,6 +146,8 @@ Results that exist in the repo today. All of them run against the single Alpha f
 | Citation boxes against the generator's oracle | pass | `evals/test_t04_docs_anchors.py` |
 | Critical finding on R-02 with two citations | pass | `evals/test_t06_compliance_oracle.py` |
 | Delivery percentiles equal the oracle with the fixture seed | pass | `evals/test_t09_schedule_forecast.py` |
+| Award packet: vendor price $1,294,350, adders $24,000, leveled $1,318,350 | pass | `evals/test_r1_dates_award.py` |
+| V-B P80 delivery 2027-11-01 at the Jan 11 award, 2028-01-03 at the Mar 15 order_by (sensitivity only) | pass | `evals/test_r1_dates_award.py` |
 | Late-submittal chase (Job #2): 9 late items, 5 emails, 0 duplicates | pass | `evals/test_job2_late_submittals_e2e.py` |
 
 **No variant-suite accuracy report exists.** The blueprint plans 30 generated variants and an `accuracy_report.py` (section 13, day 5). Neither `fixtures/variants.py` nor `accuracy_report.py` is in the repository, so there are no recall, precision or critical-finding numbers over variants. Until they land, no variant numbers are claimed.
@@ -151,7 +155,7 @@ Results that exist in the repo today. All of them run against the single Alpha f
 Command for the checks above, on an idle machine:
 
 ```
-uv run --all-packages python -m pytest -q -m "not live" evals/test_t04_docs_sweep.py evals/test_t04_docs_anchors.py evals/test_t05_leveling_oracle.py evals/test_t06_compliance_oracle.py evals/test_t09_schedule_forecast.py evals/test_job2_late_submittals_e2e.py
+uv run --all-packages python -m pytest -q -m "not live" evals/test_t04_docs_sweep.py evals/test_t04_docs_anchors.py evals/test_t05_leveling_oracle.py evals/test_t06_compliance_oracle.py evals/test_t09_schedule_forecast.py evals/test_r1_dates_award.py evals/test_job2_late_submittals_e2e.py
 ```
 
 <!--
@@ -172,7 +176,7 @@ Speaker notes
 | Quote extraction, spec requirements, parameter mapping | Deterministic extractors by default. An LLM extractor is opt-in through `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` and `AMBER_LLM_PROVIDERS`. |
 | Models named in code | `claude-sonnet-5-5` (specialist extractor, `servers/specialist_common/.../llm.py`); `gpt-5.4-mini` (default `AMBER_OPENAI_MODEL`, `packages/amber_harness/src/amber_harness/llm.py`); `openai/gpt-oss-120b` (Groq provider default, test-only) |
 
-The default run makes 0 paid model calls. Planned, not built: the blueprint routes inbound triage to Haiku 5.5, extraction to Sonnet 5.5 and plan compile and award memo to Opus 5.5. No `config/routing.yaml` exists.
+The default run makes 0 paid model calls. Opt-in, local-testing-only subscription providers (`claude_code`, `codex_cli`, `evals/test_r1_cli_providers.py`) report `TOKENS_MEASURED_COST_IMPUTED`, never MEASURED cost. Planned, not built: the blueprint routes inbound triage to Haiku 5.5, extraction to Sonnet 5.5 and plan compile and award memo to Opus 5.5. No `config/routing.yaml` exists.
 
 - **ESTIMATE, not measured.** The blueprint's planning figure is $1.09 of LLM cost per flagship run and about 2.5 minutes of demo wall-clock at 1 simulated day per 10 s.
 - **T-17 is INCONCLUSIVE.** The only key available is a Groq free-tier key capped at 8,000 tokens per minute. The quote requests are about 17,000 tokens, so the live call returned HTTP 413. No Anthropic or OpenAI production key was available.
@@ -201,7 +205,7 @@ Speaker notes
 
 Before: a project manager reads four bids by hand, builds the bid tab in a spreadsheet, chases missing documents by email and tracks revisions in their head.
 
-After: the PM states a goal, approves the plan and the award, and reviews the compliance matrix. A ticket for critical findings is planned. Each number links to its source.
+After: the PM states a goal, approves the plan, the reminder and the award, acknowledges escalations, and reviews the compliance matrix. Each number links to its source.
 
 Built today: three templates run on one engine, `procure_package`, `chase_late_submittals` and `rfq_round`. Procurement and a late-submittal chase run on the same engine; `rfq_round` is eval-only (`amberd serve --eval-fixtures`). Whether any engine change was needed between them is not claimed.
 
@@ -225,7 +229,7 @@ Speaker notes
 # 10. Team, Round 2 plan and ask
 
 - Repo: `https://github.com/manyakaistha/amber-computer`. Run it with `make demo`, or `uv run --all-packages python scripts/demo.py --manual-rev-b` to inject Rev B live.
-- Verify it: `make verify` runs the blueprint checks, codegen drift, lint and all non-live tests. Last recorded count: `317 passed, 5 deselected` (release gate on `main`, 2026-11-24, Windows 11).
+- Verify it: `make verify` runs the blueprint checks, codegen drift, lint and all non-live tests. Last recorded full-gate count: `317 passed, 5 deselected` (release gate on `main`, 2026-11-24, Windows 11), before the Round 1 changes. Round 1 issues (#21 to #25, #29) were verified by targeted runs recorded in `PROGRESS.md`; no full-gate count on the final SHA is claimed here.
 - Last count before Wave 4 feature work: 288 passed, 5 deselected on Windows 11 with Tesseract 5.4.
 - Round 2 plan:
   1. Build the variant generator and `accuracy_report.py`, freeze a held-out split, report before and after numbers.
