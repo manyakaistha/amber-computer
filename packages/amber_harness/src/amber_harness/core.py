@@ -7,6 +7,7 @@ event append + projection changes + invalidation + ticket supersede commit toget
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import sqlite3
 from dataclasses import dataclass, field
@@ -760,11 +761,18 @@ def submit_external_event(c: sqlite3.Connection, *, job_id: str | None, event_ki
                           actor: str = "external") -> dict[str, Any]:
     """ONE transaction: dedupe + event append + artifact ingest/supersede + invalidation + waking waits."""
     if job_id is None:
-        irt = payload.get("in_reply_to")
-        r = c.execute("SELECT job_id FROM idempotency_ledger WHERE external_ref=? AND status='COMMITTED'",
-                      (irt,)).fetchone() if irt else None
+        refs = payload.get("references") or []
+        if isinstance(refs, str):
+            refs = re.findall(r"<[^<>\s]+>", refs) or refs.split()
+        r = None
+        for cand in [payload.get("in_reply_to"), *refs, payload.get("thread_id")]:
+            if cand:
+                r = c.execute("SELECT job_id FROM idempotency_ledger WHERE external_ref=? AND status='COMMITTED'",
+                              (cand,)).fetchone()
+                if r:
+                    break
         if r is None:
-            raise EngineError("NOT_FOUND", "no job_id given and In-Reply-To matches no message we sent")
+            raise EngineError("NOT_FOUND", "no job_id given and In-Reply-To/References/thread_id match no message we sent")
         job_id = r[0]
     job = job_row(c, job_id)
     if job["status"] == "CANCELLED":

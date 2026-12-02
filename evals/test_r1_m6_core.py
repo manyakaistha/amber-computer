@@ -149,3 +149,37 @@ async def test_s2_identical_context_in_two_jobs_is_readable_in_both_and_dedupes_
     assert q(tmp, "SELECT COUNT(*) FROM artifacts WHERE kind='SOURCE_SPEC'") == [(2,)]
     # blob stays content-addressed (one blob file for both jobs)
     assert len({r[0] for r in q(tmp, "SELECT uri FROM artifacts WHERE kind='SOURCE_SPEC'")}) == 1
+
+
+async def test_reply_without_job_id_routes_by_references_when_in_reply_to_unknown(world):
+    eng, tmp = world
+    job_id, msg = await rfq_job(eng, tmp, "req-m6-ref-0001")
+    for i, refs in enumerate(([msg], f"<other@x> {msg}")):
+        r = await eng.submit_external_event(event_kind="vendor_email", dedupe_key=f"email:ref{i}",
+                                            payload={"vendor_id": "V-A", "kind": "status_only", "message_id": f"<r{i}@v>",
+                                                     "in_reply_to": "<unknown-intermediate@v>", "references": refs})
+        assert r["job_id"] == job_id
+    with pytest.raises(Exception, match="match no message"):
+        await eng.submit_external_event(event_kind="vendor_email", dedupe_key="email:none",
+                                        payload={"in_reply_to": "<nope@v>", "references": ["<nope2@v>"]})
+
+
+async def test_s2_predecessor_found_for_scoped_second_job_row(world):
+    from amber_harness.context import NodeContext
+    eng, tmp = world
+    ids = []
+    for i in (1, 2):
+        jid, _ = await eng.create_job(goal_text="m6", client_request_id=f"req-m6-pred-000{i}",
+                                      goal_spec={"job_type": "generic", "objective": "t"})
+        await eng.submit_external_event(job_id=jid, event_kind="context", dedupe_key=f"ctx:{i}", payload={},
+                                        artifacts=spec("A"))
+        ids.append(jid)
+    first = q(tmp, "SELECT artifact_id FROM artifacts WHERE job_id=? AND kind='SOURCE_SPEC'", ids[1])[0][0]
+    assert first.endswith("@" + ids[1])
+    r = await eng.submit_external_event(job_id=ids[1], event_kind="context", dedupe_key="ctx:B", payload={},
+                                        artifacts=spec("B"))
+    assert r["superseded_artifacts"] == [first]
+    ctx = NodeContext(eng, job_id=ids[1], node_id="n", node_type="artifact.read", params={}, attempt=1, span=None)
+    b = await ctx.read_artifact("spec:26")
+    assert b.revision == "B"
+    assert await ctx.predecessor_id(b) == first
