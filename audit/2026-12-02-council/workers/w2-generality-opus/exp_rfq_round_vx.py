@@ -7,7 +7,7 @@ from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_harness.clock import SimClock
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
-from amber_harness.planner.goals import parse_goal
+from amber_harness.planner.goals import goal_validator, parse_goal
 from amber_harness.store import HarnessStore
 from amber_harness.templates import compile_template, load_templates
 
@@ -29,6 +29,7 @@ async def main(tmp: Path):
     T = load_templates("config/templates")
     gs, _ = await parse_goal("Get RFQs out", {"job_type": "rfq_round", "objective": "switchgear",
                                               "vendor_pool": ["V-X"]}, T, None)
+    print("E3 GoalSpec valid (server.py:69 check):", goal_validator().is_valid(gs))
     plan = compile_template(T["rfq_round"], gs, side_effecting_types=eng.side_effecting_types())
     job, _ = await eng.create_job(goal_text="Get RFQs out", client_request_id="w2-e3", goal_spec=gs)
     await eng.submit_plan(job, plan)

@@ -1,0 +1,5 @@
+1.1-example: job_type=chase_late_submittals | TemplateError missing=['package_id', 'spec_section'] -> no plan
+1.2-example: job_type=generic | NO TEMPLATE -> no plan (unresolved job_type)
+rfi: job_type=generic | NO TEMPLATE -> no plan (unresolved job_type)
+slip: job_type=generic | NO TEMPLATE -> no plan (unresolved job_type)
+risk: job_type=generic | NO TEMPLATE -> no plan (unresolved job_type)

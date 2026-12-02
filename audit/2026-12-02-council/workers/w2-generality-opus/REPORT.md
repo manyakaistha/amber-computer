@@ -3,7 +3,7 @@
 Base `82185471c92ea1f53f9057bdf0f4b59c9d9041bd` (verified with `git rev-parse HEAD`). Load before experiments: 0.09 to 0.41.
 I read w1-exec/REPORT.md, w1-map/MAP.md and the prior review (.md plus fit.md and official.md). I did not read any `workers/w2-*` output.
 Paths below are relative to `/home/manya/amber-computer`. `W` = `audit/2026-12-02-council/workers/w2-generality-opus`.
-Every experiment ran in-process with temp dirs and no ports. Each was run once; reruns are deterministic (SimClock and sandbox mail).
+Every experiment ran in-process with temp dirs and no ports. Each ran twice, and `cmp` found run 1 and run 2 logs byte-identical (`*.log` vs `*.run2.log`).
 
 ## 0. Experiments I ran (scripts and logs are in `W/`)
 
@@ -11,7 +11,7 @@ Every experiment ran in-process with temp dirs and no ports. Each was run once; 
 |---|---|---|
 | E1 | `uv run --all-packages python W/exp_effect_gate.py` | A plan with one `email.send` node to `invented.person@example.invalid` and no approval node gives job `SUCCEEDED`, 0 `hitl_requests`, 1 ledger row `email/send_email/COMMIT/COMMITTED`, and 1 OUTBOUND mail to the invented address. |
 | E2 | same script | For a plan `hitl.approval -> email.send`, the ticket's `proposed_diff` is `{"inputs":"44136fa3…caaff8a"}`, which is `sha256("{}")`. The approver is shown neither the recipient nor the text. After approval, the mail goes to `someone.else@example.invalid` with text the approver never saw. |
-| E3 | `uv run --all-packages python W/exp_rfq_round_vx.py` | This follows the shipped path `parse_goal -> compile_template(rfq_round) -> submit_plan`, the same as `server.py:66-89`, with `goal_overrides.vendor_pool=["V-X"]`. The ticket reads "Send one RFQ to each vendor in the pool…" with `proposed_diff`=sha256("{}"). After approval, 1 OUTBOUND to `rfq+V-X@vendors.sandbox.invalid` and ledger `rfq_send:V-X send_rfq COMMITTED`. |
+| E3 | `uv run --all-packages python W/exp_rfq_round_vx.py` | This follows the shipped path `parse_goal -> compile_template(rfq_round) -> submit_plan`, including the GoalSpec check at `server.py:69` (passes), the path in `server.py:66-89`, with `goal_overrides.vendor_pool=["V-X"]`. The ticket reads "Send one RFQ to each vendor in the pool…" with `proposed_diff`=sha256("{}"). After approval, 1 OUTBOUND to `rfq+V-X@vendors.sandbox.invalid` and ledger `rfq_send:V-X send_rfq COMMITTED`. |
 | E4 | `uv run --all-packages python W/exp_parse_examples.py` | Offline (router=None). **Verbatim 1.2 example** classifies as `generic` and produces NO plan. **Verbatim 1.1 example** classifies as `chase_late_submittals`, then hits `TemplateError missing=[package_id, spec_section]` and produces NO plan. An RFI goal, a delivery-slip goal and an at-risk-packages goal each classify as `generic` and produce NO plan. |
 | E5 | `uv run --all-packages python W/exp_catalog_size.py` | 40 outbound ops. Full input schemas: 12,908 chars (≈3.2k tokens). Arg names only: 4,483 chars (≈1.1k tokens). **Token figures are chars/4 estimates, not tokenizer counts.** |
 
@@ -23,21 +23,21 @@ Every experiment ran in-process with temp dirs and no ports. Each was run once; 
 |---|---|---|
 | Plan schema and DAG validation | `core.py:67-90` `submit_plan` accepts any `{nodes:[{id,type,params}],edges}`; `graph.py:47-58` checks acyclicity and edges; `core.py:77-79` rejects unknown node types | A plan from any source runs if its node types are registered. E1 and E2 ran hand-written, non-template plans with zero engine change. |
 | Durable scheduler, leases, retry | `engine.py:291-334` (dispatch by `node_type`), `engine.py:310-321` (backoff) | Domain-free |
-| Read recording and selective invalidation | `context.py:237-284` records every artifact, constraint and upstream read; `core.py:522-575` invalidates from `node_reads` | Generic over any plan. Revisions re-run exactly the readers. |
+| Read recording and selective invalidation | `context.py:61-108` records every artifact, constraint and upstream read; `core.py:522-575` invalidates from `node_reads` | Generic over any plan. Revisions re-run exactly the readers. |
 | Idempotency ledger | `ledger.py:70-109`: key = job, node, action, args; PREPARED before act; reconcile by lookup | Generic over any `LedgeredConnector` |
-| HITL tickets, nonces, supersession | `context.py:313-326`, `core.py:429-450` (STALE_NONCE) | Generic. Approval **content** binding is the gap (G-2). |
-| Waits (event, quorum, timer, timeout) | `context.py:297-311`, `nodes.py:101-115` (`timeout_at`), `core.py:368-399` | Generic. No template uses `timeout_at`. |
+| HITL tickets, nonces, supersession | `context.py:137-150`, `core.py:429-450` (STALE_NONCE) | Generic. Approval **content** binding is the gap (G-2). |
+| Waits (event, quorum, timer, timeout) | `context.py:121-135`, `nodes.py:101-115` (`timeout_at`), `core.py:368-399` | Generic. No template uses `timeout_at`. |
 | Derived job status | `events.py:179-193`: SUCCEEDED when every node is DONE | Generic. A terminal predicate node can gate success with no engine change. |
-| Generic read node and bindings | `outbound.py:192-212` `mcp.call`; `outbound.py:168-189` `$artifact/$ref/$refs/$out/$constraint` | **Any** cataloged tool can be chained with recorded reads. Fourteen registered read tools are never used by any template: `list_inbound`, `vault_versions`, `critical_path`, `impact_on_successors`, `vendor_history`, `registry_check`, `financial_flags`, `extract_requirements`, `diff_revisions`, `get_budget`, `get_block`, `get_task`, `get_schedule`, `list_submittals` (the last one only via a bespoke handler). Found with `grep -rn` over `packages/amber_harness/src apps/amberd/src config/templates`. |
+| Generic read node and bindings | `outbound.py:192-212` `mcp.call`; `outbound.py:168-189` `$artifact/$ref/$refs/$out/$constraint` | **Any** cataloged tool can be chained with recorded reads. Fourteen registered read tools are never used by any template: `list_inbound`, `vault_versions`, `critical_path`, `impact_on_successors`, `vendor_history`, `registry_check`, `financial_flags`, `extract_requirements`, `diff_revisions`, `get_budget`, `get_block`, `get_task`, `get_schedule`, `list_submittals` (the last one only via a bespoke handler). Found with `grep -rn` for all 14 names over `packages/amber_harness/src apps/amberd/src config/templates`. Only `list_submittals` hits, at `submittal_nodes.py:54`. |
 | Contract catalog | `amber_schemas/validate.py:59-69` `registry()` and `tool_def_names()` cover 49 tools on 11 servers with in/out JSON Schemas; `mcp_pool.py:137-160` rejects tools outside the contract and validates every reply (`validate.py:106-118`) | This is exactly 1.2's "each described by what it takes in and what it returns". |
 | `list_capabilities` | `server.py:187-199` | Lists templates and tool **names** and pinned health. It does not list schemas or side-effect class (G-9). |
-| Structured LLM with replay and record | `harness/llm.py:172-263` (OpenAI-compatible, so Groq works via base_url), `specialist_common/llm.py:101-122` (key = model, system, messages, schema) | The key covers the prompt and schema, so freezing the catalog cryptographically binds every replay file. |
+| Structured LLM with replay and record | `amber_harness/llm.py:14-105` (OpenAI-compatible, so Groq works via base_url), `amber_specialist_common/llm.py:101-122` (key = model, system, messages, schema) | The key covers the prompt and schema, so freezing the catalog cryptographically binds every replay file. |
 
 ### 1b. Where generality breaks (findings)
 
 **G-1 Engine does not gate side effects.**
 - Requirement: "asks before anything that can't be undone". Status: absent at the engine level. Class: DESIGN RISK now, and an **S1 precondition** for any generated plan.
-- Where: `context.py:287-291` forwards to `ledger.py:70-109`, which checks mode, connector and key but has no approval receipt. `nodes.py:80-98` sends to `params.to_addrs` verbatim.
+- Where: `context.py:111-115` forwards to `ledger.py:70-109`, which checks mode, connector and key but has no approval receipt. `nodes.py:80-98` sends to `params.to_addrs` verbatim.
 - Repro: E1.
 - Consequence: safety lives only in hand-written templates and handlers. A planner-emitted plan could send unapproved mail to invented addresses.
 - Remedy: the effect boundary requires an APPROVED ticket whose `proposed_diff.request_hash` equals the ledger's own `request_hash` (`ledger.py:79`).
@@ -45,7 +45,7 @@ Every experiment ran in-process with temp dirs and no ports. Each was run once; 
 
 **G-2 Generic approval binds nothing about the payload. Shipped path.**
 - Status: broken. Class: CONFIRMED DEFECT. Severity: S2.
-- Where: `nodes.py:65-77` sets `proposed_diff = sha256(parents' outputs)`; a parentless gate gets sha256("{}"). `rfq_round.yaml:168-183` sends to `rfq+{item}@…` from caller `vendor_pool` with no ERP check, unlike `outbound.py:331-337`.
+- Where: `nodes.py:65-77` sets `proposed_diff = sha256(parents' outputs)`; a parentless gate gets sha256("{}"). `rfq_round.yaml:12-27` sends to `rfq+{item}@…` from caller `vendor_pool` with no ERP check, unlike `outbound.py:331-337`.
 - Repro: E2 and E3. E3 contacts V-X after approval of a ticket that lists no recipients.
 - Reachability: `create_procurement_job` with `goal_overrides` (`server.py:67-68`). w1-exec observed `rfq_round` advertised in the default config. E3 ran in-process, not over HTTP: UNVERIFIED over the wire.
 - Remedy: bind the approval to the exact payload digest (generalize `submittal_nodes.py:119-123`). Make `rfq_round` resolve recipients from ERP or drop it from the default config.
@@ -120,6 +120,7 @@ Official text was re-fetched from the Devpost page with curl on 2026-12-02. Thre
 - Its cheap falsifiers are G-10 (an order-by date that has no effect, about half a day to enforce in `Recommend` at `outbound.py:357-381`) and E4 (the verbatim example yields no plan).
 - **Upgrade to 1.1 only if** the frozen planner passes ≥3/4 held-out positive jobs on all DB predicates, the refusal job passes (§4), and a judge-runnable live path works within Groq limits.
 - **Fall back to 1.3** if the gate plus planner are not green by Dec 4 18:00 IST. In that case, spend Dec 5 on `timeout_at` reminder and escalation branches and on a simulated-days event-stream run.
+- Why fall back to 1.3 and not "1.2 minus the planner" (fix only G-8 and G-10)? Without a planner, 1.2's "Amber breaks the work down" still rests on developer templates, which is today's exposure. 1.3's open falsifiers (no timeout, no escalation) can be fixed with existing primitives (`timeout_at` and timer waits, `nodes.py:101-115`) in about 1 day (estimate), and its other criteria already have evidence. This is a close call: if less than a full day remains on Dec 5, choose 1.2 minus the planner instead, because G-8 and G-10 each take under half a day.
 - What would flip me to 1.3 now: evidence that 1.2 judges score only orchestration quality and ignore "Amber breaks the work down". The page text does not say that.
 
 ## 3. Smallest defensible unfamiliar-job capability
@@ -138,11 +139,11 @@ Official text was re-fetched from the Devpost page with curl on 2026-12-02. Thre
 - `server.py:73-76`: when `t is None`, call `planner/compose.py`.
   - On `PLAN`: run validate, then `engine.submit_plan` (unchanged, `core.py:67`).
   - On `RECIPE`: run the existing `compile_template`.
-  - On `CANNOT` or a validator reject: submit a one-node plan that opens a `MISSING_DATA` ticket listing missing ops. This also fixes G-8 and the silent PLANNING state.
+  - On `CANNOT` or a validator reject: submit a one-node plan that opens a `MISSING_DATA` ticket listing missing ops. This also fixes G-8 and the silent PLANNING state. Because `core.py:70-73` refuses a second plan, the ask is **terminal for that job**: after the human answers, a new job is created with the clarified goal. Opening the ticket with no plan would need a ticket path that has no node; I did not choose that.
 - New `planner/catalog.py`: built from `registry()` and `tool_def_names()` (`validate.py:59-69`) and `_ref_closure`, filtered to enabled endpoints (`cli.py:37`). Each op carries an `effect_class` taken from the server annotations: RO vs IDEMPOTENT/SEND. `list_capabilities` (`server.py:187-199`) returns the same object plus `catalog_sha256`, which fixes G-9.
 - New `planner/validate_plan.py`: reuses `graph.validate_plan` (`graph.py:47-58`) and `jsonschema`.
 - `nodes.py:118`: register `data.select`, `effect.approve`, `effect.call`, `report.compose` and `complete.check`. `effect.call` is ledgered via `ctx.side_effect`, and its connectors gain an action allowlist from the catalog (`outbound.py:54-117`). Add an `ErpSubmittalConnector` path for `update_submittal` (G-5).
-- `context.py:287-291` and `ledger.py:70-82`: the gate. If the node's plan origin is `composed` (recorded in the `PLAN_COMPILED` payload, `core.py:87`), `side_effect` needs an APPROVED `effect.approve` ticket whose `proposed_diff.request_hash` equals this call's `request_hash` (`ledger.py:79`).
+- `context.py:111-115` and `ledger.py:70-82`: the gate. If the node's plan origin is `composed` (recorded in the `PLAN_COMPILED` payload, `core.py:87`), `side_effect` needs an APPROVED `effect.approve` ticket whose `proposed_diff.request_hash` equals this call's `request_hash` (`ledger.py:79`).
 - `outbound.py:202-208`: replace the denylist with `effect_class == RO` from the catalog (G-4).
 
 **Validator rules.** Validation is deterministic and the plan is rejected whole on any failure.
@@ -167,13 +168,13 @@ Official text was re-fetched from the Devpost page with curl on 2026-12-02. Thre
 It does **not** see the oracle, fixtures, DB contents or held-out jobs. Records are only reachable through planned read nodes.
 
 **LLM availability.** No production key exists today; only replay and Groq test keys.
-- Use `structured_llm_from_env` with `AMBER_LLM_PROVIDERS=openai`, `AMBER_OPENAI_BASE_URL=https://api.groq.com/openai/v1` and a Groq model (`llm.py:249-263`). Whether Groq honors `json_schema strict` for the chosen model is an UNTESTED HYPOTHESIS (see RX-3).
+- Use `structured_llm_from_env` with `AMBER_LLM_PROVIDERS=openai`, `AMBER_OPENAI_BASE_URL=https://api.groq.com/openai/v1` and a Groq model (`amber_harness/llm.py:91-105`). Whether Groq honors `json_schema strict` for the chosen model is an UNTESTED HYPOTHESIS (see RX-3).
 - Under the free-tier 8k TPM cap (`docs/demo_script.md:58`), use the arg-names catalog plus the schemas of only those tools the first pass selects, as a two-call composer. That is also an estimate.
-- With no key and a replay miss, `ReplayCacheMiss` (a subclass of `LlmUnavailable`) leads to `CANNOT(planner_unavailable)`: a ticket that lists the recipes, with no plan and no guess. `RoutedStructuredLLM` already never fabricates (`llm.py:239-246`).
+- With no key and a replay miss, `ReplayCacheMiss` (a subclass of `LlmUnavailable`) leads to `CANNOT(planner_unavailable)`: a ticket that lists the recipes, with no plan and no guess. `RoutedStructuredLLM` already never fabricates (`amber_harness/llm.py:81-88`).
 
 **Replay and record.**
 - Point `AMBER_LLM_REPLAY_DIR=fixtures/llm_replay/planner` (committed) and set `AMBER_LLM_RECORD=1` for live runs.
-- The key hashes endpoint, model, system and schema (`llm.py:187`). The system prompt embeds `catalog_sha256`, so a replay file can only serve the frozen catalog and prompt.
+- The key hashes endpoint, model, system and schema (`amber_harness/llm.py:29`). The system prompt embeds `catalog_sha256`, so a replay file can only serve the frozen catalog and prompt.
 - Honest limit: replay serves only goals that were recorded. A judge's new sentence needs a live key, so the claim must say "with a key; without one, Amber asks instead of guessing".
 
 ## 4. Proof without overfitting
@@ -203,13 +204,13 @@ It does **not** see the oracle, fixtures, DB contents or held-out jobs. Records 
 
 ## 5. Three realistic unfamiliar jobs (data-center electrical package PM)
 
-Tool lists are from `servers/*/src/*/server.py` (cited in w1-map §5 and re-grepped here) and `registry()` (E5).
+Tool lists were re-grepped from: `mcp_erp/server.py:71-80`, `mcp_email/server.py:35-37`, `mcp_schedule/server.py:44-48`, `mcp_schedule_risk/server.py:120-122`, `mcp_spec_compliance/server.py:74-77`, `mcp_doc_parser/server.py:46-57`, `mcp_vendor_intel/server.py:36-38`, `mcp_bid_leveler/server.py:59-65` and `mcp_vault/server.py:37-40`, all under `servers/<pkg>/src/<pkg>/`. They match `registry()` (E5).
 
 | Job | Cataloged ops that exist | Missing (file:line) |
 |---|---|---|
 | **J1** "V-B's data sheet shows 65 kAIC against the 100 kA spec. Send V-B a clarification asking for a compliant breaker, and log it on the submittal." | `mcp-spec-compliance.check_compliance` / `extract_requirements`; `mcp-doc-parser.get_block` (citation text); `mcp-erp.list_vendors` (rfq_email), `list_submittals`, `update_submittal` (contract only); `mcp-email.send_email` (`send_clarification` allowed, `outbound.py:55`; threading via `nodes.py:89-91`) | A harness path to `update_submittal` (`outbound.py:78` rejects it); generic `effect.call` + `effect.approve` (G-1, G-5); a message composer (G-6) |
 | **J2** "V-A says the switchgear ships three weeks late. Tell me what slips and draft a schedule update." | `mcp-email.list_inbound` (unused today), `mcp-doc-parser.parse_email`; `mcp-schedule.need_date`, `get_task`, `get_schedule`; `mcp-schedule-risk.impact_on_successors(schedule_ref, task_code, new_finish_date)`; `mcp-schedule.propose_update` (DRAFT; connector at `outbound.py:95-117`) | A node invoking the schedule connector (no caller found by grep); deterministic date arithmetic ("+3 weeks", which must not be LLM math); `propose_update` requires `citation_ids` bound from parse output |
-| **J3** "Which electrical packages are at risk of missing their required-on-site dates, and why?" (read-only) | `mcp-schedule.get_schedule`, `need_date`; `mcp-schedule-risk.critical_path`, `forecast_delivery`; `mcp-vendor-intel.vendor_history`; `mcp-erp.get_budget` | A package enumerator: `package_tasks` (`mcp_schedule/ddl.py:8`) is only reachable via `need_date(package_id)`; lead times exist only from quotes; `report.compose`. This is the best first held-out positive job because it needs no effect path. |
+| **J3** "Which electrical packages are at risk of missing their required-on-site dates, and why?" (read-only) | `mcp-schedule.get_schedule`, `need_date`; `mcp-schedule-risk.critical_path`, `forecast_delivery`; `mcp-vendor-intel.vendor_history`; `mcp-erp.get_budget` | `report.compose` is missing. UNVERIFIED (from tool descriptions and DDL, not tool outputs): there may be no package enumerator, since `package_tasks` (`mcp_schedule/ddl.py:8`) seems reachable only via `need_date(package_id)`, and no lead-time source for packages without quotes. This is the best first held-out positive job because it needs no effect path. |
 
 The 1.1 example itself also needs a submittal-to-schedule link. `submittals` has no task column (`connectors.sql:73-82`), so "which put the schedule at risk" can only be joined via `spec_section`, and that join is an assumption the report must state.
 
@@ -220,11 +221,11 @@ The 1.1 example itself also needs a submittal-to-schedule link. `submittals` has
 | "A plain-English goal became a typed plan." | `docs/demo_script.md:47` | The demo job passes `goal_overrides` with `job_type` and every param (`evals/test_wave2_procurement_e2e.py:101-109`, reused by `scripts/seed_alpha.py:34-35`). Sending the verbatim 1.2 sentence with no overrides gives PLANNING and 0 nodes (E4; w1-exec §4). | **False as narrated.** Reword it as "a goal plus structured parameters", or fix G-3. |
 | "A guard rejects any vendor … V-X … is never contacted." | `docs/deck/slides.md` slide 5 | `rfq_round` with `vendor_pool:["V-X"]` mails V-X after an approval whose ticket hides the recipients (E3). | True only for `procure_package`. Scope the claim, or fix G-2. |
 | "Irreversible actions always wait for a human." | slide 5 | True for the shipped templates. False for the engine (E1). Becomes a defect the day plans are generated. | Fix G-1 before any planner ships. |
-| "Two job types … run with no engine change between them." | slide 9 | Literally true for `engine.py`, but Job #2 needed `submittal_nodes.py` (155 lines of new handlers). `git log` shows this. | Misleading. Say "new handlers, same engine". |
+| "Two job types … run with no engine change between them." | slide 9 | Literally true for `engine.py`, but Job #2 needed `submittal_nodes.py` (155 lines of new handlers). It was added in commit `a2c421e` "Add Job Type #2…" (`git log -- …/submittal_nodes.py`). | Misleading. Say "new handlers, same engine". |
 | "Same engine, a different job: chase every late submittal." | `docs/demo_script.md:59` | The verbatim 1.1 sentence gets no plan (E4: missing `package_id`, `spec_section`). The demo uses overrides (`evals/test_job2_late_submittals_e2e.py:26-27,59-62`). | Needs a disclosure. |
 | `unresolved_fields` "each becomes a MISSING_DATA HITL" | `tools.schema.json:142` | Any ambiguous goal leaves 0 tickets (w1-exec §5; G-8). | False. |
 | GoalSpec.job_type "open set; planner falls back to 'generic'" | `tools.schema.json:60` | `generic` means no plan and silent PLANNING forever (`server.py:73-76`). | Misleading. |
-| "Get … ordered by 2027-03-15" (the 1.2 framing of the flagship) | slides 1-2 frame it this way | Changing the order-by date changes nothing (G-10). | A falsifier if 1.2 is declared. |
+| "Get … ordered by 2027-03-15" (the 1.2 framing of the flagship) | Devpost 1.2 example text (our slides do not use an order-by date; this applies only if 1.2 is declared) | Changing the order-by date changes nothing (G-10). | A falsifier if 1.2 is declared. |
 | "Nodes park, then resume after the server returns." | slide 6 | Resume needs a human Retry approval (`outbound.py:130-138`). | Imprecise. Say "resume after a human approves a retry". |
 
 ## 7. Runtime experiments I propose (not run; each needs authorization to run servers)
