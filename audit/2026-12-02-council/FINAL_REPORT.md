@@ -49,9 +49,9 @@
    - The repo is **private**, and making it public would also expose `audit/*` branches with copied private research.
    - The deck renders 11 slides, with 4 TBDs and several overclaims.
 8. **Recommendation.**
-   - **Declare Challenge 1.3 (work that takes days).**
-   - Spend Wed–Thu on the trust core (effect gate, truthful cancellation, false-success fix, escalation tickets, span-before-call), in parallel with the human submission track.
-   - Spend Fri on flagship correctness and honest intake (a `MISSING_DATA`/capability-gap ticket instead of silent stalls).
+   - **Declare Challenge 1.3 (work that takes days), provisionally.** The declaration depends on a frozen-SHA days proof (M3) and the organizers' answer on challenge granularity.
+   - On Wed night, run **containment** (M1a). On Thu, build the **verified dispatch gate together with the correct award packet** (M1b), plus trace and escalation (M1c). The human submission track runs in parallel.
+   - On Fri, build honest intake (resolvable per-field `MISSING_DATA` and capability-gap tickets instead of silent stalls) and the order-by and date logic (M2), then start M3.
    - Use Sat for UX minimum, docs and deck truth-sync and a rehearsal, then freeze.
    - Gate, record and submit on Sun.
    - Build the LLM planner and "any job" for Round 2, with a frozen held-out protocol.
@@ -141,12 +141,12 @@ This supersedes `REGISTER_DRAFT.md`. The council changed severities and added it
 | R-02 | Jobs with unresolved fields stall silently; the contract promises `MISSING_DATA` | CD | RT | Open a typed ticket per unresolved field; resolving it with a `constraint_patch` compiles the plan | No job is ever `PLANNING` with 0 nodes and 0 open tickets |
 | R-03 | The verbatim **1.1** sentence stalls on `package_id`/`spec_section` | CD | RT | Make them optional for a project-wide chase | X4(a) yields a plan with project scope |
 | R-08 | False success: status-only replies satisfy quorum and collation | CD | RT X2 | Satisfy waits only via `match_spec`/quorum. Keep T-03's causal semantics for real supersession. | X2 and its control leave `await_quotes` OPEN; T-03 still green |
-| R-28 | The engine enforces no approval. Ungated `COMMIT` executes; the shipped `amber-worker --plan` CLI accepts arbitrary plans. | MF | IP ×3 | Effect gate in `ledger._prepare`: a single-use receipt from an APPROVED ticket, bound to `request_hash`, unexpired, job not cancelled. PREPARED reconciliation is exempt. DRAFT is never delivered. | Safety NC-1/10/11 pass; P-GATE = 0 on fresh demo DBs |
+| R-28 | The engine enforces no approval: an ungated `COMMIT` executes. Two worker probes observed sends; a third observed admission to READY. The local sandbox runner `amber-worker run --plan` (`cli.py:25-56`) loads any valid DAG over the built-in node types, and T-01 runs 4 ungated sends through it. The HTTP-reachable unapproved effects are R-33 and R-25. | MF | IP ×3 | **Dispatch-boundary** gate, owned by one person (M1b). It requires a single-use receipt from an APPROVED ticket, bound to the canonical rendered packet hash = `request_hash`, the evidence revision, the approver credential and an expiry, and the job must not be cancelled. A PREPARED **lookup hit** records something already done and needs no receipt. A lookup **miss** is a first dispatch and must revalidate before `act`. Cancel and invalidation interlock with the in-flight state. The gate is scoped by effect class, including ERP DRAFT. | One consumed receipt per gated effect, enforced by DB uniqueness, joined both ways against provider rows after recovery. NC-1/10/11 reach the intended boundary. T-01 is converted to approved fixtures, plus an ungated refusal control. |
 | R-33 | Dry-run cancel sends unledgered RETRACTION emails (stock RFQ) | CD | RT X3 | Cancel never forces COMMIT; drafts are discarded locally | NC-6: delivered count unchanged |
 | R-29 | The approval ticket binds `sha256("{}")` / `sha256(inputs)`, so the approver never sees recipients or body | DR | RT X1 | Render effects (to, subject, body, amount) into `proposed_diff`; the gate binds to them | Every IRREVERSIBLE ticket has `$.effects` with `to_addrs` |
-| R-22 | Specialist `NEEDS_HUMAN` / `hitl` blocks are dropped; INCOMPLETE vendors disappear from verdicts | CD | RT+ST | `_call` surfaces the envelope status; open an escalation ticket before the award; list all vendors in verdicts | The demo shows a V-A discrepancy ticket before the award ticket |
-| R-10 | The PO draft and award ticket use the leveled total ($1,318,350), not V-B's quote ($1,294,350); `terms={}` | CD | RT | Separate the vendor price from owner adders; show both on the ticket; fill PO terms | `purchase_orders.amount_usd=1294350`; the ticket shows all three figures |
-| R-11 | `order_by_date` is never consumed; the forecast assumes a 2027-01-11 award | CD | RT X5 | Forecast at `min(planned_award, order_by)`; state the assumption; infeasible → ticket | X5 past-date control → a ticket, not a silent draft |
+| R-22 | Specialist escalations never reach a person. V-A's $54k arithmetic reason arrives in the `hitl` block of an **`OK`** envelope (`mcp_bid_leveler/level.py:92-97,107-116`), and the harness acts only on `result`. INCOMPLETE vendors vanish from verdicts because `Recommend` walks only `bid_tab` (`outbound.py:359-381`). | CD | RT+ST | Propagate every `hitl` reason, its blocking flag and its citations, whatever the envelope status (`_call` already returns the full envelope, `outbound.py:141-152`). Open escalation tickets before the award. List excluded vendors in verdicts with their reason. | The demo shows a V-A discrepancy ticket with citations before the award ticket. The verdicts list all 4 vendors. |
+| R-10 | The PO draft and the award ticket use the leveled total ($1,318,350), not V-B's quote ($1,294,350). `terms={}` (`outbound.py:399-432`). | CD | RT | Separate the vendor price from owner adders. Bind price and terms into the **same rendered approval packet** the effect gate signs (M1b), and show all three figures. Update the ERP-amount assertion (`evals/test_wave2_procurement_e2e.py:205-225`) and keep the comparison oracle. | Exactly one DRAFT for V-B Rev B: `amount_usd=1294350`, non-empty terms, linked to its approval, `issued_at IS NULL`. The ticket shows all three figures. |
+| R-11 | `order_by_date` is never consumed. The forecast silently assumes a 2027-01-11 award. | CD | RT X5 | State the planned award date explicitly, and ask for it if it is unknown. Reject an expired `order_by` against a named as-of clock. Report the forecast at the planned award **and** a latest-date sensitivity at `order_by`. If both are infeasible, open a ticket with mitigations. (`min(planned_award, order_by)` is wrong: it keeps Jan 11 for a Mar 15 deadline and assumes impossible award dates for past cutoffs.) | X5 past date: a "deadline expired" ticket and 0 PO rows. Mar 15 case: both dates reported (V-B P80 moves Oct 18 → Dec 20, `w2-domain-sonnet/experiment3.out`). |
 | R-14a | Unnumbered spec clauses → 0 requirements → vacuous compliance | CD | ST | 0 requirements → `NEEDS_HUMAN` with a warning | The perturbed spec yields a ticket, never "compliant" |
 | R-56 | Schedule-risk refuses any vendor not in the `scenario_alpha` fixture | CD | ST (coord. verified `model.py:17-19`, `server.py:70-71`) | Unknown vendor → an explicit prior band, flagged low-confidence and routed to a ticket | An ERP vendor V-E forecast returns a flagged wide band |
 | R-35 | A specialist call killed mid-flight leaves no span; the retry undercounts | CD | IP ×2 | `MCP_CALL_STARTED` event before dispatch; orphans marked `interrupted` on boot | A kill mid-call leaves the STARTED row plus an interrupted span |
@@ -158,12 +158,15 @@ This supersedes `REGISTER_DRAFT.md`. The council changed severities and added it
 |---|---|---|
 | R-25 | Standalone `serve` emails an invented vendor (the connected guard refuses it); the job fails with no ticket | RT X1 |
 | R-59 | An `EDITED` decision releases generic, RFQ and submittal gates (`nodes.py:75-77`) | ST (verified) |
-| R-61 | Scripted demo approvals are recorded as `actor=human:alpha-reviewer` (`core.py:450`, `seed_alpha.py`) | ST (verified) |
+| R-61 | Scripted demo approvals are recorded as `actor=human:alpha-reviewer` (`core.py:445-450`, `seed_alpha.py:118,134,144`, name originates at `evals/test_wave2_procurement_e2e.py:155-158`). **S1 if the video presents them as human approvals.** | ST (verified) |
+| R-71 | An early vendor reply that arrives while its send is still PREPARED is rejected, because the lookup without `job_id` recognizes only COMMITTED (`core.py:604-609`). | ST (plan-review, reliability) |
+| R-72 | "Never repeat" holds per (job, node, action, args). The same logical send under a fresh job ID or changed args is not deduplicated (`ledger.py:29-30`, durability D-11). | ST |
+| R-66/R-68 | **Raised to S2 on the video path.** The chaser tells a third party that every spec-section item "gates package" and exposes an internal P6 code (`submittals.py:75-78`). The RFQ solicits none of the scope, validity or terms that the comparison later uses. Revise the T-15 wording oracle deliberately (`evals/test_job2_late_submittals_e2e.py:136-140`). | ST |
 | R-31 | Approver identity is caller-supplied; the same token creates and approves | RT |
 | R-32 | Cancellation reports a PO "voided"/COMPENSATED while the ERP shows DRAFT; a crash loses compensation | IP/RT X3 |
 | R-30 | `mcp.call` uses a denylist; vault writes are unledgered | IP |
 | R-36 | `replay_audit_trace` truncates to 300 chars and drops causal and approval links | ST ×2 |
-| R-06 | No eligible vendor → award `FAILED`, no ticket (RT X5); quote waits have no deadline or reminder | RT/ST |
+| R-06 | No eligible vendor → award `FAILED`, no ticket (RT X5). Quote waits have no deadline or reminder. **S1 on the release path** while the failure stays silent. | RT/ST |
 | R-14b | Cents dropped, credits read as charges, "40 weeks" → node fails | IP |
 | R-15/R-43 | The approval view lacks rationale, alternatives, citations and confidence; no edit or reject reason | ST |
 | R-44 | The report body is never rendered in the UI | ST |
@@ -175,11 +178,11 @@ This supersedes `REGISTER_DRAFT.md`. The council changed severities and added it
 | R-12 | No cap → no budget enforcement; `committed_usd` and the alert ratio unused | ST |
 | R-37/R-38 | Dedupe-key collision drops changed input; quote IDs collide across RFQs | IP |
 | R-40 | AI cost cap unenforced, excludes specialists; `policy.yaml` unread | ST |
-| R-57 | `--live` makes ~0 LLM calls by default; the default OpenAI model is missing from `pricing.yaml` → `KeyError` | ST (verified) |
+| R-57 | `--live` is opt-in passthrough with deterministic defaults, so about 0 LLM calls. The OpenAI **planner** default `gpt-5.4-mini` is recorded `cost_unavailable`. OpenAI **specialists** can raise `KeyError` on unpriced models (`specialist_common/llm.py:77-83`). The launcher's specialist env omits the OpenAI and Groq keys. A key alone won't make R-53 MEASURED. | ST (verified ×2) |
 | R-23 | Context is caller-directed; no mail ingestion | ST |
 | R-46/R-47 | No changed-input evals or variant generator; the demo is fully scripted via `goal_overrides` | ST |
 | R-51 | Deck has 11 slides, TBDs, a wrong model list and overclaims ("V-X never contacted", "no engine change", "7 endpoints", "every number cited") | ST |
-| R-52/R-70 | `make serve` is not a working agent with the shipped config; Tesseract is a hard, undocumented prerequisite (X6: V-C `OCR_UNAVAILABLE`) | RT X6 |
+| R-52/R-70 | `make serve` is not a working agent with the shipped config (X6 E3). **S1 while the README presents it as the agent.** Tesseract is a hard, undocumented prerequisite: X6 E5 has V-C fail downstream, with an `OCR_UNAVAILABLE` warning in the parsed blob. | RT X6 |
 | R-53 | Cost and latency per run are replay or ESTIMATE only | — |
 | R-39 | Lease expiry is inert | ST |
 | R-24 | Citation and never-invent coverage is partial outside quote fields | ST |
@@ -253,9 +256,9 @@ Ranked by user problem × score impact ÷ risk. ★ marks ideas absent from the 
 
 | # | Competing claims | Discriminating observation | Outcome |
 |---|---|---|---|
-| D1 Challenge | **1.3**: PM, reliability, judge, delivery, hydrogen-fit, prior review. **1.2**: architect (provisional), opus-generality. 1.1: veto from safety until a gate and a held-out pass exist. | (a) Does the verbatim 1.2 goal plan? **Ran X4(b): no, it stalls as `generic`.** (b) Are 1.2 disagreements caught? **No (R-22, demo DB tickets).** (c) Do the 1.3 primitives hold? **Yes (T-01, T-03, X2 control behaviour, crash/resume).** | **Declare 1.3.** Present the procurement conductor as the job that runs for days. Ask the organizers whether "challenge" means the track or 1.x; if it means the track, lead with 1.3 evidence. |
+| D1 Challenge | **1.3**: PM, reliability, judge, delivery, hydrogen-fit, prior review. **1.2**: architect (provisional), opus-generality. 1.1: veto from safety until a gate and a held-out pass exist. | (a) Does the verbatim 1.2 goal plan? **Ran X4(b): no, it stalls as `generic`.** (b) Are 1.2 disagreements caught? **No (R-22, demo DB tickets).** (c) Do the 1.3 primitives hold? **Restart, dedupe and revision: yes (T-01, T-03, demo crash/resume). Deadline-driven progress: unproven (no wait deadlines; R-06, R-08).** | **Declare 1.3, provisionally.** It is **contingent on the M3 frozen-SHA days proof** (plan-review change 3). Present the procurement conductor as the job that runs for days. If M3 misses, narrow the claim to revision, restart and draft handoff. Ask the organizers whether "challenge" means the track or 1.x; if it means the track, lead with 1.3 evidence. |
 | D2 Build first | Submittal loop (prior); effect gate (architect, safety, opus, sol); correctness (PM, judge); submission package (delivery). | Which defects reach a judge in a 5-min session? Over HTTP, X1/X2/X3/X4/X5 all reproduce on the demo path. The submittal reply loop is not on the 1.3 path. | **Parallel tracks:** the human submission package starts now. Code runs trust core → flagship correctness and intake → UX/docs. The reply loop is a stretch goal. |
-| D3 R-28 severity | S1 now (architect, reliability, safety); S2 now (PM, judge, delivery, sonnet). | Can unapproved delivered mail be produced through a shipped entry point without writing a template? **Yes: X3 over HTTP (dry-run cancel retractions), X1 stock V-X send, and the `amber-worker --plan` CLI** (`cli.py:3,51`). | **S1.** The gate is milestone 1 of code. |
+| D3 R-28 severity | S1 now (architect, reliability, safety); S2 now (PM, judge, delivery, sonnet). | Can unapproved delivered mail be produced through a shipped entry point without writing a template? **Yes over stock HTTP:** X3 (dry-run cancel retractions) and X1 (V-X send). These are separate defects from the engine gap. The engine gap itself has in-process dispatch proof, and the local sandbox runner `amber-worker run --plan` executes ungated plans (T-01 relies on it). | **S1** for the trust claim. Containment (M1a) comes first; the verified dispatch gate (M1b) follows. The plan reviewer noted that the original D3 wording conflated these defects; this row is corrected. |
 | D4 Unfamiliar jobs without a key | Groq composer plus replay (reliability, opus); honest refusal or capability-gap ticket (PM, judge, safety); defer the claim (delivery, architect). | Replay serves only recorded goals (opus). Groq strict-JSON and TPM fit are untested (RX-3). No production key exists. | **Round 1:** no "any job" claim. Ship the capability-gap / `MISSING_DATA` ticket and verify that no unseen goal stalls silently. **Round 2:** planner with frozen held-out jobs. **Human decision:** buy a production Claude/OpenAI key (spend) for live economics and a live planner. |
 | D5 Freeze time | Fri 18:00 (PM); Sun 14:00 (delivery). | The video must show final numbers (PM risk). The gate takes 7 min plus rehearsal. | **Feature freeze Sat Dec 5, 18:00 IST.** Record a fallback take on that SHA Saturday night. **Release freeze Sun 12:00**, then gate, then final take. Upload by 20:30. |
 | D6 R-08 fix scope | Drop descendant satisfaction (reliability) vs preserve T-03 causal semantics (delivery). | `evals/test_t03_rev_b_invalidation.py:181-228` asserts causal SATISFIED history. | Fix by **typed match**: satisfy a wait only for events matching its filter or quorum. Keep the causal marking for genuine supersession of a committed effect. Both X2 and T-03 must pass. |
@@ -295,8 +298,8 @@ All commands ran on omarchyhost (4 CPU, 7 GiB) at `82185471` unless noted. Logs 
 - One owner per shared runtime file.
 - Disjoint worktrees.
 - A cross-family review of each change.
-- Each milestone is accepted only on its DB predicates, plus the 317-test gate plus X1–X5 reruns on the same SHA.
-- Hotspots that must be serialized: `outbound.py` (M1 escalation/dispatch, M2 award/PO), `core.py` (M1 R-08, M3 intake tickets), `ledger.py`/`engine.py` (M1).
+- Each milestone is accepted only on its own DB predicates, run with targeted slice gates. X1–X3 are rerun from M1a onward. X4 and X5 are rerun only from M2 onward, because they can't pass their fixed predicates before then. Each candidate gets one serial full `make verify`.
+- Hotspots, serialized with one owner each: `outbound.py` (M1b packet, then M1c escalation), `core.py` (M1c R-08, then M2 intake continuation, then M3 timeout), `ledger.py`/`context.py`/`engine.py` (M1a, then M1b). Linked-environment delegates cannot use worktrees (D7), so implementation needs isolated checkouts (local worktrees, or separate clones on omarchyhost) and **one serial runtime slot**. Use targeted slice gates per milestone, and one serial full run per candidate.
 - Preserve the demo story: Rev B flip, 409 `STALE_NONCE`, crash/resume with unchanged mail counts.
 
 ### M0: Submission package and decisions (humans; start now; target Thu Dec 3, 14:00)
@@ -313,88 +316,103 @@ All commands ran on omarchyhost (4 CPU, 7 GiB) at `82185471` unless noted. Logs 
 - **Acceptance:** the form is drafted; a teammate without credentials can open the release repo URL (or the organizer confirms access); the deck exports at ≤10 slides.
 - **Risks:** organizer silence. Default to 1.3 and a public release repo.
 
-### M1: Trust core (code; Wed night – Thu Dec 3)
-- **Outcome:** nothing leaves the system without an approval the PM actually saw; job status never lies about quorum; every specialist call leaves a trace.
+### M1a: Containment (code; Wed night, before anything else)
+- **Outcome:** none of the stock HTTP paths can deliver unapproved mail, and none can report a false success.
 - **Scope:**
-  1. Effect gate in `ledger._prepare`:
-     - a receipt from an APPROVED (not EDITED) ticket
-     - bound to `request_hash`, the evidence revision and the approver credential
-     - unexpired, and the job not cancelled
-     - PREPARED reconciliation exempt; DRAFT never delivered.
-  2. Rendered `proposed_diff.effects` on every IRREVERSIBLE ticket (recipients, subject, body, amount).
-  3. Cancel: no COMMIT retractions for drafts; report `discarded_local` / `drafts_left_in_place` truthfully.
-  4. Standalone `serve` uses the ERP-directory recipient guard, failing closed.
-  5. R-08 typed wait matching, keeping T-03.
-  6. `MCP_CALL_STARTED` before dispatch, plus a boot-time interrupted marker.
-  7. R-22: surface the specialist envelope status; escalation tickets block the award only.
-  8. `mcp.call` read allowlist (R-30).
-  9. A separate approver token; script approvals labelled `script:` (R-31, R-61).
-- **Exclusions:** RBAC, SSO, real void operations, structural replanning.
-- **Code areas:** `ledger.py`, `context.py`, `nodes.py`, `submittal_nodes.py`, `engine.py:120-159`, `core.py:280-315,522-635`, `outbound.py:17-23,141-212`, `telemetry.py`, `apps/amberd/{cli,auth,server}.py`, `scripts/seed_alpha.py`, templates (approval binding).
-- **Prerequisites:** none.
-- **Agents:**
-  - Codex Sol (high) owns `ledger`/`engine`/`core`.
-  - Claude Sonnet owns `outbound` R-22/R-35.
-  - Opus does the safety review.
-  - A single Sol executor reruns NC-1..11 and X1–X3.
+  1. `cancel_job` never dispatches. Drafts are discarded locally and reported truthfully as `discarded_local` or `drafts_left_in_place`, never as "voided" or COMPENSATED without provider confirmation (R-33, R-32 truthfulness).
+  2. Disable `rfq_round` at **public admission**, including `goal_overrides.job_type`, not just in `list_capabilities`. Keep an explicitly isolated eval fixture, and handle already-planned jobs and the CLI separately (R-25, R-08 containment).
+  3. Standalone `serve` uses the ERP-directory recipient guard and fails closed (R-25).
+  4. Script approvals are labelled `script:` in the event actor (R-61).
+- **Code areas:** `engine.py:120-159`, `nodes.py:80-98`, `apps/amberd/{server,cli}.py`, `scripts/seed_alpha.py`, `evals/test_inbound_mcp_e2e.py:129-176` (revise it deliberately).
+- **Agents:** Codex Sol implements; Sonnet does the cross-family review; the single Sol executor reruns the checks.
 - **Acceptance:**
-  - Safety NC-1, 2, 3, 6, 8, 9, 10, 11 pass with SQL predicates.
-  - X1 (stock and connected): 0 mail to V-X.
-  - X2 and its control: wait OPEN.
-  - X3: delivered count unchanged.
-  - A kill mid-specialist call leaves a STARTED row.
-  - The demo shows a V-A escalation ticket.
-  - The gate stays green (the new test count is reported).
-- **Failure and recovery:**
-  - If the gate breaks T-01/T-03 handler-level tests, scope the gate to connector COMMIT and route test fixtures through approved receipts.
-  - If R-08 can't be fixed while preserving T-03 by Thu night, **contain it**: remove `rfq_round` from the advertised templates and prove a connected status-only control leaves procurement waiting.
-- **Risks:** extra DB writes shift OCR timing (run the gate idle); more human steps in the demo.
+  - X3 stock: delivered count unchanged, and NC-7 never says "voided" while the ERP shows DRAFT.
+  - X1 stock: 0 mail to `%V-X%`. A **real-recipient success control** still delivers 4 directory-backed RFQs on the connected procurement path.
+  - `rfq_round` via `goal_overrides` is refused.
+  - Connected procurement replays the X2 shape with a real outbound Message-ID: the wait stays OPEN and there is no award or PO. A valid quote and a NO_BID still progress.
+  - The full gate is green.
 
-### M2: Flagship correctness and honest intake (Fri Dec 4)
-- **Outcome:** the award packet a PM signs is numerically right and cited. Typed goals, including both official example sentences, never stall silently.
+### M1b: Verified dispatch gate and the correct award packet (code; Thu Dec 3, one owner for `outbound.py`/`ledger.py`/`context.py`)
+- **Outcome:** every effect is authorized at the dispatch boundary by the exact packet the PM saw, and the packet's numbers are right.
 - **Scope:**
-  1. R-10: vendor price vs adders vs leveled total; PO at the vendor price, with terms.
-  2. R-11: forecast at the order-by date, with the assumption stated; infeasible → ticket with mitigations (R-06 award half).
-  3. R-14: guards for cents, credits, "N weeks", and zero-requirement specs → `NEEDS_HUMAN`.
-  4. R-56: unknown-vendor prior band, flagged.
-  5. R-67: quote validity vs award.
-  6. R-02/R-03/R-58: `MISSING_DATA` tickets with a resolve path. Chase scope becomes project-wide. The classifier recognises "get/order … package".
-  7. A capability-gap ticket for unknown job types, naming the missing catalog operations.
-- **Exclusions:** LLM planner, reply loop, PO issue.
-- **Code areas:** `outbound.py:344-432`, `reports.py`, `procure_package.yaml`, `servers/mcp_bid_leveler/extract.py`, `mcp_spec_compliance/requirements.py`, `mcp_schedule_risk/{model,server}.py`, `planner/goals.py`, `server.py:65-100`, `chase_late_submittals.yaml`, `evals/test_wave2_procurement_e2e.py:202-225` (correct the PO assertion).
-- **Prerequisites:** M1 merged; the `outbound.py` owner is serialized.
-- **Agents:**
-  - Sonnet (domain) owns procurement.
-  - Codex Terra owns intake and planner.
-  - Luna writes a small perturbed-document fixture pack (10 docs).
-  - Sol is the executor.
+  1. Render a canonical `proposed_diff.effects` for every gated ticket: recipients, subject, body, amount, terms. The **PO price is V-B's quote price, with terms filled in** (R-10). Adders and the leveled total are shown separately. RFQ and generic tickets stop binding `sha256("{}")` (R-29).
+  2. The receipt is consumed at dispatch. Lookup-hit reconciliation is exempt; a lookup miss revalidates. Cancel and invalidation interlock with the in-flight state. The gate covers effect classes including ERP DRAFT (R-28).
+  3. Only APPROVED tickets authorize. Approve-plus-patch is tested against the original packet (R-59).
+  4. `mcp.call` uses a read allowlist (R-30).
+  5. T-01 positive fixtures go through approvals, plus an ungated refusal control. T-15 gets one receipt per send from one approval, covering every recipient class.
+- **Exclusions:** RBAC; real void; approver-token UI wiring (see M4).
+- **Agents:** Codex Sol owns the gate; Sonnet owns packet rendering in `outbound.py`, serialized after Sol; Opus does the safety review.
 - **Acceptance:**
-  - `purchase_orders.amount_usd=1294350` and the ticket shows 1,294,350 / 24,000 / 1,318,350.
-  - X5 past order-by → ticket, no silent draft.
-  - $1 cap → ticket, no FAILED node.
-  - The perturbed pack: no silent wrong numbers (each doc yields a correct value or a ticket).
-  - X4(a)/(b)/(c) each yield nodes or exactly one actionable ticket within 5 s.
-  - A held-out list of 10 goals (written by a teammate after freeze) contains no job with 0 nodes and 0 tickets.
-- **Failure and recovery:** if the PO fix slips, withhold the PO draft (stop at an approved award handoff) and cut the price claim from the video.
-- **Risks:** changes to the Rev B numbers on screen; regression in T-05/T-06 oracles.
+  - Every gated effect has exactly one consumed receipt, enforced by DB uniqueness, with job/node/key/packet-hash/revision/approver.
+  - A two-way join between receipts and provider rows (mail, `purchase_orders`) holds after a kill at each ledger window.
+  - NC-1/2/3/10/11 reach their intended boundary; NC-11 runs on the configured engine that registers `mcp.call`.
+  - V-B DRAFT `amount_usd=1294350` with terms, linked to the approval.
+  - T-01, T-03, wave2 e2e and T-15 are green.
+- **Failure and recovery:** if the full gate is not green by Thu 23:00, ship M1a plus packet rendering, and record the engine gap as a stated limit. Never narrow the gate to COMMIT-only just to make fixtures pass.
 
-### M3: Days-long behaviour (1.3 core) (Fri night – Sat Dec 5 morning)
-- **Outcome:** the job visibly holds open over simulated days. It reminds a silent vendor (with approval), escalates when the deadline passes, survives restart and never repeats an action.
+### M1c: Trace and escalation (code; Thu Dec 3, small and disjoint)
 - **Scope:**
-  - `timeout_at` on quote waits in `procure_package.yaml`.
-  - A reminder node, gated by M1.
-  - Deadline → escalation ticket.
-  - The simulated-clock "advance N days" demo control.
-  - Completion label `COMPLETED_WITH_HANDOFF` for DRAFT ends (R-07).
-- **Code areas:** templates, `engine.py` timers (existing), `clock.py`, `scripts/demo.py` control service, `apps/mission_control` Demo panel.
-- **Agents:** Codex Sol (engine) and Terra (UI control); Hydrogen reviews against the reliability §3 scenario.
-- **Acceptance:** a scripted scenario (late reply on day 3, approver absent past the deadline, price change after the quote via Rev B, ERP breaker open mid-job, kill -9 and restart) passes these SQL predicates:
-  - exactly one reminder per silent vendor
-  - one escalation ticket
-  - the Rev B dirty set as expected
-  - 0 duplicate idempotency keys
-  - the job's saved state identical across restart
-- **Failure and recovery:** if it is not green by Sat 12:00, ship M1 and M2 only and demonstrate days via Rev B plus crash/resume (the existing story).
+  - R-35: `MCP_CALL_STARTED` before dispatch, and an interrupted marker on boot. Cover inbound vault reads if the claim is "all MCP calls" (`server.py:112-125`).
+  - R-22: propagate the `hitl` reasons, the blocking flag and the citations from **OK and NEEDS_HUMAN** envelopes. A blocking reason creates an escalation ticket before the award; the rest are non-blocking. List excluded vendors in the verdicts. Add escalation resolution to the demo driver (`seed_alpha.py:118-135`).
+  - R-08 typed fix: key the causal SATISFIED history to request, event type and affected evidence, preserving T-03's dirty, pending and untouched sets (`evals/test_t03_rev_b_invalidation.py:195-211`).
+- **Acceptance:**
+  - A kill during a blocked specialist call leaves a STARTED row and a separate retry record. The first attempt is not counted as paid.
+  - The demo shows a V-A discrepancy ticket with citations.
+  - X2 and its one-quote control leave `await_quotes` OPEN and collation pending.
+  - T-03's exact sets are unchanged.
+
+### M2: Honest intake and flagship dates (Fri Dec 4; timeboxed)
+- **Outcome:** typed goals, including both official example sentences, never stall silently. The award packet states its date assumptions.
+- **Scope:**
+  1. One intake contract: **one `MISSING_DATA` ticket per unresolved field**, as `tools.schema.json:136-142` promises. Resolving them **resumes the same job** by compiling the plan atomically (R-02). The chase is scoped to the project; package and spec become optional (R-03; `submittal_nodes.py:69-79` still reads package schedule data, so handle that). The classifier recognises "get/order … package" **without** turning delivery-chase requests into procurements (R-58, R-04).
+  2. A capability-gap ticket for unknown job types, naming the missing catalog operations, with 0 effects (R-01).
+  3. R-11 as specified in the register. R-06's award half: when no vendor is eligible, open a ticket with mitigations.
+  4. Timeboxed guards: zero-requirement spec → NEEDS_HUMAN (R-14a); cents and credits (R-14b); an ERP-known vendor with no history and an absent vendor are tested separately, with provenance for any prior band (R-56); quote validity vs award (R-67).
+- **Exclusions:** LLM planner, reply loop, PO issue, live pricing.
+- **Agents:** Codex Terra owns intake (`server.py`, `goals.py`, `core.py` ticket and compile continuation, serialized with M1c). Sonnet owns procurement dates and guards. Luna writes a frozen changed-input pack with **expected values per case**. Sol is the executor.
+- **Acceptance.** Each case has frozen expectations: job type, extracted constraints, cited values, ticket reason and next action.
+  - X4(a) and (b): per-field tickets, then a valid plan **on the same job** after resolution, with 0 effects before correction.
+  - X4(c): a capability-gap or chase response, **not** a procurement.
+  - Valid positive variants complete.
+  - The changed-input pack: every case yields its expected value or its expected ticket. Indiscriminate refusal fails the case.
+  - X5: past date → expired-deadline ticket, 0 PO rows. $1 cap → ticket, no FAILED node.
+  - A teammate's 10 post-freeze goals: 0 jobs in PLANNING with 0 nodes and 0 tickets, and 0 ledger rows for unsupported ones.
+
+### M3: Days-long proof (the 1.3 core). **The 1.3 declaration depends on this.** (Fri night to Sat Dec 5 morning)
+- **Outcome:** on the frozen SHA the job visibly holds open over simulated days. It:
+  - notices silence
+  - sends an approved reminder
+  - escalates past a deadline
+  - absorbs a late revision and an outage
+  - continues correctly after a restart
+
+  Each point leaves a judge-readable evidence trail.
+- **Scope:**
+  - `timeout_at` on quote waits.
+  - Explicit transitions:
+    - On timeout, a reminder node is gated by M1b and a second wait opens.
+    - On the second timeout, an escalation ticket opens.
+    - A quote that arrives at the deadline wins over the timeout.
+    - A TIMED_OUT result must never reach quote parsing. Today expiry readies the node and `wait.event` returns TIMED_OUT as an ordinary result (`core.py:385-395`, `nodes.py:107-115`).
+  - The simulated-clock "advance N days" control.
+  - The completion label `COMPLETED_WITH_HANDOFF` for DRAFT ends (R-07).
+  - A judge-readable proof export per job: timestamps, events, the evidence → approval → effect chain and provider row deltas. This covers what the truncated `replay_audit_trace` (R-36) hides.
+- **Code areas:** `procure_package.yaml`, `nodes.py` (wait), `core.py:385-395` (serialized after M2), `clock.py`, `scripts/demo.py`, Demo panel, a new `reports` export.
+- **Agents:** Codex Sol on the engine; Terra on the UI control; Hydrogen reviews against the reliability §3 scenario.
+- **Acceptance:** a frozen scenario runs on the release SHA, with positive and negative transcripts:
+  1. day 0 RFQs
+  2. day 3 one vendor silent → exactly one approved reminder
+  3. day 5 still silent → one escalation ticket
+  4. a late Rev B → the frozen dirty and untouched sets
+  5. ERP breaker open → park, then recover
+  6. kill -9 at a named quiescent boundary, then restart → the checkpoint and the replayed projection are equal
+  7. an approved continuation, or a safe handoff
+
+  Predicates:
+  - Sends are counted by **logical action, vendor and phase**, not by idempotency key; key uniqueness is a primary key and proves nothing.
+  - Provider deltas are exact.
+  - Legitimate reclaim and retry events are enumerated.
+- **Failure and recovery:** if this is not green by Sat 12:00, **narrow the submitted claim** to revision, restart and a draft handoff, and use the organizer-confirmed challenge label. Rev B plus restart proves durability, but it does not prove deadline-driven, multi-day progress.
 
 ### M4: Operator UX minimum, plus docs and deck truth-sync (Sat Dec 5)
 - **Outcome:** a PM can read the report, sign with full context, and see why a job waits. Every public claim maps to evidence.
@@ -411,19 +429,26 @@ All commands ran on omarchyhost (4 CPU, 7 GiB) at `82185471` unless noted. Logs 
   - Deck: ≤10 slides; no TBDs; model list corrected; "MCP-compatible, not connected to Kaya"; overclaims removed; cost = replay timing plus "0 paid calls", live INCONCLUSIVE unless M0 bought a key.
   - Correct the PROGRESS:56 error.
 - **Agents:** Terra (UI), Haiku (docs/deck claim-to-evidence check), Neon (judge read-through).
-- **Acceptance:** browser check of the 6 UX probes (w2-operator-ux §7); every deck sentence maps to a green NC or eval id; the fresh-clone check (X6 E1–E5, with Tesseract) passes.
+- **Also in M4 (moved from M1):** a separate approver token for REST and MCP, **wired into the UI and the seed clients in the same change** (`apps/mission_control/src/api.ts`, `scripts/seed_alpha.py`); `resolved_by` comes from the credential label (R-31).
+- **Acceptance:**
+  - Browser check of the 6 UX probes (w2-operator-ux §7), run **from the clean clone with the UI**.
+  - Every deck sentence maps to a green NC or eval id.
+  - The fresh-clone check (X6 E1–E5, with Tesseract) passes.
+  - NC-9: the agent token gets 403 when it tries to approve.
+- **Rehearsal:** rehearse the M1b award path (corrected price, rendered packet) on Fri, early enough to repair it.
 - **Feature freeze: Sat Dec 5, 18:00 IST.** Record a full fallback take on that SHA.
 
 ### M5: Release gate, final take, submit (Sun Dec 6)
 - **Release freeze:** 12:00 IST.
 - **Gate:** `make verify` on the exact SHA, on an idle host; X1–X6 and NC reruns.
 - **Final take:** a ≤5:00 recording.
-- **Release:** the public release repo or ref, verified by an anonymous clone.
+- **Release:** prefer a **release-only public repo**. A branch on the original repo is not an isolated publication boundary, and `ls-remote` says nothing about ancestors. Audit the submitted repo's full reachable history and refs; neither the `audit/*` branches nor the copied prior research may be reachable. Then verify with an anonymous clone plus a UI run.
 - **Upload:** by 20:30; link and receipt check by 22:00.
 - **Cut line:**
-  - If M1 alone is green: submit with the 1.3 story and honest limits.
-  - If M2 slips: withhold the PO draft and the price claim.
-  - If M3 slips: the days story is Rev B plus crash/resume.
+  - If only M1a is green: submit with a narrowed claim (revision, restart, draft handoff), the engine gate stated as a limit, and the PO draft withheld. The video stops at the approved award.
+  - If M1b slips: same as above, but with the rendered packet if it landed.
+  - If M2 slips: state that intake needs explicit parameters, and never show a silent stall on camera.
+  - If M3 slips: no "days" claim beyond revision and restart; use the organizer-confirmed label.
   - Never ship a candidate where X1–X3 reproduce.
 
 ### Explicitly NOT in Round 1
@@ -442,11 +467,11 @@ All commands ran on omarchyhost (4 CPU, 7 GiB) at `82185471` unless noted. Logs 
 
 | Property | Round 1 proof (DB predicates, real HTTP) | Round 2 proof |
 |---|---|---|
-| **Unfamiliar-job handling** | Honest bounding. A teammate writes 10 goals after freeze. Every one yields a plan (known recipe) or one actionable `MISSING_DATA` / capability-gap ticket that names missing operations. 0 jobs in `PLANNING` with 0 nodes and 0 tickets. 0 ledger rows for unsupported jobs. No "any job" claim is made. | The catalog planner is frozen by tag plus catalog and prompt hashes. At least 5 held-out jobs are authored after the tag (3 positive, 1 refusal, 1 changed-input twin). `git diff` of code from freeze to run is empty. P1–P6 SQL predicates (opus §4). Negative controls E1–E3 stay refused. |
+| **Unfamiliar-job handling** | Honest bounding, with **frozen expected outcomes per case** (job type, constraints, ticket reason, next action), including valid positive variants that must complete and a delivery-chase negative that must not open a procurement. A teammate writes 10 goals after freeze. Every one yields a plan (known recipe) or one actionable `MISSING_DATA` / capability-gap ticket that names missing operations. 0 jobs in `PLANNING` with 0 nodes and 0 tickets. 0 ledger rows for unsupported jobs. No "any job" claim is made. | The catalog planner is frozen by tag plus catalog and prompt hashes. At least 5 held-out jobs are authored after the tag (3 positive, 1 refusal, 1 changed-input twin). `git diff` of code from freeze to run is empty. P1–P6 SQL predicates (opus §4). Negative controls E1–E3 stay refused. |
 | **Real task completion** | Procurement: an approved award → one ERP DRAFT at the cited vendor price, linked to the approval receipt; the completion predicate lists "draft created, issue handed off". Chase: N approved follow-ups delivered, 0 duplicates, report with per-item status. | Reply loop: an authoritative `submittals` row is updated after an approved change; schedule exposure is cited; closure predicates. |
 | **Adaptation** | Rev B: expected dirty set re-run, the rest reused, recommendation flips, old nonce gets 409. Order-by/infeasible → ticket with mitigations. Silent vendor → reminder, then escalation (M3). Specialist disagreement → escalation ticket before the award. | Structural amendments (`plan_version` +1) when vendors are added or removed. |
-| **Human approval** | Invariant: every delivered OUTBOUND row and COMMIT ledger row has exactly one consumed receipt from an APPROVED ticket whose rendered effects hash equals `request_hash` (P-GATE = 0, P-OFFLEDGER = 0). Negative controls NC-1..11 pass live. Approver credential is distinct; scripted approvals are labelled. | The same invariant for generated plans; amount thresholds; roles. |
-| **Restart safety** | T-01 kills at both ledger windows → exactly 1 mail. A kill mid-specialist call → STARTED plus interrupted span, retry recorded. A kill during the M3 days scenario → same saved state, 0 duplicate keys. Demo crash/resume → same job, 4 RFQs, 5 chasers. | A long soak with random kills; lease expiry enforcement. |
+| **Human approval** | Invariant: every gated effect (mail, ERP DRAFT) has **exactly one consumed receipt**, enforced by DB uniqueness, from an APPROVED ticket. The receipt carries the canonical packet hash = `request_hash`, the evidence revision, the approver credential and the expiry. A two-way join against provider rows holds after recovery. Each negative control is shown to reach its intended boundary. Negative controls NC-1..11 pass live. Approver credential is distinct; scripted approvals are labelled. | The same invariant for generated plans; amount thresholds; roles. |
+| **Restart safety** | T-01 kills at both ledger windows → exactly one send per vendor (4 total), counted by logical action and vendor, not by key. A kill mid-specialist call → STARTED plus interrupted span, retry recorded. A kill at a named quiescent boundary in the M3 scenario → checkpoint equals replayed projection; exact provider deltas; reclaim and retry events enumerated. Stated limits: R-71 (early reply while PREPARED) and R-72 (same logical send under a new job ID). Demo crash/resume → same job, 4 RFQs, 5 chasers. | A long soak with random kills; lease expiry enforcement. |
 
 ---
 
@@ -493,16 +518,24 @@ All commands ran on omarchyhost (4 CPU, 7 GiB) at `82185471` unless noted. Logs 
 
 ## 13. Recommendation: what to build first, and why
 
-**First: M1's central effect gate together with the three HTTP-confirmed trust defects (R-08 false success, R-33/R-25 unapproved mail, R-22 dropped escalations). At the same moment, humans start M0.**
+**First, tonight:** **containment (M1a).**
+- Cancel never dispatches, and it reports truthfully.
+- `rfq_round` is refused at public admission.
+- Standalone `serve` checks recipients against the directory and fails closed.
+- Scripted approvals are labelled as scripts.
+
+**Next, Thursday:** the **verified dispatch gate, built together with the correct award packet (M1b).** Run escalation propagation, the span-before-call record and the typed R-08 fix (M1c) alongside it. **Humans start M0 today.**
 
 **Why:**
-- Every other improvement, including a planner, the reply loop and the PO fix, produces new actions. Without an engine-level gate bound to what the approver saw, each of those actions widens the exposure that three independent providers already reproduced.
-- These are the defects a skeptical judge reaches first on our own demo path (X1–X3 reproduce over HTTP).
-- Trust is 20% of the score, and "asks a human before anything irreversible" is a Track 01 rule.
-- It is bounded and testable with SQL predicates.
-- The human submission blockers carry an even larger penalty: no video means ineligible. They don't compete for the same people, so they start in parallel today.
+- Containment is small and removes every unapproved-effect path that reproduces over stock HTTP (X1 and X3) or reports a false success (X2) in front of a judge. It does this without touching the fragile ledger and recovery code.
+- The dispatch gate is the prerequisite for every later feature that creates actions: a planner, the reply loop, reminders.
+- The award packet must be built in the same change as the gate. The gate signs the rendered packet, so the corrected $1,294,350 price and terms have to be in it. Changing the request later would invalidate what the approver signed.
+- The packet is also the video's climax and the first number a procurement judge will check.
+- Trust is 20% and Accuracy 40% of the score. "Asks a human before anything irreversible" is a Track 01 rule.
+- Each step has SQL predicates and a rollback-safe cut line.
+- The human blockers carry the largest penalty, since no video means ineligible, so they run in parallel today.
 
-**Second:** the award-packet correctness and honest intake (M2). Those are what a judge sees in the first 90 seconds.
+**Then:** honest intake (M2), and the days proof (M3) on which the 1.3 declaration depends.
 
 ---
 
@@ -517,7 +550,7 @@ The provider-reported model is shown where it differed from the requested one.
 | Codex on **omarchyhost** (`00db11ec…`) | `gpt-6.2-sol`: w1-exec, w2-generality-sol, w2-durability-sol, w2-safety-sol, w25-exec (high); council-delivery (xhigh). `gpt-6.1-terra`: w1-map, w2-context-specialists, w2-operator-ux, council-architect. `gpt-6-luna`: w2-evals. |
 | Claude on **omarchyhost** | `claude-opus-5-5`: w2-generality-opus, council-safety. `claude-sonnet-5-5`: w2-second-opinion, w2-domain, council-pm. `claude-haiku-5-5`: w2-release. |
 | On the **Mac** | `claude-haiku-5-5`: web-haiku. Antigravity `gemini-4-hydrogen` via **mk-jio**, reported as `-high`: hydrogen-fit, council-reliability. `gemini-4-neon` via **paid-acc**, reported as `-high`: council-judge. |
-| Plan reviewer | see §15 |
+| Plan reviewer | Codex `gpt-6.2-sol` (xhigh) on omarchyhost: plan-review (§15) |
 
 **Unavailable or substituted**
 - No model named "Neo" exists; Neon was used.
@@ -547,3 +580,22 @@ The audit created only untracked files under `audit/`, plus `audit/2026-12-02/*`
 ## 15. Independent plan review
 
 See `PLAN_REVIEW.md` for the cross-family reviewer's objections and how each was resolved. Small corrections are applied in place above.
+
+**Reviewer:** Codex `gpt-6.2-sol`, xhigh effort, on omarchyhost. It is a different model family from the author. Its output is `PLAN_REVIEW.md`, at coordinator `836fb3e` → plan-review `f4327fd`. It spot-checked 13 register entries against source, tests and logs.
+
+| Objection | Resolution |
+|---|---|
+| R-22's fix target is wrong. V-A's discrepancy arrives in an **OK** envelope's `hitl` block. | **Accepted.** The R-22 remedy now propagates `hitl` reasons from every status (M1c). |
+| The R-11 remedy `min(planned_award, order_by)` is wrong. | **Accepted.** Replaced with: state the planned award, reject an expired order-by against an as-of clock, and add a sensitivity at the latest date. |
+| R-28 overstated the CLI and conflated separate defects in D3. | **Accepted.** The entry point is now named precisely (`amber-worker run --plan`, a local sandbox runner). D3 is reworded. S1 is kept for the trust claim. |
+| R-57: the planner records `cost_unavailable`. Only specialists hit `KeyError`, and the launcher omits the keys. | **Accepted.** R-57 is reworded. |
+| M1 is too large. A PREPARED lookup miss needs reauthorization. Hiding `rfq_round` in capabilities leaves it callable. | **Accepted.** M1 is split into M1a containment, M1b verified dispatch gate, and M1c trace and escalation. Lookup miss now requires revalidation. `rfq_round` is refused at admission. |
+| Bind the PO price into the packet the gate signs, and rehearse early. | **Accepted.** R-10 moves into M1b, with a Friday rehearsal. |
+| Make 1.3 contingent on a frozen-SHA days proof. | **Accepted.** D1, the summary, M3 and the cut line are all updated. |
+| P-GATE is an existence query, and counting duplicate keys can't detect repeats. | **Accepted.** We now require one consumed receipt per effect with uniqueness, two-way joins, and counting by logical action, vendor and phase. |
+| Missing: early reply during PREPARED; same logical action across job IDs; R-61 S1 on video; R-06 and R-52 S1 on the release path; R-66 and R-68 S2. | **Accepted.** R-71 and R-72 were added, and severities raised. |
+| The intake contract is per-field, and resolution must happen on the same job. | **Accepted** (M2). |
+| A branch on the original repo is not an isolation boundary. | **Accepted** (M5): prefer a release-only repo and audit reachable history. |
+| Rules evidence was missing from the coordinator tree. | **Accepted.** `evidence/web/` is now pushed with the final report. |
+
+No objection was rejected. No second review cycle was run; the fixes were small and applied directly.
