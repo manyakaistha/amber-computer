@@ -43,7 +43,7 @@ Specialist concerns become escalation tickets before the award (Rev A opens thre
 Verdicts list all four vendors (V-D excluded: NO_BID) | `evals/test_wave2_procurement_e2e.py`
 Intake: both official goal sentences plan, or open per-field MISSING_DATA tickets that compile on the same job; an unknown goal opens one capability-gap ticket. "Any job" is not claimed | `evals/test_r1_intake.py`
 Days-long run (scenario test on a simulated clock, not the default demo): day 0 RFQs, day 3 exactly 1 approved reminder, day 5 exactly 1 escalation, late Rev B re-runs the frozen dirty set, ERP outage parks, `kill -9`, restart ends SUCCEEDED with outcome `COMPLETED_WITH_HANDOFF`, 1 PO, 0 repeated logical sends; an expired receipt re-opens a fresh approval and sends exactly once | `evals/test_r1_days_scenario.py`
-V-B forecast P80 is 2027-11-01 at the Jan 11 award and 2028-01-03 at the Mar 15 `order_by` (sensitivity only) | `evals/test_r1_dates_award.py`
+The forecast stays at the planned award date; the `order_by` P80 is reported as a later sensitivity only. Observed V-B P80 on the fixture: 2027-11-01 at the Jan 11 award, 2028-01-03 at the Mar 15 `order_by` | test asserts only that the order-by P80 is later (`evals/test_r1_dates_award.py`); the dates are observed values recorded in `decisions.tsv` (issue-24-dates row)
 
 The demo amberd runs on a simulated clock: `POST http://127.0.0.1:8710/demo/advance` with `{"days": N}` moves it, and
 `GET /demo/proof.md?job=<id>` (JSON at `/demo/proof`; CLI `scripts/proof_export.py`) exports the proof. In the default

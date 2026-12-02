@@ -147,7 +147,7 @@ Results that exist in the repo today. All of them run against the single Alpha f
 | Critical finding on R-02 with two citations | pass | `evals/test_t06_compliance_oracle.py` |
 | Delivery percentiles equal the oracle with the fixture seed | pass | `evals/test_t09_schedule_forecast.py` |
 | Award packet: vendor price $1,294,350, adders $24,000, leveled $1,318,350 | pass | `evals/test_r1_dates_award.py` |
-| V-B P80 delivery 2027-11-01 at the Jan 11 award, 2028-01-03 at the Mar 15 order_by (sensitivity only) | pass | `evals/test_r1_dates_award.py` |
+| Order-by P80 is later than the award-date P80 (sensitivity only). Observed V-B dates: 2027-11-01 vs 2028-01-03 (recorded in `decisions.tsv`, not asserted by the test) | pass | `evals/test_r1_dates_award.py` |
 | Late-submittal chase (Job #2): 9 late items, 5 emails, 0 duplicates | pass | `evals/test_job2_late_submittals_e2e.py` |
 
 **No variant-suite accuracy report exists.** The blueprint plans 30 generated variants and an `accuracy_report.py` (section 13, day 5). Neither `fixtures/variants.py` nor `accuracy_report.py` is in the repository, so there are no recall, precision or critical-finding numbers over variants. Until they land, no variant numbers are claimed.
