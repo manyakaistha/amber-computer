@@ -5,6 +5,7 @@ real ledgered (DRAFT) RFQ send; no mocks. T-03 (genuine supersession keeps its c
 from __future__ import annotations
 
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,9 @@ from amber_harness.clock import SimClock
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.store import HarnessStore
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gate_helpers import approve_effects, email_effect  # noqa: E402
 
 pytestmark = pytest.mark.anyio
 
@@ -52,6 +56,9 @@ async def waiting_job(eng: Engine, tmp: Path, rid: str) -> tuple[str, str]:
     job_id, _ = await eng.create_job(goal_text="r08", client_request_id=rid,
                                      goal_spec={"job_type": "generic", "objective": "t"})
     await eng.submit_plan(job_id, PLAN)
+    send = PLAN["nodes"][0]["params"]  # R1-M1b: the RFQ send needs an approved receipt (no approval node in this plan)
+    await approve_effects(eng, job_id, [email_effect(send["to_addrs"], send["subject"], send["body_text"],
+                                                     mode=send["mode"], action=send["action"])], key="rfq")
     await eng.run_until_quiescent()
     assert statuses(tmp) == {"rfq_send:V-A": "SUCCEEDED", "await_quotes": "WAITING", "collate_quotes": "PENDING"}
     c = sqlite3.connect(tmp / "harness.db")
