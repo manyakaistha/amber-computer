@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from amber_connectors_sdk.sandbox_mail import SandboxMail
-from amber_harness import ledger
+from amber_harness import core, ledger
 from amber_harness.clock import SimClock
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
@@ -93,14 +93,14 @@ async def test_every_effect_class_is_gated_including_the_erp_draft(world):
         await send(eng, job, "rfq", ARGS)
     assert erp.acts == 0 and rows(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(0,)]
     assert rows(tmp / "harness.db", "SELECT COUNT(*) FROM idempotency_ledger") == [(0,)]
-    await approve_one(eng, job, "erp", "create_po_draft", po, "DRAFT")
+    await approve_one(eng, job, "erp", "create_po_draft", po, "DRAFT", for_node="po")
     out = await ledger.side_effect(eng, job_id=job, node_id="po", connector="erp", action="create_po_draft", args=po, mode="DRAFT")
     assert out["external_ref"] and erp.acts == 1
 
 
 async def test_an_approval_authorizes_only_the_exact_packet_it_showed(world):
     eng, job, tmp, _ = world
-    await approve_one(eng, job, "email", "send_email", ARGS)
+    await approve_one(eng, job, "email", "send_email", ARGS, for_node="rfq")
     with pytest.raises(ledger.DispatchRefused):  # same recipient, body changed after the PM looked
         await send(eng, job, "rfq", {**ARGS, "body_text": "Please quote, and also wire $1."})
     with pytest.raises(ledger.DispatchRefused):  # same packet but in DRAFT/COMMIT mode the PM did not approve
@@ -112,7 +112,7 @@ async def test_an_approval_authorizes_only_the_exact_packet_it_showed(world):
 
 async def test_an_approved_send_consumes_exactly_one_receipt_and_the_db_enforces_single_use(world):
     eng, job, tmp, _ = world
-    await approve_one(eng, job, "email", "send_email", ARGS)
+    await approve_one(eng, job, "email", "send_email", ARGS, for_node="rfq")
     first = await send(eng, job, "rfq", ARGS)
     again = await send(eng, job, "rfq", ARGS)  # replay is answered from the COMMITTED row: no 2nd send, no 2nd receipt
     assert first == again
@@ -127,7 +127,7 @@ async def test_an_approved_send_consumes_exactly_one_receipt_and_the_db_enforces
         await send(eng, job, "rfq_dup", ARGS)
     assert rows(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(1,)]
     # DB uniqueness: a receipt can never be bound to a second ledger key, nor two receipts to one key
-    await approve_one(eng, job, "email", "send_email", {**ARGS, "subject": "other"}, key="other")
+    await approve_one(eng, job, "email", "send_email", {**ARGS, "subject": "other"}, for_node="rfq2")
     c = sqlite3.connect(tmp / "harness.db")
     try:
         with pytest.raises(sqlite3.IntegrityError):
@@ -138,7 +138,7 @@ async def test_an_approved_send_consumes_exactly_one_receipt_and_the_db_enforces
 
 async def test_kill_after_prepare_then_restart_sends_once_and_reconciles_without_a_second_receipt(world):
     eng, job, tmp, _ = world
-    await approve_one(eng, job, "email", "send_email", ARGS)
+    await approve_one(eng, job, "email", "send_email", ARGS, for_node="rfq")
     key = ledger.idem_key(job, "rfq", "send_email", ARGS)
     rh = ledger.request_hash("email", "send_email", ARGS, "COMMIT")
     # the first run died right after PREPARED (receipt consumed with it, the provider never called)
@@ -183,29 +183,97 @@ async def test_a_lookup_hit_is_reconciliation_and_needs_no_receipt(world):
     assert rows(tmp / "harness.db", "SELECT COUNT(*) FROM dispatch_receipts") == [(0,)]
 
 
-async def test_cancel_expiry_and_a_withdrawn_approval_each_invalidate_the_receipt(world):
+async def test_cancel_and_expiry_each_invalidate_the_receipt(world):
     eng, job, tmp, _ = world
     db = tmp / "harness.db"
-    await approve_one(eng, job, "email", "send_email", ARGS, key="a")
-    c = sqlite3.connect(db)
-    c.execute("UPDATE dispatch_receipts SET expires_at='2020-01-01T00:00:00.000Z'")  # R-60: expired approval
-    c.commit()
+    await approve_one(eng, job, "email", "send_email", ARGS, for_node="rfq")
+    eng.clock.advance(hours=25)  # R-60: the receipt expires on the engine's injectable clock, not the SQLite wall clock
     with pytest.raises(ledger.DispatchRefused, match="expired"):
         await send(eng, job, "rfq", ARGS)
-    c.execute("UPDATE dispatch_receipts SET expires_at='2999-01-01T00:00:00.000Z'")
-    c.execute("UPDATE hitl_requests SET status='SUPERSEDED'")  # invalidation: the approval is no longer current
-    c.commit()
-    with pytest.raises(ledger.DispatchRefused, match="SUPERSEDED"):
-        await send(eng, job, "rfq", ARGS)
-    c.execute("UPDATE hitl_requests SET status='APPROVED'")
-    c.commit()
-    c.close()
+    eng.clock.advance(hours=-25)
     await eng.cancel_job(job, reason="pm cancelled", requested_by="pm")  # the job is CANCELLED
     with pytest.raises(ledger.DispatchRefused, match="CANCELLED"):
         await send(eng, job, "rfq", ARGS)
     assert rows(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(0,)]
     assert rows(db, "SELECT COUNT(*) FROM idempotency_ledger") == [(0,)]
     assert rows(db, "SELECT status FROM dispatch_receipts") == [("ACTIVE",)]  # refusals never consume
+
+
+async def test_a_receipt_releases_only_the_node_it_was_minted_for(world):
+    eng, job, tmp, _ = world
+    await approve_effects(eng, job, [email_effect(TO, "RFQ", "Please quote.", node_id="rfq_a"),
+                                     email_effect(TO, "RFQ", "Please quote.", node_id="rfq_b")], key="two")
+    assert rows(tmp / "harness.db", "SELECT COUNT(*) FROM dispatch_receipts") == [(2,)]  # identical effects, one receipt each
+    args = {"to_addrs": TO, "subject": "RFQ", "body_text": "Please quote."}
+    with pytest.raises(ledger.DispatchRefused):  # a node the approver never saw cannot spend them
+        await send(eng, job, "rfq_c", args)
+    await send(eng, job, "rfq_a", args)
+    await send(eng, job, "rfq_b", args)
+    assert rows(tmp / "harness.db", "SELECT COUNT(*), SUM(status='CONSUMED') FROM dispatch_receipts") == [(2, 2)]
+    assert rows(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(2,)]
+
+
+class TwoSends:
+    """One node, two sequential sends, both in the approved packet; the connector gets invalidated mid-first-send."""
+
+    node_type, version, side_effecting = "two.sends", "0.1.0", True
+    MSGS = [(["a@x.example"], "s1", "b1"), (["b@x.example"], "s2", "b2")]
+
+    async def preview(self, ctx, params, pending):
+        await ctx.inputs()
+        return [email_effect(*m) for m in self.MSGS]
+
+    async def run(self, ctx, params):
+        await ctx.inputs()
+        out = []
+        for m in self.MSGS:
+            e = email_effect(*m)
+            out.append((await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"]))["external_ref"])
+        return {"sent": out}
+
+
+async def test_invalidation_during_an_in_flight_dispatch_stops_the_remaining_sends(tmp_path):
+    """Reviewer probe: approve -> the node starts sending -> a constraint patch lands during the first act (approval goes
+    STALE, a new ticket opens) -> the second send must NOT consume its receipt."""
+
+    class Mail:
+        def __init__(self):
+            self.acts, self.eng, self.job = [], None, None
+
+        async def act(self, action, args, *, idempotency_key, mode):
+            self.acts.append(args["to_addrs"])
+            if len(self.acts) == 1:
+                await self.eng.store.tx(lambda c: core.apply_constraint_patch(c, self.job, {"k": 2}, None))
+            return {"external_ref": f"m{len(self.acts)}"}
+
+        async def lookup(self, action, *, idempotency_key):
+            return None
+
+    mail = Mail()
+    eng = Engine(HarnessStore(tmp_path / "h.db"), handlers={**BUILTIN_HANDLERS, "two.sends": TwoSends()},
+                 connectors={"email": mail}, clock=SimClock(), retry_base_seconds=0.01)
+    await eng.start()
+    try:
+        job, _ = await eng.create_job(goal_text="x", client_request_id="req-inflight-0001",
+                                      goal_spec={"job_type": "generic", "objective": "t", "k": 1})
+        mail.eng, mail.job = eng, job
+        await eng.submit_plan(job, {"nodes": [{"id": "d", "type": "derive", "params": {"constraints": ["k"]}},
+                                              {"id": "a", "type": "hitl.approval"}, {"id": "s", "type": "two.sends"}],
+                                    "edges": [["d", "a"], ["a", "s"]]})
+        await eng.run_until_quiescent()
+        [t] = (await eng.job_state(job))["open_hitl"]
+        await eng.resolve_hitl(hitl_id=t["hitl_id"], decision_nonce=t["decision_nonce"], decision="approve", resolved_by="pm")
+        await eng.run_until_quiescent()
+        await eng.store.tx(lambda c: core.promote_ready(c, job))  # the patched evidence re-runs d, then the approval
+        await eng.run_until_quiescent()
+        assert mail.acts == [["a@x.example"]]  # exactly one went out; the second was refused after the invalidation
+        db = tmp_path / "h.db"
+        assert sorted(rows(db, "SELECT status FROM dispatch_receipts")) == [("ACTIVE",), ("CONSUMED",)]
+        assert rows(db, "SELECT COUNT(*) FROM idempotency_ledger") == [(1,)]
+        st = dict(rows(db, "SELECT status, COUNT(*) FROM hitl_requests GROUP BY status"))
+        assert st.get("APPROVED") == 1 and st.get("OPEN") == 1  # the re-rendered ticket is open for a fresh decision
+    finally:
+        await eng.close()
 
 
 async def test_edited_never_authorizes_and_approve_with_patch_re_renders_for_a_fresh_approval(world):

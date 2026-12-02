@@ -23,6 +23,7 @@ from typing import Any
 from amber_connectors_sdk.protocols import LedgeredConnector
 
 from amber_harness import chaos, receipts
+from amber_harness.clock import iso
 from amber_harness.core import EngineError
 from amber_harness.events import DuplicateEvent, canonical, emit, sha256_hex
 
@@ -47,7 +48,7 @@ def request_hash(connector: str, action: str, args: dict[str, Any], mode: str) -
 
 
 def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, action: str, request_hash: str,
-             mode: str, compensation: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
+             mode: str, compensation: dict[str, Any] | None, now: str | None = None) -> tuple[str, dict[str, Any] | None]:
     r = c.execute("SELECT status, request_hash, response_json FROM idempotency_ledger WHERE idem_key=?", (key,)).fetchone()
     if r is not None:
         if r["request_hash"] != request_hash:
@@ -63,13 +64,14 @@ def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, act
                canonical(compensation) if compensation is not None else None))
     emit(c, job_id, "SIDE_EFFECT_PREPARED", node_id=node_id,
          payload={"key": key, "connector": connector, "action": action, "mode": mode}, dedupe_key=f"prepare:{key}")
-    if (why := receipts.authorize(c, job_id=job_id, key=key, request_hash=request_hash, claim=True)) is not None:
+    if (why := receipts.authorize(c, job_id=job_id, key=key, request_hash=request_hash, claim=True, node_id=node_id,
+                                  now=now)) is not None:
         raise DispatchRefused(connector, action, why)  # rolls back the PREPARED row and its event: nothing was recorded
     return "NEW", None
 
 
-def _revalidate(c: Any, *, key: str, job_id: str, connector: str, action: str) -> None:
-    if (why := receipts.authorize(c, job_id=job_id, key=key, request_hash="", claim=False)) is not None:
+def _revalidate(c: Any, *, key: str, job_id: str, connector: str, action: str, now: str | None = None) -> None:
+    if (why := receipts.authorize(c, job_id=job_id, key=key, request_hash="", claim=False, node_id="", now=now)) is not None:
         raise DispatchRefused(connector, action, why)
 
 
@@ -102,7 +104,7 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
     rhash = request_hash(connector, action, args, mode)
     state, stored = await engine.store.tx(lambda c: _prepare(
         c, key=key, job_id=job_id, node_id=node_id, connector=connector, action=action, request_hash=rhash,
-        mode=mode, compensation=compensation))
+        mode=mode, compensation=compensation, now=iso(engine.clock.now())))
     if state == "COMMITTED":
         return dict(stored or {})
     if state == "FAILED":
@@ -119,8 +121,10 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
                                                        via="reconcile"))
                 return found
             # lookup miss: nothing was delivered, so this is a first dispatch and must still be authorized
-            await engine.store.tx(lambda c: _revalidate(c, key=key, job_id=job_id, connector=connector, action=action))
         chaos.maybe_kill("after_prepare", node_id)
+        # last look before the connector: a cancel or an invalidation that landed since the claim stops the send (R-28)
+        await engine.store.tx(lambda c: _revalidate(c, key=key, job_id=job_id, connector=connector, action=action,
+                                                    now=iso(engine.clock.now())))
         try:
             resp = await conn.act(action, args, idempotency_key=key, mode=mode)
         except EngineError as e:

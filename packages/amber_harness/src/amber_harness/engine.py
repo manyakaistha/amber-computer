@@ -115,6 +115,7 @@ class Engine:
             c, job_id=job_id, event_kind=event_kind, dedupe_key=dedupe_key, payload=payload, artifacts=rows, actor=actor))
 
     async def resolve_hitl(self, **kw: Any) -> dict[str, Any]:
+        kw.setdefault("now", iso(self.clock.now()))  # receipt expiry runs on the engine's injectable clock
         return await self._tx(lambda c: core.resolve_hitl(c, **kw))
 
     async def cancel_job(self, job_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:

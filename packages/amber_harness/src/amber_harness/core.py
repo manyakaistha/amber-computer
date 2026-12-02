@@ -435,7 +435,7 @@ def actor_label(resolved_by: str) -> str:
 
 def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, decision: str, resolved_by: str,
                  option_id: str | None = None, comment: str | None = None,
-                 constraint_patch: dict[str, Any] | None = None) -> dict[str, Any]:
+                 constraint_patch: dict[str, Any] | None = None, now: str | None = None) -> dict[str, Any]:
     t = c.execute("SELECT * FROM hitl_requests WHERE hitl_id=?", (hitl_id,)).fetchone()
     if t is None:
         raise EngineError("NOT_FOUND", f"ticket {hitl_id} not found")
@@ -460,7 +460,7 @@ def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, de
     if status == "APPROVED":  # only APPROVED releases effects; EDITED re-opens a re-rendered ticket (R-59)
         receipts.mint(c, hitl_id=hitl_id, job_id=job_id, node_id=node_id,
                       proposed_diff=json.loads(t["proposed_diff"]) if t["proposed_diff"] else None,
-                      approver=actor_label(resolved_by))
+                      approver=actor_label(resolved_by), now=now)
     resumed = wake_matching_waits(c, job_id, seq)
     invalidated: list[str] = []
     if constraint_patch:
