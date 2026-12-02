@@ -18,6 +18,7 @@ from typing import Any
 
 from amber_harness import core, ledger
 from amber_harness.clock import Clock, SystemClock, iso, parse_iso
+from amber_harness.completion import completion
 from amber_harness.context import NodeContext, NodeHandler, NodeRejected, Suspend
 from amber_harness.core import EngineError
 from amber_harness.events import DONE, canonical, sha256_hex
@@ -188,6 +189,10 @@ class Engine:
                                    "last_event_seq": j["last_event_seq"]}
             if "economics" in include:
                 out["economics"] = job_economics(c, job_id)
+            done = completion(c, job_id)
+            if done["outcome"]:
+                out["outcome"] = done["outcome"]
+                out["outcomes"] = {"met": done["met"], "handed_off": done["handed_off"]}
             total = sum(counts.values())
             out["summary"] = (f"{j['status']}: {total} nodes; " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
                               + (f" ({satisfied} SATISFIED by a causal reply, counted as SUCCEEDED)" if satisfied else "")

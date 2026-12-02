@@ -416,7 +416,7 @@ def expire_timers(c: sqlite3.Connection, now: str) -> list[tuple[str, str]]:
         proj = [{"t": "wait", "id": w["wait_id"], "status": "TIMED_OUT"}]
         if _node(c, w["job_id"], w["node_id"])["status"] == "WAITING":
             proj.append({"t": "node", "id": w["node_id"], "status": "READY"})
-        emit(c, w["job_id"], "NODE_WOKEN", node_id=w["node_id"], payload={"wait_id": w["wait_id"], "reason": "timeout"},
+        emit(c, w["job_id"], "NODE_WOKEN", node_id=w["node_id"], payload={"wait_id": w["wait_id"], "reason": "timeout", "at": now, "wake_at": w["wake_at"]},
              proj=proj)
         refresh_job_status(c, w["job_id"])
         out.append((w["job_id"], w["node_id"]))
@@ -451,6 +451,31 @@ def supersede_node_tickets(c: sqlite3.Connection, job_id: str, node_id: str, cau
              proj=[{"t": "hitl", "id": t[0], "status": "SUPERSEDED", "nonce": secrets.token_hex(16),
                     "resolved_by": "system:invalidator"}], causation_seq=cause_seq)
         out.append(t[0])
+    return out
+
+
+def reopen_approval(c: sqlite3.Connection, job_id: str, approval_node_id: str, effect_node_id: str, *,
+                    reason: str) -> dict[str, Any]:
+    """An approval's receipt expired before its effect was dispatched. Send the approval node back through its handler
+    (a new generation, so a NEW ticket re-rendering the CURRENT effects) and park the effect node behind it. Nothing
+    fails and nothing is sent: the effect dispatches once, under a receipt minted from the fresh approval."""
+    out: dict[str, Any] = {"approval_node": approval_node_id, "effect_node": effect_node_id, "reopened": False}
+    ap = _node(c, job_id, approval_node_id)
+    if ap["status"] in ("SUCCEEDED", "SATISFIED"):
+        supersede_node_tickets(c, job_id, approval_node_id, None)
+        emit(c, job_id, "NODE_INVALIDATED", node_id=approval_node_id,
+             payload={"node_status": "STALE", "prev_status": ap["status"], "reason": "receipt_expired", "detail": reason[:300]},
+             proj=[{"t": "node", "id": approval_node_id, "status": "STALE"}])
+        out["reopened"] = True
+    eff = _node(c, job_id, effect_node_id)
+    if eff["status"] in ("RUNNING", "READY", "SUCCEEDED", "PENDING"):
+        c.execute("UPDATE dag_nodes SET lease_owner=NULL, lease_expires_at=NULL WHERE job_id=? AND node_id=?",
+                  (job_id, effect_node_id))
+        emit(c, job_id, "NODE_INVALIDATED", node_id=effect_node_id,
+             payload={"node_status": "STALE", "prev_status": eff["status"], "reason": "receipt_expired"},
+             proj=[{"t": "node", "id": effect_node_id, "status": "STALE"}])
+    promote_ready(c, job_id)
+    refresh_job_status(c, job_id)
     return out
 
 

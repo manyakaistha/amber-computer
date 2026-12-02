@@ -39,6 +39,15 @@ class DispatchRefused(PermanentRefusal):
         super().__init__("CONFLICT", f"dispatch refused for {connector}/{action}: {reason}")
 
 
+class ReceiptExpired(DispatchRefused):
+    """The approval authorizing this effect is valid except that it expired before the effect was dispatched: the
+    caller re-opens a re-rendered approval ticket (never a failure, never a silent skip)."""
+
+    def __init__(self, connector: str, action: str, reason: str, *, approval_node_id: str, hitl_id: str):
+        super().__init__(connector, action, reason)
+        self.approval_node_id, self.hitl_id = approval_node_id, hitl_id
+
+
 def idem_key(job_id: str, node_id: str, action: str, args: dict[str, Any]) -> str:
     return sha256_hex(f"{job_id}|{node_id}|{action}|{canonical(args)}")
 
@@ -66,6 +75,8 @@ def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, act
          payload={"key": key, "connector": connector, "action": action, "mode": mode}, dedupe_key=f"prepare:{key}")
     if (why := receipts.authorize(c, job_id=job_id, key=key, request_hash=request_hash, claim=True, node_id=node_id,
                                   now=now)) is not None:
+        if (r := receipts.expired_receipt(c, job_id=job_id, node_id=node_id, request_hash=request_hash, now=now)) is not None:
+            raise ReceiptExpired(connector, action, why, approval_node_id=r["approval_node_id"], hitl_id=r["hitl_id"])
         raise DispatchRefused(connector, action, why)  # rolls back the PREPARED row and its event: nothing was recorded
     return "NEW", None
 

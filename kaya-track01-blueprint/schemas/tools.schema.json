@@ -334,6 +334,31 @@
         "last_event_seq": {
           "type": "integer"
         },
+        "outcome": {
+          "enum": [
+            "COMPLETED",
+            "COMPLETED_WITH_HANDOFF"
+          ],
+          "description": "R-07, additive: present once status is SUCCEEDED. COMPLETED_WITH_HANDOFF = the job ended in a DRAFT that a person must still issue"
+        },
+        "outcomes": {
+          "type": "object",
+          "description": "R-07, additive: requested outcomes met (committed effects) vs handed off (DRAFT effects)",
+          "properties": {
+            "met": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "handed_off": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
         "summary": {
           "type": "string",
           "maxLength": 1200,

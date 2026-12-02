@@ -14,6 +14,7 @@ is neither STALE nor CANCELLED with all its reads still current, and the job is 
 """
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import timedelta
 from typing import Any
@@ -22,7 +23,22 @@ from amber_harness import core
 from amber_harness.clock import SystemClock, iso, parse_iso
 from amber_harness.events import canonical, sha256_hex
 
-RECEIPT_TTL_HOURS = 24
+RECEIPT_TTL_HOURS = 24  # default; override with AMBER_RECEIPT_TTL_HOURS (read at mint time, engine clock)
+TTL_ENV = "AMBER_RECEIPT_TTL_HOURS"
+
+
+def receipt_ttl_hours() -> float:
+    """Receipt lifetime in hours: ``AMBER_RECEIPT_TTL_HOURS`` when set to a positive number, else 24.
+
+    An expired, UNCLAIMED receipt never fails or skips its effect: the dispatch raises ``ReceiptExpired`` and the
+    approval is re-opened as a fresh, re-rendered ticket (``core.reopen_approval``). A receipt already claimed by a
+    PREPARED ledger row stays valid for that one effect (the ledger guarantees it is sent at most once)."""
+    raw = os.environ.get(TTL_ENV)
+    try:
+        v = float(raw) if raw else float(RECEIPT_TTL_HOURS)
+    except ValueError:
+        return float(RECEIPT_TTL_HOURS)
+    return v if v > 0 else float(RECEIPT_TTL_HOURS)
 
 
 def effect_hash(connector: str, action: str, args: dict[str, Any], mode: str) -> str:
@@ -59,7 +75,7 @@ def mint(c: sqlite3.Connection, *, hitl_id: str, job_id: str, node_id: str, prop
     if not effects:
         return []
     pkt, rev = packet_hash(effects), evidence_revision(c, job_id, node_id)
-    expires = iso(parse_iso(_now(now)) + timedelta(hours=RECEIPT_TTL_HOURS))
+    expires = iso(parse_iso(_now(now)) + timedelta(hours=receipt_ttl_hours()))
     minted: list[tuple[str, str]] = []
     for e in effects:
         h, target = effect_hash(e["connector"], e["action"], e["args"], e["mode"]), e["node_id"]
@@ -110,3 +126,13 @@ def authorize(c: sqlite3.Connection, *, job_id: str, key: str, request_hash: str
                 return "receipt was claimed concurrently"
             return None
     return reason
+
+
+def expired_receipt(c: sqlite3.Connection, *, job_id: str, node_id: str, request_hash: str,
+                    now: str | None = None) -> sqlite3.Row | None:
+    """The latest ACTIVE receipt for this effect whose ONLY defect is its age (so a re-approval can fix it)."""
+    for r in c.execute("SELECT * FROM dispatch_receipts WHERE job_id=? AND effect_node_id=? AND request_hash=?"
+                       " AND status='ACTIVE' ORDER BY minted_at DESC, receipt_id", (job_id, node_id, request_hash)).fetchall():
+        if _valid(c, r, now=now, check_expiry=False) is None and parse_iso(r["expires_at"]) <= parse_iso(_now(now)):
+            return r
+    return None

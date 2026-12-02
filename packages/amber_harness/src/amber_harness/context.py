@@ -29,6 +29,14 @@ class Suspend(Exception):
             wait_id, kind, spec, quorum_n, wake_at, ticket)
 
 
+class NodeReopened(Suspend):
+    """The run was abandoned because its approval was re-opened (expired receipt). The engine discards it: the effect
+    node is no longer the live claim, so nothing is written for this run."""
+
+    def __init__(self) -> None:
+        super().__init__(wait_id="reopened", kind="EVENT", spec={})
+
+
 class NodeRejected(Exception):
     """A human rejected the step: the node FAILS without retry."""
 
@@ -113,9 +121,14 @@ class NodeContext:
     # ---- effects ----------------------------------------------------------------------
     async def side_effect(self, connector: str, action: str, args: dict[str, Any], *, mode: str = "COMMIT",
                           compensation: dict[str, Any] | None = None) -> dict[str, Any]:
-        return await ledger.side_effect(self.engine, job_id=self.job_id, node_id=self.node_id, connector=connector,
-                                        action=action, args=args, mode=mode, compensation=compensation,
-                                        parent_span_id=self.span.span_id)
+        try:
+            return await ledger.side_effect(self.engine, job_id=self.job_id, node_id=self.node_id, connector=connector,
+                                            action=action, args=args, mode=mode, compensation=compensation,
+                                            parent_span_id=self.span.span_id)
+        except ledger.ReceiptExpired as e:  # owner directive: re-open a re-rendered approval; never FAIL or skip the send
+            await self.engine.store.tx(lambda c: core.reopen_approval(c, self.job_id, e.approval_node_id, self.node_id,
+                                                                      reason=e.message))
+            raise NodeReopened() from e
 
     # ---- suspension -------------------------------------------------------------------
     async def _generation(self) -> int:
@@ -145,6 +158,11 @@ class NodeContext:
             {r[0]: (r[1], json.loads(r[2])) for r in c.execute(
                 "SELECT node_id, node_type, params FROM dag_nodes WHERE job_id=?", (self.job_id,))}))
         out: list[dict[str, Any]] = []
+        sent: dict[str, set[str]] = {}
+        for nid, rh in await self.engine.store.read(lambda c: c.execute(
+                "SELECT node_id, request_hash FROM idempotency_ledger WHERE job_id=? AND status='COMMITTED'",
+                (self.job_id,)).fetchall()):
+            sent.setdefault(nid, set()).add(rh)
         seen, frontier = {self.node_id}, [self.node_id]
         while frontier:
             cur = frontier.pop()
@@ -158,6 +176,8 @@ class NodeContext:
                     continue
                 if hasattr(handler, "preview"):
                     for e in await handler.preview(self, params, pending):
+                        if dst in sent and e["request_hash"] in sent[dst]:
+                            continue  # already dispatched under an earlier approval: nothing left to authorize
                         out.append({**e, "node_id": dst})
                 frontier.append(dst)
         return sorted(out, key=lambda e: (e["node_id"], e["request_hash"]))

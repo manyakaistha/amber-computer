@@ -53,16 +53,57 @@ nodes:
       vendor_id: "{item}"
       subject: "RFQ: {objective}"
       body_text: "Please submit your quotation for {objective}."
+  # Quote wait with deadlines (R-06, M3). 3 days of silence -> an approved reminder (its own approval ticket, receipt and
+  # dispatch gate) -> 2 more days -> ONE escalation ticket -> keep waiting. A quote that arrives wins over any timeout, and
+  # only quote.escalate_wait (which completes only with a real quote in the log) feeds procurement.quote.
   - id: "await_quote:{item}"
     for_each: vendor_pool
     type: wait.event
     after: ["rfq_send:{item}"]
     params:
       where: {event_kind: vendor_email, kind: vendor_response, vendor_id: "{item}"}
+      timeout_after: {days: 3}
+  - id: "remind_gate:{item}"
+    for_each: vendor_pool
+    type: quote.remind_approval
+    after: ["await_quote:{item}"]
+    params:
+      await: "await_quote:{item}"
+      where: {event_kind: vendor_email, kind: vendor_response, vendor_id: "{item}"}
+      title: "Approve reminder to {item}"
+      question: "{item} has not quoted after 3 days. Send one reminder?"
+      trigger_type: IRREVERSIBLE_ACTION
+      severity: MEDIUM
+  - id: "remind:{item}"
+    for_each: vendor_pool
+    type: email.remind
+    after: ["remind_gate:{item}"]
+    params:
+      directory: directory
+      gate: "remind_gate:{item}"
+      vendor_id: "{item}"
+      where: {event_kind: vendor_email, kind: vendor_response, vendor_id: "{item}"}
+      subject: "Reminder: RFQ: {objective}"
+      body_text: "We have not yet received your quotation for {objective}. Please reply with your quote."
+  - id: "await_quote_2:{item}"
+    for_each: vendor_pool
+    type: wait.event
+    after: ["remind:{item}"]
+    params:
+      where: {event_kind: vendor_email, kind: vendor_response, vendor_id: "{item}"}
+      timeout_after: {days: 2}
+  - id: "await_quote_final:{item}"
+    for_each: vendor_pool
+    type: quote.escalate_wait
+    after: ["await_quote_2:{item}"]
+    params:
+      await: "await_quote_2:{item}"
+      vendor_id: "{item}"
+      where: {event_kind: vendor_email, kind: vendor_response, vendor_id: "{item}"}
   - id: "quote:{item}"
     for_each: vendor_pool
     type: procurement.quote
-    after: ["await_quote:{item}", spec, project_context]
+    after: ["await_quote_final:{item}", spec, project_context]
     params:
       vendor_id: "{item}"
       input:
