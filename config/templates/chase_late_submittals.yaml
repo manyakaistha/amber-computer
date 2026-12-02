@@ -51,3 +51,26 @@ nodes:
     type: submittals.report
     after: [chase]
     params: {selected: late, chase: chase}
+  # Reply loop (R-17/R-18/R-19). A no-op unless the submittal_context artifact sets "await_replies": true, so the
+  # chase-only run still ends with its report. Replies are read deterministically, the exact update_submittal effects
+  # go through their own approval (receipts), and the ERP log is then updated through the ledger.
+  - id: replies
+    type: submittals.replies
+    after: [chase, window, late]
+    params: {window: window, chase: chase, selected: late}
+  - id: exposure
+    type: submittals.exposure
+    after: [replies, need_date]
+    params: {replies: replies, need_date: need_date, package_id: "{package_id}", spec_section: "{spec_section}"}
+  - id: hitl_log
+    type: submittals.reply_approval
+    after: [exposure]
+    params: {exposure: exposure}
+  - id: log_update
+    type: submittals.log_update
+    after: [hitl_log]
+    params: {approval: hitl_log, exposure: exposure}
+  - id: reply_report
+    type: submittals.reply_report
+    after: [log_update]
+    params: {exposure: exposure, log_update: log_update}
