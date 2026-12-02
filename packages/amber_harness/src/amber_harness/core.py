@@ -552,8 +552,18 @@ def invalidate(c: sqlite3.Connection, job_id: str, changed: set[tuple[str, str]]
         if r and r[0] in dag.nodes:
             req = r[0]
             res.request_node = req
-            causal = {req} | dag.descendants({req}) | {p for p in dag.parents[req]
-                                                         if dag.nodes[p]["node_type"].startswith("hitl.")}
+            # R-08: causal history is keyed to the request AND the affected evidence. It applies only when a changed
+            # artifact was read by the request node or one of its ancestors (the evidence the request was about); an
+            # unrelated supersession that merely carries a matching In-Reply-To must not satisfy waits downstream.
+            upstream, frontier = {req}, [req]
+            while frontier:
+                for p in dag.parents[frontier.pop()]:
+                    if p not in upstream:
+                        upstream.add(p)
+                        frontier.append(p)
+            if seeds & upstream:
+                causal = {req} | dag.descendants({req}) | {p for p in dag.parents[req]
+                                                             if dag.nodes[p]["node_type"].startswith("hitl.")}
     affected = (seeds | dag.descendants(seeds)) - causal
     status = {n: dag.nodes[n]["status"] for n in dag.nodes}
     for n in sorted(causal):
