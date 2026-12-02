@@ -273,7 +273,7 @@ CREATE INDEX IF NOT EXISTS ix_hitl_open ON hitl_requests(status, job_id);
 -- ---------------------------------------------------------------------
 -- 10b. dispatch_receipts (R-28): single-use authorization for one external effect.
 --      Minted ONLY when a ticket is APPROVED (never EDITED/REJECTED), one per
---      proposed_diff.effects[*], bound to request_hash (= idempotency_ledger.request_hash,
+--      proposed_diff.effects[*], bound to effect_node_id and request_hash (= idempotency_ledger.request_hash,
 --      i.e. the exact packet the approver saw), the approver, the evidence revision
 --      (digest of the approval node's reads) and an expiry. Claimed inside the same
 --      transaction that inserts the PREPARED ledger row; consumed_idem_key UNIQUE =>
@@ -284,6 +284,7 @@ CREATE TABLE IF NOT EXISTS dispatch_receipts (
   job_id            TEXT NOT NULL REFERENCES jobs(job_id),
   hitl_id           TEXT NOT NULL REFERENCES hitl_requests(hitl_id),
   approval_node_id  TEXT NOT NULL,
+  effect_node_id    TEXT NOT NULL,                    -- the ONE node this receipt releases
   request_hash      TEXT NOT NULL,                    -- == idempotency_ledger.request_hash of the released effect
   packet_hash       TEXT NOT NULL,                    -- sha256(canonical(proposed_diff.effects)) the approver saw
   evidence_revision TEXT NOT NULL,                    -- sha256 over the approval node's node_reads at approval time
@@ -293,10 +294,10 @@ CREATE TABLE IF NOT EXISTS dispatch_receipts (
   status            TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','CONSUMED')),
   consumed_idem_key TEXT UNIQUE REFERENCES idempotency_ledger(idem_key),
   consumed_at       TEXT,
-  UNIQUE (hitl_id, request_hash),
+  UNIQUE (hitl_id, effect_node_id, request_hash),
   CHECK ((status = 'CONSUMED') = (consumed_idem_key IS NOT NULL))
 );
-CREATE INDEX IF NOT EXISTS ix_receipts_claim ON dispatch_receipts(job_id, request_hash, status);
+CREATE INDEX IF NOT EXISTS ix_receipts_claim ON dispatch_receipts(job_id, effect_node_id, request_hash, status);
 
 -- ---------------------------------------------------------------------
 -- 11. telemetry_spans: per-call latency/tokens/cost (OTel-shaped)

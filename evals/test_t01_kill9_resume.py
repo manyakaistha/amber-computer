@@ -61,9 +61,11 @@ def ro(path: Path) -> sqlite3.Connection:
 
 
 def started_counts(h: sqlite3.Connection) -> Counter:
-    """Logical executions: a node suspended on a human is resumed by a 2nd NODE_STARTED of the SAME execution."""
+    """Logical executions: an approval node suspended on a human is resumed by a 2nd NODE_STARTED of the SAME execution."""
     c = Counter(r[0] for r in h.execute("SELECT node_id FROM event_log WHERE event_type='NODE_STARTED'"))
-    c.subtract(Counter(r[0] for r in h.execute("SELECT node_id FROM event_log WHERE event_type='NODE_WAITING'")))
+    approvals = {r[0] for r in h.execute("SELECT node_id FROM dag_nodes WHERE node_type='hitl.approval'")}
+    c.subtract(Counter(r[0] for r in h.execute("SELECT node_id FROM event_log WHERE event_type='NODE_WAITING'")
+                       if r[0] in approvals))  # only a human gate legitimately starts twice; everything else stays strict
     return +c
 
 

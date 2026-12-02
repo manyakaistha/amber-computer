@@ -96,7 +96,7 @@ async def world(tmp_path):
                   {"id": "gate", "type": "hitl.approval", "params": {"title": "Approve award"}},
                   {"id": "final", "type": "derive"}],
         "edges": [["evidence", "notice"], ["notice", "gate"], ["gate", "final"]]})
-    await approve_effects(w.engine, w.job, [email_effect(["v@x.example"], "RFQ", "")])  # R-28: the send is pre-approved
+    await approve_effects(w.engine, w.job, [email_effect(["v@x.example"], "RFQ", "")], for_node="notice")  # R-28: the send is pre-approved
     await w.engine.run_until_quiescent()
     server = build_server(w.engine, templates={}, servers_cfg=[])
     app = BearerAuth(mount_api(server.streamable_http_app(host="127.0.0.1"),

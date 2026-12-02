@@ -14,8 +14,13 @@ from amber_harness.receipts import effect_record
 __all__ = ["approve_effects", "approve_one", "email_effect", "effect_record", "receipt_rows"]
 
 
-async def approve_effects(eng: Any, job_id: str, effects: list[dict[str, Any]], *, key: str = "t",
-                          node_id: str = "test_gate", resolved_by: str = "script:test") -> dict[str, Any]:
+async def approve_effects(eng: Any, job_id: str, effects: list[dict[str, Any]], *, for_node: str | None = None,
+                          key: str = "t", node_id: str = "test_gate", resolved_by: str = "script:test") -> dict[str, Any]:
+    """Approve ``effects`` for the effect node ``for_node`` (stamped onto effects that carry no ``node_id``): a receipt
+    releases ONE node. ``node_id`` is the (synthetic) approval node."""
+    effects = [{**e, "node_id": e.get("node_id", for_node)} for e in effects]
+    if any(e["node_id"] is None for e in effects):
+        raise ValueError("approve_effects needs for_node=<the effect node id> (receipts are bound to a node)")
     ticket = core.new_ticket(job_id, node_id, 1, trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
                              title=f"Approve {key}", question="Approve these effects?",
                              options=[{"option_id": "approve", "label": "Approve", "effect": "go"}],
@@ -28,9 +33,9 @@ async def approve_effects(eng: Any, job_id: str, effects: list[dict[str, Any]], 
 
 
 async def approve_one(eng: Any, job_id: str, connector: str, action: str, args: dict[str, Any], mode: str = "COMMIT",
-                      **kw: Any) -> dict[str, Any]:
-    kw.setdefault("key", effect_record(connector, action, args, mode)["request_hash"][:16])
-    return await approve_effects(eng, job_id, [effect_record(connector, action, args, mode)], **kw)
+                      *, for_node: str, **kw: Any) -> dict[str, Any]:
+    kw.setdefault("key", effect_record(connector, action, args, mode)["request_hash"][:16] + for_node)
+    return await approve_effects(eng, job_id, [effect_record(connector, action, args, mode)], for_node=for_node, **kw)
 
 
 def receipt_rows(db: Path) -> list[tuple]:

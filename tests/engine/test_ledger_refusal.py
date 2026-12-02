@@ -57,8 +57,10 @@ async def test_permanent_refusal_marks_ledger_failed_and_is_never_resent(tmp_pat
         job_id, _ = await eng.create_job(goal_text="ledger refusal regression", client_request_id="req-refusal-0001",
                                          goal_spec={"job_type": "generic", "objective": "t"})
         await eng.submit_plan(job_id, plan)
-        await approve_effects(eng, job_id, [email_effect(["sales@apex-gear.example"], "RFQ", "", action="send_rfq"),
-                                            email_effect(["rfq@northline.sandbox.invalid"], "RFQ", "", action="send_rfq")])
+        await approve_effects(eng, job_id, [email_effect(["sales@apex-gear.example"], "RFQ", "", action="send_rfq",
+                                         node_id="rfq_send:V-X"),
+                                            email_effect(["rfq@northline.sandbox.invalid"], "RFQ", "", action="send_rfq",
+                                         node_id="rfq_send:V-A")])
         await eng.run_until_quiescent()
     finally:
         await eng.close()

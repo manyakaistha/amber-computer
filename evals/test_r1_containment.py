@@ -65,7 +65,8 @@ async def test_cancel_a_dry_run_job_never_dispatches_or_claims_compensation(worl
     draft = {"id": "rfq_send:V-B", "type": "email.send",
              "params": {"to_addrs": [VB], "subject": "RFQ", "body_text": "x", "action": "send_rfq", "mode": "DRAFT"}}
     job_id = await job_with(eng, [draft], "req-r1-cancel-0001")
-    await approve_effects(eng, job_id, [email_effect([VB], "RFQ", "x", mode="DRAFT", action="send_rfq")])
+    await approve_effects(eng, job_id, [email_effect([VB], "RFQ", "x", mode="DRAFT", action="send_rfq")],
+                          for_node="rfq_send:V-B")
     await eng.run_until_quiescent()
     mail = tmp / "mail.db"
     assert rows(mail, "SELECT COUNT(*), COALESCE(SUM(delivered),0) FROM mail_messages") == [(1, 0)]
