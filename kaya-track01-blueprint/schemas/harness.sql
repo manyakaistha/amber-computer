@@ -59,7 +59,8 @@ CREATE INDEX IF NOT EXISTS ix_event_job_seq ON event_log(job_id, seq);
 --  NODE_WAITING, NODE_WOKEN, SIDE_EFFECT_PREPARED, SIDE_EFFECT_COMMITTED,
 --  SIDE_EFFECT_COMPENSATED, ARTIFACT_INGESTED, ARTIFACT_SUPERSEDED,
 --  EXTERNAL_EVENT_RECEIVED, HITL_OPENED, HITL_RESOLVED, CONSTRAINT_CHANGED,
---  BUDGET_WARNING, BUDGET_EXCEEDED, JOB_SUCCEEDED, JOB_FAILED, JOB_CANCELLED
+--  BUDGET_WARNING, BUDGET_EXCEEDED, MCP_CALL_STARTED, MCP_CALL_INTERRUPTED,
+--  JOB_SUCCEEDED, JOB_FAILED, JOB_CANCELLED
 
 -- ---------------------------------------------------------------------
 -- 3. dag_nodes + dag_edges: the typed execution graph (per plan_version)
@@ -319,7 +320,7 @@ CREATE TABLE IF NOT EXISTS telemetry_spans (
   started_at         TEXT NOT NULL,
   ended_at           TEXT,
   duration_ms        INTEGER,
-  status             TEXT NOT NULL DEFAULT 'OK' CHECK (status IN ('OK','ERROR','TIMEOUT','CANCELLED')),
+  status             TEXT NOT NULL DEFAULT 'OK' CHECK (status IN ('OK','ERROR','TIMEOUT','CANCELLED','INTERRUPTED')),
   attrs              TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(attrs))
 );
 CREATE INDEX IF NOT EXISTS ix_spans_trace ON telemetry_spans(trace_id, started_at);

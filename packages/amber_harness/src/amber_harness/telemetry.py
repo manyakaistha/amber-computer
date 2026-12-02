@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sqlite3
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -83,8 +84,9 @@ class SpanRecorder:
 
     @asynccontextmanager
     async def span(self, trace_id: str, kind: str, name: str, *, node_id: str | None = None,
-                   parent_span_id: str | None = None, attrs: dict[str, Any] | None = None) -> AsyncIterator[Span]:
-        sp = Span(span_id(), trace_id, kind, name, node_id, parent_span_id, iso(datetime.now(UTC)), dict(attrs or {}))
+                   parent_span_id: str | None = None, attrs: dict[str, Any] | None = None,
+                   span_id_: str | None = None) -> AsyncIterator[Span]:
+        sp = Span(span_id_ or span_id(), trace_id, kind, name, node_id, parent_span_id, iso(datetime.now(UTC)), dict(attrs or {}))
         t0 = time.perf_counter()
         try:
             yield sp
@@ -130,6 +132,36 @@ class SpanRecorder:
         if sp.kind == "LLM":
             c.execute("UPDATE jobs SET spent_usd=spent_usd+?, llm_calls=llm_calls+1 WHERE job_id=?",
                       (sp.cost_usd, sp.trace_id))
+
+
+def interrupt_orphan_calls(c: Any) -> list[str]:
+    """Boot (R-35): a specialist call whose ``MCP_CALL_STARTED`` has no span never finished (the process died mid-call).
+    Record an ``INTERRUPTED`` span under the same span id, plus an ``MCP_CALL_INTERRUPTED`` event. The span carries no
+    ``specialist_usage`` and no cost: an attempt that never returned an envelope is not counted as paid. Idempotent."""
+    from amber_harness.events import emit  # local: events imports nothing from here, keep the module edge one-way
+
+    orphans = c.execute(
+        "SELECT e.seq, e.job_id, e.node_id, e.payload, e.created_at FROM event_log e WHERE e.event_type='MCP_CALL_STARTED'"
+        " AND NOT EXISTS (SELECT 1 FROM telemetry_spans s WHERE s.span_id=json_extract(e.payload,'$.span_id'))"
+        " ORDER BY e.seq").fetchall()
+    out = []
+    for seq, job_id, node_id, payload, created_at in orphans:
+        p = json.loads(payload)
+        attrs = json.dumps({"interrupted": True, "started_seq": seq, "attempt": p.get("attempt"),
+                            "reason": "process stopped before the specialist call returned"})
+        row = (p["span_id"], job_id, p.get("parent_span_id"), node_id, "MCP_CALL", f"{p['server']}/{p['tool']}",
+               created_at, iso(datetime.now(UTC)))
+        sql = ("INSERT INTO telemetry_spans(span_id,trace_id,parent_span_id,node_id,span_kind,name,started_at,ended_at,"
+               "status,attrs) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        try:
+            c.execute(sql, (*row, "INTERRUPTED", attrs))
+        except sqlite3.IntegrityError:  # a database created before the INTERRUPTED status existed
+            c.execute(sql, (*row, "CANCELLED", attrs))
+        emit(c, job_id, "MCP_CALL_INTERRUPTED", node_id=node_id, causation_seq=seq,
+             payload={"span_id": p["span_id"], "server": p["server"], "tool": p["tool"], "started_seq": seq},
+             dedupe_key=f"mcp_call_interrupted:{p['span_id']}")
+        out.append(p["span_id"])
+    return out
 
 
 def job_economics(c: Any, job_id: str) -> dict[str, Any]:

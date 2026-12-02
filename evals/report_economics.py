@@ -254,7 +254,8 @@ def run_economics(spans: dict[str, Any]) -> dict[str, Any]:
 
 def specialist_channel_present(spans: dict[str, Any]) -> tuple[int, int]:
     """(specialist MCP_CALL spans, how many carry the specialist_usage attr)."""
-    calls = [m for m in spans["mcp"] if m["name"].split("/")[0] in SPECIALIST_LLM_SERVERS]
+    # An INTERRUPTED call (R-35) never returned an envelope, so it has no usage to carry and is not a paid call.
+    calls = [m for m in spans["mcp"] if m["name"].split("/")[0] in SPECIALIST_LLM_SERVERS and m["status"] != "INTERRUPTED"]
     return len(calls), sum(1 for m in calls if m["usage"] is not None)
 
 
