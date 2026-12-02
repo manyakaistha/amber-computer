@@ -41,14 +41,90 @@ def _grounded(name: str, value: Any, text: str) -> bool:
     return isinstance(value, str) and bool(value) and value.casefold() in text.casefold()
 
 
+# Catalog operations a recognised-but-unsupported intent would need. The admission layer diffs these against the
+# real tool registry, so a gap ticket names exactly what is missing (R-01) instead of guessing a plan.
+INTENT_CATALOG_NEEDS: dict[str, list[str]] = {
+    "chase_delivery_confirmations": ["mcp-erp.list_purchase_orders", "mcp-erp.get_delivery_confirmation"],
+}
+
+_NOUN_ORDERS = re.compile(r"\b(?:purchase|work|change|sales|standing|open|existing)\s+orders?\b|\bPOs?\b", re.I)
+_SUBMITTAL_CHASE = re.compile(r"\b(?:chase|overdue|late|behind|past due|follow[- ]?up)\b")
+_DELIVERY_CONFIRM = re.compile(
+    r"\bdelivery\s+confirmations?\b|\bconfirm(?:ed|ing)?\s+(?:the\s+)?(?:delivery|ship(?:ping)?\s+dates?)\b"
+    r"|\b(?:ship|delivery)\s+date\s+confirmations?\b|\bwithout\s+a\s+confirmed\s+(?:ship|delivery)\b")
+_ACQUIRE = re.compile(r"\b(?:procure\w*|purchas\w*|buy|bought|order(?:ed|ing)?|acquire)\b")
+_PLACE_ORDER = re.compile(r"\bplace\s+(?:an?|the)\s+order\b")
+_NOT_ACQUIRE = re.compile(r"\border\s+(?:status|confirmation|number|history|of magnitude)\b"
+                          r"|\b(?:the|of|an?|in|this|that|their|our)\s+orders?\b")
+_PACKAGE = re.compile(r"\bpackages?\b")
+_BUDGET = re.compile(r"\bwithin\s+(?:a\s+)?budget\b|\bbudget\s+(?:of\s+)?(?:\$|x\b|usd)|\bunder\s+\$")
+
+
+def classify_job_type(text: str) -> str:
+    """Deterministic intent: ``chase_late_submittals`` | ``procure_package`` | ``chase_delivery_confirmations`` |
+    ``generic``. A delivery-confirmation chase mentions purchase orders but is not a procurement (R-04), and
+    "get/order the ... package ... by DATE within budget" is one (R-58)."""
+    low = text.casefold()
+    if "submittal" in low and _SUBMITTAL_CHASE.search(low):
+        return "chase_late_submittals"
+    if _DELIVERY_CONFIRM.search(low):
+        return "chase_delivery_confirmations"
+    # "open purchase orders" / "the order status" are nouns, not an instruction to buy
+    bare = _NOT_ACQUIRE.sub(" ", _NOUN_ORDERS.sub(" ", _PLACE_ORDER.sub("procure", low)).casefold())
+    if _ACQUIRE.search(bare) and (_PACKAGE.search(bare) or _BUDGET.search(bare)):
+        return "procure_package"
+    if re.search(r"\bprocure\w*", bare):
+        return "procure_package"
+    if re.search(r"\bget\b", bare) and _PACKAGE.search(bare) and _BUDGET.search(bare):
+        return "procure_package"
+    return "generic"
+
+
+_MONTHS = {m: i for i, m in enumerate(
+    ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
+     "december"], 1)}
+_ORDER_BY_ISO = re.compile(r"\b(?:order(?:ed|ing)?|placed?|get\s+it)?\s*\bby\s+(\d{4}-\d{2}-\d{2})\b")
+_ORDER_BY_TEXT = re.compile(r"\bby\s+(?:the\s+)?([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b")
+_MONEY = re.compile(r"(?:\$\s*(\d[\d,]*(?:\.\d+)?)|\b(\d[\d,]*(?:\.\d+)?))\s*(million|thousand|mm|m|k)?\b(?:\s*(?:usd|dollars))?")
+_BUDGET_CUE = re.compile(r"\b(?:budget|cap(?:ped)?|not\s+to\s+exceed|under|within)\b")
+
+
+def extract_constraints(text: str) -> dict[str, Any]:
+    """Deterministic, grounded constraints stated in the goal text: ``order_by_date`` (ISO, or "by March 15, 2027")
+    and ``budget_cap_usd`` (whole USD; "$1,250,000", "$1.25M", "1,250,000 USD"). A placeholder ("budget X"), a
+    non-numeric or impossible value yields nothing, so intake asks for it."""
+    out: dict[str, Any] = {}
+    low = text.casefold()
+    m = _ORDER_BY_ISO.search(low)
+    iso = m.group(1) if m else None
+    if iso is None and (t := _ORDER_BY_TEXT.search(low)):
+        month = next((i for name, i in _MONTHS.items() if name == t.group(1) or (len(t.group(1)) == 3 and name.startswith(t.group(1)))), None)
+        if month:
+            iso = f"{t.group(3)}-{month:02d}-{int(t.group(2)):02d}"
+    if iso:
+        try:
+            out["order_by_date"] = date.fromisoformat(iso).isoformat()
+        except ValueError:
+            pass
+    for cue in _BUDGET_CUE.finditer(low):
+        mm = _MONEY.search(low, cue.end(), cue.end() + 40)
+        if not mm or (mm.group(2) and not (mm.group(3) or "usd" in mm.group(0) or "dollars" in mm.group(0)
+                                           or "," in mm.group(2))):
+            continue
+        n = float((mm.group(1) or mm.group(2)).replace(",", ""))
+        n *= {"million": 1e6, "mm": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}.get(mm.group(3) or "", 1)
+        if n > 0 and abs(n - round(n)) < 1e-6:
+            out["budget_cap_usd"] = int(round(n))
+            break
+    return out
+
+
 async def parse_goal(text: str, overrides: dict, templates: dict, router=None) -> tuple[dict, Any | None]:
     goal = {"job_type": "generic", "objective": text[:2000]}
     # Conservative local intent detection still permits an offline setup.
-    lowered = text.casefold()
-    if "submittal" in lowered and any(word in lowered for word in ("chase", "overdue", "late")):
-        goal["job_type"] = "chase_late_submittals"
-    elif re.search(r"\b(?:procure|purchase)\b", lowered):
-        goal["job_type"] = "procure_package"
+    goal["job_type"] = classify_job_type(text)
+    if goal["job_type"] == "procure_package":
+        goal.update(extract_constraints(text))  # only what the text states; never package, spec or vendors
 
     usage = None
     if router is not None and "job_type" not in overrides:
