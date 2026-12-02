@@ -13,7 +13,7 @@ from amber_connectors_sdk.protocols import LedgeredConnector
 from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_connectors_sdk.tools import ToolFailure
 from amber_harness import ledger
-from amber_harness.clock import SimClock
+from amber_harness.clock import SimClock, iso
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
 from amber_harness.store import HarnessStore
@@ -127,7 +127,7 @@ async def test_crash_between_act_and_commit_reconciles_through_lookup_without_a_
         await approve_one(eng, job, conn, action, args, mode, for_node=node)
         await eng.connectors[conn].act(action, args, idempotency_key=key, mode=mode)
         await eng.store.tx(lambda c, key=key, node=node, conn=conn, action=action, rh=rh, mode=mode: ledger._prepare(  # noqa: SLF001
-            c, key=key, job_id=job, node_id=node, connector=conn, action=action, request_hash=rh, mode=mode, compensation=None))
+            c, key=key, job_id=job, node_id=node, connector=conn, action=action, request_hash=rh, mode=mode, compensation=None, now=iso(eng.clock.now())))
         assert await eng.connectors[conn].lookup(action, idempotency_key=key) is not None
         out = await ledger.side_effect(eng, job_id=job, node_id=node, connector=conn, action=action, args=args, mode=mode)
         assert out["external_ref"]

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_harness import core, ledger
-from amber_harness.clock import SimClock
+from amber_harness.clock import SimClock, iso
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
@@ -144,7 +144,7 @@ async def test_kill_after_prepare_then_restart_sends_once_and_reconciles_without
     # the first run died right after PREPARED (receipt consumed with it, the provider never called)
     await eng.store.tx(lambda c: ledger._prepare(  # noqa: SLF001
         c, key=key, job_id=job, node_id="rfq", connector="email", action="send_email", request_hash=rh,
-        mode="COMMIT", compensation=None))
+        mode="COMMIT", compensation=None, now=iso(eng.clock.now())))  # engine clock, as ledger.side_effect passes
     assert rows(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(0,)]
     await send(eng, job, "rfq", ARGS)  # restart: lookup miss -> re-validates the SAME receipt, then acts once
     await send(eng, job, "rfq", ARGS)

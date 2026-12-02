@@ -22,7 +22,7 @@ from typing import Any
 import pytest
 from amber_connectors_sdk.protocols import ConnectorUnavailable, LedgeredConnector
 from amber_harness import ledger
-from amber_harness.clock import SimClock
+from amber_harness.clock import SimClock, iso
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
@@ -89,7 +89,7 @@ async def prepared_then_acted(eng: Engine, job: str, node: str, conn: str, actio
     await approve_one(eng, job, conn, action, args, mode, for_node=node)  # the first dispatch needed (and consumed) an approved receipt
     await eng.connectors[conn].act(action, args, idempotency_key=key, mode=mode)
     await eng.store.tx(lambda c: ledger._prepare(c, key=key, job_id=job, node_id=node, connector=conn, action=action,  # noqa: SLF001
-                                                 request_hash=rh, mode=mode, compensation=None))
+                                                 request_hash=rh, mode=mode, compensation=None, now=iso(eng.clock.now())))
     return key
 
 
