@@ -23,7 +23,7 @@ from amber_harness.core import EngineError
 from amber_harness.events import DONE, canonical, sha256_hex
 from amber_harness.ids import new_job_id, ulid
 from amber_harness.store import HarnessStore
-from amber_harness.telemetry import Pricing, SpanRecorder, job_economics
+from amber_harness.telemetry import Pricing, SpanRecorder, interrupt_orphan_calls, job_economics
 
 log = logging.getLogger("amber.engine")
 INBOUND_NODE_COUNT_KEYS = ("PENDING", "READY", "RUNNING", "WAITING", "SUCCEEDED", "FAILED", "STALE", "SKIPPED",
@@ -67,6 +67,7 @@ class Engine:
     async def start(self) -> dict[str, Any]:
         """Resume after a crash/restart: void dead leases, verify checkpoint+replay == projections."""
         reclaimed = await self.store.tx(core.reclaim_running)
+        interrupted = await self.store.tx(interrupt_orphan_calls)  # R-35: a call with a start and no span never returned
         jobs = await self.store.read(lambda c: [r[0] for r in c.execute(
             "SELECT job_id FROM jobs WHERE status NOT IN ('SUCCEEDED','CANCELLED')")])
         hashes = {}
@@ -74,7 +75,7 @@ class Engine:
             hashes[j] = await self.store.read(lambda c, j=j: core.verify_resume(c, j))
         self.started = True
         self._wake.set()
-        return {"reclaimed": reclaimed, "verified_jobs": hashes}
+        return {"reclaimed": reclaimed, "interrupted_calls": interrupted, "verified_jobs": hashes}
 
     def wake(self) -> None:
         self._wake.set()

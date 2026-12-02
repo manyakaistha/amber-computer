@@ -10,8 +10,9 @@ from amber_connectors_sdk.protocols import ConnectorUnavailable
 
 from amber_harness.context import NodeContext, NodeRejected
 from amber_harness.core import EngineError
-from amber_harness.events import canonical, sha256_hex
+from amber_harness.events import canonical, emit, sha256_hex
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
+from amber_harness.ids import span_id
 from amber_harness.nodes import email_effect
 from amber_harness.receipts import effect_record
 
@@ -146,12 +147,35 @@ async def _call(ctx: NodeContext, endpoints: dict[str, McpEndpoint], server: str
     if endpoint is None:
         raise EngineError("INVALID_INPUT", f"no endpoint configured for {server}")
     async with _park_on_outage(ctx, endpoint):
+        sid = span_id()
+        # R-35: a durable record BEFORE dispatch. The span is written only when the call ends, so a kill mid-call would
+        # otherwise leave nothing; on boot a start with no span becomes an INTERRUPTED span (telemetry.interrupt_orphan_calls).
+        started = {"span_id": sid, "parent_span_id": ctx.span.span_id, "server": server, "tool": tool, "attempt": ctx.attempt}
+        await ctx.engine.store.tx(lambda c: emit(c, ctx.job_id, "MCP_CALL_STARTED", node_id=ctx.node_id, payload=started,
+                                                 dedupe_key=f"mcp_call_started:{sid}"))
         async with ctx.engine.spans.span(ctx.job_id, "MCP_CALL", f"{server}/{tool}", node_id=ctx.node_id,
-                                         parent_span_id=ctx.span.span_id) as span:
+                                         parent_span_id=ctx.span.span_id, span_id_=sid) as span:
             env = await endpoint.call(tool, args, parent_span_id=span.span_id)
             span.attrs["specialist_usage"] = specialist_usage(env)  # persisted for T-17 economics
             _ok(server, tool, env)
             return env
+
+
+# Tickets a specialist reason can open (the harness.sql trigger_type CHECK); anything else is a low-confidence escalation.
+_TRIGGERS = frozenset({"CRITICAL_NON_COMPLIANCE", "EVIDENCE_CONFLICT", "LOW_CONFIDENCE", "BUDGET_THRESHOLD", "SCHEDULE_RISK",
+                       "MISSING_DATA", "VENDOR_ARITHMETIC_DISCREPANCY"})
+_TICKET_SEVERITIES = frozenset({"MEDIUM", "HIGH", "CRITICAL"})
+
+
+def hitl_reasons(source: str, env: dict[str, Any]) -> list[dict[str, Any]]:
+    """R-22: every ``hitl`` reason of a specialist envelope, whatever its status (OK or NEEDS_HUMAN), with the envelope's
+    blocking flag and the reason's citations, so none is lost between the specialist and a person."""
+    hitl = env.get("hitl") or {}
+    if not hitl.get("required"):
+        return []
+    return [{"source": source, "envelope_status": env.get("status"), "envelope_blocking": bool(hitl.get("blocking")),
+             "trigger_type": r.get("trigger_type"), "severity": r.get("severity"), "message": r.get("message", ""),
+             "citation_ids": list(r.get("citation_ids") or [])} for r in hitl.get("reasons") or []]
 
 
 def _put(ctx: NodeContext, obj: Any) -> str:
@@ -219,8 +243,11 @@ class McpCall:
             raise EngineError("INVALID_INPUT", f"{server}.{tool} is not an allowlisted read tool; effects need a ledgered node")
         env = await _call(ctx, self.endpoints, server, tool, await bind(ctx, params.get("args", {})))
         result = env["result"]
-        return {"server": server, "tool": tool, "status": env["status"], "result": result, "result_ref": _put(ctx, result),
-                "citations": env["citations"]}
+        out = {"server": server, "tool": tool, "status": env["status"], "result": result, "result_ref": _put(ctx, result),
+               "citations": env["citations"]}
+        if reasons := hitl_reasons(f"{server}/{tool}", env):
+            out["hitl"] = reasons
+        return out
 
 
 class ReadProcurementContext:
@@ -295,10 +322,16 @@ class EvaluateQuote:
         })
         result = {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"],
                   "parsed_doc_refs": parsed_refs, "compliance": compliance["result"], "compliance_citations": compliance["citations"]}
+        if reasons := [*hitl_reasons(f"mcp-bid-leveler/extract_quote:{vendor}", q),
+                       *hitl_reasons(f"mcp-spec-compliance/check_compliance:{vendor}", compliance)]:
+            result["hitl"] = reasons
         if "need_date" in inputs:
             # Existing persisted plans had the forecast in the quote node.
             date = await ctx.constraint("required_on_site_date") or inputs["need_date"]
-            result["schedule"] = await _forecast(ctx, self.endpoints, q["result"], inputs["award_date"], date)
+            env = await _forecast(ctx, self.endpoints, q["result"], inputs["award_date"], date)
+            result["schedule"] = env["result"]
+            if reasons := hitl_reasons(f"mcp-schedule-risk/forecast_delivery:{vendor}", env):
+                result["hitl"] = [*result.get("hitl", []), *reasons]
         return result
 
 
@@ -307,7 +340,7 @@ async def _forecast(ctx, endpoints, quote, award_date, need_date):
         "vendor_id": quote["vendor_id"], "lead_time": quote["lead_time"],
         "award_date": award_date, "need_date": need_date,
     })
-    return env["result"]
+    return env
 
 
 class ForecastQuote:
@@ -325,8 +358,11 @@ class ForecastQuote:
         quote = json.loads(ctx.engine.store.blobs.get(quote_output["result_ref"]))["result"]
         inputs = await bind(ctx, params["input"])
         need_date = await ctx.constraint("required_on_site_date") or inputs["need_date"]
-        forecast = await _forecast(ctx, self.endpoints, quote, inputs["award_date"], need_date)
-        return {"vendor_id": quote["vendor_id"], "schedule": forecast, "need_date": need_date}
+        env = await _forecast(ctx, self.endpoints, quote, inputs["award_date"], need_date)
+        out = {"vendor_id": quote["vendor_id"], "schedule": env["result"], "need_date": need_date}
+        if reasons := hitl_reasons(f"mcp-schedule-risk/forecast_delivery:{quote['vendor_id']}", env):
+            out["hitl"] = reasons
+        return out
 
 
 class VendorRfqEmail:
@@ -396,7 +432,8 @@ class Recommend:
     side_effecting = False
 
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
-        level = (await ctx.upstream(params["level"]))["result"]
+        level_out = await ctx.upstream(params["level"])
+        level = level_out["result"]
         inputs = await ctx.inputs()
         quotes = {o["vendor_id"]: o for p, o in inputs.items() if p.startswith(params["quote_prefix"])}
         forecasts = {o["vendor_id"]: o["schedule"] for p, o in inputs.items()
@@ -426,6 +463,11 @@ class Recommend:
                 why.append(f"over_cap:{r['leveled_total']}>{cap}")
             verdicts.append({"vendor_id": v, "rev": r["rev"], "leveled_total": r["leveled_total"],
                              "eligible": not why, "reasons": why})
+        for v in sorted(set(excluded) - {r["vendor_id"] for r in rows}):  # R-22: an excluded vendor must not vanish
+            verdicts.append({"vendor_id": v, "rev": None, "leveled_total": None, "eligible": False,
+                             "reasons": [f"excluded:{excluded[v]}"]})
+        escalations = await self._escalate(ctx, [*(level_out.get("hitl") or []),
+                                                 *(r for _, o in sorted(inputs.items()) for r in o.get("hitl") or [])])
         best = next((x for x in verdicts if x["eligible"]), None)
         cheapest = rows[0]["vendor_id"] if rows else None
         award = _award_facts(ctx, rows, quotes, best) if best else {}
@@ -436,7 +478,34 @@ class Recommend:
                 "cheapest_leveled_vendor": cheapest,
                 "premium_vs_cheapest_usd": (best["leveled_total"] - rows[0]["leveled_total"]) if best else None,
                 "pct_of_budget_cap": round(best["leveled_total"] / cap, 4) if best and cap else None,
-                "verdicts": verdicts}
+                "verdicts": verdicts, "escalations": escalations}
+
+    @staticmethod
+    async def _escalate(ctx: NodeContext, reasons: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """R-22: a specialist reason that is blocking, or MEDIUM or worse, opens an escalation ticket here, so the award
+        ticket (a descendant of this node) cannot open until a person has seen it. Lower reasons are recorded, not ticketed.
+        The ticket carries the reason's citations and no effects, so approving it mints no dispatch receipt."""
+        seen: dict[str, dict[str, Any]] = {}
+        for r in reasons:
+            seen.setdefault(sha256_hex(canonical([r["source"], r["trigger_type"], r["message"]]))[:16], r)
+        out = []
+        for key, r in sorted(seen.items(), key=lambda kv: (kv[1]["source"], kv[0])):
+            entry = {**r, "blocking": bool(r["envelope_blocking"] or r["severity"] in _TICKET_SEVERITIES)}
+            if entry["blocking"]:
+                res = await ctx.ask_human(
+                    trigger_type=r["trigger_type"] if r["trigger_type"] in _TRIGGERS else "LOW_CONFIDENCE",
+                    severity=r["severity"] if r["severity"] in {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"} else "MEDIUM",
+                    title=f"Escalation: {r['message'][:100]}",
+                    question=f"{r['message']} (reported by {r['source']}, envelope {r['envelope_status']}). "
+                             "Acknowledge to continue to the award recommendation, or stop the award.",
+                    options=[{"option_id": "approve", "label": "Acknowledge", "effect": "Continue; no external effect"},
+                             {"option_id": "reject", "label": "Stop", "effect": "Stop the award"}],
+                    citation_ids=r["citation_ids"], proposed_diff={"escalation": r}, key=f"escalation:{key}")
+                if res["status"] != "APPROVED":
+                    raise NodeRejected(f"Escalation not acknowledged: {r['message'][:120]}")
+                entry["hitl_id"] = res["hitl_id"]
+            out.append(entry)
+        return out
 
 
 

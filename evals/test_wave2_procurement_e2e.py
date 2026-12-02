@@ -54,10 +54,12 @@ class World:
         proc.start()
         return proc.url
 
-    def start_specialists(self, *, tampered=False):
+    def start_specialists(self, *, tampered=False, doc_parser=None):
         for server in sorted(PROCUREMENT_SERVERS, key=lambda name: (name == "mcp-email", name)):
             module = server.replace("-", "_")
-            if server == "mcp-doc-parser" and tampered:
+            if server == "mcp-doc-parser" and doc_parser is not None:
+                proc = doc_parser  # a caller-supplied variant of the doc parser (R-35 slow specialist)
+            elif server == "mcp-doc-parser" and tampered:
                 proc = ServerProc("test_wave2_procurement_e2e", self.path, ["--blob-dir", str(self.blobs)],
                                   env={"PYTHONPATH": str(ROOT / "evals")})
             elif server in {"mcp-doc-parser", "mcp-bid-leveler", "mcp-spec-compliance"}:
@@ -86,6 +88,7 @@ class World:
             "--db", str(self.harness), "--blob-dir", str(self.blobs), "--config", str(config),
             "--retry-base-seconds", "0.02",
         ])
+        self.amberd_proc = proc  # kept so a test can SIGKILL and restart the same daemon
         return self.start(proc)
 
     def node_output(self, job, node):
@@ -147,9 +150,22 @@ async def until_state(c, job, predicate, *, world):
         await asyncio.sleep(0.1)
 
 
+ESCALATION = "Escalation:"
+ESCALATIONS: dict[str, list[dict]] = {}  # job -> specialist escalation tickets this driver resolved, in the order seen
+
+
 async def ticket(c, world, job, title):
-    state = await until_state(c, job, lambda x: any(t["title"].startswith(title) for t in x["open_hitl"]), world=world)
-    return next(t for t in state["open_hitl"] if t["title"].startswith(title))
+    """Wait for the ticket titled ``title``. A specialist escalation (R-22) opens first and blocks the award, so the
+    driver acknowledges each one as ``script:`` (never a person) and records it in ``ESCALATIONS[job]``."""
+    while True:
+        state = await until_state(
+            c, job, lambda x: any(t["title"].startswith((title, ESCALATION)) for t in x["open_hitl"]), world=world)
+        for t in state["open_hitl"]:
+            if t["title"].startswith(ESCALATION):
+                ESCALATIONS.setdefault(job, []).append(t)
+                await approve(c, t)
+        if hit := next((t for t in state["open_hitl"] if t["title"].startswith(title)), None):
+            return hit
 
 
 async def approve(c, t, error=None):
@@ -191,6 +207,21 @@ async def test_alpha_award_flips_on_rendered_rev_b(tmp_path):
             assert world.node_output(job, "schedule_risk:V-A")["schedule"]["dates"]["P80"] == GT["schedule_risk"]["V-A"]["dates"]["P80"]
             assert world.node_output(job, "level_bids")["result"]["excluded"] == [{"vendor_id": "V-D", "reason": "NO_BID"}]
             assert not rows(world.erp, "SELECT po_number FROM purchase_orders")
+            # R-22: V-A's $54k discrepancy (an OK envelope's hitl block) reached a person, with citations, BEFORE the award
+            # ticket; no vendor vanished from the verdicts; the escalation ticket proposes no effects.
+            [disc] = [t for t in ESCALATIONS[job] if t["trigger_type"] == "VENDOR_ARITHMETIC_DISCREPANCY"]
+            assert "V-A" in disc["title"] and "54,000" in disc["question"] and disc["citation_ids"]
+            assert sorted(v["vendor_id"] for v in rec["verdicts"]) == ["V-A", "V-B", "V-C", "V-D"]
+            assert next(v for v in rec["verdicts"] if v["vendor_id"] == "V-D")["reasons"] == ["excluded:NO_BID"]
+            assert any(e["trigger_type"] == "VENDOR_ARITHMETIC_DISCREPANCY" and e["blocking"] and e["hitl_id"] == disc["hitl_id"]
+                       for e in rec["escalations"])
+            order = dict(rows(world.harness, "SELECT json_extract(payload,'$.hitl_id'), seq FROM event_log"
+                                             " WHERE event_type='HITL_OPENED' AND job_id=?", job))
+            assert order[disc["hitl_id"]] < order[provisional["hitl_id"]]
+            assert rows(world.harness, "SELECT proposed_diff LIKE '%\"effects\"%' FROM hitl_requests WHERE hitl_id=?",
+                        disc["hitl_id"]) == [(0,)]
+            assert rows(world.harness, "SELECT resolved_by FROM hitl_requests WHERE hitl_id=?", disc["hitl_id"]) == [
+                ("script:alpha-reviewer",)]
 
             rev = await receive(c, job, "V-B", "email_VB_revB.eml", rev="B")
             assert "quote:V-B" in rev["invalidated_nodes"]

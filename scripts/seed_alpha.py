@@ -6,7 +6,10 @@
 It reuses the e2e harness (``evals/test_wave2_procurement_e2e.py``, ``evals/test_job2_late_submittals_e2e.py``): seven
 real MCP server subprocesses plus amberd (which now also serves ``/api``), the rendered Alpha fixtures, real PDFs in the
 blob store. Job #1 stops with the Rev B award ticket OPEN (the provisional Rev A ticket is SUPERSEDED, the old nonce
-is STALE) so the UI can approve it live; ``--finish`` approves it. Job #2 runs to SUCCEEDED (5 emails in the ledger).
+is STALE) so the UI can approve it live; ``--finish`` approves it. Specialist escalations (R-22: V-A's
+arithmetic discrepancy, V-C's critical compliance findings) open before each award ticket; the driver's ``ticket()`` acknowledges
+them as ``script:alpha-reviewer`` so the flow reaches the award ticket, and the actor shows as a script, never a person.
+Job #2 runs to SUCCEEDED (5 emails in the ledger).
 The script then prints the amberd URL and stays up until Ctrl+C.
 """
 from __future__ import annotations
