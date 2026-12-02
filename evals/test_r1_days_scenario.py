@@ -40,6 +40,7 @@ from amber_harness.store import HarnessStore
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from r1_days_scenario import PARSE_LOG, context_event, quote_event  # noqa: E402
+from sqlite_after_kill import connect_ro, retry_locked  # noqa: E402
 
 WORKER = HERE / "r1_days_scenario.py"
 T0 = "2026-12-01T09:00:00.000000Z"
@@ -92,17 +93,17 @@ def worker_then_kill9(d: Path, actions: list[dict], *, no_run: bool = False, env
 
 
 def ro(d: Path, name: str) -> sqlite3.Connection:
-    c = sqlite3.connect(f"file:{(d / name).as_posix()}?mode=ro", uri=True)
-    c.row_factory = sqlite3.Row
-    return c
+    return connect_ro(d / name)  # rides out a just-killed writer's WAL lock on Windows (evals/sqlite_after_kill.py)
 
 
 def q(d: Path, db: str, sql: str, *args) -> list[tuple]:
-    c = ro(d, db)
-    try:
-        return [tuple(r) for r in c.execute(sql, args)]
-    finally:
-        c.close()
+    def _read() -> list[tuple]:
+        c = ro(d, db)
+        try:
+            return [tuple(r) for r in c.execute(sql, args)]
+        finally:
+            c.close()
+    return retry_locked(_read)
 
 
 def mail(d: Path) -> list[tuple]:
