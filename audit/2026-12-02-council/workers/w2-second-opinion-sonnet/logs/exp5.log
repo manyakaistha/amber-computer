@@ -1,0 +1,60 @@
+{
+ "A_po_draft_cancel": {
+  "cancel_result": {
+   "job_id": "job_01M8TQ48T585NGBMQXQ83H10XY",
+   "status": "CANCELLED",
+   "drafts_voided": [
+    "PO-1"
+   ],
+   "compensations_run": [
+    "ae036490bf2059ae7570c0f93985dce17284717575f417a63b5e7c0ff1b6e883"
+   ]
+  },
+  "ledger": [
+   {
+    "mode": "DRAFT",
+    "status": "COMPENSATED",
+    "compensation": null
+   }
+  ],
+  "erp_state": [
+   {
+    "po_number": "PO-1",
+    "status": "DRAFT"
+   }
+  ],
+  "erp_calls": [
+   [
+    "create_po_draft",
+    "DRAFT"
+   ]
+  ]
+ },
+ "B_cancel_crash_window": {
+  "first_cancel": "raised simulated process death between cancel tx and compensation act",
+  "second_cancel": {
+   "job_id": "job_01M8TQ49HXXJP7SKEWFZRTVKAG",
+   "status": "CANCELLED",
+   "drafts_voided": [],
+   "compensations_run": []
+  },
+  "ledger": [
+   {
+    "mode": "DRAFT",
+    "status": "COMMITTED"
+   }
+  ],
+  "mail": [
+   {
+    "subject": "S",
+    "delivered": 0
+   }
+  ],
+  "events": [
+   {
+    "event_type": "JOB_CANCELLED",
+    "n": 1
+   }
+  ]
+ }
+}

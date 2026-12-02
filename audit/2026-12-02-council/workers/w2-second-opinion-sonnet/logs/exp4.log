@@ -1,0 +1,28 @@
+dir=/home/manya/.cache/tmp/claude-1000/w2-spec-KOuh
+marker present? yes  (child is inside the specialist call)
+killing our pids: 520000
+520005
+child exit=137
+-- after kill: telemetry_spans / events / node
+spans
+-----
+    0
+span_kind  name  status
+---------  ----  ------
+seq   event_type    node_id
+---  -------------  -------
+  1  JOB_CREATED
+  2  PLAN_COMPILED
+  3  NODE_READY     spec1
+  4  NODE_STARTED   spec1
+node_id  status   attempt
+-------  -------  -------
+spec1    RUNNING        1
+calls.log lines (specialist invocations actually made): 1
+-- restart with a fast fake
+{"boot_reclaimed": [["job_01M8TQ3QVADSW6GQ3XWYQ55Y7T", "spec1"]], "status": "SUCCEEDED", "node_counts": {"SUCCEEDED": 1}}
+span_kind     name     status
+---------  ----------  ------
+NODE       mcp.call    OK
+MCP_CALL   mcp-fake/t  OK
+calls.log lines now: 2

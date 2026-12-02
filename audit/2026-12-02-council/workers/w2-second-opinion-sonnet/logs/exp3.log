@@ -1,0 +1,58 @@
+=== email window: after_prepare  dir=/home/manya/.cache/tmp/claude-1000/w2-email-5589
+child exit=137 (137/-9 = SIGKILL)
+-- after kill: ledger / mail / events
+ status    mode   has_ref
+--------  ------  -------
+PREPARED  COMMIT        0
+mail_rows  delivered
+---------  ---------
+        0
+     event_type       node_id
+--------------------  -------
+NODE_READY            send1
+NODE_STARTED          send1
+SIDE_EFFECT_PREPARED  send1
+status
+-------
+RUNNING
+-- restart (no chaos)
+{"boot_reclaimed": [["job_01M8TQ38RW8GHPPJCYERTAM7JK", "send1"]], "status": "SUCCEEDED", "node_counts": {"SUCCEEDED": 1}}
+ status     mode   has_ref
+---------  ------  -------
+COMMITTED  COMMIT        1
+mail_rows  delivered
+---------  ---------
+        1          1
+     event_type
+---------------------
+SIDE_EFFECT_PREPARED
+SIDE_EFFECT_COMMITTED
+=== email window: after_send  dir=/home/manya/.cache/tmp/claude-1000/w2-email-pgj9
+child exit=137 (137/-9 = SIGKILL)
+-- after kill: ledger / mail / events
+ status    mode   has_ref
+--------  ------  -------
+PREPARED  COMMIT        0
+mail_rows  delivered
+---------  ---------
+        1          1
+     event_type       node_id
+--------------------  -------
+NODE_READY            send1
+NODE_STARTED          send1
+SIDE_EFFECT_PREPARED  send1
+status
+-------
+RUNNING
+-- restart (no chaos)
+{"boot_reclaimed": [["job_01M8TQ3CEV4AFF7T2MX661A760", "send1"]], "status": "SUCCEEDED", "node_counts": {"SUCCEEDED": 1}}
+ status     mode   has_ref
+---------  ------  -------
+COMMITTED  COMMIT        1
+mail_rows  delivered
+---------  ---------
+        1          1
+     event_type
+---------------------
+SIDE_EFFECT_PREPARED
+SIDE_EFFECT_COMMITTED

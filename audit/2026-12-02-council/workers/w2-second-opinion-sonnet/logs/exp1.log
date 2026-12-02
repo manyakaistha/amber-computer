@@ -1,0 +1,58 @@
+[
+ {
+  "scenario": "unapproved_template",
+  "compile": "ok",
+  "submit": "ok",
+  "job_status": "SUCCEEDED",
+  "node_counts": {
+   "SUCCEEDED": 2
+  },
+  "hitl_tickets": 0,
+  "ledger": [
+   {
+    "connector": "email",
+    "action": "send_email",
+    "mode": "COMMIT",
+    "status": "COMMITTED"
+   },
+   {
+    "connector": "email",
+    "action": "send_email",
+    "mode": "COMMIT",
+    "status": "COMMITTED"
+   }
+  ],
+  "mail": [
+   {
+    "to_addrs": "[\"audit+V-A@vendors.sandbox.invalid\"]",
+    "delivered": 1,
+    "direction": "OUTBOUND"
+   },
+   {
+    "to_addrs": "[\"audit+V-B@vendors.sandbox.invalid\"]",
+    "delivered": 1,
+    "direction": "OUTBOUND"
+   }
+  ],
+  "node_errors": [
+   {
+    "node_id": "blast:V-A",
+    "status": "SUCCEEDED"
+   },
+   {
+    "node_id": "blast:V-B",
+    "status": "SUCCEEDED"
+   }
+  ]
+ },
+ {
+  "scenario": "unknown_node_type",
+  "compile": "ok",
+  "submit": "REFUSED EngineError: INVALID_INPUT: unknown node types: ['does.not.exist']"
+ },
+ {
+  "scenario": "mcp_call_denylisted_send",
+  "compile": "ok",
+  "submit": "REFUSED EngineError: INVALID_INPUT: unknown node types: ['mcp.call']"
+ }
+]

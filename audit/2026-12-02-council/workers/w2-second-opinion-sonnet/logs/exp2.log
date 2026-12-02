@@ -1,0 +1,122 @@
+{
+ "A_mcp_call_guard": {
+  "mcp-email.send_email": "EngineError: INVALID_INPUT: mcp-email.send_email requires a ledgered node",
+  "mcp-erp.update_submittal": "EngineError: INVALID_INPUT: mcp-erp.update_submittal requires a ledgered node",
+  "mcp-vault.vault_put": "EngineError: INVALID_INPUT: no endpoint configured for mcp-vault",
+  "mcp-vault.vault_supersede": "EngineError: INVALID_INPUT: no endpoint configured for mcp-vault"
+ },
+ "B_dryrun_cancel": {
+  "plan_modes": {
+   "hitl_plan": null,
+   "rfq_send:V-A": "DRAFT",
+   "rfq_send:V-B": "DRAFT",
+   "await_quotes": null,
+   "collate_quotes": null
+  },
+  "before_cancel_mail": [
+   {
+    "to_addrs": "[\"rfq+V-A@vendors.sandbox.invalid\"]",
+    "subject": "RFQ: audit-dryrun",
+    "delivered": 0
+   },
+   {
+    "to_addrs": "[\"rfq+V-B@vendors.sandbox.invalid\"]",
+    "subject": "RFQ: audit-dryrun",
+    "delivered": 0
+   }
+  ],
+  "before_cancel_ledger": [
+   {
+    "mode": "DRAFT",
+    "status": "COMMITTED",
+    "action": "send_rfq"
+   },
+   {
+    "mode": "DRAFT",
+    "status": "COMMITTED",
+    "action": "send_rfq"
+   }
+  ],
+  "cancel_result": {
+   "job_id": "job_01M8TQ27JXDS8GTVPARRR03DW3",
+   "status": "CANCELLED",
+   "drafts_voided": [
+    "<e8d923aabe02d4bf14ee5eb3889c6f8ca086ef981deddb06ec55b4d2415c6690@amber.local>",
+    "<58d92add5f658f1b7aca0b0e5071860a858b8e4bb0e005ae9ff3f8ed89307f65@amber.local>"
+   ],
+   "compensations_run": [
+    "097fc6e66961f623ceb65273489605c34609dd7395d94ffa68cbb3edddcf575f",
+    "177ab2a26fcf9772212400b01215af6c1949232d8b3eff13d652c5fe275e57f9"
+   ]
+  },
+  "after_cancel_mail": [
+   {
+    "to_addrs": "[\"rfq+V-A@vendors.sandbox.invalid\"]",
+    "subject": "RFQ: audit-dryrun",
+    "delivered": 0,
+    "idempotency_key": "097fc6e66961f623ceb65273489605c34609dd7395d94ffa68cbb3edddcf575f"
+   },
+   {
+    "to_addrs": "[\"rfq+V-B@vendors.sandbox.invalid\"]",
+    "subject": "RFQ: audit-dryrun",
+    "delivered": 0,
+    "idempotency_key": "177ab2a26fcf9772212400b01215af6c1949232d8b3eff13d652c5fe275e57f9"
+   },
+   {
+    "to_addrs": "[\"rfq+V-A@vendors.sandbox.invalid\"]",
+    "subject": "RETRACTION: RFQ: audit-dryrun",
+    "delivered": 1,
+    "idempotency_key": "d592c117a1f475e11482d5f31e5ba33f8e2cc71bf2366fe6859a3d79537f2648"
+   },
+   {
+    "to_addrs": "[\"rfq+V-B@vendors.sandbox.invalid\"]",
+    "subject": "RETRACTION: RFQ: audit-dryrun",
+    "delivered": 1,
+    "idempotency_key": "41f6f3c233c485e7563afbabc6870a97ea681a1415bb1e8a0cb1a769aa268423"
+   }
+  ],
+  "after_cancel_ledger": [
+   {
+    "mode": "DRAFT",
+    "status": "COMPENSATED",
+    "action": "send_rfq"
+   },
+   {
+    "mode": "DRAFT",
+    "status": "COMPENSATED",
+    "action": "send_rfq"
+   }
+  ],
+  "after_cancel_tickets": [
+   {
+    "trigger_type": "IRREVERSIBLE_ACTION",
+    "status": "APPROVED",
+    "title": "Approve RFQ round: audit-dryrun"
+   }
+  ],
+  "events_after_cancel": [
+   {
+    "event_type": "JOB_CANCELLED",
+    "n": 1
+   },
+   {
+    "event_type": "SIDE_EFFECT_COMMITTED",
+    "n": 2
+   },
+   {
+    "event_type": "SIDE_EFFECT_COMPENSATED",
+    "n": 2
+   },
+   {
+    "event_type": "SIDE_EFFECT_PREPARED",
+    "n": 2
+   }
+  ],
+  "second_cancel_result": {
+   "job_id": "job_01M8TQ27JXDS8GTVPARRR03DW3",
+   "status": "CANCELLED",
+   "drafts_voided": [],
+   "compensations_run": []
+  }
+ }
+}

@@ -1,0 +1,4 @@
+void_po COMMIT -> REFUSED: EngineError INVALID_INPUT: unsupported ERP operation void_po/COMMIT
+void_po DRAFT -> passed the guard (reached endpoint)
+update_submittal DRAFT -> REFUSED: EngineError INVALID_INPUT: unsupported ERP operation update_submittal/DRAFT
+update_submittal COMMIT -> REFUSED: EngineError INVALID_INPUT: unsupported ERP operation update_submittal/COMMIT

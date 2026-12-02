@@ -1,0 +1,12 @@
+# SCRATCH (audit only): a COMMIT side effect with NO approval node anywhere in the plan.
+job_type: unapproved_send
+description: "audit scratch: email.send with no hitl.approval"
+params: [vendor_pool]
+nodes:
+  - id: "blast:{item}"
+    for_each: vendor_pool
+    type: email.send
+    params:
+      to_addrs: ["audit+{item}@vendors.sandbox.invalid"]
+      subject: "AUDIT SCRATCH {objective}"
+      body_text: "no human approved this"
