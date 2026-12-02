@@ -12,17 +12,25 @@ export function EffectPackets({ packet }: { packet: ApprovalPacket | undefined }
   if (!packet.effects.length) return <p className="muted small-text">This decision does not send anything outside Amber.</p>;
   return (
     <div className="packets" aria-label="Exact effect">
-      {packet.effects.map((e: EffectPacket, i) => (
+      {packet.effects.map((e: EffectPacket, i) => {
+        const args = (e.args ?? {}) as Record<string, unknown>;
+        const to = e.to_addrs ?? (Array.isArray(args.to_addrs) ? (args.to_addrs as string[]) : undefined);
+        const vendor = e.vendor_id ?? (typeof args.vendor_id === "string" ? args.vendor_id : undefined);
+        return (
         <dl key={`${e.request_hash ?? e.node_id ?? i}`} className="packet">
-          <dt>Action</dt><dd>{e.connector}/{e.action}{e.mode ? ` (${e.mode.toLowerCase()})` : ""}</dd>
-          {e.to_addrs && <><dt>To</dt><dd>{e.to_addrs.join(", ")}</dd></>}
+          <dt>Action</dt><dd>{e.connector}/{e.action}{e.mode ? ` (${e.mode === "DRAFT" ? "draft only" : e.mode.toLowerCase()})` : ""}</dd>
+          {vendor && <><dt>Vendor</dt><dd>{vendor}</dd></>}
+          {to && <><dt>To</dt><dd>{to.join(", ")}</dd></>}
           {e.subject !== undefined && <><dt>Subject</dt><dd>{e.subject}</dd></>}
-          {e.body !== undefined && <><dt>Body</dt><dd><pre className="mono">{String(e.body)}</pre></dd></>}
+          {typeof e.body === "string" && <><dt>Body</dt><dd><pre className="mono">{e.body}</pre></dd></>}
+          {typeof e.leveled_total_usd === "number" && <><dt>Leveled total</dt><dd>${(e.leveled_total_usd as number).toLocaleString("en-US")}</dd></>}
+          {e.terms !== undefined && e.terms !== null && <><dt>Terms</dt><dd><pre className="mono">{JSON.stringify(e.terms, null, 1)}</pre></dd></>}
           {Array.isArray(e.attachments) && e.attachments.length > 0 && <><dt>Attachments</dt><dd>{e.attachments.map((a) => typeof a === "string" ? a : JSON.stringify(a)).join(", ")}</dd></>}
           {typeof e.amount_usd === "number" && <><dt>Amount</dt><dd>${(e.amount_usd as number).toLocaleString("en-US", { minimumFractionDigits: 2 })}</dd></>}
           {e.request_hash && <><dt>Request hash</dt><dd className="mono clip">{e.request_hash}</dd></>}
         </dl>
-      ))}
+        );
+      })}
     </div>
   );
 }

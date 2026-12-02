@@ -58,7 +58,7 @@ export interface PlanReview {
 
 export interface EffectPacket {
   node_id?: string; connector?: string; action?: string; mode?: string; to_addrs?: string[]; subject?: string;
-  body?: string; attachments?: unknown[]; vendor_id?: string; request_hash?: string; [k: string]: unknown;
+  body?: string; args?: Record<string, unknown>; amount_usd?: number; leveled_total_usd?: number; terms?: unknown; attachments?: unknown[]; vendor_id?: string; request_hash?: string; [k: string]: unknown;
 }
 export interface ApprovalPacket {
   hitl_id: string; status: string; title: string; question: string; trigger_type: string; severity: string;
