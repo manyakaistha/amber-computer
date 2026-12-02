@@ -6,12 +6,13 @@ from dataclasses import dataclass
 
 from amber_connectors_sdk.blobs import BlobStore
 from amber_specialist_common.blobio import load_parsed_document
-from amber_specialist_common.money import parse_money
 from amber_specialist_common.sources import SourceSet
 
+from mcp_bid_leveler.amounts import parse_amount
 from mcp_bid_leveler.scope import keywords_for
 
-_PLAIN_AMOUNT = re.compile(r"^\s*\$?\s*\d[\d,]*(?:\.0+)?\s*$")
+# signed / cents forms are matched too so they are REJECTED (item -> bad) instead of silently read as a positive whole dollar
+_PLAIN_AMOUNT = re.compile(r"^\s*(?:\(\s*)?[-−–]?\s*\$?\s*[-−]?\s*\d[\d,]*(?:\.\d+)?\s*\)?\s*$")
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,9 @@ def load_allowances(store: BlobStore, ref: str, scope_items: list[str]) -> tuple
         col = None
         if "|" in uid:
             uid, col = uid.split("|", 1)
-        amount = parse_money(text)
+        exact = parse_amount(text)
+        # an allowance is a non-negative whole-dollar figure; a credit or cents amount is ambiguous here, never coerced
+        amount = int(exact) if exact is not None and exact >= 0 and exact == int(exact) else None
         cid = src.cite(uid, text, col)
         if amount is None or cid is None:
             bad.append(item)

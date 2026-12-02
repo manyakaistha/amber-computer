@@ -6,17 +6,19 @@ import hashlib
 import io
 import json
 import re
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from amber_connectors_sdk.blobs import BlobIntegrityError
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome
 from amber_specialist_common.blobio import load_parsed_document
-from amber_specialist_common.money import parse_money
+from amber_specialist_common.money import parse_amount
 from amber_specialist_common.sources import SourceSet
 
 from amber_harness.verify.narrative_numbers import unsupported_numbers
 
-_MONEY_TOKEN = re.compile(r"\$?\s*\d[\d,]*(?:\.\d+)?")
+# a figure with its sign: ``($12,000)`` (balanced parens) | ``-$12,000`` | ``$-12,000`` | ``$4,500.25`` | ``12,000``
+_MONEY_TOKEN = re.compile(r"\(\s*\$?\s*\d[\d,]*(?:\.\d+)?\s*\)|(?<![\w.])[-−–]?\$?[-−]?\s*\d[\d,]*(?:\.\d+)?")  # a minus must touch its figure ("A - $5" is a separator)
 _ANCHORS = {"artifact_id", "anchor_type", "page", "bbox", "table_id", "row_index", "col_key",
             "sheet_cell", "email_id", "char_start", "char_end", "quoted_text"}
 
@@ -43,8 +45,13 @@ def _supports_amount(citation: dict | None, amount: Any) -> bool:
     """True when a whole-dollar figure in the cited text equals ``amount`` (deterministic parse, never an LLM)."""
     if citation is None:
         return False
-    figures = {parse_money(token.group()) for token in _MONEY_TOKEN.finditer(citation.get("quoted_text") or "")}
-    return amount in figures
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+        return False
+    figures = {parse_amount(token.group()) for token in _MONEY_TOKEN.finditer(citation.get("quoted_text") or "")}
+    # signed and cents-exact; a cited figure with cents supports the integer-USD contract value it rounds to (half away
+    # from zero, as quote extraction does and reports as a CENTS note); a sign mismatch never supports.
+    return any(f is not None and (f == Decimal(str(amount)) or f.quantize(Decimal(1), rounding=ROUND_HALF_UP) == Decimal(str(amount)))
+               for f in figures)
 
 
 def _citation_ids(value: Any) -> set[str]:

@@ -33,6 +33,8 @@ TAG = re.compile(r"\[(R-\d+)\]")
 SEV = re.compile(r"\[(CRITICAL|MINOR)\]", re.I)
 LABELED = re.compile(r"^(?P<label>[A-Za-z][A-Za-z /&@’'-]{2,40}?)\s*:\s*(?P<value>\S.*)$")
 SECTION = re.compile(r"\b(\d{2}\s\d{2}\s\d{2})\b")
+# requirement-like prose (not a numbered clause): used only to detect spec text the clause parser would silently skip
+REQ_LIKE = re.compile(r"\b(?:shall|must|required|minimum|maximum|not\s+less\s+than|at\s+least)\b|\[R-\d+\]", re.I)
 REVISION = re.compile(r"\b(?:Revision|Rev\.?|Addendum)\s+([A-Za-z0-9]+)\b")
 
 
@@ -56,6 +58,7 @@ class RequirementsDraft:
     requirements: list[ReqDraft]
     usage: LlmUsage = field(default_factory=LlmUsage)
     unmapped: list[str] = field(default_factory=list)
+    uncovered: list[str] = field(default_factory=list)     # requirement-like lines outside any numbered clause
 
 
 class RequirementsExtractor(Protocol):
@@ -79,18 +82,21 @@ def detect_section_revision(src: SourceSet) -> tuple[str, str]:
 class ClauseRequirementsExtractor:
     name = "clause"
     deterministic = True
-    cache_id = "clause-v2"
+    cache_id = "clause-v3"
 
     async def extract(self, src: SourceSet) -> RequirementsDraft:
         section, revision = detect_section_revision(src)
         reqs: list[ReqDraft] = []
         unmapped: list[str] = []
+        uncovered: list[str] = []
         for u in src.units:
             if u.kind != "block":
                 continue
             for line in u.text.splitlines() or [u.text]:
                 m = CLAUSE.match(line)
                 if not m:
+                    if REQ_LIKE.search(line) and not SECTION.search(line):
+                        uncovered.append(line.strip()[:120])
                     continue
                 body = m["body"]
                 tag = TAG.search(body)
@@ -113,7 +119,8 @@ class ClauseRequirementsExtractor:
                 critical = (sev.group(1).upper() == "CRITICAL") if sev else param in CRITICAL_PARAMS
                 reqs.append(ReqDraft(tag.group(1) if tag else f"R-{len(reqs) + 1:02d}", m["clause"], param, op, value,
                                      critical, u.uid, line.strip(), UNITS.get(param)))
-        return RequirementsDraft(section, revision, reqs, unmapped=unmapped)
+        # With no numbered clause at all the zero-requirements path already escalates; this is the mixed case.
+        return RequirementsDraft(section, revision, reqs, unmapped=unmapped, uncovered=uncovered if reqs or unmapped else [])
 
 
 # ------------------------------------------------------------------------------------------------ cache
@@ -161,7 +168,7 @@ async def build_requirements(src: SourceSet, ex: RequirementsExtractor) -> tuple
         reqs.append(requirement_dict(r, cid))
     result = {"spec_section": draft.spec_section, "revision": draft.revision, "requirements": reqs,
               "changed_since_previous": []}
-    return result, {"dropped": dropped, "unmapped": draft.unmapped}, draft
+    return result, {"dropped": dropped, "unmapped": draft.unmapped, "uncovered": draft.uncovered}, draft
 
 
 async def extract_requirements_impl(args: dict[str, Any], store: BlobStore, ex: RequirementsExtractor,
@@ -173,13 +180,13 @@ async def extract_requirements_impl(args: dict[str, Any], store: BlobStore, ex: 
     warnings: list[dict[str, str]] = []
     if hit is not None:
         result, citations, usage = hit["result"], hit["citations"], LlmUsage()
-        meta = {"dropped": 0, "unmapped": []}
+        meta = {"dropped": 0, "unmapped": [], "uncovered": (hit.get("meta") or {}).get("uncovered", [])}
         cached = True
     else:
         src = SourceSet([doc], [ref])
         result, meta, draft = await build_requirements(src, ex)
         citations, usage, cached = src.citation_objects({r["citation_id"] for r in result["requirements"]}), draft.usage, False
-        cache.put(doc["artifact_id"], ex.cache_id, {"result": result, "citations": citations})
+        cache.put(doc["artifact_id"], ex.cache_id, {"result": result, "citations": citations, "meta": meta})
     result = json.loads(json.dumps(result))
     if args.get("previous_requirements_ref"):
         prev = get_json(store, args["previous_requirements_ref"], "previous requirements")
@@ -189,6 +196,8 @@ async def extract_requirements_impl(args: dict[str, Any], store: BlobStore, ex: 
         warnings.append({"code": "CACHE_HIT", "message": f"requirements cached for spec revision {result['revision']}"})
     for u in meta["unmapped"]:
         warnings.append({"code": "CLAUSE_NOT_MAPPED", "message": u})
+    for u in meta["uncovered"]:
+        warnings.append({"code": "UNNUMBERED_REQUIREMENT_TEXT", "message": u})
     if meta["dropped"]:
         warnings.append({"code": "UNVERIFIED_REQUIREMENT_DROPPED", "message": f"{meta['dropped']} requirement(s) had no verifiable clause citation"})
     if usage.calls:
@@ -205,6 +214,13 @@ async def extract_requirements_impl(args: dict[str, Any], store: BlobStore, ex: 
         return ToolOutcome(result=result, citations=citations, status="NEEDS_HUMAN", warnings=warnings, confidence=confidence,
                            hitl={"required": True, "blocking": True, "reasons": [{
                                "trigger_type": "MISSING_DATA", "severity": "HIGH", "message": zero_requirements_message(meta)}]})
+    if meta["uncovered"]:
+        # Numbered clauses exist but requirement-like text sits outside them: it was NOT extracted, so a human must confirm.
+        msg = (f"{len(meta['uncovered'])} requirement-like line(s) are not in a numbered clause and were not extracted "
+               f"(e.g. {meta['uncovered'][0]!r}); a human must confirm they impose no further requirements")[:400]
+        return ToolOutcome(result=result, citations=citations, status="NEEDS_HUMAN", warnings=warnings, confidence=confidence,
+                           hitl={"required": True, "blocking": True, "reasons": [{
+                               "trigger_type": "MISSING_DATA", "severity": "HIGH", "message": msg}]})
     return ToolOutcome(result=result, citations=citations, warnings=warnings or None, confidence=confidence)
 
 
