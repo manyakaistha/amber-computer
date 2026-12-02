@@ -138,8 +138,13 @@ async def test_expired_receipt_on_a_prepared_row_reopens_the_approval_after_a_lo
     await eng.resolve_hitl(hitl_id=t1["hitl_id"], decision_nonce=t1["decision_nonce"], decision="approve", resolved_by="pm")
     await eng.run_until_quiescent()
     assert rows(tmp / "mail.db", "SELECT COUNT(*) FROM mail_messages") == [(1,)]  # exactly one send after fresh approval
-    assert rows(db, "SELECT status FROM idempotency_ledger") == [("COMMITTED",)]
-    assert rows(db, "SELECT status FROM dispatch_receipts") == [("CONSUMED",)]
+    assert rows(db, "SELECT status FROM idempotency_ledger WHERE idem_key=?", key) == [("COMMITTED",)]
+    old, new = rows(db, "SELECT receipt_id, status, consumed_idem_key FROM dispatch_receipts ORDER BY minted_at, receipt_id")
+    assert len(rows(db, "SELECT 1 FROM dispatch_receipts")) == 2  # the dead receipt was NOT deleted
+    assert new[1:] == ("CONSUMED", key) and old[2] == f"superseded:{old[0]}" and old[2] != key
+    [(tomb_status, tomb_json)] = rows(db, "SELECT status, response_json FROM idempotency_ledger WHERE idem_key=?", old[2])
+    assert tomb_status == "FAILED"  # linked: the old receipt -> tombstone -> (real key, fresh receipt)
+    assert json.loads(tomb_json)["prior_idem_key"] == key and json.loads(tomb_json)["superseded_by_receipt_id"] == new[0]
     assert (await eng.job_state(job))["status"] == "SUCCEEDED"
 
 

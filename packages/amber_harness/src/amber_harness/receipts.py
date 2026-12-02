@@ -143,8 +143,8 @@ def reauthorize(c: sqlite3.Connection, *, job_id: str, key: str, node_id: str, r
                 now: str | None = None) -> tuple[str | None, sqlite3.Row | None]:
     """A PREPARED row whose lookup MISSED is a first dispatch again, so the receipt it consumed must still be fresh.
     Returns ``(None, None)`` when authorized. A receipt that expired (or was invalidated) while the row sat PREPARED is
-    swapped for a fresh ACTIVE one if the approval was already re-opened and re-approved (the dead receipt is dropped so
-    its key is free); otherwise ``(reason, expired_row)`` where ``expired_row`` is the receipt whose ONLY defect is its
+    swapped for a fresh ACTIVE one if the approval was already re-opened and re-approved (the dead receipt row is kept, re-pointed
+    at a FAILED ``superseded:<receipt_id>`` tombstone ledger row that records the key and the fresh receipt); otherwise ``(reason, expired_row)`` where ``expired_row`` is the receipt whose ONLY defect is its
     age (the caller re-opens that approval) or None."""
     if c.execute("SELECT status FROM jobs WHERE job_id=?", (job_id,)).fetchone()["status"] == "CANCELLED":
         return "job is CANCELLED", None
@@ -159,7 +159,17 @@ def reauthorize(c: sqlite3.Connection, *, job_id: str, key: str, node_id: str, r
         " ORDER BY minted_at DESC, receipt_id", (job_id, node_id, request_hash)).fetchall()
         if _valid(c, r, now=now, check_expiry=True) is None]
     if fresh:
-        c.execute("DELETE FROM dispatch_receipts WHERE receipt_id=?", (old["receipt_id"],))
+        # The dead receipt is audit evidence: the row is KEPT (the frozen DDL has no EXPIRED status or spare column).
+        # Its UNIQUE consumed_idem_key moves to a FAILED tombstone ledger row that records the real key and the fresh
+        # receipt, which frees the real key for the fresh receipt.
+        tomb = f"superseded:{old['receipt_id']}"
+        pr = c.execute("SELECT * FROM idempotency_ledger WHERE idem_key=?", (key,)).fetchone()
+        c.execute("INSERT INTO idempotency_ledger(idem_key,job_id,node_id,connector,action,request_hash,mode,status,response_json)"
+                  " VALUES (?,?,?,?,?,?,?,'FAILED',?)",
+                  (tomb, job_id, pr["node_id"], pr["connector"], pr["action"], pr["request_hash"], pr["mode"],
+                   canonical({"superseded_receipt": old["receipt_id"], "prior_idem_key": key,
+                              "superseded_by_receipt_id": fresh[0]["receipt_id"], "reason": why})))
+        c.execute("UPDATE dispatch_receipts SET consumed_idem_key=? WHERE receipt_id=?", (tomb, old["receipt_id"]))
         c.execute("UPDATE dispatch_receipts SET status='CONSUMED', consumed_idem_key=?, consumed_at=? WHERE receipt_id=?",
                   (key, _now(now), fresh[0]["receipt_id"]))
         return None, None
