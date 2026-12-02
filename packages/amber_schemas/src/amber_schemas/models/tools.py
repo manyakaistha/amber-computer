@@ -1713,6 +1713,269 @@ class LookupProposalOut(AmberBase):
     external_ref: str | None = None
 
 
+class Direction(Enum):
+    INBOUND = 'INBOUND'
+    OUTBOUND = 'OUTBOUND'
+
+
+class Disposition(Enum):
+    CORRELATED = 'CORRELATED'
+    QUARANTINED = 'QUARANTINED'
+    BUFFERED = 'BUFFERED'
+    OUTBOUND = 'OUTBOUND'
+    ASSIGNED = 'ASSIGNED'
+
+
+class GmailMessageSummary(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str
+    provider_message_id: str
+    message_id: str | None = None
+    thread_id: str | None = None
+    direction: Direction
+    from_addr: str
+    subject: str
+    received_at: str
+    disposition: Disposition
+    job_id: str | None = None
+    reason: str | None = None
+    raw_artifact_id: constr(pattern=r'^sha256:[0-9a-f]{64}$')
+    attachment_count: int
+    ingested_seq: int | None = None
+
+
+class GmailSyncStatusIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str | None = None
+    project_id: str | None = None
+
+
+class Status5(Enum):
+    CONNECTED = 'CONNECTED'
+    AUTH_EXPIRED = 'AUTH_EXPIRED'
+    SYNC_ERROR = 'SYNC_ERROR'
+    PAUSED = 'PAUSED'
+
+
+class Source(Enum):
+    MCP = 'MCP'
+    REST = 'REST'
+
+
+class Alert(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    code: str
+    detail: str
+    created_at: str
+
+
+class Mailbox(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str
+    mailbox_address: str
+    project_id: str
+    status: Status5
+    scopes: list[str]
+    source: Source | None = None
+    endpoint: str | None = None
+    toolsets: list[str] | None = None
+    history_id: str | None = None
+    sync_phase: str | None = None
+    last_sync_at: str | None = None
+    last_error: str | None = None
+    message_count: int
+    quarantine_open: int
+    buffered: int
+    pending_events: int
+    alerts: list[Alert]
+
+
+class GmailSyncStatusOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailboxes: list[Mailbox]
+
+
+class GmailListMessagesIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str | None = None
+    mailbox_id: str | None = None
+    job_id: str | None = None
+    thread_id: str | None = None
+    disposition: Disposition | None = None
+    since_cursor: str | None = None
+    limit: int | None = None
+
+
+class GmailListMessagesOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    messages: list[GmailMessageSummary]
+    next_cursor: str | None
+
+
+class Span(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    char_start: conint(ge=0)
+    char_end: conint(ge=0)
+
+
+class GmailGetMessageIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str
+    provider_message_id: str
+    span: Span | None = None
+
+
+class Body(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    trust: Literal['UNTRUSTED_EXTERNAL']
+    text: str
+    source: str
+    length: int
+
+
+class Attachment1(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    part_id: str
+    filename: str
+    artifact_id: constr(pattern=r'^sha256:[0-9a-f]{64}$')
+    mime_type: str
+    size: int
+    extract_status: str
+    mime_mismatch: bool | None = None
+
+
+class GmailGetMessageOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    message: GmailMessageSummary
+    to_addrs: list[str] | None = None
+    in_reply_to: str | None = None
+    references: list[str] | None = None
+    body: Body
+    attachments: list[Attachment1]
+    citation_ids: Cids
+
+
+class Status6(Enum):
+    OPEN = 'OPEN'
+    ASSIGNED = 'ASSIGNED'
+    DISMISSED = 'DISMISSED'
+
+
+class GmailListQuarantineIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str | None = None
+    status: Status6 | None = None
+    limit: int | None = None
+
+
+class Item(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    quarantine_id: int
+    mailbox_id: str
+    provider_message_id: str
+    project_id: str
+    reason: str
+    reasons: list[str]
+    candidates: list[str] | None = None
+    status: Status6
+    assigned_job_id: str | None = None
+    from_addr: str
+    subject: str
+    received_at: str
+
+
+class GmailListQuarantineOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[Item]
+
+
+class Action2(Enum):
+    ASSIGN = 'ASSIGN'
+    DISMISS = 'DISMISS'
+
+
+class GmailAssignQuarantineIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    quarantine_id: int
+    action: Action2
+    job_id: str | None = None
+    reviewer: str
+
+
+class Status8(Enum):
+    ASSIGNED = 'ASSIGNED'
+    DISMISSED = 'DISMISSED'
+
+
+class GmailAssignQuarantineOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    quarantine_id: int
+    status: Status8
+    job_id: str | None = None
+
+
+class GmailProjectHistoryIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str
+    job_id: str | None = None
+    since_cursor: str | None = None
+    limit: int | None = None
+
+
+class Message1(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    summary: GmailMessageSummary
+    untrusted_excerpt: str
+
+
+class GmailProjectHistoryOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str
+    messages: list[Message1]
+    quarantined_open: int
+    next_cursor: str | None
+
+
 class GetJobStateOut(AmberBase):
     model_config = ConfigDict(
         extra='forbid',
