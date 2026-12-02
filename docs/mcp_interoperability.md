@@ -127,3 +127,48 @@ This proves Amber's side of the contract in-process. It proves nothing about Kay
 ### 6.5 Gate
 Feature 62's **live connection is owner/Kaya gated**: it stays unimplemented until Kaya confirms its production
 interface and credentials and the owner approves. Until then this pack is documentation plus Amber-side tests only.
+
+## 7. Remote MCP client (`amber_connectors_sdk.remote_mcp`, implemented)
+
+A small reusable Streamable-HTTP client for REMOTE MCP servers (built on the locked `mcp` SDK's `Client` +
+`streamable_http_client`). Shared by the Gmail connector (#36), #39 and #43. Tested only against an in-process mock
+server on `127.0.0.1` (`evals/test_e3_remote_mcp.py`); it has never talked to a real remote endpoint.
+
+```python
+client = RemoteMCPClient("gmail", ["https://primary/mcp", "https://fallback/mcp"],
+                         credentials=async_token_provider,   # () -> bearer token | None; never stored or logged
+                         refresh=async_refresh_hook,         # optional; () -> new token
+                         elicitation=bridge,                 # optional ElicitationBridge
+                         trace_provider=current_trace)       # optional ambient trace (specialist_common.interop)
+tools  = await client.list_tools()                           # cached (tools_ttl_s); refresh=True to re-fetch
+result = await client.call_tool("search", {...}, trace=trace)  # RemoteCallResult(is_error, structured, text, endpoint, trace)
+report = await client.check_health()                         # HealthReport(state, endpoint, detail, at)
+client.pause(); client.resume()
+```
+
+* **Sessions:** one short-lived MCP session per operation; nothing to close. `timeout_s` bounds each attempt.
+  `mode` defaults to `"auto"` protocol negotiation; pass `mode="legacy"` for servers that elicit over the
+  classic initialize handshake (the mock server's `ctx.elicit` only works in legacy mode).
+* **Health states:** `DISCONNECTED` (not contacted), `CONNECTED`, `AUTH_EXPIRED`, `SYNC_ERROR` (tools/list failed on
+  every endpoint), `ERROR` (call/connect failed on every endpoint), `PAUSED` (manual; no network, even cache is not served).
+* **401 handling:** any HTTP 401 -> `AUTH_EXPIRED` and `AuthExpired`. No failover to fallback endpoints. `refresh` is
+  called at most once per operation and the call is retried only if it returns a token different from the rejected one.
+  While `AUTH_EXPIRED` every operation fails fast with no network traffic until `resume()` (call it after the user
+  re-authorises) -- a dead token is never hammered. The `mcp` SDK hides the HTTP status inside a generic error, so the
+  client observes it via an httpx response hook.
+* **Endpoints:** primary then fallbacks, only on transport failure (connect error, timeout, 5xx). Tool-level
+  `is_error` results are returned, not failed over.
+* **Trace:** each request carries `x-amber-trace-id` and a fresh `x-amber-span-id` (child of the passed/ambient trace).
+* **Elicitation -> HITL:** `ElicitationBridge.request_approval(server, message, requested_schema, context) ->
+  ElicitationDecision(action, content)`, `context = {"tool", "trace_id"}`. Never auto-accepts: no bridge -> `decline`;
+  URL-mode -> `decline`; bridge exception -> `cancel`; an `accept` whose content fails `requested_schema` -> `decline`.
+  The SDK does not import `amber_harness`.
+* **Adapter contract for the harness side (#39; not implemented here, harness files are not E3-owned):** implement
+  `request_approval` by creating an Amber HITL approval whose payload is `{server, message, requested_schema, tool,
+  trace_id}`, awaiting its resolution through the existing nonce-checked `resolve_hitl_approval` path, and mapping
+  APPROVED -> `ElicitationDecision("accept", <content satisfying requested_schema>)`, REJECTED -> `"decline"`,
+  expired/cancelled -> `"cancel"`. It must not return `accept` without a recorded human decision. Content may be
+  collected on the approval form; sensitive values must not be requested via form elicitation (MCP spec: form mode is
+  for non-sensitive data).
+* **Not done:** OAuth flows (credential acquisition is injected), persistent connections/notifications, sampling and
+  roots callbacks, URL-mode elicitation, a harness adapter, and any real-endpoint compatibility run.
