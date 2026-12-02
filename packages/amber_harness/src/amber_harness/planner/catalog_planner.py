@@ -22,7 +22,8 @@ from amber_schemas.validate import _ref_closure, registry
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.llm import LlmUnavailable
 from amber_harness.outbound import READ_TOOLS
-from amber_harness.planner.plan_validator import COMPOSED_TYPES, CONSTRAINT_KEYS, validate_composed_plan
+from amber_harness.planner.plan_validator import (
+    COMPOSED_TYPES, CONSTRAINT_KEYS, has_effects, validate_composed_plan, validate_recipients_in_directory)
 
 FLAG = "AMBER_CATALOG_PLANNER"
 # Servers whose reads need uploaded artifacts / opaque ids the planner cannot ground: not offered.
@@ -133,9 +134,25 @@ def _normalize(data: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
     return {"nodes": nodes, "edges": edges}, ""
 
 
+async def _read_directory(endpoints: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
+    """(vendors, parties, problem): the live ERP directory an effect resolves recipients from. Fail closed."""
+    erp = endpoints.get("mcp-erp")
+    if erp is None:
+        return [], [], "no mcp-erp endpoint is configured to read the recipient directory"
+    try:
+        v = await erp.call("list_vendors", {})
+        p = await erp.call("list_project_parties", {})
+    except Exception as e:  # unreachable ERP / contract error: never send to an unverified recipient
+        return [], [], f"the recipient directory could not be read: {e}"
+    if v.get("status") != "OK" or p.get("status") != "OK":
+        return [], [], "the recipient directory read did not return OK"
+    return list(v["result"].get("vendors", [])), list(p["result"].get("parties", [])), ""
+
+
 async def compose_plan(goal_text: str, goal_spec: dict[str, Any], router: Any, *, available_servers: set[str] | None = None,
-                       dry_run: bool = False) -> ComposeResult:
-    """Ask the planner for a plan and validate it. Never raises for an unusable model: the caller opens the gap ticket."""
+                       dry_run: bool = False, endpoints: dict[str, Any] | None = None) -> ComposeResult:
+    """Ask the planner for a plan and validate it. Never raises for an unusable model: the caller opens the gap ticket.
+    When ``endpoints`` is given and the plan sends email, V7 also checks every recipient against the live directory."""
     from time import perf_counter
 
     catalog = Catalog(available_servers)
@@ -158,6 +175,10 @@ async def compose_plan(goal_text: str, goal_spec: dict[str, Any], router: Any, *
     if plan is None:
         return ComposeResult(None, "invalid_output", why, usage=usage)
     errors = validate_composed_plan(plan, goal_text=goal_text, goal_spec=goal_spec, catalog=catalog)
+    if not errors and endpoints is not None and has_effects(plan):
+        vendors, parties, problem = await _read_directory(endpoints)
+        errors = [f"V7 {problem}"] if problem else validate_recipients_in_directory(
+            plan, goal_text=goal_text, goal_spec=goal_spec, vendors=vendors, parties=parties)
     if errors:
         return ComposeResult(None, "rejected", "the deterministic validator rejected the plan", errors=errors, usage=usage)
     if dry_run:  # a dry run only drafts: every effect is rendered but never sent

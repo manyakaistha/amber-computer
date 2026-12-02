@@ -136,7 +136,7 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         composed, planned = None, None
         if catalog_planner_enabled() and not has_template(gs["job_type"]):  # #27 B: flag off => this line is inert
             planned = await compose_plan(a["goal_text"], gs, router, dry_run=dry_run,
-                                         available_servers=None if endpoints is None else set(endpoints))
+                                         available_servers=None if endpoints is None else set(endpoints), endpoints=endpoints)
             composed = planned.plan
         plan, tickets = intake_plan(gs, dry_run, composed, planned.note if planned is not None else None)
         unresolved = set(gs.get("unresolved_fields", [])) | {"job_type" if tk["field"] == "capability_gap" else tk["field"] for tk in tickets}
