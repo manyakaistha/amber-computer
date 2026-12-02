@@ -25,7 +25,6 @@ from amber_schemas.testing import unexpected_nulls
 from amber_schemas.validate import validate_boundary
 from mcp import Client
 
-from mcp_gmail import contract
 from mcp_gmail.correlate import OutboundRecord, sign_correlation
 from mcp_gmail.mime_parser import email_span_citation, find_span, parse_rfc822, verify_span
 from mcp_gmail.mock_gmail import MockGmail, SimulatedCrash, make_email
@@ -713,9 +712,8 @@ async def test_correlated_replies_reach_a_real_engine_job_exactly_once(mb, tmp_p
 # =====================================================================================================================
 @pytest.fixture
 def contract_installed():
-    undo = contract.install()
+    # The six gmail_* tools are in the promoted tools.schema.json (coordinator merge); nothing to patch.
     yield
-    undo()
 
 
 async def call(c: Client, tool: str, args: dict, *, error: str | None = None) -> dict:

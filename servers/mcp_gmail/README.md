@@ -39,7 +39,6 @@ resync, Pub/Sub wake-up) via the injectable `transport.HttpTransport`. Kept, tes
 | `mime_parser.py` | RFC822 -> sanitized text + attachments (sha256), `EMAIL_SPAN` citations verified against the raw blob |
 | `correlate.py` | In-Reply-To / References / threadId / signed-header correlation; sender auth + vendor directory |
 | `server.py` | six `gmail_*` MCP tools via `register_tool` |
-| `contract.py` | PROPOSED `tools.schema.json` additions (not yet in the frozen registry) |
 | `mock_gmail_mcp.py`, `mock_gmail.py`, `transport.py` | test support: loopback Streamable-HTTP mock of the remote server; REST/OAuth mock; HTTP seam |
 
 Not done here (owner gate): live connection to gmailmcp.googleapis.com with two dummy accounts, elicitation handling
