@@ -224,5 +224,8 @@ class QuoteEscalationWait(_Base):
         return {"status": "SATISFIED", "escalated": escalated, "matched": sorted(canonical(e) for e in res["events"])}
 
 
+from amber_harness.composed_nodes import CompleteCheck, ComposedEmail  # noqa: E402  (catalog planner, #27 B; flag-gated at intake)
+
 BUILTIN_HANDLERS = {h.node_type: h for h in (Derive(), ArtifactRead(), ArtifactCollect(), HitlApproval(), EmailSend(), WaitEvent(),
-                                             QuoteReminderApproval(), VendorReminder(), QuoteEscalationWait())}
+                                             QuoteReminderApproval(), VendorReminder(), QuoteEscalationWait(),
+                                             ComposedEmail(), CompleteCheck())}
