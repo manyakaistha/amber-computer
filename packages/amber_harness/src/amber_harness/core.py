@@ -283,15 +283,18 @@ def early_cutoff(c: sqlite3.Connection, job_id: str, node_id: str, dag: Dag) -> 
 
 
 def fail_node(c: sqlite3.Connection, job_id: str, node_id: str, *, error: str, retry_at: str | None,
-              reads: list[dict[str, str]], attempt: int | None = None) -> str:
+              reads: list[dict[str, str]], attempt: int | None = None, rate_limited: bool = False) -> str:
     row = _node(c, job_id, node_id)
     if not _claim_current(row, attempt):
         return row["status"]
     write_reads(c, job_id, node_id, reads)
     c.execute("UPDATE dag_nodes SET last_error=?, lease_owner=NULL, lease_expires_at=NULL, next_attempt_at=?"
               " WHERE job_id=? AND node_id=?", (error[:2000], retry_at, job_id, node_id))
+    if rate_limited and retry_at is not None:  # a provider usage limit is not the node's fault: refund the attempt
+        c.execute("UPDATE dag_nodes SET attempt=MAX(0, attempt-1) WHERE job_id=? AND node_id=?", (job_id, node_id))
     if retry_at is not None:
-        emit(c, job_id, "NODE_RETRY_SCHEDULED", node_id=node_id, payload={"error": error[:500], "retry_at": retry_at},
+        emit(c, job_id, "NODE_RETRY_SCHEDULED", node_id=node_id,
+             payload={"error": error[:500], "retry_at": retry_at, **({"rate_limited": True} if rate_limited else {})},
              proj=[{"t": "node", "id": node_id, "status": "READY"}])
         status = "READY"
     else:

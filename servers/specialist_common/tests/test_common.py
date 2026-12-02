@@ -80,8 +80,10 @@ def test_pricing_cost_comes_from_config_pricing_yaml():
         telemetry={"latency_ms": 1, "llm_calls": t["llm_calls"], "input_tokens": t["input_tokens"],
                    "output_tokens": t["output_tokens"], "cost_usd": t["cost_usd"], "pricing_version": t["pricing_version"]})
     assert env["telemetry"]["cost_usd"] == pytest.approx(3.1) and env["telemetry"]["pricing_version"] == p.version
-    with pytest.raises(KeyError):
-        p.cost_usd(LlmUsage(calls=1, models=["claude-unknown"]))
+    unpriced = LlmUsage(calls=1, input_tokens=5, models=["claude-unknown"])
+    assert p.cost_usd(unpriced) is None  # R-57: no KeyError, no silent 0
+    t = p.telemetry(unpriced)
+    assert t["cost_unavailable"] is True and "cost_usd" not in t
 
 
 @pytest.mark.anyio

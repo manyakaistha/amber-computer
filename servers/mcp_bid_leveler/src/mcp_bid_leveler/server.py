@@ -38,7 +38,11 @@ def select_extractor(name: str | None = None) -> Extractor:
         from amber_specialist_common.llm import OpenAICompatibleStructuredLLM
         from mcp_bid_leveler.claude_extractor import ClaudeExtractor
         return ClaudeExtractor(OpenAICompatibleStructuredLLM(provider=name))
-    raise ValueError(f"unknown AMBER_QUOTE_EXTRACTOR {name!r} (table | claude | groq | openai)")
+    if name in {"claude_code", "codex_cli"}:  # subscription CLIs: opt-in, local testing only
+        from amber_specialist_common.cli_providers import cli_llm
+        from mcp_bid_leveler.claude_extractor import ClaudeExtractor
+        return ClaudeExtractor(cli_llm(name))
+    raise ValueError(f"unknown AMBER_QUOTE_EXTRACTOR {name!r} (table | claude | groq | openai | claude_code | codex_cli)")
 
 
 def build_server(*, extractor: Extractor | None = None, store: BlobStore | None = None,

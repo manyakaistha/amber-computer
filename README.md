@@ -88,7 +88,8 @@ Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them
 | `OPENAI_API_KEY`, `AMBER_OPENAI_BASE_URL`, `AMBER_OPENAI_MODEL` | harness OpenAI-compatible LLM (`packages/amber_harness/src/amber_harness/llm.py`) | live runs only |
 | `GROQ_API_KEY`, `AMBER_GROQ_BASE_URL`, `AMBER_LLM_MODEL` | specialist OpenAI-compatible provider (`<PROVIDER>_API_KEY`, `AMBER_<PROVIDER>_BASE_URL`) | test-only, optional |
 | `AMBER_LLM_PROVIDERS`, `AMBER_ANTHROPIC_MODEL` | provider list; Claude model id | optional |
-| `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` | opt in to LLM extractors | optional |
+| `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` | opt in to LLM extractors (`claude`, `openai`, `groq`, or local-only `claude_code`, `codex_cli`) | optional |
+| `AMBER_CODEX_HOME`, `AMBER_CLAUDE_MODEL`, `AMBER_CODEX_MODEL`, `AMBER_CLI_LLM_CONCURRENCY`, `AMBER_CLI_LLM_TIMEOUT_S` | subscription CLI providers (see "Models and cost per run") | optional |
 | `AMBER_LLM_RECORD`, `AMBER_LLM_REPLAY_DIR` | record/replay LLM responses (default dir `var/llm_replay`) | optional |
 | `AMBER_BLOB_DIR`, `AMBER_CONFIG_DIR`, `AMBER_FIXTURE` | blob root (`var/blobs`), config dir, scenario fixture | optional |
 | `AMBER_MAIL_DB`, `AMBER_ERP_DB`, `AMBER_VAULT_DB`, `AMBER_SCHEDULE_DB` | connector sqlite files | optional |
@@ -107,6 +108,42 @@ Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them
 - **Live cost per run: INCONCLUSIVE.** No production-key run is recorded; the one Groq free-tier attempt hit HTTP 413
   (deck slide 8). Replay timing, not cost, comes from `uv run --all-packages python evals/report_economics.py --runs 3`.
 - The `$5` per-job budget in `config/policy.yaml` is stored but not enforced.
+
+### Subscription-backed providers (`claude_code`, `codex_cli`): opt-in, local testing only
+
+Drive the official, logged-in `claude` and `codex` CLIs so long local runs use your Claude / ChatGPT subscription
+quota instead of API credit. **Not for judges and not part of the default demo**: they need `claude` / `codex`
+installed and logged in on your machine, and are never selected unless you ask.
+
+- Select with `AMBER_LLM_PROVIDERS=claude_code|codex_cli` (planner) and `AMBER_QUOTE_EXTRACTOR=` /
+  `AMBER_SPEC_EXTRACTOR=` / `AMBER_PARAM_MAPPER=claude_code|codex_cli` (specialists). Models: `AMBER_CLAUDE_MODEL`
+  (default `claude-sonnet-5-5`), `AMBER_CODEX_MODEL` (default `gpt-5.4-mini`), `AMBER_CODEX_EFFORT=low|medium`.
+- `codex_cli` needs `AMBER_CODEX_HOME`: an isolated `CODEX_HOME` with no MCP servers or proxies, logged in once with
+  `CODEX_HOME=<dir> codex login`. Amber never reads `auth.json`, keychains or OAuth tokens, and strips API-key
+  variables from the child process so a run can never silently bill the API. `claude` is never run with `--bare`.
+- Each call is a one-shot subprocess with closed stdin, an empty temp cwd, a per-call timeout
+  (`AMBER_CLI_LLM_TIMEOUT_S`, default 180) and a concurrency cap (`AMBER_CLI_LLM_CONCURRENCY`, default 2, per process).
+  A usage limit raises `LlmRateLimited(reset_at)` (retryable), never a hard failure.
+- **Cost label: `SUBSCRIPTION (imputed at list API price)`.** Tokens are measured; the dollar figure is imputed from
+  `config/pricing.yaml` and is not what you were billed. `evals/report_economics.py --live --provider claude_code|codex_cli`
+  reports `TOKENS_MEASURED_COST_IMPUTED`, never `MEASURED`. The `gpt-5.4-mini` list price is an unverified assumption.
+- Replay recordings are keyed by provider and model, so subscription recordings never stand in for API ones.
+- A model with no entry in `config/pricing.yaml` is reported as `cost_unavailable`, not an error (audit R-57).
+- Prompts travel on stdin (then EOF), not argv. Child env drops `ANTHROPIC_API_KEY`, `CLAUDECODE`,
+  `CLAUDE_CODE_ENTRYPOINT`, `OPENAI_API_KEY` so the subscription login is always the one billed. Output is re-validated
+  against the schema. If a usage-limit message has no parseable time, `reset_at` is `None` and the caller backs off.
+- **Owner smoke tests (spend subscription quota; run by hand, never in CI):**
+
+```bash
+# one real quote extraction per provider (skipped if the CLI is not installed / AMBER_CODEX_HOME is unset)
+uv run --all-packages python -m pytest evals/test_r1_cli_providers.py -m live -k claude_code -p no:cacheprovider -q
+AMBER_CODEX_HOME=/path/to/clean/codex_home \
+  uv run --all-packages python -m pytest evals/test_r1_cli_providers.py -m live -k codex_cli -p no:cacheprovider -q
+# economics, one Alpha run through the subscription (verdict TOKENS_MEASURED_COST_IMPUTED)
+uv run --all-packages python evals/report_economics.py --provider claude_code --runs 1 --live
+AMBER_CODEX_HOME=/path/to/clean/codex_home \
+  uv run --all-packages python evals/report_economics.py --provider codex_cli --runs 1 --live
+```
 
 ## Fixture disclosure and naming
 
