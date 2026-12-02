@@ -6,21 +6,24 @@ becomes ``conflict=true`` and a differing money/lead-time field raises a blockin
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from amber_connectors_sdk.blobs import BlobStore
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome
 from amber_schemas.models import tools as T
 from amber_specialist_common import confidence as conf
-from amber_specialist_common.blobio import load_parsed_document
+from amber_specialist_common.blobio import get_json, load_parsed_document
 from amber_specialist_common.guard import corpus_of, unseen_entities
 from amber_specialist_common.llm import LlmUsage, Pricing
 from amber_specialist_common.sources import SourceSet
 from amber_specialist_common.tech import merge_hits
 from pydantic import ValidationError
 
+from mcp_bid_leveler.amounts import AmountNote
 from mcp_bid_leveler.drafts import ExtractionDraft, ExtractRequest, Extractor, LeadDraft, Ref, ScopeDraft
 from mcp_bid_leveler.table_extractor import TableExtractor
+from mcp_bid_leveler.validity import parse_validity, quote_date_of, valid_until
 
 
 def usage_warning(usage: LlmUsage, pricing: Pricing | None) -> list[dict[str, str]]:
@@ -29,6 +32,34 @@ def usage_warning(usage: LlmUsage, pricing: Pricing | None) -> list[dict[str, st
         return []
     t = (pricing or Pricing.default()).telemetry(usage)
     return [{"code": "LLM_USAGE", "message": ", ".join(f"{k}={v}" for k, v in t.items())[:900]}]
+
+
+def validity_warning(src: SourceSet, qd: date | None = None) -> dict[str, str] | None:
+    """R-67: the quote's validity statement, parsed in Python. ``extract_quote`` does not know the award date, so it exposes
+    ``valid_until`` (when computable: absolute date, or quote email date + N days) for the harness to compare with it.
+    Message is ``key=value; ...`` (``valid_until`` is ``unknown`` when the quote date is not available)."""
+    for u in src.units:
+        for t in (list(u.cells.values()) if u.kind == "row" else [u.text]):
+            v = parse_validity(t)
+            if v is None:
+                continue
+            vu = valid_until(v, qd)
+            return {"code": "QUOTE_VALIDITY", "message": (
+                f"valid_until={vu.isoformat() if vu else 'unknown'}; quote_date={qd.isoformat() if qd else 'unknown'}; "
+                f"validity_days={v.days if v.days is not None else 'n/a'}; text={v.raw!r}")[:900]}
+    return None
+
+
+def _amount_warnings(notes: list[AmountNote]) -> list[dict[str, str]]:
+    out = []
+    for n in notes:
+        if n.kind == "CENTS":
+            out.append({"code": "AMOUNT_CENTS_ROUNDED", "message": (
+                f"{n.text!r} is exactly {n.exact}; the contract carries whole USD, so {n.whole_usd:,} is used "
+                "(rounded half away from zero)")[:900]})
+        else:
+            out.append({"code": "AMOUNT_CREDIT", "message": f"{n.text!r} is a credit; carried as {n.whole_usd:,} (negative)"[:900]})
+    return out
 
 
 def _combine_scope(det: ScopeDraft, other: ScopeDraft | None) -> tuple[ScopeDraft, bool]:
@@ -186,7 +217,11 @@ async def build_quote(src: SourceSet, req: ExtractRequest, extractor: Extractor)
         T.QuoteExtraction.model_validate(result)  # Pydantic re-validation of whatever the extractor produced
     except ValidationError as e:
         raise ToolFailure("SCHEMA_VALIDATION_FAILED", f"extracted quote failed validation: {e.errors()[0]}") from e
-    meta = {"usage": primary.usage, "disagreements": disagreements, "warnings": warnings, "compared": compared,
+    amount_notes = list(det.amounts) + ([n for n in primary.amounts if n not in det.amounts] if primary is not det else [])
+    warnings += _amount_warnings(amount_notes)
+    if (vw := validity_warning(src, req.quote_date)) is not None:
+        warnings.append(vw)
+    meta = {"amount_notes": amount_notes, "usage": primary.usage, "disagreements": disagreements, "warnings": warnings, "compared": compared,
             "dropped": dropped, "used": used, "line_sum": sum(x["amount"] for x in li), "source": source,
             "deterministic": primary.name == "table" or getattr(extractor, "deterministic", False)}
     return result, meta
@@ -196,8 +231,10 @@ async def extract_quote_impl(args: dict[str, Any], store: BlobStore, extractor: 
     refs = args["parsed_doc_refs"]
     docs = [load_parsed_document(store, r) for r in refs]
     src = SourceSet(docs, refs)
+    # ``load_parsed_document`` flattens a ParsedEmail into a document and drops its ``date``; the quote date (R-67) is the
+    # email's own Date header, so read it from the raw blobs.
     req = ExtractRequest(vendor_id=args["vendor_id"], package_id=args["package_id"], scope_items=list(args["scope_items"]),
-                         rev=args.get("rev"))
+                         rev=args.get("rev"), quote_date=quote_date_of([get_json(store, r) for r in refs]))
     result, meta = await build_quote(src, req, extractor)
     dis = meta["disagreements"]
     money_dis = [d for d in dis if not d.startswith("scope:")]
@@ -223,5 +260,13 @@ async def extract_quote_impl(args: dict[str, Any], store: BlobStore, extractor: 
     elif any(v["status"] == "AMBIGUOUS" for v in result["scope"].values()) or any(
             t.get("conflict") for t in result["tech"].values()):
         status = "PARTIAL"
+    cents = [n for n in meta["amount_notes"] if n.kind == "CENTS"]
+    if cents:   # non-blocking: the whole-USD contract cannot carry cents, so surface the exact figures for review
+        reason = {"trigger_type": "LOW_CONFIDENCE", "severity": "MEDIUM",
+                  "message": ("quote figures with cents were rounded to whole USD: "
+                              + ", ".join(f"{n.text} -> {n.whole_usd:,}" for n in cents))[:400],
+                  "citation_ids": sorted(meta["used"])[:20]}
+        hitl = {"required": True, "blocking": bool(hitl and hitl["blocking"]),
+                "reasons": ((hitl or {}).get("reasons") or []) + [reason]}
     return ToolOutcome(result=result, status=status, hitl=hitl, citations=src.citation_objects(meta["used"]),
                        warnings=warnings or None, confidence=confidence)

@@ -21,7 +21,8 @@ from amber_specialist_common.records import load_quote_record
 from amber_specialist_common.sources import SourceSet
 from amber_specialist_common.tech import BLANKET, TechHit, norm_value, tech_hits
 
-from mcp_spec_compliance.requirements import JUDGEMENT_PARAMS, RequirementsCache, RequirementsExtractor, build_requirements
+from mcp_spec_compliance.requirements import (
+    JUDGEMENT_PARAMS, RequirementsCache, RequirementsExtractor, build_requirements, zero_requirements_message)
 
 
 @dataclass
@@ -128,6 +129,16 @@ async def check_compliance_impl(args: dict[str, Any], store: BlobStore, req_ex: 
     if rec.quote is None:
         raise ToolFailure("INVALID_INPUT", f"quote {args['quote_ref']} is a {rec.disposition} record, nothing to check")
     q = rec.quote
+    if not reqs:
+        # R-14a: with 0 requirements the loop below would yield verdict COMPLIANT (vacuous truth). Never.
+        msg = zero_requirements_message()
+        return ToolOutcome(
+            result={"vendor_id": q["vendor_id"], "findings": [], "verdict": "INCOMPLETE"}, status="NEEDS_HUMAN",
+            hitl={"required": True, "blocking": True, "reasons": [{"trigger_type": "MISSING_DATA", "severity": "HIGH", "message": msg}]},
+            warnings=[{"code": "NO_REQUIREMENTS_EXTRACTED", "message": msg}],
+            confidence=conf.composite(extraction=conf.NATIVE_TEXT_QUALITY, citation_coverage=1.0, arithmetic=1.0,
+                                      cross_source_agreement=1.0, method="deterministic",
+                                      rationale="0 requirements extracted from the spec; compliance cannot be established"))
     for c in rec.citations:
         pool.setdefault(c["citation_id"], c)
 

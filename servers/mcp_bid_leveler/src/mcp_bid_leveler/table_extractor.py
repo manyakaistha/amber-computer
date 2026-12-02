@@ -20,14 +20,15 @@ from amber_specialist_common.money import parse_money
 from amber_specialist_common.sources import SourceSet
 from amber_specialist_common.tech import tech_hits
 
+from mcp_bid_leveler.amounts import AmountNote, to_whole_usd
 from mcp_bid_leveler.drafts import ExtractionDraft, ExtractRequest, LeadDraft, LineDraft, Ref
 from mcp_bid_leveler.lead_time import parse_lead_time
 from mcp_bid_leveler.scope import sweep_scope
 
-TEXT_LINE = re.compile(r"^(\d+)\s+(.+?)\s+\$?(\d[\d,]*)$")
+TEXT_LINE = re.compile(r"^(\d+)\s+(.+?)\s+(\(?[-−]?\s*\$?\s*[-−]?\d[\d,]*(?:\.\d+)?\)?)$")
 TOTAL_LINE = re.compile(
     r"(?<![A-Za-z])(?<!sub )(?<!sub-)(?:grand\s+|quote\s+|bid\s+|lump\s*sum\s+)?total\b(?:\s*\(?(?:usd|us\$|price|amount|bid)\)?)*\s*[:\-]?\s*"
-    r"\$?\s*(\d[\d,]*)\s*(?:USD)?\s*$", re.I)
+    r"\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:USD)?\s*$", re.I)
 TOTAL_DESC = re.compile(r"^\s*(?:grand\s+|sub\s*)?total\b", re.I)
 ALIAS_LABEL = re.compile(r"^\s*(?:equipment|item|package|reference|offered equipment)\s*:\s*(?P<a>\S.*?)\s*$", re.I)
 ITEM_TOKEN = re.compile(r"\bItem\s*#\s*[\w.-]+", re.I)
@@ -75,6 +76,18 @@ class TableExtractor:
     name = "table"
     deterministic = True
 
+    def __init__(self) -> None:
+        self._amount_notes: list[AmountNote] = []
+
+    def _money(self, text: object) -> int | None:
+        """Signed, cents-exact parse to integer USD; cents/credits are recorded (never silently rounded or sign-flipped)."""
+        r = to_whole_usd(text)
+        if r is None:
+            return None
+        if r[1] is not None and r[1] not in self._amount_notes:
+            self._amount_notes.append(r[1])
+        return r[0]
+
     # ------------------------------------------------------------------ line items / total
     def _from_tables(self, src: SourceSet) -> tuple[list[LineDraft], tuple[int, Ref] | None]:
         lines: list[LineDraft] = []
@@ -90,7 +103,7 @@ class TableExtractor:
                     continue
                 for r in t["rows"]:
                     u = src.by_uid[f"d{di}/{t['table_id']}.r{r['row_index']}"]
-                    amt = parse_money(u.cells.get(ac, ""))
+                    amt = self._money(u.cells.get(ac, ""))
                     desc = u.cells.get(dc, "").strip()
                     if amt is None or not desc:
                         continue                                    # repeated header / blank row
@@ -123,7 +136,7 @@ class TableExtractor:
                     cells = rows[rn]
                     if dcol not in cells or acol not in cells:
                         continue
-                    amt = parse_money(cells[acol].text)
+                    amt = self._money(cells[acol].text)
                     desc = cells[dcol].text.strip()
                     if amt is None or not desc:
                         continue
@@ -144,12 +157,12 @@ class TableExtractor:
             for raw in u.text.splitlines() or [u.text]:
                 s = raw.strip()
                 m = TEXT_LINE.match(s)
-                if m and parse_money(m.group(3)) is not None:
-                    lines.append(LineDraft(int(m.group(1)), m.group(2).strip(), parse_money(m.group(3)) or 0, Ref(u.uid, s)))
+                if m and (amt := self._money(m.group(3))) is not None:
+                    lines.append(LineDraft(int(m.group(1)), m.group(2).strip(), amt, Ref(u.uid, s)))
                     continue
                 m = TOTAL_LINE.search(s)
                 if m and total is None:
-                    total = (parse_money(m.group(1)) or 0, Ref(u.uid, s))
+                    total = (self._money(m.group(1)) or 0, Ref(u.uid, s))
         return lines, total
 
     def _total_from_blocks(self, src: SourceSet) -> tuple[int, Ref] | None:
@@ -195,6 +208,7 @@ class TableExtractor:
 
     # ------------------------------------------------------------------ Extractor protocol
     async def extract(self, src: SourceSet, req: ExtractRequest) -> ExtractionDraft:
+        self._amount_notes = []
         current, prior = _revision_sources(src, req.rev)
         out = self._extract(current, req)
         if prior is not None:
@@ -205,6 +219,7 @@ class TableExtractor:
                 if entry.status == "MISSING":
                     out.scope[item] = older.scope[item]
             out.lead_time = out.lead_time or older.lead_time
+        out.amounts = list(self._amount_notes)
         return out
 
     def _extract(self, src: SourceSet, req: ExtractRequest) -> ExtractionDraft:

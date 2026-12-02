@@ -199,4 +199,17 @@ async def extract_requirements_impl(args: dict[str, Any], store: BlobStore, ex: 
         extraction=conf.extraction_quality([doc]), citation_coverage=n / max(1, n + meta["dropped"]), arithmetic=1.0,
         cross_source_agreement=1.0, method="deterministic" if ex.deterministic else "rule_composite",
         rationale=f"extractor={ex.name}; {n} requirements, {len(meta['unmapped'])} clause lines unmapped")
+    if n == 0:
+        # R-14a: a spec with 0 extractable requirements must never read as "nothing to violate".
+        warnings.append({"code": "NO_REQUIREMENTS_EXTRACTED", "message": zero_requirements_message(meta)})
+        return ToolOutcome(result=result, citations=citations, status="NEEDS_HUMAN", warnings=warnings, confidence=confidence,
+                           hitl={"required": True, "blocking": True, "reasons": [{
+                               "trigger_type": "MISSING_DATA", "severity": "HIGH", "message": zero_requirements_message(meta)}]})
     return ToolOutcome(result=result, citations=citations, warnings=warnings or None, confidence=confidence)
+
+
+def zero_requirements_message(meta: dict[str, Any] | None = None) -> str:
+    unmapped = len((meta or {}).get("unmapped") or [])
+    return ("0 requirements could be extracted from the spec (clauses must be numbered like '2.1.A Label: value'); "
+            + (f"{unmapped} clause line(s) were not mapped; " if unmapped else "")
+            + "a spec with no requirements is never treated as compliant, a human must supply or confirm the requirements")[:400]

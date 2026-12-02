@@ -27,6 +27,15 @@ FIXED_C = {"basis": "FIXED_SHIP_DATE_CONDITIONAL", "ship_date": "2027-10-15", "a
 BASE = {"award_date": "2027-01-11", "need_date": "2027-12-01"}
 
 
+async def forecast_env(c: Client, args: dict) -> dict:
+    """The whole envelope of a forecast_delivery that is allowed to be flagged (status != ERROR), contract-checked."""
+    r = await c.call_tool("forecast_delivery", args)
+    sc = r.structured_content
+    validate_boundary(SERVER, "forecast_delivery", sc)
+    assert unexpected_nulls(sc) == [] and sc["status"] != "ERROR" and not r.is_error, sc
+    return sc
+
+
 async def call(c: Client, tool: str, args: dict, *, error: str | None = None) -> dict:
     r = await c.call_tool(tool, args)
     sc = r.structured_content
@@ -90,8 +99,6 @@ async def test_forecast_branches_on_lead_time_basis_and_proposes_mitigations_onl
 async def test_forecast_rejects_unknown_vendors_and_bad_inputs(world):
     server, *_ = world
     async with Client(server) as c:
-        await call(c, "forecast_delivery", {"vendor_id": "V-X", "lead_time": ARO_A, **BASE}, error="NOT_FOUND")
-        await call(c, "forecast_delivery", {"vendor_id": "V-NOPE", "lead_time": ARO_A, **BASE}, error="NOT_FOUND")
         for bad in [{"basis": "WEEKS_ARO"}, {"basis": "ARO_AFTER_APPROVED_SUBMITTALS", "lo_weeks": 40, "hi_weeks": 30},
                     {"basis": "ARO_AFTER_APPROVED_SUBMITTALS"}, {"basis": "FIXED_SHIP_DATE_CONDITIONAL", "ship_date": "2027-10-15"},
                     {}]:
@@ -110,7 +117,8 @@ async def test_model_ref_blob_replaces_the_packaged_model(world):
     async with Client(server) as c:
         z = await call(c, "forecast_delivery", {"vendor_id": "V-Z", "lead_time": ARO_A, **BASE, "model_ref": aid})
         assert z["vendor_id"] == "V-Z"
-        await call(c, "forecast_delivery", {"vendor_id": "V-A", "lead_time": ARO_A, **BASE, "model_ref": aid}, error="NOT_FOUND")
+        a = await forecast_env(c, {"vendor_id": "V-A", "lead_time": ARO_A, **BASE, "model_ref": aid})   # R-56: absent -> prior band
+        assert a["status"] == "NEEDS_HUMAN" and a["warnings"][0]["code"] == "PRIOR_BAND"
 
 
 async def test_critical_path_equals_the_independent_pure_python_cpm_and_stored_floats(world):
@@ -205,3 +213,58 @@ def test_model_streams_are_stable_per_vendor():
     m = montecarlo.ScheduleModel.from_scenario(load_scenario())
     assert m.vendor_ids == ("V-A", "V-B", "V-C", "V-D", "V-X")
     assert [m.stream_index(v) for v in ("V-A", "V-B", "V-C")] == [0, 1, 2]
+
+
+# ---------------------------------------------------------------------------------------------- R-56 / R-14b guards
+PRIOR_KEYS = ("basis=prior", "reason=", "source=pooled_model_prior")
+
+
+async def test_unknown_vendor_gets_a_flagged_wide_prior_band_not_not_found(world):
+    server, *_ = world
+    async with Client(server) as c:
+        known = await call(c, "forecast_delivery", {"vendor_id": "V-D", "lead_time": ARO_A, **BASE})
+        for vid in ("V-E", "V-NOPE"):
+            env = await forecast_env(c, {"vendor_id": vid, "lead_time": ARO_A, **BASE})
+            assert env["status"] == "NEEDS_HUMAN" and env["result"]["vendor_id"] == vid
+            w = next(x for x in env["warnings"] if x["code"] == "PRIOR_BAND")
+            assert all(k in w["message"] for k in PRIOR_KEYS) and "VENDOR_NOT_IN_MODEL" in w["message"]
+            assert env["hitl"]["required"] and not env["hitl"]["blocking"] and env["hitl"]["reasons"][0]["trigger_type"] == "LOW_CONFIDENCE"
+            assert env["confidence"]["band"] == "LOW"
+            # the prior is wider than the worst vendor in the model (V-D has the largest recorded slip, 4.0 weeks)
+            assert env["result"]["weeks_from_award"]["P95"] > known["weeks_from_award"]["P95"]
+        a = await forecast_env(c, {"vendor_id": "V-E", "lead_time": ARO_A, **BASE})
+        b = await forecast_env(c, {"vendor_id": "V-E", "lead_time": ARO_A, **BASE})
+        assert a["result"] == b["result"]                                       # deterministic
+
+
+async def test_vendor_in_model_without_history_is_labelled_no_history_not_absent(world):
+    server, _, _, blobs = world
+    sc = load_scenario()
+    custom = {"schedule_model": sc["schedule_model"], "vendors": [{"vendor_id": "V-H"}, {"vendor_id": "V-Z", "history": {"mean_slip_weeks": 1.0}}]}
+    aid, _ = BlobStore(blobs).put_bytes(json.dumps(custom).encode())
+    async with Client(server) as c:
+        nh = await forecast_env(c, {"vendor_id": "V-H", "lead_time": ARO_A, **BASE, "model_ref": aid})
+        absent = await forecast_env(c, {"vendor_id": "V-Q", "lead_time": ARO_A, **BASE, "model_ref": aid})
+        assert "NO_SLIP_HISTORY" in nh["warnings"][0]["message"] and "VENDOR_NOT_IN_MODEL" in absent["warnings"][0]["message"]
+        known = await call(c, "forecast_delivery", {"vendor_id": "V-Z", "lead_time": ARO_A, **BASE, "model_ref": aid})
+        assert nh["result"]["weeks_from_award"]["P95"] > known["weeks_from_award"]["P95"]
+
+
+async def test_known_vendor_forecast_is_unflagged_and_unchanged_by_the_prior_path(world):
+    server, *_ = world
+    async with Client(server) as c:
+        env = await forecast_env(c, {"vendor_id": "V-A", "lead_time": ARO_A, **BASE})
+        assert env["status"] == "OK" and not env.get("warnings") and not env["hitl"]["required"]
+
+
+@pytest.mark.parametrize("basis", ["UNSTATED", "ARO"])
+async def test_lead_time_of_40_weeks_forecasts_instead_of_failing_the_node(world, basis):
+    server, *_ = world
+    lead = {"basis": basis, "lo_weeks": 40, "hi_weeks": 40, "raw": "40 weeks"}
+    async with Client(server) as c:
+        env = await forecast_env(c, {"vendor_id": "V-A", "lead_time": lead, **BASE})
+        assert env["status"] == "NEEDS_HUMAN" and env["warnings"][0]["code"] == "LEAD_BASIS_ASSUMED"
+        assert env["hitl"]["required"] and not env["hitl"]["blocking"]
+        ref = await call(c, "forecast_delivery", {"vendor_id": "V-A", "lead_time": {**ARO_A, "lo_weeks": 40, "hi_weeks": 40}, **BASE})
+        assert env["result"] == ref                                              # same numbers as the stated-basis reading
+        await call(c, "forecast_delivery", {"vendor_id": "V-A", "lead_time": {"basis": "UNSTATED"}, **BASE}, error="INVALID_INPUT")

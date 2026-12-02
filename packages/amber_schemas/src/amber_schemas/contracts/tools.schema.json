@@ -9,6 +9,10 @@
       "minimum": 0,
       "description": "Whole USD. All money is integer dollars (or integer cents in production) - never float."
     },
+    "signed_money": {
+      "type": "integer",
+      "description": "Whole USD, negative for a vendor credit/discount line (R-14b). Only quote line items use it; totals stay money."
+    },
     "date": {
       "type": "string",
       "format": "date"
@@ -1061,7 +1065,7 @@
                 "type": "string"
               },
               "amount": {
-                "$ref": "#/$defs/money"
+                "$ref": "#/$defs/signed_money"
               },
               "citation_id": {
                 "$ref": "#/$defs/cid"

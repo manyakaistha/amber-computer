@@ -6,11 +6,14 @@ deterministic, can put an unanchored fact into a ``QuoteExtraction``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Protocol
 
 from amber_specialist_common.llm import LlmUsage
 from amber_specialist_common.sources import SourceSet
 from amber_specialist_common.tech import TechHit
+
+from mcp_bid_leveler.amounts import AmountNote
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ class ExtractionDraft:
     rev: str | None = None
     usage: LlmUsage = field(default_factory=LlmUsage)
     notes: list[str] = field(default_factory=list)
+    amounts: list[AmountNote] = field(default_factory=list)     # cents / credit figures behind lines + total (R-14b)
 
 
 @dataclass
@@ -67,6 +71,7 @@ class ExtractRequest:
     package_id: str
     scope_items: list[str]
     rev: str | None = None
+    quote_date: date | None = None          # the quote email's Date, when a parsed email is among the inputs (R-67)
 
 
 class Extractor(Protocol):

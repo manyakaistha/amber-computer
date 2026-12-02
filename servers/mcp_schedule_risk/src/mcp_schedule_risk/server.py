@@ -13,7 +13,7 @@ from mcp.server import MCPServer
 from mcp_types import ToolAnnotations
 
 from mcp_schedule_risk import cpm, montecarlo
-from mcp_schedule_risk.model import load_model
+from mcp_schedule_risk.model import PRIOR_SOURCE, load_model, prior_model
 
 SERVER = "mcp-schedule-risk"
 VERSION = "0.1.0"
@@ -28,6 +28,16 @@ def _date(name: str, v: str) -> dt.date:
         return dt.date.fromisoformat(v)
     except ValueError as e:
         raise ToolFailure("INVALID_INPUT", f"{name} {v!r} is not an ISO date") from e
+
+
+def _normalize_lead(lead: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
+    """R-14b: a quote that says only "40 weeks" (basis UNSTATED / plain ARO) has numeric weeks but no stated start event.
+    Forecast it as ARO after approved submittals (the conservative reading) and say so, instead of failing the node."""
+    if lead.get("basis") in ("UNSTATED", "ARO") and lead.get("lo_weeks") is not None and lead.get("hi_weeks") is not None:
+        note = (f"lead_time.basis {lead['basis']!r} ({lead.get('raw', '')!r}) carries {lead['lo_weeks']}-{lead['hi_weeks']} weeks "
+                "but no start event; forecast as ARO_AFTER_APPROVED_SUBMITTALS (approval time added), confirm with the vendor")
+        return {**lead, "basis": montecarlo.ARO}, note
+    return lead, None
 
 
 def _check_lead(lead: dict[str, Any]) -> None:
@@ -67,17 +77,43 @@ def build_server(*, blob_dir: str | Path | None = None, fixture: str | Path | No
     async def forecast_delivery(a: dict[str, Any]) -> ToolOutcome:
         model = load_model(a.get("model_ref"), fixture=fixture, blobs=blobs)
         vid = a["vendor_id"]
-        if vid not in model.vendor_ids:
-            raise ToolFailure("NOT_FOUND", f"vendor {vid!r} is not in the schedule model; refusing to forecast an unknown vendor")
-        _check_lead(a["lead_time"])
-        if a["lead_time"]["basis"] == montecarlo.ARO and vid not in model.mean_slip_weeks:
-            raise ToolFailure("NOT_FOUND", f"no slip history for vendor {vid!r} in the model")
+        lead, lead_note = _normalize_lead(a["lead_time"])
+        _check_lead(lead)
         award, need = _date("award_date", a["award_date"]), _date("need_date", a["need_date"])
         if need <= award:
             raise ToolFailure("INVALID_INPUT", "need_date must be after award_date")
-        out = montecarlo.forecast(model, vid, a["lead_time"], award=award, need=need, seed=a.get("seed"),
-                                  n=a.get("n_samples"))
-        return ToolOutcome(result=out)
+        # R-56: a vendor absent from the model, or present with no slip history, gets an EXPLICIT wide prior band
+        # (flagged low-confidence with provenance) instead of NOT_FOUND. The server cannot see ERP, so it distinguishes
+        # only NO_SLIP_HISTORY (vendor in the model, no history) from VENDOR_NOT_IN_MODEL; the caller knows ERP membership.
+        prior: str | None = None
+        seed = a.get("seed")
+        if vid not in model.vendor_ids:
+            prior = "VENDOR_NOT_IN_MODEL"
+        elif lead["basis"] == montecarlo.ARO and vid not in model.mean_slip_weeks:
+            prior = "NO_SLIP_HISTORY"
+        if prior:
+            model, seed = prior_model(model, vid, seed)
+        out = montecarlo.forecast(model, vid, lead, award=award, need=need, seed=seed, n=a.get("n_samples"))
+        if prior is None and lead_note is None:
+            return ToolOutcome(result=out)
+        warnings: list[dict[str, str]] = []
+        reasons: list[dict[str, Any]] = []
+        score = 1.0
+        if prior:
+            msg = (f"basis=prior; reason={prior}; source={PRIOR_SOURCE}; assumed_mean_slip_weeks={model.mean_slip_weeks[vid]}; "
+                   f"vendor {vid} has no schedule-model history, so this is a wide prior band, not a vendor forecast")
+            warnings.append({"code": "PRIOR_BAND", "message": msg[:900]})
+            reasons.append({"trigger_type": "LOW_CONFIDENCE", "severity": "MEDIUM", "message": msg[:400]})
+            score = 0.5
+        if lead_note:
+            warnings.append({"code": "LEAD_BASIS_ASSUMED", "message": lead_note[:900]})
+            reasons.append({"trigger_type": "LOW_CONFIDENCE", "severity": "LOW", "message": lead_note[:400]})
+            score = min(score, 0.7)
+        confidence = {"score": score, "band": "LOW" if score < 0.6 else "MEDIUM", "method": "rule_composite",
+                      "components": {"extraction": score, "citation_coverage": 1.0, "arithmetic": 1.0, "cross_source_agreement": 1.0},
+                      "rationale": "prior band, not vendor history" if prior else "lead-time start event assumed, not stated"}
+        return ToolOutcome(result=out, status="NEEDS_HUMAN", hitl={"required": True, "blocking": False, "reasons": reasons},
+                           warnings=warnings, confidence=confidence)
 
     def _cpm(schedule_ref: str) -> tuple[dict[str, Any], cpm.Cpm]:
         snap = load_snapshot(blobs, schedule_ref)
