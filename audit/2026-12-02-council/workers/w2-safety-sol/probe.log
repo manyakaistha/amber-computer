@@ -1,0 +1,28 @@
+ADMISSION compiler COMMIT [] dry DRAFT
+ADMISSION engine ['outbound'] {'READY': 1}
+HTTP no bearer mcp 401
+HTTP no bearer jobs 401
+HTTP no bearer stream 401
+HTTP bearer jobs 200
+HTTP invalid artifact id 400
+RFQ preapproval WAITING_HUMAN []
+RFQ unsupported instruction False
+RFQ confirmed steer True
+RFQ vendor event 200 True [] WAITING_HUMAN
+RFQ wrong nonce (409, 'STALE_NONCE')
+RFQ approved (200, 'APPROVED')
+RFQ reused nonce (409, 'CONFLICT')
+RFQ before cancel [('send_rfq', 'COMMIT', 'COMMITTED')]
+RFQ after cancel [('send_rfq', 'COMMIT', 'COMMITTED')] [('OUTBOUND', 1, 1)]
+RFQ recorded approver [('Synthetic Reviewer',)]
+SUPERSESSION 200 True (409, 'STALE_NONCE')
+CANCEL tickets [('SUPERSEDED',), ('CANCELLED',)] waits [('CANCELLED',), ('CANCELLED',)] resolution (409, 'CONFLICT')
+EDIT resolution (200, 'EDITED')
+EDIT observer [('approval', 'SUCCEEDED'), ('observer', 'SUCCEEDED')] [('2027-02-03',)]
+DIGEST approval (200, 'APPROVED')
+DIGEST changed message [('FAILED', 'EngineError: CONFLICT: follow-ups differ from the approved messages; refusing to send')] ledger []
+PO approval (200, 'APPROVED')
+PO original [('DRAFT', 'COMMITTED', None)]
+PO cancel CANCELLED 1 0 [('DRAFT', 'COMPENSATED')] [('SIDE_EFFECT_COMPENSATED',)] [('DRAFT', 0)]
+CANCEL running handler finished True {'CANCELLED': 1}
+TENANT same bearer lists ['fixture-a', 'fixture-b']

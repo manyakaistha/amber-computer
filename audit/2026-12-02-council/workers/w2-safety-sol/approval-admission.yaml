@@ -1,0 +1,10 @@
+job_type: approval_admission
+description: Validate admission of an effectful node without dispatch.
+nodes:
+  - id: outbound
+    type: email.send
+    params:
+      mode: COMMIT
+      to_addrs: [audit@example.invalid]
+      subject: Sandbox approval admission fixture
+      body_text: This fixture tests plan validation without a provider.
