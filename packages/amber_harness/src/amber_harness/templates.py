@@ -1,6 +1,7 @@
 """Deterministic template compiler (the non-LLM half of blueprint 4.1 step 3).
 
-A template is YAML: ``job_type``, ``description``, ``params`` (GoalSpec keys it needs), ``derived``
+A template is YAML: ``job_type``, ``description``, ``params`` (GoalSpec keys it needs), ``optional_params`` (keys that scope the job when present; absent ones
+substitute as null and a node with ``when: <param>`` is left out when that param is absent), ``derived``
 (e.g. ``quorum: {majority_of: vendor_pool}``) and ``nodes``. Node fields:
 ``id`` / ``type`` / ``params`` / ``after`` (ids; ``prefix:*`` globs) / ``for_each`` (a list param;
 ``{item}`` is substituted). Strings ``"{name}"`` are replaced by the typed value; other ``{name}``
@@ -36,6 +37,7 @@ class Template:
     params: list[str]
     derived: dict[str, Any]
     nodes: list[dict[str, Any]]
+    optional_params: tuple[str, ...] = ()
 
 
 def load_templates(directory: str | Path) -> dict[str, Template]:
@@ -46,7 +48,7 @@ def load_templates(directory: str | Path) -> dict[str, Template]:
     for p in sorted(d.glob("*.yaml")):
         raw = yaml.safe_load(p.read_text())
         t = Template(raw["job_type"], raw["description"], list(raw.get("params", [])), dict(raw.get("derived", {})),
-                     list(raw["nodes"]))
+                     list(raw["nodes"]), tuple(raw.get("optional_params", [])))
         out[t.job_type] = t
     return out
 
@@ -77,6 +79,9 @@ def compile_template(t: Template, goal_spec: dict[str, Any], *, dry_run: bool = 
     if missing:
         raise TemplateError(f"{t.job_type} needs grounded values for {missing}", missing)
     ctx: dict[str, Any] = dict(goal_spec)
+    for name in t.optional_params:
+        if ctx.get(name) in (None, "", []):
+            ctx[name] = None
     for name, rule in t.derived.items():
         if "majority_of" in rule:
             ctx[name] = len(ctx[rule["majority_of"]]) // 2 + 1
@@ -84,7 +89,11 @@ def compile_template(t: Template, goal_spec: dict[str, Any], *, dry_run: bool = 
             raise TemplateError(f"unknown derived rule for {name}: {rule}")
     nodes: list[dict[str, Any]] = []
     raw_after: dict[str, list[str]] = {}
+    skipped: set[str] = set()
     for spec in t.nodes:
+        if "when" in spec and not ctx.get(spec["when"]):
+            skipped.add(spec["id"])
+            continue
         items = ctx[spec["for_each"]] if "for_each" in spec else [None]
         for it in items:
             local = {**ctx, "item": it} if it is not None else ctx
@@ -93,7 +102,7 @@ def compile_template(t: Template, goal_spec: dict[str, Any], *, dry_run: bool = 
             if dry_run and spec["type"] in (side_effecting_types or set()):
                 params["mode"] = "DRAFT"
             nodes.append({"id": nid, "type": spec["type"], "params": params})
-            raw_after[nid] = [_subst(a, local) for a in spec.get("after", [])]
+            raw_after[nid] = [_subst(a, local) for a in spec.get("after", []) if a not in skipped]
     ids = [n["id"] for n in nodes]
     edges: list[list[str]] = []
     for nid, afters in raw_after.items():

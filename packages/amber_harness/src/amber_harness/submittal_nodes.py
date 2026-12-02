@@ -71,9 +71,11 @@ async def _messages(ctx: NodeContext, params: dict[str, Any]) -> list[dict[str, 
     selected = await ctx.upstream(params["selected"])
     directory = (await ctx.upstream(params["directory"]))["result"]["vendors"]
     parties = (await ctx.upstream(params["parties"]))["result"]["parties"]
-    need = (await ctx.upstream(params["need_date"]))["result"]
-    schedule = {"package_id": need["package_id"], "task_code": need["task_code"], "need_date": need["need_date"],
-                "spec_section": params["spec_section"]}
+    schedule = None  # project-wide chase (R-03): with no package there is no schedule task to gate, so no gating note
+    if params.get("package_id"):
+        need = (await ctx.upstream(params["need_date"]))["result"]
+        schedule = {"package_id": need["package_id"], "task_code": need["task_code"], "need_date": need["need_date"],
+                    "spec_section": params.get("spec_section")}
     try:
         return draft_followups({g["party"]: g["rows"] for g in selected["groups"]}, as_of=selected["as_of_date"],
                                threshold_days=selected["overdue_days"], vendors={v["vendor_id"]: v for v in directory},

@@ -52,8 +52,33 @@ def job_row(c: sqlite3.Connection, job_id: str) -> sqlite3.Row:
 
 
 # ------------------------------------------------------------------------------------ jobs / plans
+INTAKE_PREFIX = "intake:"  # node_id of an intake ticket: the goal could not be planned yet, so no DAG node exists
+INTAKE_OPTIONS = [
+    {"option_id": "provide", "label": "Provide the value", "effect": "Compile the plan on this same job"},
+    {"option_id": "reject", "label": "Cancel the job", "effect": "Cancel this job; nothing was sent or ordered"},
+]
+
+
+def open_intake_tickets(c: sqlite3.Connection, job_id: str, specs: list[dict[str, Any]], *, dry_run: bool = False) -> list[str]:
+    """One MISSING_DATA ticket per spec (field), on a job that has no plan yet. Ids are per (job, field, generation)."""
+    out = []
+    for sp in specs:
+        node = INTAKE_PREFIX + sp["field"]
+        gen = c.execute("SELECT COUNT(*) FROM hitl_requests WHERE job_id=? AND node_id=?", (job_id, node)).fetchone()[0]
+        t = new_ticket(job_id, node, gen, trigger_type="MISSING_DATA", severity=sp.get("severity", "HIGH"),
+                       title=sp["title"], question=sp["question"], options=sp.get("options") or INTAKE_OPTIONS,
+                       proposed_diff={"intake": {"field": sp["field"], "dry_run": dry_run, **sp.get("detail", {})}})
+        emit(c, job_id, "HITL_OPENED", node_id=node,
+             payload={"hitl_id": t["id"], "trigger_type": "MISSING_DATA", "severity": t["severity"], "title": t["title"]},
+             proj=[{"t": "hitl", "status": "OPEN", **t}])
+        out.append(t["id"])
+    refresh_job_status(c, job_id)
+    return out
+
+
 def create_job(c: sqlite3.Connection, *, job_id: str, goal_text: str, goal_spec: dict[str, Any],
-               client_request_id: str, tenant_id: str = "default", max_usd: float = 5.0) -> tuple[str, bool]:
+               client_request_id: str, tenant_id: str = "default", max_usd: float = 5.0,
+               intake_tickets: list[dict[str, Any]] | None = None, dry_run: bool = False) -> tuple[str, bool]:
     r = c.execute("SELECT job_id FROM jobs WHERE tenant_id=? AND client_request_id=?",
                   (tenant_id, client_request_id)).fetchone()
     if r:
@@ -62,6 +87,8 @@ def create_job(c: sqlite3.Connection, *, job_id: str, goal_text: str, goal_spec:
               (job_id, tenant_id, client_request_id, goal_text, canonical(goal_spec), max_usd))
     emit(c, job_id, "JOB_CREATED", payload={"goal_text": goal_text, "goal_spec": goal_spec},
          dedupe_key=f"create:{client_request_id}", actor="caller")
+    if intake_tickets:  # same tx as the job: a job never exists unplanned without a ticket explaining why (R-02)
+        open_intake_tickets(c, job_id, intake_tickets, dry_run=dry_run)
     return job_id, True
 
 
@@ -435,7 +462,9 @@ def actor_label(resolved_by: str) -> str:
 
 def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, decision: str, resolved_by: str,
                  option_id: str | None = None, comment: str | None = None,
-                 constraint_patch: dict[str, Any] | None = None, now: str | None = None) -> dict[str, Any]:
+                 constraint_patch: dict[str, Any] | None = None, now: str | None = None,
+                 intake_planner: Any = None, known_types: set[str] | None = None,
+                 side_effecting_types: set[str] | None = None) -> dict[str, Any]:
     t = c.execute("SELECT * FROM hitl_requests WHERE hitl_id=?", (hitl_id,)).fetchone()
     if t is None:
         raise EngineError("NOT_FOUND", f"ticket {hitl_id} not found")
@@ -448,6 +477,10 @@ def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, de
     if decision == "edit" and not constraint_patch:
         raise EngineError("INVALID_INPUT", "decision=edit requires constraint_patch")
     job_id, node_id = t["job_id"], t["node_id"]
+    intake = node_id.startswith(INTAKE_PREFIX)
+    if intake and decision == "approve" and not constraint_patch:
+        raise EngineError("INVALID_INPUT", "an intake ticket is answered with decision=edit and a constraint_patch "
+                                           "carrying the missing value, or decision=reject to cancel the job")
     if decision == "approve" and constraint_patch:
         decision = "edit"  # R-59: an approval that patches the evidence is not an approval of the packet the PM saw
     status = HITL_DECISIONS[decision]
@@ -463,12 +496,57 @@ def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, de
                       approver=actor_label(resolved_by), now=now)
     resumed = wake_matching_waits(c, job_id, seq)
     invalidated: list[str] = []
+    if intake:
+        _resume_intake(c, t, status, constraint_patch, seq, intake_planner, known_types or set(),
+                       side_effecting_types or set(), resolved_by)
+        st = refresh_job_status(c, job_id)
+        return {"hitl_id": hitl_id, "status": status, "job_status": st, "resumed_nodes": resumed,
+                "invalidated_nodes": invalidated, "job_id": job_id}
     if constraint_patch:
         invalidated = apply_constraint_patch(c, job_id, constraint_patch, cause_seq=seq)["stale"]
     promote_ready(c, job_id)
     st = refresh_job_status(c, job_id)
     return {"hitl_id": hitl_id, "status": status, "job_status": st, "resumed_nodes": resumed,
             "invalidated_nodes": invalidated, "job_id": job_id}
+
+
+def _resume_intake(c: sqlite3.Connection, t: sqlite3.Row, status: str, patch: dict[str, Any] | None, seq: int,
+                   planner: Any, known_types: set[str], side_effecting_types: set[str], resolved_by: str) -> None:
+    """An intake ticket was answered. Reject cancels the job; an edit merges the patch into the goal and, once no
+    intake ticket is left open, compiles the plan on the SAME job in this same transaction. Whatever is still
+    missing opens fresh tickets, so the job is never left PLANNING with 0 nodes and 0 open tickets."""
+    job_id = t["job_id"]
+    open_other = c.execute("SELECT hitl_id, node_id FROM hitl_requests WHERE job_id=? AND status='OPEN'"
+                           " AND node_id LIKE 'intake:%'", (job_id,)).fetchall()
+    if status == "REJECTED":
+        proj: list[dict[str, Any]] = [{"t": "job", "cancelled": True}]
+        proj += [{"t": "hitl", "id": r[0], "status": "CANCELLED"} for r in open_other]
+        emit(c, job_id, "JOB_CANCELLED", payload={"reason": f"intake ticket {t['hitl_id']} rejected",
+                                                  "requested_by": resolved_by}, proj=proj, causation_seq=seq)
+        return
+    gs = json.loads(job_row(c, job_id)["goal_spec"])
+    patch = dict(patch or {})
+    remaining = [f for f in gs.get("unresolved_fields", []) if f not in patch]
+    apply_constraint_patch(c, job_id, {**patch, "unresolved_fields": remaining or None}, cause_seq=seq)
+    gs = json.loads(job_row(c, job_id)["goal_spec"])
+    dry_run = bool(((json.loads(t["proposed_diff"]) if t["proposed_diff"] else {}) or {}).get("intake", {}).get("dry_run"))
+    plan, tickets = planner(gs, dry_run)  # also validates the merged goal: a malformed answer rolls the whole resolve back
+    for r in open_other:  # sibling tickets whose field this patch supplied are answered too
+        field_name = r["node_id"][len(INTAKE_PREFIX):]
+        if field_name in patch and gs.get(field_name) not in (None, "", []):
+            emit(c, job_id, "HITL_RESOLVED", node_id=r["node_id"],
+                 payload={"hitl_id": r["hitl_id"], "status": "SUPERSEDED", "cause_seq": seq},
+                 proj=[{"t": "hitl", "id": r["hitl_id"], "status": "SUPERSEDED", "nonce": secrets.token_hex(16),
+                        "resolved_by": "system:intake"}], causation_seq=seq)
+    if c.execute("SELECT 1 FROM hitl_requests WHERE job_id=? AND status='OPEN' AND node_id LIKE 'intake:%'",
+                 (job_id,)).fetchone():
+        return  # other fields are still being asked for
+    if c.execute("SELECT 1 FROM dag_nodes WHERE job_id=? LIMIT 1", (job_id,)).fetchone():
+        return
+    if plan is not None:
+        submit_plan(c, job_id, plan, known_types, side_effecting_types, if_absent=True)
+    else:
+        open_intake_tickets(c, job_id, tickets, dry_run=dry_run)
 
 
 def _merge_patch(target: Any, patch: Any) -> Any:
