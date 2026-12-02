@@ -7,6 +7,7 @@ event append + projection changes + invalidation + ticket supersede commit toget
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import sqlite3
 from dataclasses import dataclass, field
@@ -599,22 +600,43 @@ def apply_constraint_patch(c: sqlite3.Connection, job_id: str, patch: dict[str, 
 
 
 # ------------------------------------------------------------------------------------ artifacts
-def latest_artifact(c: sqlite3.Connection, job_id: str | None, logical_name: str) -> sqlite3.Row | None:
+def _latest_row(c: sqlite3.Connection, job_id: str | None, logical_name: str) -> sqlite3.Row | None:
     return c.execute(
         "SELECT * FROM artifacts a WHERE logical_name=? AND (job_id=? OR job_id IS NULL)"
         " AND NOT EXISTS (SELECT 1 FROM artifacts b WHERE b.supersedes=a.artifact_id)"
         " ORDER BY (job_id IS NULL), rowid DESC LIMIT 1", (logical_name, job_id)).fetchone()
 
 
+def latest_artifact(c: sqlite3.Connection, job_id: str | None, logical_name: str) -> dict[str, Any] | None:
+    """Latest visible revision. ``artifact_id`` is always the CONTENT id (``sha256:<hex>``, the blob key);
+    the physical row id (``row_id``) differs only for a per-job copy of bytes another job already holds."""
+    r = _latest_row(c, job_id, logical_name)
+    if r is None:
+        return None
+    d = dict(r)
+    d["row_id"] = d["artifact_id"]
+    d["artifact_id"] = d["artifact_id"].split("@", 1)[0]
+    return d
+
+
 def ingest_artifact(c: sqlite3.Connection, *, job_id: str | None, artifact_id: str, logical_name: str, kind: str,
                     mime_type: str, byte_size: int, uri: str, revision: str = "A", source_ref: str | None = None,
                     meta: dict[str, Any] | None = None, cause_seq: int | None = None) -> dict[str, Any]:
-    if c.execute("SELECT 1 FROM artifacts WHERE artifact_id=?", (artifact_id,)).fetchone():
-        return {"artifact_id": artifact_id, "new": False, "superseded": None}
-    prev = latest_artifact(c, job_id, logical_name)
+    # S2 (#31): blobs are content-addressed but ROWS are per job. ``artifacts.artifact_id`` is the primary key, so a
+    # second job holding byte-identical content gets its own row id ``<content id>@<job_id>``; replays within one job
+    # still dedupe, and readers resolve the content id (blob key) via latest_artifact.
+    row_id = artifact_id
+    hit = c.execute("SELECT job_id FROM artifacts WHERE artifact_id=?", (artifact_id,)).fetchone()
+    if hit:
+        if job_id is None or hit[0] is None or hit[0] == job_id:
+            return {"artifact_id": artifact_id, "new": False, "superseded": None}
+        row_id = f"{artifact_id}@{job_id}"
+        if c.execute("SELECT 1 FROM artifacts WHERE artifact_id=?", (row_id,)).fetchone():
+            return {"artifact_id": artifact_id, "new": False, "superseded": None}
+    prev = _latest_row(c, job_id, logical_name)
     c.execute("INSERT INTO artifacts(artifact_id,job_id,kind,logical_name,revision,supersedes,mime_type,byte_size,uri,"
               "source_ref,meta) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-              (artifact_id, job_id, kind, logical_name, revision, prev["artifact_id"] if prev else None, mime_type,
+              (row_id, job_id, kind, logical_name, revision, prev["artifact_id"] if prev else None, mime_type,
                byte_size, uri, source_ref, canonical(meta or {})))
     if job_id is not None and kind not in ("NODE_OUTPUT",):
         emit(c, job_id, "ARTIFACT_SUPERSEDED" if prev else "ARTIFACT_INGESTED",
@@ -659,6 +681,7 @@ def invalidate(c: sqlite3.Connection, job_id: str, changed: set[tuple[str, str]]
                                           (job_id, kind, key))}
     res.seeds = sorted(seeds)
     causal: set[str] = set()
+    kept: set[str] = set()
     if in_reply_to:
         r = c.execute("SELECT node_id FROM idempotency_ledger WHERE job_id=? AND external_ref=? AND status='COMMITTED'",
                       (job_id, in_reply_to)).fetchone()
@@ -677,7 +700,14 @@ def invalidate(c: sqlite3.Connection, job_id: str, changed: set[tuple[str, str]]
             if seeds & upstream:
                 causal = {req} | dag.descendants({req}) | {p for p in dag.parents[req]
                                                              if dag.nodes[p]["node_type"].startswith("hitl.")}
-    affected = (seeds | dag.descendants(seeds)) - causal
+                # S1 (#31): a quorum wait (and everything downstream of one, e.g. its collation) is satisfied
+                # only by real matching events, never causally (reply-correlated waits, e.g. T-03, still are); it keeps its state (neither SATISFIED nor STALE).
+                waits = {n for n in causal if dag.nodes[n]["node_type"] == "wait.event"
+                         and json.loads(dag.nodes[n]["params"] or "{}").get("quorum") is not None}
+                protected = waits | dag.descendants(waits)
+                causal -= protected
+                kept = protected
+    affected = ((seeds | dag.descendants(seeds)) - causal) - kept
     status = {n: dag.nodes[n]["status"] for n in dag.nodes}
     for n in sorted(causal):
         if status[n] in ("SATISFIED", "SKIPPED", "FAILED", "CANCELLED"):
@@ -731,11 +761,18 @@ def submit_external_event(c: sqlite3.Connection, *, job_id: str | None, event_ki
                           actor: str = "external") -> dict[str, Any]:
     """ONE transaction: dedupe + event append + artifact ingest/supersede + invalidation + waking waits."""
     if job_id is None:
-        irt = payload.get("in_reply_to")
-        r = c.execute("SELECT job_id FROM idempotency_ledger WHERE external_ref=? AND status='COMMITTED'",
-                      (irt,)).fetchone() if irt else None
+        refs = payload.get("references") or []
+        if isinstance(refs, str):
+            refs = re.findall(r"<[^<>\s]+>", refs) or refs.split()
+        r = None
+        for cand in [payload.get("in_reply_to"), *refs, payload.get("thread_id")]:
+            if cand:
+                r = c.execute("SELECT job_id FROM idempotency_ledger WHERE external_ref=? AND status='COMMITTED'",
+                              (cand,)).fetchone()
+                if r:
+                    break
         if r is None:
-            raise EngineError("NOT_FOUND", "no job_id given and In-Reply-To matches no message we sent")
+            raise EngineError("NOT_FOUND", "no job_id given and In-Reply-To/References/thread_id match no message we sent")
         job_id = r[0]
     job = job_row(c, job_id)
     if job["status"] == "CANCELLED":
