@@ -4,7 +4,9 @@
 # ERP: vendors from the vendor master, roles from the ERP project directory. Follow-ups are approved with their exact text, then sent through the idempotency ledger.
 job_type: chase_late_submittals
 description: "Find open submittals more than N days late as of an explicit date, group by ball-in-court, and send one approved follow-up per party."
-params: [package_id, spec_section]
+# Project-wide by default (R-03). A package and/or spec section only narrows the gating note on the follow-ups.
+params: []
+optional_params: [package_id, spec_section]
 nodes:
   - id: directory
     type: mcp.call
@@ -19,6 +21,7 @@ nodes:
       tool: list_project_parties
       args: {}
   - id: need_date
+    when: package_id
     type: mcp.call
     params:
       server: mcp-schedule
@@ -39,11 +42,11 @@ nodes:
   - id: hitl_followups
     type: submittals.approval
     after: [late, need_date, parties]
-    params: {selected: late, directory: directory, parties: parties, need_date: need_date, spec_section: "{spec_section}"}
+    params: {selected: late, directory: directory, parties: parties, need_date: need_date, package_id: "{package_id}", spec_section: "{spec_section}"}
   - id: chase
     type: submittals.chase
     after: [hitl_followups]
-    params: {approval: hitl_followups, selected: late, directory: directory, parties: parties, need_date: need_date, spec_section: "{spec_section}"}
+    params: {approval: hitl_followups, selected: late, directory: directory, parties: parties, need_date: need_date, package_id: "{package_id}", spec_section: "{spec_section}"}
   - id: report
     type: submittals.report
     after: [chase]

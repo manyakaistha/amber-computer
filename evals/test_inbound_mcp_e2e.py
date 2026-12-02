@@ -203,8 +203,8 @@ async def test_inbound_mcp_end_to_end(tmp_path):
             await call(c, "create_procurement_job", {**GOAL, "client_request_id": "short"}, expect_error="INVALID_INPUT")
             gen = (await call(c, "create_procurement_job", {"goal_text": "Chase every submittal more than a week late",
                                                              "client_request_id": "amber-req-generic-03"}))["result"]
-            assert gen["status"] == "PLANNING" and gen["goal_spec"]["job_type"] == "chase_late_submittals"
-            assert gen["goal_spec"]["unresolved_fields"] == ["package_id", "spec_section"]  # template found, values ungrounded
+            assert gen["status"] != "PLANNING" and gen["goal_spec"]["job_type"] == "chase_late_submittals"
+            assert "unresolved_fields" not in gen["goal_spec"]  # R-03: project-wide chase, package/spec are optional
 
             cancelled = (await call(c, "cancel_job", {"job_id": other_job, "reason": "duplicate request",
                                                       "requested_by": "pm"}))["result"]

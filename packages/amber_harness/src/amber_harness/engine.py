@@ -59,6 +59,8 @@ class Engine:
         self._wake = asyncio.Event()
         self._running: dict[tuple[str, str], asyncio.Task[None]] = {}
         self.started = False
+        # (goal_spec, dry_run) -> (plan | None, intake ticket specs); installed by amberd, which owns the templates
+        self.intake_planner: Any = None
 
     # ------------------------------------------------------------------ lifecycle
     def side_effecting_types(self) -> set[str]:
@@ -87,11 +89,12 @@ class Engine:
 
     # ------------------------------------------------------------------ public API
     async def create_job(self, *, goal_text: str, client_request_id: str, goal_spec: dict[str, Any],
-                         max_usd: float = 5.0, tenant_id: str = "default") -> tuple[str, bool]:
+                         max_usd: float = 5.0, tenant_id: str = "default",
+                         intake_tickets: list[dict[str, Any]] | None = None, dry_run: bool = False) -> tuple[str, bool]:
         jid = new_job_id()
         return await self._tx(lambda c: core.create_job(c, job_id=jid, goal_text=goal_text, goal_spec=goal_spec,
                                                         client_request_id=client_request_id, tenant_id=tenant_id,
-                                                        max_usd=max_usd))
+                                                        max_usd=max_usd, intake_tickets=intake_tickets, dry_run=dry_run))
 
     async def submit_plan(self, job_id: str, plan: dict[str, Any], *, if_absent: bool = False) -> list[str]:
         return await self._tx(lambda c: core.submit_plan(c, job_id, plan, set(self.handlers),
@@ -117,6 +120,9 @@ class Engine:
 
     async def resolve_hitl(self, **kw: Any) -> dict[str, Any]:
         kw.setdefault("now", iso(self.clock.now()))  # receipt expiry runs on the engine's injectable clock
+        kw.setdefault("intake_planner", self.intake_planner)  # set by the admission layer (amberd) that owns templates
+        kw.setdefault("known_types", set(self.handlers))
+        kw.setdefault("side_effecting_types", self.side_effecting_types())
         return await self._tx(lambda c: core.resolve_hitl(c, **kw))
 
     async def cancel_job(self, job_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:
