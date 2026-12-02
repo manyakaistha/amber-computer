@@ -38,3 +38,26 @@ async def test_check_compliance_against_a_zero_requirement_spec_is_never_complia
 async def test_a_normal_spec_is_unaffected(client, store, make_quote):
     env = await T.call_checked(client, SERVER, "extract_requirements", {"spec_ref": put_json(store, T.spec_doc())})
     assert env["status"] == "OK" and len(env["result"]["requirements"]) == 10
+
+
+def mixed_spec() -> dict:
+    """R1 #31 S2: numbered clauses PLUS unnumbered requirement-like text that the clause parser cannot extract."""
+    d = T.Doc("spec_mixed", pages=2)
+    d.block(1, "SECTION 26 23 00 - LOW-VOLTAGE SWITCHGEAR  Revision A", "heading")
+    d.block(2, "2.1.A Interrupting rating: 100 kA minimum at 480 V [R-02]")
+    d.block(2, "2.1.B Bus material: copper [R-04]")
+    d.block(2, "The switchgear shall be provided with a factory witness test.")
+    d.block(2, "Submittals are required within 14 days.")
+    return d.build()
+
+
+async def test_unnumbered_requirement_text_beside_numbered_clauses_is_needs_human(client, store):
+    env = await T.call_checked(client, SERVER, "extract_requirements", {"spec_ref": put_json(store, mixed_spec())})
+    assert len(env["result"]["requirements"]) == 2                         # numbered clauses still extracted
+    assert env["status"] == "NEEDS_HUMAN" and env["hitl"]["blocking"]
+    assert env["hitl"]["reasons"][0]["trigger_type"] == "MISSING_DATA"
+    msgs = [w["message"] for w in env["warnings"] if w["code"] == "UNNUMBERED_REQUIREMENT_TEXT"]
+    assert len(msgs) == 2 and any("factory witness test" in m for m in msgs) and any("Submittals are required" in m for m in msgs)
+    # a cache hit must not launder the flag away
+    again = await T.call_checked(client, SERVER, "extract_requirements", {"spec_ref": put_json(store, mixed_spec())})
+    assert again["status"] == "NEEDS_HUMAN" and "CACHE_HIT" in [w["code"] for w in again["warnings"]]

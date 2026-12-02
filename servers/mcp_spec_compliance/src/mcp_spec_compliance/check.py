@@ -115,9 +115,9 @@ async def load_requirements(store: BlobStore, ref: str, ex: RequirementsExtracto
     if hit:
         return hit["result"], {c["citation_id"]: c for c in hit["citations"]}, LlmUsage()
     src = SourceSet([doc], [ref])
-    result, _meta, draft = await build_requirements(src, ex)
+    result, meta, draft = await build_requirements(src, ex)
     cits = src.citation_objects({r["citation_id"] for r in result["requirements"]})
-    cache.put(doc["artifact_id"], ex.cache_id, {"result": result, "citations": cits})
+    cache.put(doc["artifact_id"], ex.cache_id, {"result": result, "citations": cits, "meta": meta})
     return result, {c["citation_id"]: c for c in cits}, draft.usage
 
 

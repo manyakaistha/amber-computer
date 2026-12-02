@@ -10,10 +10,10 @@ from typing import Any
 
 from amber_specialist_common.claude_prompts import CITED, UNIT_RULES, I, S, array_of, obj
 from amber_specialist_common.llm import StructuredLLM
-from amber_specialist_common.money import parse_money
 from amber_specialist_common.sources import SourceSet, norm_ws, render_units
 from amber_specialist_common.tech import BLANKET, LABELS, TechHit, interpret
 
+from mcp_bid_leveler.amounts import to_whole_usd
 from mcp_bid_leveler.drafts import ExtractionDraft, ExtractRequest, LeadDraft, LineDraft, Ref, ScopeDraft
 from mcp_bid_leveler.lead_time import parse_lead_time
 
@@ -64,6 +64,16 @@ def _unit_ok(src: SourceSet, uid: str, quote: str, col: str | None = None) -> Re
 
 def parse_response(data: dict[str, Any], src: SourceSet, req: ExtractRequest, usage) -> ExtractionDraft:  # noqa: ANN001
     d = ExtractionDraft(name="claude", usage=usage)
+
+    def parse_money(text: object) -> int | None:
+        """Signed, cents-exact parse (credits stay negative; cents/credits recorded as AmountNote, never silent)."""
+        r = to_whole_usd(text)
+        if r is None:
+            return None
+        if r[1] is not None and r[1] not in d.amounts:
+            d.amounts.append(r[1])
+        return r[0]
+
     for it in data.get("line_items", []):
         amt = parse_money(it["amount_quote"])
         ref = _unit_ok(src, it["unit_id"], it["amount_quote"])
@@ -87,7 +97,7 @@ def parse_response(data: dict[str, Any], src: SourceSet, req: ExtractRequest, us
             continue
         amount = None
         if it["status"] == "INCLUDED_PRICED":
-            amount = next((parse_money(e["quote"]) for e in it["evidence"] if parse_money(e["quote"]) is not None), None)
+            amount = next((a for e in it["evidence"] if (a := parse_money(e["quote"])) is not None), None)
         d.scope[it["item"]] = ScopeDraft(it["status"], refs, amount)
     for it in data.get("lead_time", [])[:1]:
         p = parse_lead_time(it["quote"])
