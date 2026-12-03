@@ -53,7 +53,7 @@ body {
   box-shadow: var(--soft-button);
 }
 .workspace-brand > div > span {
-  color: #75817d;
+  color: #5a6e65;
   font-size: 10px;
   margin-top: 2px;
 }
@@ -80,7 +80,7 @@ body {
 }
 .sidebar-nav > p {
   padding: 0 14px;
-  color: #73827a;
+  color: #566c61;
   font-size: 10px;
   margin: 3px 0 7px;
 }
@@ -387,7 +387,7 @@ body {
   gap: 16px;
 }
 .property-list dt {
-  color: #718078;
+  color: #566c61;
 }
 .property-list dd {
   color: #30473e;
@@ -500,7 +500,7 @@ body {
 .agent-caption {
   font-size: 9px;
   letter-spacing: 0.12em;
-  color: #75856c;
+  color: #5c7253;
 }
 .agent-status-heading h2 {
   font-size: 20px;
@@ -511,7 +511,7 @@ body {
 .agent-status-heading p {
   font-size: 12px;
   line-height: 1.7;
-  color: #6e7e64;
+  color: #526a4c;
   margin-top: 5px;
   max-width: 60ch;
 }
@@ -543,7 +543,7 @@ body {
 .agent-handoff small {
   display: block;
   font-size: 10px;
-  color: #6c7f61;
+  color: #526a4c;
   margin-top: 3px;
 }
 .handoff-icon {
@@ -621,7 +621,7 @@ body {
 }
 .review-ticket-label {
   font-size: 10px;
-  color: #76876b;
+  color: #5c7253;
   letter-spacing: 0.03em;
 }
 .review-type {
@@ -679,7 +679,7 @@ body {
   font-size: 12px;
 }
 .review-properties dt {
-  color: #718567;
+  color: #566e50;
 }
 .review-properties dd {
   margin: 0;
@@ -709,7 +709,7 @@ body {
 .review-consequence > p {
   font-size: 12px;
   line-height: 1.7;
-  color: #61785a;
+  color: #526b4b;
 }
 .review-original {
   border-bottom: 1px solid #dfe9d5;
@@ -740,7 +740,7 @@ body {
 .review-sources > span {
   display: block;
   font-size: 10px;
-  color: #74886a;
+  color: #566e50;
   margin-bottom: 9px;
 }
 .review-sources > div {
@@ -771,7 +771,7 @@ body {
 }
 .review-sources small {
   display: block;
-  color: #75896c;
+  color: #566e50;
   font-size: 9px;
   margin-top: 3px;
 }

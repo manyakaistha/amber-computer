@@ -165,9 +165,11 @@ def main():
         if args.record_motion:
             expect(page.get_by_text('Recording your decision',exact=True)).to_be_visible()
             assert page.locator('.request-spinner').evaluate('(el)=>getComputedStyle(el).animationName')=='agent-turn'
+            page.wait_for_timeout(300)
             page.screenshot(path=str(out/'approval-pending.png'),full_page=True)
         expect(page.get_by_text('Decision recorded',exact=True)).to_be_visible(timeout=15000)
         if args.record_motion:
+            page.wait_for_timeout(650)
             page.screenshot(path=str(out/'approval-recorded.png'),full_page=True)
             page.emulate_media(reduced_motion='reduce')
             assert page.locator('.outcome-icon').evaluate('(el)=>getComputedStyle(el).animationName')=='none'
