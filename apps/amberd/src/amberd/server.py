@@ -16,7 +16,7 @@ import yaml
 from amber_connectors_sdk.blobs import BlobIntegrityError
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome, register_tool
-from amber_harness.actor_context import CURRENT_ACTOR
+from amber_harness.actor_context import CURRENT_ACTOR, bind_from_request
 from amber_harness.budget_guard import BudgetExceeded, budget_ticket
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
@@ -333,7 +333,8 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         ("cancel_job", cancel_job, DESTRUCTIVE, "Cancel a job. Never dispatches: drafts are discarded locally or left in place at the provider, never voided."),
         ("list_capabilities", list_capabilities, RO, "Job templates, specialists and connectors this server offers."),
     ]:
-        register_tool(s, server_name=SERVER, tool=name, fn=fn, description=desc, tool_version=VERSION, annotations=ann)
+        register_tool(s, server_name=SERVER, tool=name, fn=fn, description=desc, tool_version=VERSION, annotations=ann,
+                      bind_request=bind_from_request)
 
     @s.resource("amber://jobs/{job_id}", mime_type="application/json")
     async def job_resource(job_id: str) -> str:

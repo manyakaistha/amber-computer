@@ -19,6 +19,7 @@ from urllib.parse import parse_qs
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from amber_harness.actor_context import STATE_KEY, STATE_KEY_MCP, ActorScope
 from amberd.identity.budgets import Budgets, RateLimited
 from amberd.identity.mandates import Authorizer
 from amberd.identity.models import (
@@ -232,6 +233,7 @@ class IdentityAuth:
             upload = method == "POST" and bool(_ATTACHMENT_PATH.fullmatch(path))
             body = await self._read_body(receive, ATTACHMENT_BODY if upload else MAX_BODY)
         wrap_send, new_body, register_project, list_filter = send, body, None, None
+        actor_project: str | None = None
         if path.startswith("/api/") or path == "/api":
             perm, kind, rid = _rest_route(method, path)
             if kind == "GLOBAL":
@@ -254,9 +256,13 @@ class IdentityAuth:
             elif kind == "PROJECT_HDR":
                 project = self._header_project(p, scope)
                 self._authorize(p, project, perm)  # type: ignore[arg-type]
-                register_project = project
+                register_project = actor_project = project
             elif kind:
-                self._authorize(p, await self._scope_of(p, kind, rid or ""), perm)  # type: ignore[arg-type]
+                actor_project = await self._scope_of(p, kind, rid or "")
+                self._authorize(p, actor_project, perm)  # type: ignore[arg-type]
+            # #54: who this REST request is, in its own ASGI state (project: X-Amber-Project for creates, else the
+            # resource's project); rest.py binds it around its in-process tool call, and only there
+            scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, actor_project)}
             if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body and not _ATTACHMENT_PATH.fullmatch(path):
                 force = (("resolved_by",) if kind == "hitl" or path.endswith("/reconcile") else ("reviewer",) if kind == "quarantine"
                          else ("connected_by",) if path.endswith("/mcp/connections") else
@@ -287,6 +293,7 @@ class IdentityAuth:
             raise _Deny(400, "INVALID_INPUT", "JSON-RPC body must be JSON") from None
         batch = msg if isinstance(msg, list) else [msg]
         create_project: str | None = None
+        actors: dict[str, ActorScope] = {}
         for m in batch:
             if not isinstance(m, dict):
                 raise _Deny(400, "INVALID_INPUT", "malformed JSON-RPC message")
@@ -297,17 +304,21 @@ class IdentityAuth:
                 if name not in MCP_TOOLS or not isinstance(args, dict):
                     raise _Deny(403, "TOOL_NOT_ALLOWED", f"tool {name!r} is not available to tenant-scoped principals")
                 perm, kind, arg = MCP_TOOLS[name]
+                call_project: str | None = None
                 if kind == "project":
                     hdr = [v for n, v in scope["headers"] if n.lower() == b"x-amber-project"]
                     project = hdr[0].decode() if len(hdr) == 1 else ""
                     if not self.store.project_in_tenant(p.tenant_id, project):
                         raise _Deny(404, "NOT_FOUND", "project not found")
                     self._authorize(p, project, perm)
-                    create_project = project
+                    create_project = call_project = project
                 elif kind:
-                    self._authorize(p, await self._scope_of(p, kind, str(args.get(arg or "", ""))), perm)
+                    call_project = await self._scope_of(p, kind, str(args.get(arg or "", "")))
+                    self._authorize(p, call_project, perm)
                 else:
                     self._authorize(p, self._any_project(p), perm)
+                if m.get("id") is not None:  # per message, so a batch / shared session cannot cross principals
+                    actors[str(m["id"])] = ActorScope(p.actor, p.tenant_id, call_project)
                 if "resolved_by" in args or name == "resolve_hitl_approval":
                     args["resolved_by"] = p.actor
                 if name == "steer_job":
@@ -320,6 +331,8 @@ class IdentityAuth:
                 self._authorize(p, await self._scope_of(p, "job", mt.group(1)), Permission.READ)
             elif rpc.startswith(("resources/", "prompts/", "completion/", "sampling/", "logging/")):
                 raise _Deny(403, "TOOL_NOT_ALLOWED", f"{rpc} is not available to tenant-scoped principals")
+        if actors:
+            scope["state"] = {**(scope.get("state") or {}), STATE_KEY_MCP: actors}
         return json.dumps(msg).encode(), create_project
 
     def _header_project(self, p: Principal, scope: Scope) -> str:

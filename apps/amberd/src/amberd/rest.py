@@ -22,6 +22,7 @@ The router is mounted inside the MCP Starlette app, which ``amberd.cli`` wraps i
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
@@ -35,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from amber_connectors_sdk.blobs import BlobIntegrityError
+from amber_harness.actor_context import STATE_KEY, ActorScope, acting_as
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from mcp.server import MCPServer
@@ -1191,7 +1193,7 @@ class Api:
         project = (request.headers.get("x-amber-project") or "").strip() or str(body.get("project_ref") or "").strip() or DEFAULT_PROJECT
         if not PROJECT_ID.fullmatch(project):
             raise EngineError("INVALID_INPUT", "project must match [A-Za-z0-9_.:-]{1,128}")
-        resp = await self._tool("create_procurement_job", {k: body[k] for k in keep if k in body})
+        resp = await self._tool("create_procurement_job", {k: body[k] for k in keep if k in body}, request=request)
         if resp.status_code == 200:
             job_id = (json.loads(resp.body).get("result") or {}).get("job_id")
             if job_id and await self._read(lambda c: c.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone()):
@@ -1199,9 +1201,12 @@ class Api:
         return resp
 
     # ------------------------------------------------------------------ writes: the registered inbound MCP tools
-    async def _tool(self, name: str, args: dict[str, Any], *, server: Any = None) -> Response:
+    async def _tool(self, name: str, args: dict[str, Any], *, server: Any = None, request: Request | None = None) -> Response:
+        # #54: the actor IdentityAuth resolved for THIS request (ASGI state), bound only around this in-process call
+        scope = (request.scope.get("state") or {}).get(STATE_KEY) if request is not None else None
         try:
-            result = await (server or self.server).call_tool(name, args)
+            with acting_as(scope if isinstance(scope, ActorScope) else None) if request is not None else contextlib.nullcontext():
+                result = await (server or self.server).call_tool(name, args)
         except Exception as exc:  # ToolError for argument-shape problems the handler never saw
             log.warning("REST -> %s refused: %s", name, exc)
             return JSONResponse({"error": {"code": "INVALID_INPUT", "message": str(exc)[:400]}}, status_code=422)
@@ -1221,7 +1226,8 @@ class Api:
     async def steer(self, request: Request) -> Response:
         body = await _body(request)
         keep = ("instruction", "confirm", "requested_by")
-        return await self._tool("steer_job", {"job_id": request.path_params["job_id"], **{k: body[k] for k in keep if k in body}})
+        return await self._tool("steer_job", {"job_id": request.path_params["job_id"], **{k: body[k] for k in keep if k in body}},
+                                request=request)
 
     async def submit_event(self, request: Request) -> Response:
         body = await _body(request)
