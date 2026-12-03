@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """One-command Amber Computer demo (blueprint section 14.1), same on Windows and POSIX.
 
-    uv run --all-packages python scripts/demo.py [--fresh] [--finish] [--manual-rev-b] [--live] [--enable-lifecycle] [--ui dev|preview|none]
+    uv run --all-packages python scripts/demo.py [--fresh] [--finish] [--manual-rev-b] [--live] [--enable-lifecycle] [--sandbox-faults] [--ui dev|preview|none]
     make demo
 
 Starts the nine MCP servers that exist for config/servers.yaml (doc-parser, bid-leveler, spec-compliance, schedule-risk,
@@ -9,6 +9,7 @@ email, erp, schedule, vault, vendor-intel; no mcp-notify server exists yet) and 
 Mission Control UI (Vite), and a demo-control service (default 127.0.0.1:8710):
 
     GET  /demo/status          POST /demo/inject-rev-b      POST /demo/crash      POST /demo/resume
+    POST /demo/arm-unknown-send?n=1   (only with --sandbox-faults) make the next n sends end in UNKNOWN_OUTCOME
     POST /demo/advance {"days": N}   advance the simulated engine clock (quote-wait deadlines, reminders, escalations)
     GET  /demo/proof?job=<id>        the judge-readable proof export for a job (JSON; markdown at /demo/proof.md?job=)
 
@@ -43,6 +44,7 @@ from amber_connectors_sdk.proc import hard_kill, kill_tree, terminate_tree  # no
 from amber_harness.clock import FileClock, advance_clock_file, iso  # noqa: E402
 from amber_harness.proof_export import build_proof, render_markdown  # noqa: E402
 import httpx2  # noqa: E402
+from amberd import sandbox_faults  # noqa: E402
 from mcp import Client  # noqa: E402
 from mcp.client.streamable_http import streamable_http_client  # noqa: E402
 from seed_alpha import SeedWorld, inject_rev_b, seed_job1, seed_job2  # noqa: E402
@@ -56,6 +58,13 @@ class DemoWorld(SeedWorld):
     ``amend_po`` job type needs). Off by default: the demo's tool surface is unchanged unless ``--enable-lifecycle`` is given."""
 
     enable_lifecycle = False
+    sandbox_faults: Path | None = None  # --sandbox-faults: the JSON control file amberd's fault wrapper reads (AMBER_SANDBOX_FAULTS)
+
+    def make_amberd(self):
+        proc = super().make_amberd()
+        if self.sandbox_faults is not None:
+            proc.env = {**proc.env, "AMBER_SANDBOX_FAULTS": str(self.sandbox_faults)}
+        return proc
 
     def start(self, proc):
         if self.enable_lifecycle and proc.module == "mcp_erp" and "--enable-lifecycle" not in proc.args:
@@ -110,7 +119,10 @@ class Demo:
         return bool(p and p.proc and p.proc.poll() is None)
 
     def status(self) -> dict:
-        return {"phase": self.phase, "amberd": "up" if self.amberd_up else "down", "amberd_url": self.amberd_url,
+        faults = getattr(self.world, "sandbox_faults", None)
+        return {"sandbox_faults": faults is not None,
+                "armed_unknown_sends": sandbox_faults.armed(faults) if faults is not None else None,
+                "phase": self.phase, "amberd": "up" if self.amberd_up else "down", "amberd_url": self.amberd_url,
                 "job1": self.jobs.get("job1"), "job2": self.jobs.get("job2"), "manual_rev_b": self.args.manual_rev_b,
                 "rev_b_injected": self.rev_b_injected, "crashes": self.crashes, "live_llm": self.args.live}
 
@@ -149,6 +161,19 @@ class Demo:
         except KeyError as exc:
             return 404, {"error": str(exc)}
         return 200, render_markdown(proof) if markdown else proof
+
+    def arm_unknown(self, query: str) -> tuple[int, dict]:
+        """SANDBOX-ONLY: the next n COMMIT sends are delivered by the sandbox mail server but end UNKNOWN_OUTCOME."""
+        faults = getattr(self.world, "sandbox_faults", None)
+        if faults is None:
+            return 409, {"error": "sandbox faults are off: start the demo with --sandbox-faults"}
+        try:
+            n = int((parse_qs(query).get("n") or ["1"])[0])
+        except ValueError:
+            n = 0
+        if not 1 <= n <= 100:
+            return 400, {"error": "n must be an integer between 1 and 100"}
+        return 200, {"ok": True, "armed_unknown_sends": sandbox_faults.arm(faults, n), "added": n}
 
     def crash(self) -> tuple[int, dict]:
         with self.lock:
@@ -218,6 +243,8 @@ def make_handler(demo: Demo):
                 except ValueError:
                     body = {}
                 fn = lambda: demo.advance(body if isinstance(body, dict) else {})  # noqa: E731
+            if self.path.split("?")[0] == "/demo/arm-unknown-send":
+                fn = lambda: demo.arm_unknown(self.path.partition("?")[2])  # noqa: E731
             if fn is None:
                 self._send(404, {"error": "not found"})
             elif self._authed():
@@ -277,6 +304,9 @@ def main() -> int:
     ap.add_argument("--ui-port", type=int, default=5173)
     ap.add_argument("--enable-lifecycle", action="store_true",
                     help="start the sandbox mcp-erp with --enable-lifecycle (PO issue/amend tools; needed by the amend_po job type)")
+    ap.add_argument("--sandbox-faults", action="store_true",
+                    help="SANDBOX ONLY: enable POST /demo/arm-unknown-send so the next outbound send(s) end UNKNOWN_OUTCOME "
+                         "(mail is delivered, the answer is dropped; the reconcile ticket opens). Never combine with real mail.")
     ap.add_argument("--no-hold", action="store_true", help="tear down right after the scripted run")
     args = ap.parse_args()
 
@@ -306,6 +336,10 @@ def main() -> int:
         try:
             world = DemoWorld(data, cleanup, token, amberd_port=args.amberd_port, economics_dir=data / "economics")
             world.enable_lifecycle = args.enable_lifecycle
+            if args.sandbox_faults:
+                world.sandbox_faults = data / "sandbox_faults.json"
+                sandbox_faults.init_control_file(world.sandbox_faults)
+                say("WARNING: --sandbox-faults is ON: POST /demo/arm-unknown-send can make sends end UNKNOWN_OUTCOME (sandbox mail only)")
             world.clock_file = data / "clock.json"  # amberd's engine clock: real time + the offset /demo/advance writes
             world.clock_file.write_text('{"offset_seconds": 0}')
             world.start_specialists()

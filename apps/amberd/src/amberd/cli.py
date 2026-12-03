@@ -389,6 +389,9 @@ async def serve(a: argparse.Namespace) -> None:
     clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
                     clock=clock, pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
+    from amberd.sandbox_faults import install_sandbox_faults
+
+    install_sandbox_faults(engine, endpoints=endpoints)  # opt-in AMBER_SANDBOX_FAULTS (demo only); refuses real-mail config
     guarded = guard_model_endpoints(engine, endpoints)  # dispatch-layer budget refusal, keyed on the target server (#54)
     log.info("budget guard on model-using specialists: %s", sorted(guarded))
     if install_identity(engine) is not None:

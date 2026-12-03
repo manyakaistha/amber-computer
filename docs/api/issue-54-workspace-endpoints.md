@@ -264,3 +264,30 @@ No body. This endpoint uses the same authentication as every other route: with i
 - With no identity configured (open local mode or a plain `AMBER_TOKEN` bearer) the response is `{"identity": false, "kind": "unverified", "auth_method": null, "actor": null, "tenant_id": null, "attribution": "client_label"}`.
 
 The UI should decide whether to show an editable "Recorded as" field from `attribution` on each request, not from `sources.projects`.
+
+## Sandbox faults (demo only)
+
+The stock sandbox can never end a send in `UNKNOWN_OUTCOME` (the sandbox mail connector has no probe and never raises
+`outcome_unknown`). To prove the reconcile UI (`POST /api/jobs/{job_id}/ledger/{idempotency_key}/reconcile`) reproducibly:
+
+```
+uv run --all-packages python scripts/demo.py --fresh --sandbox-faults
+curl -X POST -H "Authorization: Bearer $AMBER_TOKEN" "http://127.0.0.1:8710/demo/arm-unknown-send?n=1"
+# -> {"ok": true, "armed_unknown_sends": 1, "added": 1}; GET /demo/status shows sandbox_faults and armed_unknown_sends
+```
+
+- **Opt-in, never default.** Only `demo.py --sandbox-faults` sets `AMBER_SANDBOX_FAULTS=<control json file>` for amberd, which then
+  wraps `engine.connectors["email"]` and logs a loud warning. Without the flag the route answers `409` and nothing is installed.
+- **Refused outside the sandbox.** amberd refuses to start if `AMBER_SANDBOX_FAULTS` is set together with `AMBER_IDENTITY_DB`
+  or `AMBER_GMAIL_DB`, with a non-loopback `mcp-email` endpoint, or with a non-sandbox email connector. The sandbox provider is not
+  detectable more reliably, so any real-mail or enterprise configuration refuses.
+- **Semantics.** Each armed COMMIT send atomically consumes one arm (file lock + atomic rename; safe across processes),
+  calls the real sandbox mcp-email (the mail IS delivered: "provider committed, answer lost") and raises the ledger's
+  `outcome_unknown` contract. The row parks as `UNKNOWN_OUTCOME`, the engine opens the "Reconcile uncertain send" ticket, and
+  the ledger NEVER re-sends on its own. The parked key stays `UNKNOWN` to the ledger's evidence probe (a lookup would otherwise
+  find the delivered mail and auto-commit).
+- **Reconcile.** `delivered` + the real Message-ID settles the row `COMMITTED` with no second send. `not_delivered` is the
+  operator's attestation: exactly one re-send under the same key (the sandbox provider dedupes on the key, so mail.db still
+  holds one message). The control file's `attempts` map counts sends per armed key (1 = the armed send, 2 = the re-send).
+- **Arm after the scripted run.** Arming applies to the next COMMIT send, so arm once `demo.py` printed its URLs and then start
+  a new job that sends mail (arming during the scripted Job #1/#2 run makes that run wait on the reconcile ticket).
