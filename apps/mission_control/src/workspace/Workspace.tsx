@@ -180,7 +180,6 @@ export function Workspace() {
           <dl className="w-shortcuts">
             {SHORTCUTS.map(([k, d]) => <div key={d}><dt>{k.map((x) => <kbd key={x} className="w-kbd">{x}</kbd>)}</dt><dd>{d}</dd></div>)}
           </dl>
-          <p className="w-muted">Letter shortcuts are ignored while you type in a field.</p>
           <div className="w-actions w-dialog-actions"><button type="button" className="w-btn" onClick={() => setHelp(false)}>Close</button></div>
         </div>
       </Modal>
@@ -202,7 +201,7 @@ function jobMenu(jobId: string, view: JobView, jobHref: (id: string, v?: JobView
     { id: "completion", group: "Export", label: "Audit export", onSelect: to("completion") },
     { id: "workflow", group: "Technical details", label: "Workflow graph", onSelect: to("workflow") },
     { id: "history", group: "Technical details", label: "Ledger and event log", onSelect: to("history") },
-    { id: "reconcile", group: "Technical details", label: "Reconcile with ERP", disabled: true, note: "Not connected yet", tip: "Waiting on backend endpoint; tracked in #54" },
+    { id: "reconcile", group: "Technical details", label: "Reconcile with ERP", disabled: true, note: "Unavailable" },
   ];
   return items.filter((i) => i.id !== view);
 }
@@ -219,7 +218,7 @@ function PageHeader({ shell, crumbs, actions }: { shell: Shell; crumbs: ReactNod
       <nav className="w-crumbs" aria-label="Breadcrumb">{crumbs}</nav>
       {actions}
       {shell.listError && <span className="w-status w-tone-attention" role="status">Reconnecting</span>}
-      {live && <span className="w-sample" title={`Deterministic replay (${String(live.phase ?? "demo")}); providers are mocked${live.live_llm ? "" : ", no live model"}.`}>
+      {live && <span className="w-sample">
         Sample data · {live.live_llm ? "live model" : "mock providers"}</span>}
     </header>
   );
@@ -235,9 +234,9 @@ function Sidebar({ route, jobs, keys, decisions, pageHref, jobHref, project, set
   const at = (p: Page) => route.kind === "page" && (route.page === p || (p === "jobs" && route.page === "home"));
   const projectName = projects.find((p) => p.project_id === project)?.name ?? (project || "All projects");
   const projectItems: MenuItem[] = [
-    { id: "p-none", group: "Project for new jobs and connections", label: `${project ? "" : "✓ "}No project`, onSelect: () => setProject("") },
-    ...projects.map((p) => ({ id: `p-${p.project_id}`, group: "Project for new jobs and connections", label: `${p.project_id === project ? "✓ " : ""}${p.name}`, onSelect: () => setProject(p.project_id) })),
-    { id: "p-filter", group: "Filter", label: "Show only this project's jobs", disabled: true, note: "Not connected yet", tip: "Waiting on backend endpoint; tracked in #54" },
+    { id: "p-none", group: "Project", label: `${project ? "" : "✓ "}No project`, onSelect: () => setProject("") },
+    ...projects.map((p) => ({ id: `p-${p.project_id}`, group: "Project", label: `${p.project_id === project ? "✓ " : ""}${p.name}`, onSelect: () => setProject(p.project_id) })),
+    { id: "p-filter", group: "Filter", label: "Show only this project's jobs", disabled: true, note: "Unavailable" },
     { id: "p-setup", group: "Setup", label: "Set up a project…", onSelect: () => { window.location.hash = pageHref("start"); } },
   ];
   return (
@@ -304,7 +303,7 @@ function JobsPage({ jobs, keys, jobHref, loadedOnce, listError }: { jobs: Job[];
           ))}
         </ul>
       )}
-      <p className="w-unavailable">Filtering jobs by project: <span title="Waiting on backend endpoint; tracked in #54">Not connected yet</span></p>
+      <p className="w-unavailable">Filter by project <span className="w-badge">Unavailable</span></p>
     </div>
   );
 }
@@ -317,15 +316,15 @@ function SettingsPage({ project, setProject, startHref }: { project: string; set
       <h1 className="w-title w-title-page" tabIndex={-1}>Settings</h1>
       <dl className="w-props">
         <div className="w-prop"><dt>Project</dt><dd>
-          <select className="w-input" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Project for new jobs and connections">
+          <select className="w-input" value={project} onChange={(e) => setProject(e.target.value)} aria-label="Project">
             <option value="">No project</option>
             {(projects?.projects ?? []).map((p) => <option key={p.project_id} value={p.project_id}>{p.name}</option>)}
           </select>
           <span className="w-sub w-block">Sent with new jobs and connections. <a className="w-link" href={startHref}>Project setup</a></span>
         </dd></div>
-        <div className="w-prop"><dt>Upload documents</dt><dd className="w-muted" title="Waiting on backend endpoint; tracked in #54">Not connected yet</dd></div>
-        <div className="w-prop"><dt>Filter by project</dt><dd className="w-muted" title="Waiting on backend endpoint; tracked in #54">Not connected yet</dd></div>
-        <div className="w-prop"><dt>Reconcile with ERP</dt><dd className="w-muted" title="Waiting on backend endpoint; tracked in #54">Not connected yet</dd></div>
+        <div className="w-prop"><dt>Upload documents</dt><dd><span className="w-badge">Unavailable</span></dd></div>
+        <div className="w-prop"><dt>Filter by project</dt><dd><span className="w-badge">Unavailable</span></dd></div>
+        <div className="w-prop"><dt>Reconcile with ERP</dt><dd><span className="w-badge">Unavailable</span></dd></div>
       </dl>
     </div>
   );
@@ -341,12 +340,11 @@ function JobMissing({ loadedOnce, listError, jobsHref }: { loadedOnce: boolean; 
   );
 }
 
-/** A not-yet-redesigned view, kept working inside its original styling and labelled as such. */
+/** A not-yet-redesigned view, kept working inside its original styling. */
 function Legacy({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="w-page w-page-wide">
       <h1 className="w-title w-title-page" tabIndex={-1}>{title}</h1>
-      <p className="w-legacy-note">This view has not been redesigned yet. It works as before.</p>
       <div className="legacy w-legacy">{children}</div>
     </div>
   );
