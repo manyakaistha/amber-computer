@@ -49,9 +49,29 @@ RefreshHook = Callable[[], Awaitable[str | None]]
 
 
 class RemoteMCPError(Exception):
-    def __init__(self, code: str, message: str, retryable: bool = False):
+    """``http_status`` / ``retry_after_s`` carry what the endpoint answered (e.g. 429 + Retry-After, 503) when known."""
+
+    def __init__(self, code: str, message: str, retryable: bool = False, *, http_status: int | None = None,
+                 retry_after_s: float | None = None):
         super().__init__(message)
         self.code, self.message, self.retryable = code, message, retryable
+        self.http_status, self.retry_after_s = http_status, retry_after_s
+
+
+class RemoteMCPRateLimited(RemoteMCPError):
+    """HTTP 429. The request was refused, but a caller must still retry a write with the SAME idempotency key."""
+
+    def __init__(self, message: str, retry_after_s: float | None = None):
+        super().__init__("RATE_LIMITED", message, True, http_status=429, retry_after_s=retry_after_s)
+
+
+class RemoteMCPOutcomeUnknown(RemoteMCPError):
+    """A ``tools/call`` request may have reached the server (timeout, read error, 5xx after send) and the result
+    was not observed. NEVER resent or failed over by this client; callers must mark UNKNOWN_OUTCOME and
+    reconcile (lookup by idempotency key) before any retry."""
+
+    def __init__(self, message: str, http_status: int | None = None):
+        super().__init__("OUTCOME_UNKNOWN", message, False, http_status=http_status)
 
 
 class AuthExpired(RemoteMCPError):
@@ -107,6 +127,13 @@ class HealthReport:
 
 
 # ----------------------------------------------------------------------------------------- client
+def _retry_after(value: str | None) -> float | None:
+    try:
+        return max(0.0, float(value)) if value is not None else None
+    except ValueError:
+        return None  # HTTP-date form not interpreted
+
+
 def _is_auth_failure(exc: BaseException) -> bool:
     seen: list[BaseException] = [exc]
     while seen:
@@ -187,24 +214,33 @@ class RemoteMCPClient:
             return ElicitResult(action="accept", content=content)
         return on_elicit
 
-    async def _with_session(self, op: Callable[[Client, str], Awaitable[Any]], trace: TraceContext,
-                            context: dict[str, Any]) -> Any:
-        """Run ``op`` on a fresh session, failing over across endpoints on transport errors. Handles the
-        single permitted refresh-and-retry on 401."""
+    async def _with_session(self, op: Callable[[Client, str, Callable[[], None]], Awaitable[Any]], trace: TraceContext,
+                            context: dict[str, Any], *, mutating: bool = False) -> Any:
+        """Run ``op`` on a fresh session. Failover to the next endpoint happens only when the failure is provably
+        before a ``tools/call`` could have left (``op`` calls ``mark_sent()`` immediately before sending it) or for
+        non-mutating ops. After mark_sent(): 429 -> RemoteMCPRateLimited; anything else -> RemoteMCPOutcomeUnknown,
+        never a resend. Handles the single permitted refresh-and-retry on 401."""
         self._guard()
         token = await self._credentials() if self._credentials else None
         refreshed = False
         while True:
             last: BaseException | None = None
+            last_status: int | None = None
             auth_failed = False
             for url in self.endpoints:
                 headers = {**self._extra, **trace.to_headers()}
                 if token:
                     headers["Authorization"] = f"Bearer {token}"
                 statuses: list[int] = []
+                retry_hdrs: list[str | None] = []
+                sent = [False]
 
-                async def note(resp: httpx2.Response, _s: list[int] = statuses) -> None:
-                    _s.append(resp.status_code)  # the mcp SDK folds HTTP 401 into a generic MCPError; keep the status
+                async def note(resp: httpx2.Response, _s: list[int] = statuses, _r: list[str | None] = retry_hdrs) -> None:
+                    _s.append(resp.status_code)  # the mcp SDK folds HTTP errors into a generic MCPError; keep the status
+                    _r.append(resp.headers.get("retry-after"))
+
+                def mark_sent(_f: list[bool] = sent) -> None:
+                    _f[0] = True
                 try:
                     async with httpx2.AsyncClient(headers=headers, timeout=self._timeout,
                                                   event_hooks={"response": [note]}) as http:
@@ -212,7 +248,7 @@ class RemoteMCPClient:
                             async with Client(streamable_http_client(url, http_client=http), cache=None, mode=self._mode,
                                               read_timeout_seconds=self._timeout,
                                               elicitation_callback=self._callback(context)) as c:
-                                out = await op(c, url)
+                                out = await op(c, url, mark_sent)
                     self._set("CONNECTED", "ok", url)
                     return out
                 except BaseException as e:  # noqa: BLE001 - classified below, cancellation re-raised
@@ -221,7 +257,17 @@ class RemoteMCPClient:
                     if 401 in statuses or _is_auth_failure(e):
                         auth_failed = True
                         break  # do not fail over: the same credential is wrong everywhere
-                    last = e
+                    bad = [(st, ra) for st, ra in zip(statuses, retry_hdrs, strict=True) if st >= 400]
+                    status, ra = bad[-1] if bad else (None, None)
+                    if status == 429:
+                        self._set("ERROR", "429 rate limited", url)
+                        raise RemoteMCPRateLimited(f"{self.name}: rate limited (429)", _retry_after(ra)) from e
+                    if mutating and sent[0]:
+                        self._set("ERROR", "tools/call outcome unknown", url)
+                        raise RemoteMCPOutcomeUnknown(
+                            f"{self.name}: tools/call may have been delivered; outcome unknown ({type(e).__name__})",
+                            status) from e
+                    last, last_status = e, status
                     log_event("remote_mcp.endpoint_failed", trace, server=self.name, endpoint=url, error=type(e).__name__)
             if auth_failed:
                 if self._refresh is not None and not refreshed:
@@ -234,7 +280,7 @@ class RemoteMCPClient:
                 raise AuthExpired()
             self._set("ERROR", f"all endpoints failed: {type(last).__name__}")
             raise RemoteMCPError("ENDPOINT_UNAVAILABLE", f"{self.name}: all {len(self.endpoints)} endpoint(s) failed "
-                                 f"({type(last).__name__})", retryable=True) from last
+                                 f"({type(last).__name__})", retryable=True, http_status=last_status) from last
 
     # -- public API
     async def list_tools(self, *, refresh: bool = False, trace: TraceContext | None = None) -> list[RemoteTool]:
@@ -243,7 +289,7 @@ class RemoteMCPClient:
             return list(self._tools)
         t = self._trace(trace)
 
-        async def op(c: Client, _url: str) -> list[RemoteTool]:
+        async def op(c: Client, _url: str, _mark: Callable[[], None]) -> list[RemoteTool]:
             out: list[RemoteTool] = []
             cursor = None
             while True:
@@ -269,11 +315,12 @@ class RemoteMCPClient:
                         trace: TraceContext | None = None) -> RemoteCallResult:
         t = self._trace(trace)
 
-        async def op(c: Client, url: str) -> RemoteCallResult:
+        async def op(c: Client, url: str, mark_sent: Callable[[], None]) -> RemoteCallResult:
+            mark_sent()  # from here the request may have left: no failover, no resend
             r = await c.call_tool(name, arguments or {})
             text = "".join(getattr(b, "text", "") for b in r.content)
             return RemoteCallResult(bool(r.is_error), r.structured_content, text, url, t)
-        return await self._with_session(op, t, {"tool": name, "trace_id": t.trace_id})
+        return await self._with_session(op, t, {"tool": name, "trace_id": t.trace_id}, mutating=True)
 
     async def check_health(self, *, trace: TraceContext | None = None) -> HealthReport:
         """Probe (initialize + tools/list). PAUSED and AUTH_EXPIRED report without touching the network."""

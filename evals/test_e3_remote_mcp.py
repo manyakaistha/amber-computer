@@ -15,7 +15,8 @@ import pytest
 import uvicorn
 from amber_connectors_sdk.registry import TraceContext
 from amber_connectors_sdk.remote_mcp import (
-    AuthExpired, ElicitationBridge, ElicitationDecision, RemoteMCPClient, RemoteMCPError,
+    AuthExpired, ElicitationBridge, ElicitationDecision, RemoteMCPClient, RemoteMCPError, RemoteMCPOutcomeUnknown,
+    RemoteMCPRateLimited,
 )
 from mcp.server.mcpserver import Context, MCPServer
 from pydantic import BaseModel
@@ -36,11 +37,20 @@ class MockMCP:
         self.valid_tokens = {GOOD}
         self.seen: list[dict[str, str]] = []
         self.requests_after_401 = 0
+        self.tool_calls = 0  # tools/call handler executions (side effects that really happened)
+        self.tool_call_requests = 0  # tools/call HTTP requests that reached the server
+        self.force: tuple[int, dict[str, str]] | None = None  # answer tools/call requests with this status
         s = MCPServer("mock-remote")
 
         @s.tool()
         async def echo(text: str) -> str:
             return f"echo:{text}"
+
+        @s.tool()
+        async def slow_write(what: str) -> str:
+            self.tool_calls += 1
+            await anyio.sleep(3)
+            return f"wrote:{what}"
 
         @s.tool()
         async def delete_it(ctx: Context, what: str) -> str:
@@ -61,6 +71,29 @@ class MockMCP:
                     outer.requests_after_401 += 1
                     await JSONResponse({"error": "Unauthorized"}, status_code=401)(scope, receive, send)
                     return
+            if scope["type"] == "http" and scope["method"] == "POST":
+                body = b""
+                more = True
+                while more:
+                    m = await receive()
+                    body += m.get("body", b"")
+                    more = m.get("more_body", False)
+                if b'"tools/call"' in body:
+                    outer.tool_call_requests += 1
+                    if outer.force is not None:
+                        st, hd = outer.force
+                        await JSONResponse({"error": "forced"}, status_code=st, headers=hd)(scope, receive, send)
+                        return
+                sent_once = False
+
+                async def replay():
+                    nonlocal sent_once
+                    if not sent_once:
+                        sent_once = True
+                        return {"type": "http.request", "body": body, "more_body": False}
+                    return await receive()
+                await inner(scope, replay, send)
+                return
             await inner(scope, receive, send)
 
         with socket.socket() as sock:
@@ -277,3 +310,75 @@ def test_construction_makes_no_network_calls_and_requires_endpoint():
     c = RemoteMCPClient("x", ["http://127.0.0.1:1/mcp"])
     assert c.state == "DISCONNECTED"
     _: Any = c
+
+
+def _dead_url():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return f"http://127.0.0.1:{s.getsockname()[1]}/mcp"  # nothing listening
+
+
+def test_call_tool_timeout_never_fails_over_and_raises_outcome_unknown(mock):
+    fb = MockMCP().start()
+    try:
+        async def go():
+            c = RemoteMCPClient("mock", [mock.url, fb.url], credentials=creds(), timeout_s=1.0)
+            with pytest.raises(RemoteMCPOutcomeUnknown) as e:
+                await c.call_tool("slow_write", {"what": "po-9"})
+            assert e.value.code == "OUTCOME_UNKNOWN" and not e.value.retryable
+            await anyio.sleep(0.2)
+            assert mock.tool_call_requests == 1 and mock.tool_calls == 1  # reached the primary exactly once
+            assert fb.tool_call_requests == 0 and fb.tool_calls == 0  # fallback never saw the write
+        run(go)
+    finally:
+        fb.stop()
+
+
+def test_5xx_after_send_is_outcome_unknown_with_status_and_no_second_request(mock):
+    fb = MockMCP().start()
+    try:
+        async def go():
+            mock.force = (503, {})
+            c = RemoteMCPClient("mock", [mock.url, fb.url], credentials=creds())
+            with pytest.raises(RemoteMCPOutcomeUnknown) as e:
+                await c.call_tool("echo", {"text": "x"})
+            assert e.value.http_status == 503 and mock.tool_call_requests == 1 and fb.tool_call_requests == 0
+            # reads may still fail over: tools/list is not forced
+            assert {t.name for t in await c.list_tools()} >= {"echo"}
+        run(go)
+    finally:
+        fb.stop()
+
+
+def test_connect_refused_primary_fails_over_even_for_writes(mock):
+    async def go():
+        c = RemoteMCPClient("mock", [_dead_url(), mock.url], credentials=creds(), timeout_s=5)
+        r = await c.call_tool("echo", {"text": "fb"})
+        assert r.endpoint == mock.url and mock.tool_call_requests == 1
+    run(go)
+
+
+def test_429_is_distinct_rate_limited_with_retry_after_and_no_failover(mock):
+    fb = MockMCP().start()
+    try:
+        async def go():
+            mock.force = (429, {"Retry-After": "7"})
+            c = RemoteMCPClient("mock", [mock.url, fb.url], credentials=creds())
+            with pytest.raises(RemoteMCPRateLimited) as e:
+                await c.call_tool("echo", {"text": "x"})
+            assert e.value.code == "RATE_LIMITED" and e.value.http_status == 429
+            assert e.value.retry_after_s == 7.0 and e.value.retryable
+            assert fb.tool_call_requests == 0 and mock.tool_call_requests == 1
+        run(go)
+    finally:
+        fb.stop()
+
+
+def test_all_endpoints_down_on_read_is_endpoint_unavailable(mock):
+    async def go():
+        # every endpoint dead -> pre-send failure of a read: ENDPOINT_UNAVAILABLE (no status), retryable
+        c = RemoteMCPClient("mock", [_dead_url(), _dead_url()], credentials=creds(), timeout_s=5)
+        with pytest.raises(RemoteMCPError) as e:
+            await c.list_tools()
+        assert e.value.code == "ENDPOINT_UNAVAILABLE" and e.value.http_status is None
+    run(go)

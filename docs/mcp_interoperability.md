@@ -156,8 +156,15 @@ client.pause(); client.resume()
   While `AUTH_EXPIRED` every operation fails fast with no network traffic until `resume()` (call it after the user
   re-authorises) -- a dead token is never hammered. The `mcp` SDK hides the HTTP status inside a generic error, so the
   client observes it via an httpx response hook.
-* **Endpoints:** primary then fallbacks, only on transport failure (connect error, timeout, 5xx). Tool-level
-  `is_error` results are returned, not failed over.
+* **Endpoints and write safety:** primary then fallbacks. Failover happens only when it is provably safe: for
+  `list_tools`/health on any transport failure; for `call_tool` only if the failure occurred BEFORE the `tools/call`
+  request was sent (connect/DNS/TLS error, connection refused, or a failure during initialize). Once a `tools/call` may
+  have left (timeout, read error, 5xx after send) the client does NOT fail over or resend and raises
+  `RemoteMCPOutcomeUnknown` (`code="OUTCOME_UNKNOWN"`, `http_status` when known): callers must record
+  UNKNOWN_OUTCOME and reconcile by idempotency key before any retry. HTTP 429 raises `RemoteMCPRateLimited`
+  (`code="RATE_LIMITED"`, `http_status=429`, `retry_after_s` from Retry-After seconds, `retryable=True`; a write must
+  be retried with the SAME idempotency key) and is never failed over. `RemoteMCPError.http_status` /
+  `.retry_after_s` expose what the endpoint said. Tool-level `is_error` results are returned, not failed over.
 * **Trace:** each request carries `x-amber-trace-id` and a fresh `x-amber-span-id` (child of the passed/ambient trace).
 * **Elicitation -> HITL:** `ElicitationBridge.request_approval(server, message, requested_schema, context) ->
   ElicitationDecision(action, content)`, `context = {"tool", "trace_id"}`. Never auto-accepts: no bridge -> `decline`;
