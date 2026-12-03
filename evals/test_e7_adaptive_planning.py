@@ -355,3 +355,316 @@ async def test_agreeing_specialists_pass_the_check_silently(router, tmp_path):
         assert rows(tmp_path / "harness.db", "SELECT COUNT(*) FROM hitl_requests WHERE trigger_type='EVIDENCE_CONFLICT'") == [(0,)]
     finally:
         await w.close()
+
+
+# ================================================================================ F40/F41: structural replanning
+async def plan_v2(world, router, ident):
+    goal, spec, profile, evidence, _ = scenarios.SCENARIOS["d_deadline_v2"]
+    res = await plan_adaptive(goal, spec, router, catalog=harness.catalog_for(profile, ident), gate=ident.gate(),
+                              endpoints=world.endpoints, available_servers=SERVERS, evidence_text=evidence)
+    assert res.outcome == "PLANNED", res.errors
+    return res.plan
+
+
+async def d_job(world, router, ident):
+    return await start(world, "d_deadline_v1", router, ident)
+
+
+async def revise(world, job, plan, ident, **kw):
+    return await world.engine.revise_plan(job, plan, reason="PM moved the on-site date", requested_by="pm",
+                                          constraint_patch=scenarios.PATCH_D, evidence_text=scenarios.EVIDENCE_D,
+                                          gate=ident.gate(), endpoints=world.endpoints, **kw)
+
+
+async def test_deadline_change_replans_preserving_done_work_and_invalidating_the_pending_approval(router, world):
+    eng, ident = world.engine, Identity()
+    job, _ = await d_job(world, router, ident)
+    await eng.run_until_quiescent()
+    [old] = await open_tickets(eng, job)
+    before = statuses(world, job)
+    assert before["parties"] == before["need"] == "SUCCEEDED" and before["ask"] == "WAITING"
+    out = await revise(world, job, await plan_v2(world, router, ident), ident)
+    assert out["changed"] and out["plan_version"] == 2
+    assert out["preserved"] == ["need", "parties"]  # completed reads survive untouched
+    assert set(out["superseded"]) == {"ask", "tell", "hold", "done"}
+    assert out["invalidated_approvals"] == [old["hitl_id"]]
+    st = statuses(world, job)
+    assert st["parties"] == st["need"] == "SUCCEEDED" and {st[n] for n in out["superseded"]} == {"SKIPPED"}
+    with pytest.raises(EngineError) as e:  # the stale ticket can no longer be approved
+        await eng.resolve_hitl(hitl_id=old["hitl_id"], decision_nonce=old["decision_nonce"], decision="approve", resolved_by="pm")
+    assert e.value.code == "STALE_NONCE"
+    await eng.run_until_quiescent()
+    [new] = await open_tickets(eng, job)
+    assert new["hitl_id"] != old["hitl_id"] and "2027-01-10" in new["question"]
+    assert world.mail_count() == 0
+    await approve_open(eng, job)
+    await eng.run_until_quiescent()
+    assert [r[2] for r in world.mail_rows()] == ["Required on site: 2027-01-10."]  # the old date is never sent
+    assert (await eng.job_state(job))["plan_version"] == 2
+    assert await eng.store.read(lambda c: core.verify_resume(c, job))
+    [(ev,)] = rows(world.tmp / "harness.db", "SELECT payload FROM event_log WHERE event_type='PLAN_REVISED'")
+    assert json.loads(ev)["from_version"] == 1
+
+
+async def test_receipt_minted_for_the_old_packet_cannot_authorize_after_a_revision(router, world):
+    eng, ident = world.engine, Identity()
+    job, _ = await d_job(world, router, ident)
+    await eng.run_until_quiescent()
+    await approve_open(eng, job)  # APPROVED, receipt minted for the old email; the approval node has not run yet
+    [(rh,)] = rows(world.tmp / "harness.db", "SELECT request_hash FROM dispatch_receipts WHERE status='ACTIVE'")
+    await revise(world, job, await plan_v2(world, router, ident), ident)
+    why = await eng.store.tx(lambda c: receipts.authorize(c, job_id=job, key="k", request_hash=rh, claim=True, node_id="tell"))
+    assert why and "SUPERSEDED" in why
+    await eng.run_until_quiescent()
+    assert world.mail_count() == 0 and rows(world.tmp / "harness.db", "SELECT COUNT(*) FROM idempotency_ledger") == [(0,)]
+
+
+async def test_revision_is_refused_for_an_effect_already_sent_and_changes_nothing(router, world):
+    eng, ident = world.engine, Identity()
+    job, _ = await d_job(world, router, ident)
+    await eng.run_until_quiescent()
+    await approve_open(eng, job)
+    await eng.run_until_quiescent()
+    assert world.mail_count() == 1
+    snap = (statuses(world, job), (await eng.job_state(job))["plan_version"])
+    with pytest.raises(EngineError) as e:
+        await revise(world, job, await plan_v2(world, router, ident), ident)
+    assert e.value.code == "CONFLICT" and "already has a PREPARED/COMMITTED ledger row" in e.value.message
+    assert (statuses(world, job), (await eng.job_state(job))["plan_version"]) == snap
+    assert world.mail_count() == 1
+
+
+async def test_revision_rechecks_mandates_and_a_model_cannot_widen_its_authority(router, tmp_path):
+    ident = Identity(allowed={"pat@owner.example"})  # the mandate covers Pat only
+    w = World(tmp_path)
+    await w.engine.start()
+    try:
+        job, res = await d_job(w, router, ident)
+        assert res.outcome == "PLANNED"
+        await w.engine.run_until_quiescent()
+        plan = await plan_v2(w, router, ident)
+        wide = json.loads(json.dumps(plan))
+        [tell] = [n for n in wide["nodes"] if n["id"] == "tell"]
+        tell["params"]["party_roles"] = ["Superintendent"]  # a revised plan reaching outside the mandate
+        with pytest.raises(EngineError) as e:
+            await w.engine.revise_plan(job, wide, reason="widen", requested_by="pm", constraint_patch=scenarios.PATCH_D,
+                                       evidence_text=scenarios.EVIDENCE_D + " Also tell the Superintendent.",
+                                       gate=ident.gate(), endpoints=w.endpoints)
+        assert "V9" in e.value.message and "MANDATE_OUT_OF_SCOPE" in e.value.message
+        assert (await w.engine.job_state(job))["plan_version"] == 1
+        ident.az.revoke_mandate(ident.pm, "pAlpha", ident.mandate.mandate_id)  # revoked after planning
+        with pytest.raises(EngineError) as e:
+            await revise(w, job, plan, ident)
+        assert "NO_MANDATE" in e.value.message and (await w.engine.job_state(job))["plan_version"] == 1
+        goal, spec = scenarios.SCENARIOS["d_deadline_v1"][:2]
+        res = await plan_adaptive(goal, spec, router, catalog=harness.catalog_for("pm"), gate=ident.gate(),
+                                  endpoints=w.endpoints, available_servers=SERVERS)
+        assert res.outcome == "CAPABILITY_GAP" and any("NO_MANDATE" in x for x in res.errors)
+    finally:
+        await w.close()
+
+
+async def test_noop_revision_changes_nothing_and_ids_do_not_matter(router, world):
+    eng, ident = world.engine, Identity()
+    job, res = await d_job(world, router, ident)
+    await eng.run_until_quiescent()
+    renamed = json.loads(json.dumps(res.plan).replace('"parties"', '"x_parties"').replace('"need"', '"x_need"')
+                         .replace('"ask"', '"x_ask"').replace('"tell"', '"x_tell"').replace('"hold"', '"x_hold"')
+                         .replace('"done"', '"x_done"'))
+    out = await eng.revise_plan(job, renamed, reason="same plan, new ids", requested_by="pm", gate=ident.gate(),
+                                endpoints=world.endpoints)
+    assert out["changed"] is False and (await eng.job_state(job))["plan_version"] == 1
+
+
+async def test_restart_mid_revised_plan_resumes_without_resending_or_losing_the_timer(router, world):
+    ident = Identity()
+    job, _ = await d_job(world, router, ident)
+    await world.engine.run_until_quiescent()
+    out = await revise(world, job, await plan_v2(world, router, ident), ident)
+    hold, done = out["id_map"]["hold"], out["id_map"]["done"]  # replacements get fresh stored ids (the old rows are SKIPPED)
+    eng = await world.restart()  # restart #1: right after the revision committed, before anything of v2 ran
+    assert (await eng.job_state(job))["plan_version"] == 2
+    await eng.run_until_quiescent()
+    assert [t["title"] for t in await open_tickets(eng, job)] == ["Approve on-site date email"]
+    await approve_open(eng, job)
+    await eng.run_until_quiescent()
+    assert world.mail_count() == 1 and statuses(world, job)[hold] == "WAITING"
+    [(wake,)] = rows(world.tmp / "harness.db", "SELECT wake_at FROM waits WHERE node_id=? AND status='OPEN'", hold)
+    assert wake.startswith("2027-01-10")  # the timer follows the CHANGED constraint
+    eng = await world.restart()  # restart #2: with the revised plan's timer open
+    world.clock.advance(days=40)  # 2026-12-01 + 40d is past 2027-01-10T00:00Z
+    await eng.run_until_quiescent()
+    st = await eng.job_state(job)
+    assert st["status"] == "SUCCEEDED" and world.mail_count() == 1, st["summary"]
+    assert statuses(world, job)[done] == "SUCCEEDED"
+
+
+# ================================================================================ F42: safe cancel, truthful compensation
+async def test_cancelled_job_never_dispatches_and_reports_no_external_effects(router, world):
+    eng, ident = world.engine, Identity()
+    job, _ = await d_job(world, router, ident)
+    await eng.run_until_quiescent()
+    await approve_open(eng, job)  # approved, receipt live, not yet dispatched
+    out = await eng.cancel_job(job, reason="PM cancelled", requested_by="pm")
+    assert out["compensation_status"] == "NO_EXTERNAL_EFFECTS" and out["standing_effects"] == []
+    await eng.run_until_quiescent()
+    assert world.mail_count() == 0 and (await eng.job_state(job))["status"] == "CANCELLED"
+    assert not {"RUNNING", "READY"} & set(statuses(world, job).values())
+    with pytest.raises(EngineError):  # a revision cannot resurrect a cancelled job
+        await revise(world, job, await plan_v2(world, router, ident), ident)
+
+
+class SlowMail:
+    """A real SandboxMail whose act() blocks until released: an effect provably in flight when cancel arrives."""
+
+    def __init__(self, mail):
+        self.mail, self.name = mail, mail.name
+        self.entered, self.release = asyncio.Event(), asyncio.Event()
+
+    async def act(self, action, args, *, idempotency_key, mode):
+        self.entered.set()
+        await self.release.wait()
+        return await self.mail.act(action, args, idempotency_key=idempotency_key, mode=mode)
+
+    async def lookup(self, action, *, idempotency_key):
+        return await self.mail.lookup(action, idempotency_key=idempotency_key)
+
+
+async def test_cancel_waits_for_an_in_flight_dispatch_and_reports_manual_compensation(router, tmp_path):
+    from amber_connectors_sdk.sandbox_mail import SandboxMail
+    mail = SandboxMail(tmp_path / "mail.db")
+    slow = SlowMail(mail)
+    w = World(tmp_path, mail=mail)
+    w.connectors["email"] = slow
+    await w.engine.close()
+    w.engine = w._engine()
+    await w.engine.start()
+    try:
+        ident = Identity()
+        job, _ = await d_job(w, router, ident)
+        await w.engine.run_until_quiescent()
+        await approve_open(w.engine, job)
+        runner = asyncio.create_task(w.engine.run_until_quiescent())
+        await asyncio.wait_for(slow.entered.wait(), 10)
+        canceller = asyncio.create_task(w.engine.cancel_job(job, reason="stop", requested_by="pm"))
+        await asyncio.sleep(0.2)
+        assert not canceller.done(), "cancel must wait for the in-flight effect, never race it"
+        slow.release.set()
+        out = await asyncio.wait_for(canceller, 10)
+        await runner
+        assert w.mail_count() == 1  # the in-flight effect finished consistently, exactly once
+        assert out["compensation_status"] == "MANUAL_COMPENSATION_REQUIRED"
+        [eff] = out["standing_effects"]
+        assert eff["node_id"] == "tell" and eff["ledger_status"] == "COMMITTED" and eff["external_ref"]
+        await w.engine.run_until_quiescent()
+        assert w.mail_count() == 1 and (await w.engine.job_state(job))["status"] == "CANCELLED"
+        assert statuses(w, job)["hold"] == "CANCELLED"  # nothing after the effect ran
+    finally:
+        await w.close()
+
+
+async def test_compensation_status_reversed_only_when_the_ledger_says_compensated(router, world):
+    eng, ident = world.engine, Identity()
+    job, _ = await d_job(world, router, ident)
+    await eng.run_until_quiescent()
+    await approve_open(eng, job)
+    await eng.run_until_quiescent()
+    assert world.mail_count() == 1
+    c = sqlite3.connect(world.tmp / "harness.db")  # an operator already ran the retraction: the ledger records it
+    c.execute("UPDATE idempotency_ledger SET status='COMPENSATED' WHERE status='COMMITTED'")
+    c.commit()
+    c.close()
+    out = await eng.cancel_job(job, reason="done", requested_by="pm")
+    assert out["compensation_status"] == "REVERSED" and len(out["reversed_effects"]) == 1 and out["standing_effects"] == []
+
+
+# ================================================================================ F43-45
+async def test_missing_info_invalid_answer_keeps_the_job_unplanned_with_a_gap_ticket(router, world):
+    eng = world.engine
+    job, res = await start(world, "m_missing_info", router)
+    assert res.outcome == "MISSING_INFO" and res.plan is None and res.missing_fields == ["required_on_site_date"]
+    st = await eng.job_state(job)
+    [t] = st["open_hitl"]
+    assert t["trigger_type"] == "MISSING_DATA" and "MISSING_INFO" in t["title"] and st["node_counts"] == {}
+    bad = await eng.resolve_hitl(hitl_id=t["hitl_id"], decision_nonce=t["decision_nonce"], decision="edit",
+                                 constraint_patch={"required_on_site_date": "someday"}, resolved_by="pm")
+    assert bad["job_id"] == job and (await eng.job_state(job))["node_counts"] == {}  # invalid answer: still no plan
+    [gap] = await open_tickets(eng, job)
+    assert "CAPABILITY_GAP" in gap["title"]
+
+
+async def test_missing_info_answer_starts_the_stored_plan_on_the_original_job_id(router, world):
+    eng = world.engine
+    job, _ = await start(world, "m_missing_info", router)
+    [t] = await open_tickets(eng, job)
+    out = await eng.resolve_hitl(hitl_id=t["hitl_id"], decision_nonce=t["decision_nonce"], decision="edit",
+                                 constraint_patch={"required_on_site_date": "2026-12-05"}, resolved_by="pm")
+    assert out["job_id"] == job
+    st = await eng.job_state(job)
+    assert st["node_counts"] and st["plan_version"] == 1
+    assert rows(world.tmp / "harness.db", "SELECT COUNT(*) FROM jobs") == [(1,)]
+    await eng.run_until_quiescent()
+    world.clock.advance(days=5)
+    await eng.run_until_quiescent()
+    assert len(await open_tickets(eng, job)) == 1 and world.mail_count() == 0
+    await approve_open(eng, job)
+    await eng.run_until_quiescent()
+    assert (await eng.job_state(job))["status"] == "SUCCEEDED" and world.mail_count() == 1
+
+
+class _NoRead:
+    def permits(self, side_effect):
+        return False
+
+
+async def test_context_discovery_is_scoped_to_tenant_and_project_and_needs_read_permission(world):
+    from amber_harness.planner.discovery import ContextItem
+    eng = world.engine
+    for name, tenant, project, text in (
+            ("spec-switchgear.txt", "tA", "pAlpha", "Switchgear submittal review for Alpha"),
+            ("spec-other-project.txt", "tA", "pBeta", "Switchgear submittal for Beta"),
+            ("spec-other-tenant.txt", "tB", "pAlpha", "Switchgear submittal for another tenant"),
+            ("no-binding.txt", "tA", None, "Switchgear notes with no project binding")):
+        j, _ = await eng.create_job(goal_text="g", client_request_id=f"d-{name}-1",
+                                    goal_spec={"job_type": "generic", "objective": "x"}, tenant_id=tenant)
+        await eng.submit_external_event(event_kind="doc", dedupe_key=name, payload={}, job_id=j, artifacts=[
+            {"logical_name": name, "content": text, "mime_type": "text/plain", "kind": "SOURCE_SPEC",
+             "meta": {"project_id": project} if project else {}}])
+    scope = Scope("tA", "pAlpha")
+    docs = ArtifactContextSource(eng.store, scope)
+    pack = await discover_context(scope, "switchgear submittal review", [docs], gate=Identity().gate())
+    assert [i.ref for i in pack.items] == ["spec-switchgear.txt"] and pack.dropped_out_of_scope == 0
+    assert (await discover_context(Scope("tA", "pBeta"), "switchgear submittal", [docs])).items == []  # bound source
+    assert (await discover_context(scope, "switchgear", [docs], gate=_NoRead())).refused
+
+    class Leaky:  # a buggy source that returns other-tenant rows: the pack still drops them
+        name = "leaky"
+
+        async def search(self, scope, terms):
+            return [ContextItem("erp", "x", "switchgear", "switchgear", "tB", "pAlpha"),
+                    ContextItem("erp", "y", "switchgear", "switchgear", "tA", "pAlpha")]
+    pack = await discover_context(scope, "switchgear", [Leaky()])
+    assert [i.ref for i in pack.items] == ["y"] and pack.dropped_out_of_scope == 1
+    erp = ToolContextSource("erp", world.endpoints["mcp-erp"], "mcp-erp", "list_project_parties", {}, CapabilityCatalog(SERVERS),
+                            scope, lambda r: [(p["email"], p["role"], p["name"]) for p in r["parties"]])
+    got = await discover_context(scope, "project manager pat", [erp])
+    assert [i.ref for i in got.items] == ["pat@owner.example"]
+    locked = ToolContextSource("erp", world.endpoints["mcp-erp"], "mcp-erp", "void_po", {}, CapabilityCatalog(SERVERS), scope,
+                               lambda r: [])
+    assert (await locked.search(scope, ["x"])) == []  # a commit tool is not a context source
+
+
+# ================================================================================ F46: the frozen held-out suite
+def test_held_out_suite_is_frozen():
+    assert harness.frozen_problems() == [], "held-out scenarios / replay answers changed; re-freeze is an owner action"
+    keys = {n: harness.key_for(n, Identity()) for n in scenarios.SCENARIOS}
+    assert all((harness.REPLAY_DIR / f"{k}.json").is_file() for k in keys.values()), "a replay fixture is missing: --write"
+    assert len(set(keys.values())) == len(keys)
+
+
+@pytest.mark.live
+async def test_live_held_out_run():
+    """OWNER GATE (never run in CI, excluded by -m 'not live'): the real model plans each frozen goal; outcomes and cost
+    are recorded to var/held_out_live.json by ``harness.run_live``."""
+    out = await harness.run_live()
+    assert set(out) == set(scenarios.SCENARIOS)
