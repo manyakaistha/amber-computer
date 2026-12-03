@@ -38,10 +38,8 @@ from concurrent.futures import Future
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from mcp import Client
-from mcp.client.streamable_http import streamable_http_client
-from mcp.shared._httpx_utils import create_mcp_http_client
-
+from amber_connectors_sdk.remote_mcp import AuthExpired as RemoteAuthExpired
+from amber_connectors_sdk.remote_mcp import RemoteMCPClient, RemoteMCPError
 from mcp_gmail.oauth import SCOPE_READONLY, AuthExpired, Clock, OAuthError, TokenCipher, iso, utcnow
 from mcp_gmail.store import GmailStore
 from mcp_gmail.sync import GmailHttpError
@@ -101,9 +99,9 @@ class SealedCredentials:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# MCP session seam. EVERYTHING that depends on the MCP SDK, HTTP status codes, auth detection or (future) elicitation
-# lives in this block, so it can later be replaced by ``amber_connectors_sdk.remote_mcp.RemoteMcpClient`` by supplying a
-# different ``SessionOpener``; ``RemoteGmailClient`` below only speaks ``McpSession``.
+# MCP session seam. EVERYTHING that depends on the MCP transport, HTTP status codes and auth detection lives in this block;
+# it is backed by the shared ``amber_connectors_sdk.remote_mcp.RemoteMCPClient`` (E3) through ``remote_mcp_session``, and a
+# different ``SessionOpener`` can still be injected; ``RemoteGmailClient`` below only speaks ``McpSession``.
 # ---------------------------------------------------------------------------------------------------------------------
 class McpAuthError(Exception):
     """The endpoint rejected the credentials (HTTP 401/403, or an auth error from a tool)."""
@@ -145,49 +143,48 @@ def _result_text(res: Any) -> str:
     return " ".join(getattr(c, "text", "") or "" for c in getattr(res, "content", []) or [])[:300]
 
 
-class _SdkSession:
-    def __init__(self, client: Client, statuses: list[int], tools: list[str]) -> None:
-        self.client, self._statuses, self.tools = client, statuses, tools
+class _RemoteSession:
+    """``McpSession`` over the shared ``amber_connectors_sdk.remote_mcp.RemoteMCPClient`` (one short-lived MCP session per call)."""
 
-    def _auth_seen(self) -> bool:
-        return any(s in (401, 403) for s in self._statuses)
+    def __init__(self, client: RemoteMCPClient, tools: list[str]) -> None:
+        self.client, self.tools = client, tools
 
     async def call(self, tool: str, args: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
-        mark = len(self._statuses)
         try:
             res = await self.client.call_tool(tool, args)
-        except Exception as e:  # noqa: BLE001
-            if any(s in (401, 403) for s in self._statuses[mark:]):
-                raise McpAuthError(f"{tool}: HTTP {self._statuses[-1]}") from e
-            raise McpTransportError(f"{tool}: {type(e).__name__}: {str(e)[:200]}") from e
-        if getattr(res, "is_error", False):
-            text = _result_text(res)
+        except RemoteAuthExpired as e:
+            raise McpAuthError(f"{tool}: {e.message}") from e
+        except RemoteMCPError as e:
+            raise McpTransportError(f"{tool}: {e.code}: {e.message}"[:200]) from e
+        if res.is_error:
+            text = res.text[:300]
             if any(m.lower() in text.lower() for m in _AUTH_MARKERS):
                 raise McpAuthError(f"{tool}: {text}")
             return {}, text
-        return _result_json(res), None
+        if res.structured:
+            return dict(res.structured), None
+        try:
+            v = json.loads(res.text)
+        except ValueError:
+            return {}, None
+        return (v if isinstance(v, dict) else {"_value": v}), None
 
 
 @asynccontextmanager
-async def sdk_session(endpoint: str, bearer: str) -> AsyncIterator[McpSession]:
-    """Default opener: the ``mcp`` SDK's Streamable HTTP client with a bearer header. HTTP statuses are recorded by a
-    response hook because the SDK surfaces a 401 only as a generic protocol error."""
-    statuses: list[int] = []
+async def remote_mcp_session(endpoint: str, bearer: str, *, timeout: float = 60.0) -> AsyncIterator[McpSession]:
+    """Default opener: the shared remote MCP client (E3) with this mailbox's injected bearer. HTTP 401 -> ``McpAuthError``
+    (the client reports it as ``AuthExpired``); every other failure -> ``McpTransportError``."""
+    async def creds() -> str:
+        return bearer
 
-    async def note(resp: Any) -> None:
-        statuses.append(int(resp.status_code))
-    async with create_mcp_http_client(headers={"Authorization": f"Bearer {bearer}"}) as http:
-        http.event_hooks.setdefault("response", []).append(note)
-        try:
-            async with Client(streamable_http_client(endpoint, http_client=http)) as client:
-                tools = [t.name for t in (await client.list_tools()).tools]
-                yield _SdkSession(client, statuses, tools)
-        except McpAuthError:
-            raise
-        except BaseException as e:
-            if any(s in (401, 403) for s in statuses):
-                raise McpAuthError(f"{endpoint} rejected the credentials (HTTP {[s for s in statuses if s in (401, 403)][0]})") from e
-            raise
+    client = RemoteMCPClient("gmail", [endpoint], credentials=creds, timeout_s=timeout)
+    try:
+        tools = [t.name for t in await client.list_tools()]
+    except RemoteAuthExpired as e:
+        raise McpAuthError(f"{endpoint} rejected the credentials (HTTP 401)") from e
+    except RemoteMCPError as e:
+        raise McpTransportError(f"{endpoint}: {e.code}: {e.message}"[:200]) from e
+    yield _RemoteSession(client, tools)
 
 
 class RemoteGmailClient:
@@ -196,7 +193,7 @@ class RemoteGmailClient:
     supports_history = False
 
     def __init__(self, store: GmailStore, mailbox_id: str, credentials: CredentialSource, *,
-                 endpoints: tuple[str, ...] = DEFAULT_ENDPOINTS, opener: SessionOpener = sdk_session, timeout: float = 60.0) -> None:
+                 endpoints: tuple[str, ...] = DEFAULT_ENDPOINTS, opener: SessionOpener = remote_mcp_session, timeout: float = 60.0) -> None:
         self.store, self.mailbox_id, self.creds, self.opener = store, mailbox_id, credentials, opener
         self.endpoints, self.timeout = tuple(endpoints), timeout
         self.endpoint: str | None = None

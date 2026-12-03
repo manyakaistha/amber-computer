@@ -162,7 +162,7 @@ CREATE TABLE IF NOT EXISTS idempotency_ledger (
   action          TEXT NOT NULL,                      -- 'send_rfq', 'create_po_draft', ...
   request_hash    TEXT NOT NULL,                      -- detects same key, different payload (bug)
   mode            TEXT NOT NULL DEFAULT 'COMMIT' CHECK (mode IN ('DRAFT','COMMIT')),
-  status          TEXT NOT NULL CHECK (status IN ('PREPARED','COMMITTED','FAILED','COMPENSATED')),
+  status          TEXT NOT NULL CHECK (status IN ('PREPARED','COMMITTED','FAILED','COMPENSATED','UNKNOWN_OUTCOME')),
   external_ref    TEXT,                               -- Message-ID, PO number, Slack ts
   response_json   TEXT CHECK (response_json IS NULL OR json_valid(response_json)),
   compensation    TEXT CHECK (compensation IS NULL OR json_valid(compensation)), -- how to undo (void PO draft, send retraction)

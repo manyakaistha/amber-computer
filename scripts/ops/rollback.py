@@ -91,7 +91,7 @@ def rollback_down(db_path: str | Path, migrations: list[M.Migration], to_version
             try:
                 M.run_step(conn, m.down)
                 conn.execute(f"PRAGMA user_version={m.version - 1}")
-                M.check_after_step(conn, role)
+                M.check_after_step(conn, role, M.pending_exempt(migs, from_version=m.version))
             except BaseException:
                 conn.execute("ROLLBACK")
                 raise
