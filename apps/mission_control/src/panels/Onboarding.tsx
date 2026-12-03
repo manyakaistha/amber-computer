@@ -68,9 +68,11 @@ export function Onboarding({ onJobCreated, project, setProject }: { onJobCreated
     setBusy(true); setErr(null);
     try {
       await ws.connectMcp({ preset_id: preset?.preset_id ?? "custom", url: url.trim(), ...(credential ? { credential } : {}) }, project || undefined);
-      setCredential(""); // never kept in the UI after submit; the server seals it and never returns it
       conns.reload();
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally {
+      setCredential(""); // never kept in the UI after a submit attempt; the server seals it and never returns it
+      setBusy(false);
+    }
   };
   const sample = async () => {
     setBusy(true); setSampleMsg(null);
