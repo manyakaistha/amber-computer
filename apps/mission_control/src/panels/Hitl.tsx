@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, ws } from "../api";
 import { useAsync } from "../resilience";
 import { EffectPackets } from "./JobExtras";
+import { resolveTicket } from "../workspace/decide";
 import type { Envelope, Ticket } from "../types";
 import { humanize, Json, Panel, shortTime } from "../ui";
 
@@ -34,10 +35,7 @@ export function HitlPanel({ jobId, tickets, onChanged, offline, staleAward }: { 
   const decide = async (t: Ticket, decision: "approve" | "reject") => {
     setBusy(t.hitl_id + decision);
     try {
-      const env = await api.resolve(t.hitl_id, { decision_nonce: t.decision_nonce, decision, resolved_by: who });
-      setOutcome({ ticket: t.hitl_id, env });
-    } catch (error) {
-      setOutcome({ ticket: t.hitl_id, env: { status: "ERROR", error: { code: "REQUEST_FAILED", message: String(error) } } });
+      setOutcome({ ticket: t.hitl_id, env: await resolveTicket(t, decision, who) });
     } finally {
       setBusy(null);
       onChanged();
