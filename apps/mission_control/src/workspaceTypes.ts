@@ -5,6 +5,23 @@ import type { DagEdge, Envelope, LedgerEntry, NodeStatus } from "./types";
 
 export interface WorkspaceSources { sources: Record<string, string> }
 
+/** GET /api/me (issue #54 endpoint doc, "GET /api/me"): who this request is. Only `attribution: "verified"` means amberd
+ *  stamps resolved_by with `actor`; main's amberd has no route (404). */
+export interface Me {
+  identity: boolean;
+  kind: "user" | "legacy_token" | "unverified";
+  auth_method: string | null;
+  actor: string | null;
+  tenant_id: string | null;
+  attribution: "verified" | "client_label";
+}
+
+/** 201 body of POST /api/jobs/{id}/attachments (issue #54 endpoint doc, "Attachments"). */
+export interface AttachmentResult {
+  artifact_id: string; sha256: string; filename: string; content_type: string; bytes: number; job_id: string; kind: string;
+  duplicate: boolean; blob_url: string;
+}
+
 export interface NextAction {
   kind: "decision" | "missing_info" | "conflict" | "failed_step";
   job_id: string; ref: string; node_id: string; severity: string; title: string; detail: string; created_at: string;
@@ -30,8 +47,22 @@ export interface SpecialistHealth {
 }
 export interface ConnectionHealth { source: "registry" | "unavailable"; specialists: Record<string, SpecialistHealth>; reason?: string }
 
-export interface ReconciliationItem extends LedgerEntry { job_id: string; provider_evidence: unknown | null }
+/** GET /api/workspace/reconciliation item (issue #54 endpoint doc, "Reconciliation"). `interruption` is why the send was
+ *  parked; `reconcile` is the engine's IRREVERSIBLE_ACTION ticket for an UNKNOWN_OUTCOME row (null if none was opened yet). */
+export interface ReconciliationItem extends LedgerEntry {
+  job_id: string; request_hash?: string; provider_evidence: unknown | null; project_id?: string;
+  interruption?: { reason: string | null; at: string } | null;
+  reconcile?: { hitl_id: string; status: string; decision_nonce: string | null } | null;
+}
 export interface Reconciliation { source: "ledger"; items: ReconciliationItem[]; note: string }
+
+/** POST /api/jobs/{job_id}/ledger/{idempotency_key}/reconcile body. `delivered` requires `external_ref`; `resolved_by` is a
+ *  label that amberd overwrites with the verified actor under IdentityAuth. */
+export interface ReconcileRequest { outcome: "delivered" | "not_delivered"; external_ref?: string; comment?: string; resolved_by?: string }
+export interface ReconcileResult {
+  row: ReconciliationItem; outcome: "delivered" | "not_delivered"; path: "hitl" | "ledger"; settled: boolean; resolved_by: string;
+  hitl: { hitl_id: string; status: string } | null;
+}
 
 export interface QuarantineItem {
   quarantine_id: number; project_id?: string; received_at: string; from: string; subject: string; reason: string;

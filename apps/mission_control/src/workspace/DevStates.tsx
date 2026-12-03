@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { deliveryFact, type RecommendOutput, type ScheduleOutput } from "../truth/delivery";
 import type { Citation, Dag, DagNode, Envelope, EventRow, Job, LedgerEntry, NodeStatus, Ticket } from "../types";
-import type { ApprovalPacket } from "../workspaceTypes";
+import type { ApprovalPacket, ReconcileResult, ReconciliationItem } from "../workspaceTypes";
 import { DeliveryValue, JobDocument, type DocData, type JobDocumentProps, type Outcome } from "./JobDocument";
 
 export const FIXTURE_MARKER = "amber-dev-states-fixture";
@@ -100,6 +100,22 @@ const env = (e: Envelope) => e;
 const STALE: Outcome = { ticketId: REPLACED_A.hitl_id, title: REPLACED_A.title, decision: "approve",
   env: env({ status: "ERROR", error: { code: "STALE_NONCE", message: "decision_nonce does not match the current ticket" } }) };
 
+// Two sends whose answer was lost (shape of GET /api/workspace/reconciliation items, issue #54 doc). FIXTURE values.
+const UNKNOWN_ROW = (key: string, node_id: string, min: number): ReconciliationItem => ({
+  idem_key: key, job_id: JOB.job_id, node_id, connector: "email", action: "send_email", mode: "COMMIT", status: "UNKNOWN_OUTCOME",
+  external_ref: null, prepared_at: ago(min), committed_at: null, provider_evidence: null, project_id: "default",
+  interruption: { reason: "UNKNOWN_OUTCOME: UnknownSend: gateway timeout after the request left", at: ago(min) },
+  reconcile: { hitl_id: `hitl_FIX_REC_${node_id}`, status: "OPEN", decision_nonce: "fixture-nonce" },
+});
+const UNKNOWN_ROWS = [UNKNOWN_ROW("fixture-key-vb", "rfq_send:V-B", 12), UNKNOWN_ROW("fixture-key-vc", "rfq_send:V-C", 11)];
+const RECONCILE_TICKET = ticket({ hitl_id: "hitl_FIX_REC_rfq_send:V-B", node_id: "rfq_send:V-B", title: "Reconcile uncertain send: email/send_email",
+  options: [{ option_id: "confirm_delivered", label: "It was delivered" }, { option_id: "confirm_not_delivered", label: "It was NOT delivered" }] });
+const RECONCILE_DAG: Dag = { ...dag("PENDING"), nodes: dag("PENDING").nodes.map((n) => n.node_id.startsWith("rfq_send:")
+  ? { ...n, status: "WAITING" as NodeStatus, params: { to_addrs: [`rfq+${n.node_id.slice(9)}@vendors.sandbox.invalid`] } } : n) };
+const fakeReconcile = async (row: ReconciliationItem, body: { outcome: "delivered" | "not_delivered"; external_ref?: string }): Promise<ReconcileResult> =>
+  ({ row: { ...row, status: body.outcome === "delivered" ? "COMMITTED" : "PREPARED", external_ref: body.external_ref ?? null },
+    outcome: body.outcome, path: "hitl", settled: true, resolved_by: "mission-control", hitl: { hitl_id: row.reconcile!.hitl_id, status: "APPROVED" } });
+
 type Fx = Partial<Omit<JobDocumentProps, "data">> & { data?: Partial<DocData> };
 const STATES: Record<string, { title: string; note: string; props: Fx }> = {
   loading: { title: "Loading", note: "First load: stable skeleton rows, no numbers.", props: { data: { initialLoading: true } } },
@@ -117,6 +133,16 @@ const STATES: Record<string, { title: string; note: string; props: Fx }> = {
     props: { packets: { data: null, error: "HTTP_502" } } },
   complete: { title: "Complete (neutral)", note: "Job SUCCEEDED with a committed PO draft in the ledger: neutral status, not green.",
     props: { job: { ...JOB, status: "SUCCEEDED", open_hitl: 0, node_counts: { SUCCEEDED: 12 } }, data: { dag: dag("SUCCEEDED", "SUCCEEDED", "SUCCEEDED"), tickets: [APPROVED_A, RESOLVED], ledger: LEDGER } } },
+  reconcile: { title: "Needs reconciliation", note: "Two sends with UNKNOWN_OUTCOME (reconcile_action live). Their reconcile ticket is answered only here. Confirm is simulated: nothing calls Amber.",
+    props: { recommendation: null, schedule: null, reconcile: { rows: UNKNOWN_ROWS, error: null, loading: false, onReconcile: fakeReconcile },
+      data: { dag: RECONCILE_DAG, tickets: [RECONCILE_TICKET, RESOLVED], ledger: UNKNOWN_ROWS } } },
+  "reconcile-found": { title: "Reconcile: provider already had it", note: "Not delivered was confirmed, but the re-dispatch lookup found the message: COMMITTED via reconcile, so the note says nothing was re-sent. Simulated.",
+    props: { recommendation: null, schedule: null, reconcile: { rows: UNKNOWN_ROWS.slice(0, 1), error: null, loading: false, onReconcile: async (row, body) => ({ ...(await fakeReconcile(row, body)), row: { ...row, status: "COMMITTED", external_ref: "<found-by-lookup@fixture>" } }) },
+      data: { dag: RECONCILE_DAG, tickets: [RECONCILE_TICKET, RESOLVED], events: [...EVENTS, ev(50, "SIDE_EFFECT_COMMITTED", { key: "fixture-key-vb", external_ref: "<found-by-lookup@fixture>", via: "reconcile" }, "system", "rfq_send:V-B", 1)],
+        ledger: [{ ...UNKNOWN_ROWS[0], status: "COMMITTED", external_ref: "<found-by-lookup@fixture>" }] } } },
+  "reconcile-list-error": { title: "Reconcile: list failed", note: "An open reconcile ticket exists but GET /api/workspace/reconciliation failed: the block still announces it (the generic flow hides that ticket).",
+    props: { recommendation: null, schedule: null, reconcile: { rows: [], error: "HTTP_502: Bad Gateway", loading: false, onReconcile: fakeReconcile },
+      data: { dag: RECONCILE_DAG, tickets: [RECONCILE_TICKET, RESOLVED] } } },
   delivery: { title: "Delivery: five states", note: "deliveryFact() from truth/delivery.ts with five inputs.", props: {} },
 };
 

@@ -3,8 +3,9 @@ import type {
 } from "./types";
 import type {
   ApprovalPacket, CapabilityManifest, Completion, ConnectionHealth, EvidenceSearch, JobCreateRequest, JobCreateResponse,
-  McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, TimelineEntry,
-  WorkspaceProjects, WorkspaceSources,
+  AttachmentResult, McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, ReconcileRequest,
+  ReconcileResult, TimelineEntry,
+  Me, WorkspaceProjects, WorkspaceSources,
 } from "./workspaceTypes";
 
 // Same-origin requests; vite proxies /api and /demo (see vite.config.ts and README).
@@ -71,11 +72,15 @@ const jsonPost = (body: unknown, project?: string): RequestInit => ({
 });
 export const ws = {
   sources: () => request<WorkspaceSources>("/api/workspace/sources").then((r) => r.sources),
+  me: () => request<Me>("/api/me"),
   nextActions: () => request<NextActions>("/api/workspace/next-actions"),
   projects: () => request<WorkspaceProjects>("/api/workspace/projects"),
   capabilities: () => request<CapabilityManifest>("/api/workspace/capabilities"),
   health: () => request<ConnectionHealth>("/api/workspace/connections/health"),
   reconciliation: () => request<Reconciliation>("/api/workspace/reconciliation"),
+  // Operator resolution of one UNKNOWN_OUTCOME ledger row (#54). amberd never calls a provider here; see Reconcile.tsx.
+  reconcile: (jobId: string, key: string, body: ReconcileRequest) =>
+    request<ReconcileResult>(`/api/jobs/${encodeURIComponent(jobId)}/ledger/${encodeURIComponent(key)}/reconcile`, jsonPost(body)),
   quarantine: () => request<Quarantine>("/api/workspace/quarantine"),
   mcpPresets: () => request<{ presets: McpPreset[]; stub: boolean }>("/api/workspace/mcp/presets"),
   mcpConnections: () => request<{ connections: McpConnection[]; stub: boolean }>("/api/workspace/mcp/connections").then((r) => r.connections),
@@ -89,6 +94,12 @@ export const ws = {
   timeline: (id: string) => request<{ entries: TimelineEntry[] }>(`/api/jobs/${id}/timeline`).then((r) => r.entries),
   evidence: (id: string, q: string) => request<EvidenceSearch>(`/api/jobs/${id}/evidence/search?q=${encodeURIComponent(q)}`),
   completion: (id: string) => request<Completion>(`/api/jobs/${id}/completion`),
+  // Multipart upload, field `file`. No Content-Type here: the browser sets it with the boundary.
+  attachDocument: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<AttachmentResult>(`/api/jobs/${id}/attachments`, { method: "POST", body: form });
+  },
   auditExport: async (id: string, format: "json" | "markdown"): Promise<string> => {
     const res = await fetch(`/api/jobs/${id}/audit-export?format=${format}`, { headers: authHeaders() });
     if (!res.ok) throw new ApiError(res.status, `HTTP_${res.status}`, `audit export failed (${res.status})`);

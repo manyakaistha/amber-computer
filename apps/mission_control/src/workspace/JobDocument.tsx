@@ -1,15 +1,16 @@
 // The job as a document (issue #56): title, goal, the next action (the one decision area), a property list, then Decisions, Evidence, Activity and
 // Workflow sections divided by hairlines. Presentational: every fetch lives in JobScreen, so #/dev/states can render
 // the same component with static props.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { DagPanel } from "../panels/Dag";
 import { EffectPackets } from "../panels/JobExtras";
 import { deliveryFact, type DeliveryFact, type RecommendOutput, type ScheduleOutput } from "../truth/delivery";
 import type { Citation, Envelope, Job, Ticket } from "../types";
 import type { JobData } from "../useJob";
+import { ApiError } from "../api";
 import { humanize, money, stepLabel } from "../ui";
-import type { ApprovalPacket, EffectPacket } from "../workspaceTypes";
+import type { ApprovalPacket, AttachmentResult, EffectPacket } from "../workspaceTypes";
 import { relativeTime } from "../shell/jobs";
 import { outcomeKind, type Decision } from "./decide";
 import {
@@ -17,6 +18,7 @@ import {
 } from "./derive";
 import { Icon } from "./icons";
 import { Modal } from "./Modal";
+import { isReconcileTicket, ReconcileSection, type ReconcileProps } from "./Reconcile";
 import { consequence, effectParts, fullTitle, isEscalation, modeBadge, shortTitle, type Badge, type Consequence } from "./ticketText";
 
 
@@ -37,6 +39,14 @@ export interface JobDocumentProps {
   onOpenCitation: (c: Citation) => void;
   selectedCitation: string | null;
   viewHref: (view: string) => string;
+  /** Present only when amberd reports `attachments: "live"`; otherwise Evidence keeps the "Not connected yet" line. */
+  addDocument?: (file: File) => Promise<AttachmentResult>;
+  /** The `actor` from GET /api/me, present only when it reports `attribution: "verified"`: amberd stamps resolved_by with
+   *  it, so the confirm dialog shows it read-only instead of the editable label and the result states the persisted resolved_by. */
+  verifiedActor?: string | null;
+  /** Present only when amberd reports `reconcile_action: "live"` (#54): this job's UNKNOWN_OUTCOME rows and the reconcile call.
+   *  The engine's reconcile ticket is then answered only there, never through the generic Approve / Reject. */
+  reconcile?: ReconcileProps;
   /** Fixture-only overrides. */
   initialOutcome?: Outcome | null;
   forceSubmitting?: boolean;
@@ -52,7 +62,8 @@ export function JobDocument(p: JobDocumentProps) {
 
 function Loaded(p: JobDocumentProps) {
   const { job, data, recommendation: rec } = p;
-  const ds = decisionState(data.dag, data.tickets);
+  const ds0 = decisionState(data.dag, data.tickets);
+  const ds = p.reconcile ? { ...ds0, open: ds0.open.filter((t) => !isReconcileTicket(t)) } : ds0;
   const revision = revisionInfo(data.events, data.tickets, data.dag, rec);
   const recNode = data.dag?.nodes.find((n) => n.node_type === "decide.recommend");
   const replanning = Boolean(revision && !rec && recNode && ["READY", "RUNNING", "STALE"].includes(recNode.status));
@@ -100,6 +111,8 @@ function Loaded(p: JobDocumentProps) {
         </p>
       )}
 
+      {p.reconcile && <ReconcileSection rec={p.reconcile} ledger={data.ledger} events={data.events} tickets={data.tickets} dag={data.dag} packets={p.packets.data} verifiedActor={p.verifiedActor ?? null}
+        offline={p.offline} now={p.now} />}
       <DecisionSection {...p} ds={ds} flow={flow} />
       <EvidenceSection {...p} />
       <ActivitySection {...p} revision={revision} />
@@ -218,7 +231,8 @@ function useDecisionFlow(p: JobDocumentProps) {
     setSubmitting(true);
     const { ticket, decision } = confirm;
     try {
-      const env = await p.onDecide(ticket, decision, who.trim() || "mission-control");
+      // With identity the body value is overwritten by amberd (IdentityAuth._stamp); send the API default, not a typed label.
+      const env = await p.onDecide(ticket, decision, p.verifiedActor ? "mission-control" : who.trim() || "mission-control");
       setOutcome({ ticketId: ticket.hitl_id, title: shortTitle(ticket).text, decision, env, escalation: isEscalation(ticket) });
     } finally {
       inFlight.current = false;
@@ -241,7 +255,7 @@ function useDecisionFlow(p: JobDocumentProps) {
       initialFocus={cancelRef} returnFocus={returnTo}>
       {confirm && (
         <ConfirmBody pending={confirm} packet={packetFor(confirm.ticket)} award={isAwardTicket(p.data.dag, confirm.ticket)}
-          c={consequenceFor(confirm.ticket)} vendorNames={p.vendorNames} who={who} setWho={setWho} busy={busy} cancelRef={cancelRef}
+          c={consequenceFor(confirm.ticket)} vendorNames={p.vendorNames} who={who} setWho={setWho} verifiedActor={p.verifiedActor ?? null} busy={busy} cancelRef={cancelRef}
           onCancel={() => setConfirm(null)} onConfirm={() => void submit()} />
       )}
     </Modal>
@@ -269,7 +283,9 @@ function NextAction({ p, flow, open, rechecking }: { p: JobDocumentProps; flow: 
           <Badges items={[{ text: open.length ? "Re-checking · award request replaced" : "Re-checking · award request pending", tone: "attention" }]} />
         </span>}
       </div>
-      {flow.outcome && <OutcomeNote o={flow.outcome} focusRef={flow.resultRef} onDismiss={() => flow.setOutcome(null)} />}
+      {flow.outcome && <OutcomeNote o={flow.outcome} focusRef={flow.resultRef} onDismiss={() => flow.setOutcome(null)}
+        verifiedActor={p.verifiedActor ?? null}
+        recordedBy={p.verifiedActor ? p.data.tickets.find((t) => t.hitl_id === flow.outcome?.ticketId && t.status !== "OPEN")?.resolved_by ?? null : null} />}
       {open.map((t) => <NextCard key={t.hitl_id} t={t} p={p} flow={flow} blocksRecheck={rechecking && onlyEscalations} />)}
     </section>
   );
@@ -390,9 +406,9 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
   );
 }
 
-function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, busy, cancelRef, onCancel, onConfirm }: {
+function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, verifiedActor, busy, cancelRef, onCancel, onConfirm }: {
   pending: Pending; packet: ApprovalPacket | undefined; award: boolean; c: Consequence; vendorNames: Record<string, string>; who: string;
-  setWho: (s: string) => void; busy: boolean; cancelRef: RefObject<HTMLButtonElement | null>; onCancel: () => void; onConfirm: () => void;
+  setWho: (s: string) => void; verifiedActor: string | null; busy: boolean; cancelRef: RefObject<HTMLButtonElement | null>; onCancel: () => void; onConfirm: () => void;
 }) {
   const { ticket, decision, replayed } = pending;
   const effects = packet?.effects ?? [];
@@ -416,10 +432,14 @@ function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, busy
         </dl>
       )}
       {badges.length > 0 && !(approve && !replayed && effects.length > 0) && <p className="w-badges w-consequence"><Badges items={badges} /></p>}
-      <label className="w-field">
-        <span className="w-label">Recorded as <Badges items={[{ text: "Unverified label" }]} /></span>
-        <input className="w-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={busy} />
-      </label>
+      {verifiedActor ? (
+        <p className="w-field"><span className="w-label">Recorded as <span className="w-mono">{verifiedActor}</span> <Badges items={[{ text: "Verified by Amber" }]} /></span></p>
+      ) : (
+        <label className="w-field">
+          <span className="w-label">Recorded as <Badges items={[{ text: "Unverified label" }]} /></span>
+          <input className="w-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={busy} />
+        </label>
+      )}
       <div className="w-actions w-dialog-actions">
         <button ref={cancelRef} type="button" className="w-btn w-btn-lg" disabled={busy} onClick={onCancel}>Cancel</button>
         <button type="submit" className={`w-btn w-btn-lg ${approve ? "w-btn-primary" : "w-btn-danger"}`} disabled={busy}>
@@ -455,7 +475,13 @@ function EffectSummary({ e, vendorNames }: { e: EffectPacket; vendorNames: Recor
   );
 }
 
-const OutcomeNote = ({ o, focusRef, onDismiss }: { o: Outcome; focusRef: RefObject<HTMLDivElement | null>; onDismiss: () => void }) => {
+const OutcomeNote = ({ o, focusRef, onDismiss, verifiedActor = null, recordedBy = null }: {
+  o: Outcome; focusRef: RefObject<HTMLDivElement | null>; onDismiss: () => void;
+  /** Actor from GET /api/me when it reported `attribution: "verified"`. */
+  verifiedActor?: string | null;
+  /** Persisted resolved_by read from the refreshed ticket (identity mode only); never the value the client sent. */
+  recordedBy?: string | null;
+}) => {
   const kind = outcomeKind(o.env);
   const verb = o.escalation ? (o.decision === "approve" ? "Acknowledgement" : "Stop") : o.decision === "approve" ? "Approval" : "Rejection";
   return (
@@ -464,7 +490,7 @@ const OutcomeNote = ({ o, focusRef, onDismiss }: { o: Outcome; focusRef: RefObje
         <strong>{kind === "stale_refused" ? "Refused: replaced request" : kind === "recorded" ? `${verb} recorded` : `${verb} could not be recorded`}</strong>
         <span className="w-muted">
           {kind === "stale_refused" ? o.title
-            : kind === "recorded" ? `${o.title} · Amber returned ${o.env.status}` : `${o.env.error?.code ?? "ERROR"}: ${o.env.error?.message ?? "no message"}`}
+            : kind === "recorded" ? `${o.title} · Amber returned ${o.env.status}${recordedBy ? ` · recorded as ${recordedBy}${recordedBy === verifiedActor ? " (verified)" : ""}` : ""}` : `${o.env.error?.code ?? "ERROR"}: ${o.env.error?.message ?? "no message"}`}
         </span>
         {kind === "stale_refused" && <span className="w-badges"><Badges items={[{ text: "Nothing approved · nothing sent" }]} /></span>}
         <details className="w-details"><summary>Amber's response{kind === "stale_refused" ? "" : o.env.error?.code ? ` · ${o.env.error.code}` : ` · ${o.env.status}`}</summary>
@@ -533,8 +559,84 @@ function EvidenceSection(p: JobDocumentProps) {
           <button type="button" className="w-btn w-btn-quiet w-more" onClick={() => setLimit(list.length)}>Show all {list.length} citations</button>
         )}
       </>}
-      <p className="w-unavailable">Add documents <Badges items={[{ text: "Unavailable" }]} /></p>
+      {p.addDocument
+        ? <AddDocument add={p.addDocument} />
+        : <p className="w-unavailable">Add documents <Badges items={[{ text: "Unavailable" }]} /></p>}
     </section>
+  );
+}
+
+// Same allowlist and per-file cap as POST /api/jobs/{id}/attachments. Only the size is checked here: type and emptiness
+// are left to amberd (magic bytes), so its 415 / 422 reach the user unchanged.
+const ATTACH_ACCEPT = ".pdf,.xlsx,.eml,.txt,.png,.jpg,.jpeg";
+const ATTACH_MAX_BYTES = 8_000_000;
+
+type Upload =
+  | { state: "idle" }
+  | { state: "busy"; name: string }
+  | { state: "done"; r: AttachmentResult }
+  | { state: "failed"; name: string; message: string };
+
+const sizeText = (n: number) => n < 1000 ? `${n} bytes` : n < 1_000_000 ? `${(n / 1000).toFixed(1)} kB` : `${(n / 1_000_000).toFixed(2)} MB`;
+
+function uploadError(e: unknown, name: string): string {
+  if (!(e instanceof ApiError)) return `Could not reach Amber to upload ${name}. Nothing was added.`;
+  switch (e.status) {
+    case 413: return `${name} is too large (limit 8 MB). Nothing was added.`;
+    case 415: return `${name} is not an accepted type (PDF, XLSX, EML, TXT, PNG or JPG). Nothing was added.`;
+    case 422: return `${name} is empty or could not be read. Nothing was added.`;
+    case 403: return "Your role cannot add documents to this job. Nothing was added.";
+    case 404: return "This job was not found. Nothing was added.";
+    default: return `Upload of ${name} failed (${e.status} ${e.code}). Nothing was added.`;
+  }
+}
+
+function AddDocument({ add }: { add: (file: File) => Promise<AttachmentResult> }) {
+  const input = useRef<HTMLInputElement>(null);
+  const result = useRef<HTMLDivElement>(null);
+  const [up, setUp] = useState<Upload>({ state: "idle" });
+  const busy = up.state === "busy";
+  useEffect(() => { if (up.state === "done" || up.state === "failed") result.current?.focus(); }, [up]);
+
+  const onPick = async (file: File | undefined) => {
+    if (input.current) input.current.value = ""; // re-picking the same file must fire change again
+    if (!file || busy) return;
+    if (file.size > ATTACH_MAX_BYTES) {
+      setUp({ state: "failed", name: file.name, message: `${file.name} is too large (${sizeText(file.size)}; limit 8 MB). Nothing was added.` });
+      return;
+    }
+    setUp({ state: "busy", name: file.name });
+    try {
+      setUp({ state: "done", r: await add(file) });
+    } catch (e) {
+      setUp({ state: "failed", name: file.name, message: uploadError(e, file.name) });
+    }
+  };
+
+  return (
+    <div className="w-sublist">
+      <div className="w-actions">
+        <button type="button" className="w-btn w-btn-sm" disabled={busy} aria-busy={busy} onClick={() => input.current?.click()}>
+          {busy ? "Uploading…" : "Add document"}
+        </button>
+        <span className="w-sub">{busy ? `Uploading ${up.name}` : "PDF, XLSX, EML, TXT, PNG or JPG · up to 8 MB"}</span>
+        <input ref={input} type="file" accept={ATTACH_ACCEPT} hidden onChange={(e) => void onPick(e.target.files?.[0])} />
+      </div>
+      {(up.state === "done" || up.state === "failed") && (
+        <div ref={result} tabIndex={-1} className={`w-outcome w-outcome-${up.state === "done" ? "recorded" : "failed"} w-details`} role="status" aria-live="polite">
+          <div className="w-outcome-text">
+            {up.state === "done" ? <>
+              <strong>{up.r.duplicate ? "Duplicate — already attached, nothing changed" : "Document added"}</strong>
+              <span className="w-muted">{up.r.filename} · {up.r.kind} · {sizeText(up.r.bytes)} · sha256 <span className="w-mono">{up.r.sha256.slice(0, 12)}</span></span>
+            </> : <>
+              <strong>Not added</strong>
+              <span className="w-muted">{up.message}</span>
+            </>}
+          </div>
+          <button type="button" className="w-btn w-btn-quiet" onClick={() => setUp({ state: "idle" })}>Dismiss</button>
+        </div>
+      )}
+    </div>
   );
 }
 

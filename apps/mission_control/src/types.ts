@@ -72,7 +72,7 @@ export interface LedgerEntry {
   connector: string;
   action: string;
   mode: string;
-  status: "PREPARED" | "COMMITTED" | "FAILED" | "COMPENSATED";
+  status: "PREPARED" | "COMMITTED" | "FAILED" | "COMPENSATED" | "UNKNOWN_OUTCOME";
   external_ref: string | null;
   prepared_at: string;
   committed_at: string | null;
