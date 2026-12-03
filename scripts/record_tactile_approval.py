@@ -10,19 +10,19 @@ out = Path('docs/design/independent-workspace/tactile-evidence')
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
     warm = browser.new_page()
-    warm.goto('http://127.0.0.1:5273')
+    warm.goto('http://127.0.0.1:5273/?view=jobs')
     sandbox = warm.evaluate("async()=>{const {demo}=await import('/src/api.ts');return demo.status()}")
     assert sandbox is not None, 'Requires the local mock demo service'
     expect(warm.locator('.job-record').filter(has_text='Procure').first).to_be_visible(timeout=45000)
     warm.locator('.job-record').filter(has_text='Procure').first.click()
     warm.get_by_role('button', name='Review decision', exact=True).click()
-    expect(warm.locator('.ticket.tk-OPEN .review-properties')).to_contain_text('Proposed amount', timeout=15000)
+    expect(warm.locator('.ticket.tk-OPEN .review-properties')).to_contain_text('Draft order amount', timeout=15000)
     url = warm.url
     warm.close()
     page = browser.new_page(viewport={'width':1100,'height':900}, device_scale_factor=1,
                             record_video_dir=str(out/'motion-raw'), record_video_size={'width':880,'height':720})
     page.goto(url)
-    approve = page.locator('.ticket.tk-OPEN').get_by_role('button', name='Approve', exact=True).first
+    approve = page.locator('.ticket.tk-OPEN').get_by_role('button', name='Approve').first
     expect(approve).to_be_enabled(timeout=15000)
     page.evaluate("""()=>{const f=window.fetch;window.fetch=async(...args)=>{const r=await f(...args);if(String(args[0]).includes('/resolve'))await new Promise(done=>setTimeout(done,1800));return r;}}""")
     approve.click()

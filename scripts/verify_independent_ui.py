@@ -32,6 +32,27 @@ def main():
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(args.url)
+        if not args.stale_only:
+            expect(page.get_by_role('heading', name='Needs your attention', exact=True)).to_be_visible()
+            request = page.locator('.attention-list > li').filter(has_text='Review a purchase order draft')
+            expect(request).to_be_visible(timeout=45000)
+            page.screenshot(path=str(out/'attention.png'),full_page=True)
+            request.get_by_role('button',name='Review request').click()
+            card = page.locator('.ticket.tk-OPEN')
+            expect(card.locator('.review-properties')).to_contain_text('$1,329,000',timeout=15000)
+            expect(card.get_by_text('The order stays unissued',exact=False)).to_be_visible()
+            expect(page.get_by_text('Name used in the review record')).not_to_be_visible()
+            page.screenshot(path=str(out/'manager-review.png'),full_page=True)
+            card.get_by_text('Check the supporting evidence',exact=False).click()
+            evidence_button = card.locator('.review-sources button').first
+            evidence_button.click()
+            evidence = page.get_by_role('dialog',name='Supporting evidence')
+            expect(evidence.locator('.cite-view')).to_be_visible()
+            evidence.get_by_role('button',name='Back to request').click()
+            expect(evidence_button).to_be_focused()
+            expect(card.get_by_role('button',name='Approve draft preparation')).to_be_visible()
+            checks.append('First arrival opens attention queue; review names amount and outcome; evidence closes back to the same request')
+        page.goto(args.url.rstrip('/') + '/?view=jobs')
         expect(page.get_by_role('heading', name='Jobs', exact=True)).to_be_visible()
         expect(page.locator('.job-record')).to_have_count(2)
         status = page.evaluate("async()=>{const {demo}=await import('/src/api.ts');return demo.status();}")
@@ -39,7 +60,7 @@ def main():
         if args.stale_only:
             page.locator('.job-record').filter(has_text='Procure').first.click()
             page.get_by_role('button',name='Decisions',exact=True).click()
-            expect(page.get_by_role('heading',name='Current requests')).to_be_visible()
+            expect(page.get_by_role('heading',name='Review requests')).to_be_visible()
             expect(page.get_by_role('button',name='Test previous approval',exact=True)).to_have_count(0)
             result=page.evaluate("""async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');const tickets=await api.hitl(j.job_id);const t=tickets.find(t=>t.status==='SUPERSEDED'&&t.node_id==='hitl_award');if(!t)throw Error('No superseded award');const before=(await api.ledger(j.job_id)).filter(e=>e.status==='COMMITTED'&&e.action.includes('po')).length;const response=await api.resolve(t.hitl_id,{decision_nonce:t.decision_nonce,decision:'approve',resolved_by:'mission-control'});const after=(await api.ledger(j.job_id)).filter(e=>e.status==='COMMITTED'&&e.action.includes('po')).length;return {code:response.error?.code,before,after}}""")
             assert result=={'code':'STALE_NONCE','before':1,'after':1},result
@@ -79,8 +100,8 @@ def main():
         assert not page.locator('.more-menu').evaluate('(el)=>el.open')
         checks.append('More views dismiss with Escape and restore trigger focus')
         page.get_by_role('button', name='Review decision', exact=True).click()
-        expect(page.get_by_role('heading', name='Current requests')).to_be_visible()
-        page.locator('.tickets .ticket.tk-OPEN').get_by_role('button', name='Approve', exact=True).first.click()
+        expect(page.get_by_role('heading', name='Review requests')).to_be_visible()
+        page.locator('.tickets .ticket.tk-OPEN').get_by_role('button', name='Approve').first.click()
         expect(page.get_by_role('dialog', name='Confirm approval')).to_be_visible()
         page.screenshot(path=str(out/'approval-confirmation.png'), full_page=True)
         page.get_by_role('button', name='Cancel', exact=True).click()
@@ -143,7 +164,7 @@ def main():
             ticket = escalations[0]
             assert ticket['trigger_type']=='VENDOR_ARITHMETIC_DISCREPANCY', ticket['trigger_type']
             panel = page.locator(f'[data-ticket-id="{ticket["hitl_id"]}"]')
-            panel.get_by_role('button',name='Approve',exact=True).click()
+            panel.get_by_role('button',name='Approve').click()
             page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
             page.wait_for_timeout(1000)
         page.get_by_role('button',name='Overview',exact=True).click()
@@ -160,7 +181,7 @@ def main():
             page.set_viewport_size({'width':1440,'height':1000})
             page.screenshot(path=str(out/'review-desktop.png'),full_page=True)
 
-        current.get_by_role('button',name='Approve',exact=True).click()
+        current.get_by_role('button',name='Approve').click()
         page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
         if args.record_motion:
             expect(page.get_by_text('Recording your decision',exact=True)).to_be_visible()

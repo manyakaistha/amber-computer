@@ -4,30 +4,41 @@ import { ws } from "../api";
 import { QUARANTINE_FIXTURE } from "../fixtures";
 import { EmptyState, Resource, SourceBadge, useAsync } from "../resilience";
 import { Json, Panel, shortTime } from "../ui";
+import { Icon } from "../shell/Icon";
+import type { Job } from "../types";
 import type { NextAction } from "../workspaceTypes";
 
-const KIND_LABEL: Record<NextAction["kind"], string> = {
-  decision: "Decision", missing_info: "Missing information", conflict: "Conflicting evidence", failed_step: "Failed step",
+const ACTION_LABEL: Record<NextAction["kind"], string> = {
+  decision: "Decision needed",
+  missing_info: "Information needed",
+  conflict: "Check conflicting information",
+  failed_step: "Work interrupted",
 };
 
-export function NextActionsPanel({ onOpenJob, onCounts }: { onOpenJob: (jobId: string) => void; onCounts?: (n: number) => void }) {
-  const res = useAsync(async () => { const d = await ws.nextActions(); onCounts?.(d.total); return d; }, [], 5000);
+export function NextActionsPanel({ jobs, onOpen }: { jobs: Job[]; onOpen: (item: NextAction) => void }) {
+  const requests = useAsync(() => ws.nextActions(), [], 5000);
   return (
-    <Panel title="Next actions" aside={res.data && <span className="muted">{res.data.total} waiting</span>}>
-      <Resource res={res} rows={4}>{(d) => (
-        d.total === 0 ? <EmptyState title="Nothing needs you right now" hint="Decisions, missing information, conflicts and failed steps appear here, most urgent first." /> : (
-          <>
-            <div className="row wrap">{Object.entries(d.counts).map(([k, n]) => <span key={k} className="badge amber">{KIND_LABEL[k as NextAction["kind"]] ?? k}: {n}</span>)}</div>
-            <ul className="tickets">{d.items.map((i) => (
-              <li key={`${i.kind}-${i.ref}`} className="ticket">
-                <header><h3>{i.title}</h3><span className="pill st-STALE">{KIND_LABEL[i.kind]} · {i.severity}</span></header>
-                <p>{i.detail}</p>
-                <div className="row"><button className="btn small" onClick={() => onOpenJob(i.job_id)}>Open job</button>
-                  <span className="muted small-text">{shortTime(i.created_at)}</span></div>
-              </li>))}</ul>
-          </>))}
-      </Resource>
-    </Panel>
+    <Resource res={requests} rows={3}>{({ items }) =>
+      items.length === 0 ? (
+        <EmptyState title="You’re caught up" hint="Amber will put new requests here when it needs your help." />
+      ) : (
+        <ul className="attention-list" aria-label="Requests that need your attention">
+          {items.map((item) => {
+            const job = jobs.find(j => j.job_id === item.job_id);
+            const label = item.node_id === "hitl_award" ? "Review a purchase order draft" : ACTION_LABEL[item.kind];
+            return (
+              <li key={`${item.kind}-${item.ref}`}>
+                <span className="attention-icon"><Icon name={item.kind === "failed_step" ? "clock" : "inbox"} /></span>
+                <div><h2>{label}</h2><p>{job?.goal_text ?? "Open the job for context"}</p></div>
+                <button className="btn primary" onClick={() => onOpen(item)}>
+                  {item.kind === "failed_step" ? "See what stopped" : "Review request"}<Icon name="arrow" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }</Resource>
   );
 }
 

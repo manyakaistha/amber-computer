@@ -165,20 +165,20 @@ export function Overview({
               <dd className="num">{money(current?.recommended_price_usd)}</dd>
             </div>
             <div>
-              <dt>Owner adders</dt>
+              <dt>Owner’s extra costs</dt>
               <dd className="num">{money(current?.owner_adders_usd)}</dd>
             </div>
             <div>
-              <dt>Leveled comparison</dt>
+              <dt>Total for comparison</dt>
               <dd className="num">
                 {money(current?.recommended_total_usd)}
                 <span className="muted">
-                  Includes owner adders; not the PO amount
+                  Quote plus owner’s extra costs
                 </span>
               </dd>
             </div>
             <div>
-              <dt>Delivery forecast · P80</dt>
+              <dt>Estimated delivery</dt>
               <dd>
                 {hasForecast ? (
                   <>

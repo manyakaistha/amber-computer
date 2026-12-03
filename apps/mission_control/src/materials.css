@@ -1452,3 +1452,62 @@ body {
   .btn, .sidebar-nav > button, .sidebar-nav .recent-job,
   .document-nav > nav > button { min-height: 44px; }
 }
+
+/* Put the request inside its job context, with evidence and settings on demand. */
+.attention-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.attention-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #dce9ee;
+  border-radius: 22px;
+  corner-shape: squircle;
+}
+.attention-list p, .manager-review-heading p { color: #47616c; margin-top: 3px; }
+.attention-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: #e5f2f7;
+  color: #245771;
+}
+.manager-review { max-width: 1000px; margin: 0 auto; }
+.manager-review-heading { display: flex; align-items: start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+#review-heading { font-size: 19px; color: #133b51; margin: 0; font-weight: 650; }
+.manager-review-heading > span { flex: none; color: #47616c; font-size: 12px; }
+.manager-brief > h3 { margin: 0 0 5px; }
+.manager-brief .review-summary { color: #47616c; font-size: 14px; margin-bottom: 12px; }
+.manager-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manager-facts > div { display: grid; grid-template-columns: 1fr; gap: 3px; }
+.manager-facts dd { font-size: 18px; font-weight: 600; }
+.manager-brief .review-impact { margin: 12px 0 8px; }
+.review-impact h4 { margin: 0 0 3px; color: #234956; font-size: 13px; }
+.review-impact p { color: #395664; margin: 0; }
+.review-evidence summary span { color: #47616c; margin-left: 5px; }
+.review-sources button small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.manager-review .review-original, .manager-review .inspect { color: #395664; font-size: 12px; }
+.manager-review .review-original > summary { padding: 4px 0; }
+.manager-review .ticket > .row { flex-wrap: wrap; }
+.manager-review .steer { margin-top: 12px; }
+.review-evidence-dialog { width: min(820px, calc(100% - 28px)); }
+.review-evidence-dialog > header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.review-history li { padding: 6px 0; }
+.review-history p { margin: 5px 0 4px; }
+.manager-review-all { display: inline-block; margin-bottom: 8px; color: #195b70; }
+@media (max-width: 600px) {
+  .attention-list > li > .btn { grid-column: 2; justify-self: start; }
+  .manager-facts { gap: 6px; }
+  .manager-facts > div { grid-template-columns: 1fr; }
+  .manager-review .ticket > .row { justify-content: start; }
+}
+
+.attention-completed { margin-top: 22px; }
+.attention-completed > h2 { margin-bottom: 8px; }
+@media (max-width: 600px) {
+  .workspace-content:has(.attention-list) .page-heading { align-items: start; flex-direction: column; gap: 9px; }
+}

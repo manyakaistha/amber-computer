@@ -59,9 +59,10 @@ function readRoute() {
   const area = q.get("view") as Area,
     tab = q.get("tab") as Tab;
   return {
-    area: AREAS.includes(area) ? area : ("jobs" as Area),
+    area: AREAS.includes(area) ? area : ("actions" as Area),
     tab: TABS.includes(tab) ? tab : ("summary" as Tab),
     job: q.get("job"),
+    request: q.get("request"),
   };
 }
 const jobTitle = (j: Job) =>
@@ -90,12 +91,13 @@ export function App() {
   const more = useRef<HTMLDetailsElement>(null);
   const first = useRef<HTMLHeadingElement>(null);
   const go = useCallback(
-    (area: Area, job = route.job, tab: Tab = "summary") => {
-      const next = { area, job, tab };
+    (area: Area, job = route.job, tab: Tab = "summary", request: string | null = null) => {
+      const next = { area, job, tab, request };
       const q = new URLSearchParams({ view: area });
       if (job && area === "detail") {
         q.set("job", job);
         q.set("tab", tab);
+        if (request) q.set("request", request);
       }
       window.history.pushState(null, "", `${window.location.pathname}?${q}`);
       setRoute(next);
@@ -103,7 +105,10 @@ export function App() {
       setCitation(null);
       if (more.current) more.current.open = false;
       if (palette.current?.open) palette.current.close();
-      requestAnimationFrame(() => first.current?.focus());
+      requestAnimationFrame(() => {
+        if (tab === "hitl" && area === "detail") document.getElementById("review-heading")?.focus();
+        else first.current?.focus();
+      });
     },
     [route.job],
   );
@@ -252,7 +257,7 @@ export function App() {
             onClick={() => go("actions")}
           >
             <Icon name="inbox" />
-            My work{pending > 0 && <span className="nav-count">{pending}</span>}
+            Attention{pending > 0 && <span className="nav-count">{pending}</span>}
           </button>
           <button
             className={
@@ -656,8 +661,8 @@ export function App() {
                   )}
                   {route.tab === "hitl" && (
                     <HitlPanel
+                      selectedRequest={route.request}
                       citations={data.citations}
-                      onOpenCitation={openCitation}
                       jobId={jobId!}
                       tickets={data.tickets}
                       onChanged={changed}
@@ -695,14 +700,34 @@ export function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="overline">My work</div>
+
                   <h1 ref={first} tabIndex={-1}>
                     Needs your attention
                   </h1>
-                  <p>Decisions and exceptions that need a person.</p>
+                  <p>Start here to review Amber’s requests or see what is holding up a job.</p>
                 </div>
+                <button className="btn" onClick={() => go("jobs")}>Browse all jobs<Icon name="arrow" /></button>
               </div>
-              <NextActionsPanel onOpenJob={openJob} onCounts={() => {}} />
+              <NextActionsPanel jobs={jobs} onOpen={(item) => {
+                if (item.kind === "failed_step") go("detail", item.job_id, "dag");
+                else go("detail", item.job_id, "hitl", item.ref);
+              }} />
+              {jobs.some(j => j.status === "SUCCEEDED") && (
+                <section className="attention-completed" aria-labelledby="finished-jobs">
+                  <h2 id="finished-jobs">Recently finished</h2>
+                  <ul className="attention-list">
+                    {jobs.filter(j => j.status === "SUCCEEDED")
+                      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+                      .slice(0, 3).map(j => (
+                        <li key={j.job_id}>
+                          <span className="attention-icon"><Icon name="check" /></span>
+                          <div><h3>{jobTitle(j)}</h3><p>{date(j.updated_at)}</p></div>
+                          <button className="btn" onClick={() => openJob(j.job_id)}>View job<Icon name="arrow" /></button>
+                        </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </>
           )}
           {route.area === "connections" && (
@@ -776,7 +801,7 @@ export function App() {
           {(
             [
               ["jobs", "All jobs"],
-              ["actions", "My work"],
+              ["actions", "Attention"],
               ["connections", "Connections"],
               ["new", "Create a job"],
             ] as [Area, string][]
