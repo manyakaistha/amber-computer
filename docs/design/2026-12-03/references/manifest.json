@@ -1,0 +1,144 @@
+{
+  "retrieved_at": "2026-12-03T10:00:18.345302+00:00",
+  "sources": [
+    {
+      "repository": "dashersw/liquid-glass-js",
+      "commit": "78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a",
+      "source_path": "README.md",
+      "url": "https://github.com/dashersw/liquid-glass-js/blob/78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a/README.md",
+      "local_path": "references/liquid-glass-js/README.md",
+      "sha256": "a811bf1d1a1e24b72e3ddc7b4af62c131c6e03c5335e0dc9c4e82334d5e4499d",
+      "bytes": 10378
+    },
+    {
+      "repository": "dashersw/liquid-glass-js",
+      "commit": "78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a",
+      "source_path": "LICENSE",
+      "url": "https://github.com/dashersw/liquid-glass-js/blob/78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a/LICENSE",
+      "local_path": "references/liquid-glass-js/LICENSE",
+      "sha256": "dad3b23e40449578219bc1acced12c89bdacd78c2da018f3d1803b469038fecf",
+      "bytes": 1072
+    },
+    {
+      "repository": "dashersw/liquid-glass-js",
+      "commit": "78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a",
+      "source_path": "button.js",
+      "url": "https://github.com/dashersw/liquid-glass-js/blob/78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a/button.js",
+      "local_path": "references/liquid-glass-js/button.js",
+      "sha256": "e8dbc8e96f4f8f0c64da4184e9b341776d8adedd42d788b92f9ad7049a9306e6",
+      "bytes": 25028
+    },
+    {
+      "repository": "dashersw/liquid-glass-js",
+      "commit": "78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a",
+      "source_path": "container.js",
+      "url": "https://github.com/dashersw/liquid-glass-js/blob/78cb6ccb0b9987bb60a88b14ccbd13a9e6e8ab2a/container.js",
+      "local_path": "references/liquid-glass-js/container.js",
+      "sha256": "7080217b7fb7e422d2b1f4043342d34fddafaed0a91b54d3f9105361c0f70d65",
+      "bytes": 25900
+    },
+    {
+      "repository": "paper-design/liquid-logo",
+      "commit": "689bb38a1e0d5a6a8baf2d34847635eefde19994",
+      "source_path": "README.md",
+      "url": "https://github.com/paper-design/liquid-logo/blob/689bb38a1e0d5a6a8baf2d34847635eefde19994/README.md",
+      "local_path": "references/liquid-logo/README.md",
+      "sha256": "f91dd9d40d902a71b88bbaf467dcde91d5e0beb29aaea6def30d0928217c60ac",
+      "bytes": 228
+    },
+    {
+      "repository": "paper-design/liquid-logo",
+      "commit": "689bb38a1e0d5a6a8baf2d34847635eefde19994",
+      "source_path": "LICENSE",
+      "url": "https://github.com/paper-design/liquid-logo/blob/689bb38a1e0d5a6a8baf2d34847635eefde19994/LICENSE",
+      "local_path": "references/liquid-logo/LICENSE",
+      "sha256": "67530f8e9adfcc5d2e9d72b804500cebb7472ff84c34a6729a80a2a9be901ee6",
+      "bytes": 5748
+    },
+    {
+      "repository": "paper-design/liquid-logo",
+      "commit": "689bb38a1e0d5a6a8baf2d34847635eefde19994",
+      "source_path": "package.json",
+      "url": "https://github.com/paper-design/liquid-logo/blob/689bb38a1e0d5a6a8baf2d34847635eefde19994/package.json",
+      "local_path": "references/liquid-logo/package.json",
+      "sha256": "0b21668ddde79e1bd734ef1f325ece8c5e749c5634dbf37886a46be2d676fb1e",
+      "bytes": 887
+    },
+    {
+      "repository": "paper-design/liquid-logo",
+      "commit": "689bb38a1e0d5a6a8baf2d34847635eefde19994",
+      "source_path": "src/hero/canvas.tsx",
+      "url": "https://github.com/paper-design/liquid-logo/blob/689bb38a1e0d5a6a8baf2d34847635eefde19994/src/hero/canvas.tsx",
+      "local_path": "references/liquid-logo/src/hero/canvas.tsx",
+      "sha256": "a0bf1b9f870a079a034c6026d958122125187d1bd60bb36032b18547d9a1776e",
+      "bytes": 7727
+    },
+    {
+      "repository": "paper-design/liquid-logo",
+      "commit": "689bb38a1e0d5a6a8baf2d34847635eefde19994",
+      "source_path": "src/hero/hero.tsx",
+      "url": "https://github.com/paper-design/liquid-logo/blob/689bb38a1e0d5a6a8baf2d34847635eefde19994/src/hero/hero.tsx",
+      "local_path": "references/liquid-logo/src/hero/hero.tsx",
+      "sha256": "d3ccf333a7f83ef0898dff31d0d8398e996de52c479a754dff4acbf0f039c6f4",
+      "bytes": 13919
+    },
+    {
+      "repository": "ruucm/shadergradient",
+      "commit": "68bdd740037a11c639f8b91fd775949c71d718d0",
+      "source_path": "README.md",
+      "url": "https://github.com/ruucm/shadergradient/blob/68bdd740037a11c639f8b91fd775949c71d718d0/README.md",
+      "local_path": "references/shadergradient/README.md",
+      "sha256": "a44b4e6a0f8517b8dcfa3376688d276a58dab3a63b296931bfc72d6862b5c652",
+      "bytes": 7638
+    },
+    {
+      "repository": "ruucm/shadergradient",
+      "commit": "68bdd740037a11c639f8b91fd775949c71d718d0",
+      "source_path": "packages/shadergradient/package.json",
+      "url": "https://github.com/ruucm/shadergradient/blob/68bdd740037a11c639f8b91fd775949c71d718d0/packages/shadergradient/package.json",
+      "local_path": "references/shadergradient/packages/shadergradient/package.json",
+      "sha256": "3171190b9147f14afbdf0beb16ea124759eb3a7f7d0eb22c0af0ec8d64b18023",
+      "bytes": 1639
+    },
+    {
+      "repository": "ruucm/shadergradient",
+      "commit": "68bdd740037a11c639f8b91fd775949c71d718d0",
+      "source_path": "packages/shadergradient/src/ShaderGradientCanvas.tsx",
+      "url": "https://github.com/ruucm/shadergradient/blob/68bdd740037a11c639f8b91fd775949c71d718d0/packages/shadergradient/src/ShaderGradientCanvas.tsx",
+      "local_path": "references/shadergradient/packages/shadergradient/src/ShaderGradientCanvas.tsx",
+      "sha256": "ecca00fc0d7e61cfce7d78a1537acbfbd5f45738f971b7b62a940bb12e8f2b3c",
+      "bytes": 2439
+    },
+    {
+      "repository": "anthropics/skills",
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "source_path": "skills/frontend-design/SKILL.md",
+      "url": "https://github.com/anthropics/skills/blob/6e83444ffacecd38b93d1be8381967de84a427f6/skills/frontend-design/SKILL.md",
+      "local_path": "references/anthropic-frontend-design/SKILL.md",
+      "sha256": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3",
+      "bytes": 9390
+    },
+    {
+      "repository": "anthropics/skills",
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "source_path": "skills/frontend-design/LICENSE.txt",
+      "url": "https://github.com/anthropics/skills/blob/6e83444ffacecd38b93d1be8381967de84a427f6/skills/frontend-design/LICENSE.txt",
+      "local_path": "references/anthropic-frontend-design/LICENSE.txt",
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "bytes": 10174
+    },
+    {
+      "source": "user attachment file_195f2294-1c52-4918-9089-119835aa7868",
+      "local_path": "references/Adaption_Design_Reference.md",
+      "sha256": "b7b6f79f5f173d081cb4b406595aaf91545491bfe397bb7f1dc3b411e576d479",
+      "bytes": 107400
+    },
+    {
+      "source": "user attachment file_2b90fd62-2d36-4162-82b9-fd777aa23f97",
+      "local_path": "references/product-design-engineering/SKILL.md",
+      "sha256": "7a7bbc981e949bf83f2e36c79848922eff3774cfcbea57561b8dd0d2db70ab7f",
+      "bytes": 11505
+    }
+  ],
+  "failures": []
+}
