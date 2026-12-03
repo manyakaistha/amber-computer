@@ -22,9 +22,43 @@ def sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-@pytest.mark.parametrize("name", ["envelope.schema.json", "tools.schema.json", "harness.sql", "connectors.sql"])
+@pytest.mark.parametrize("name", ["envelope.schema.json", "harness.sql", "connectors.sql"])
 def test_promoted_contract_is_byte_identical_to_blueprint(name):
     assert sha(CONTRACTS / name) == sha(BLUEPRINT / "schemas" / name), f"{name} drifted from the frozen blueprint"
+
+
+# Enterprise tools (#36 Gmail ingest, #40 PO lifecycle) live only in the packaged contract: the frozen blueprint
+# (IMPLEMENTATION_BLUEPRINT.md section 5 and its verifier check 8) does not name them, so its tools.schema.json copy
+# stays as frozen and the packaged copy is a strictly additive superset with exactly this extension set.
+CONTRACT_EXTENSIONS = {
+    "mcp-erp": {"issue_po", "record_supplier_ack", "amend_po", "record_delivery", "resolve_po_exception", "get_po"},
+    "mcp-gmail": {"gmail_list_messages", "gmail_get_message", "gmail_sync_status", "gmail_list_quarantine",
+                  "gmail_assign_quarantine", "gmail_project_history"},
+}
+
+
+def test_promoted_tools_contract_is_the_frozen_blueprint_plus_only_the_declared_extensions():
+    bp = json.loads((BLUEPRINT / "schemas/tools.schema.json").read_text(encoding="utf-8"))
+    pk = json.loads((CONTRACTS / "tools.schema.json").read_text(encoding="utf-8"))
+    assert set(pk) == set(bp)
+    for key in set(bp) - {"$defs", "x-tool-registry"}:
+        assert pk[key] == bp[key], f"top-level {key} drifted from the frozen blueprint"
+    for name, d in bp["$defs"].items():
+        assert pk["$defs"].get(name) == d, f"$defs/{name} drifted from the frozen blueprint"
+    bp_reg, pk_reg = bp["x-tool-registry"], pk["x-tool-registry"]
+    for server, tools in bp_reg.items():
+        if not isinstance(tools, dict):
+            assert pk_reg[server] == tools
+            continue
+        for tool, io in tools.items():
+            assert pk_reg[server].get(tool) == io, f"{server}.{tool} drifted from the frozen blueprint"
+    extra = {s: set(t) - set(bp_reg.get(s, {})) for s, t in pk_reg.items() if isinstance(t, dict)}
+    assert {s: t for s, t in extra.items() if t} == CONTRACT_EXTENSIONS
+    added_defs = set(pk["$defs"]) - set(bp["$defs"])
+    used = {io[side].split("/")[-1] for s, ts in CONTRACT_EXTENSIONS.items() for t in ts
+            for io in [pk_reg[s][t]] for side in ("in", "out")}
+    assert used <= set(pk["$defs"]), f"extension tools reference missing defs: {sorted(used - set(pk['$defs']))}"
+    assert added_defs, "extensions add their own $defs"
 
 
 @pytest.mark.parametrize("name", ["scenario_alpha.json", "ground_truth.json"])
