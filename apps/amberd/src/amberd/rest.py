@@ -22,11 +22,12 @@ The router is mounted inside the MCP Starlette app, which ``amberd.cli`` wraps i
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
 import math
 import re
+import time
+import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -49,6 +50,14 @@ MAX_PAGE = 1000
 PDF_COORDINATE_SPACE = "pdf_points_top_left"  # envelope.schema.json: "[x0,y0,x1,y1] in PDF points, top-left origin"
 HTTP_STATUS = {"NOT_FOUND": 404, "STALE_NONCE": 409, "CONFLICT": 409, "INVALID_INPUT": 422,
                "SCHEMA_VALIDATION_FAILED": 422, "UNAVAILABLE": 503}
+MCP_SCHEMA = """
+CREATE TABLE IF NOT EXISTS workspace_mcp_connections(
+  connection_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, preset_id TEXT NOT NULL,
+  url TEXT NOT NULL, secret_id TEXT, created_by TEXT NOT NULL, created_at REAL NOT NULL,
+  state TEXT NOT NULL DEFAULT 'DISCONNECTED', detail TEXT NOT NULL DEFAULT 'not checked yet',
+  tools_json TEXT NOT NULL DEFAULT '[]', checked_at REAL);
+"""
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 SHA_ID = re.compile(r"sha256:[0-9a-f]{64}")  # always fullmatch: "$" would accept a trailing newline
 
 
@@ -187,12 +196,17 @@ def _table_cell_bbox(doc: dict[str, Any] | None, cit: dict[str, Any]) -> list[fl
 
 class Api:
     def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None, *,
-                 identity_store: Any = None, registry: Any = None) -> None:
+                 identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None) -> None:
         self.engine = engine
         self.server = server
         self.identity_store = identity_store  # amberd.identity.store.IdentityStore when AMBER_IDENTITY_DB is wired
         self.registry = registry  # amber_connectors_sdk.registry.SpecialistRegistry when a specialist registry is wired
-        self._mcp_connections: dict[str, dict[str, Any]] = {}  # STUB (#37 remote_mcp.py): in-memory, never persisted
+        self.vault = vault  # amberd.identity.vault.Vault: sealed MCP credentials (None => credentials are refused)
+        self.gmail_server = gmail_server  # mcp_gmail MCPServer (build_server(ingestor)) when a Gmail store is configured
+        self._mcp_memory: dict[str, dict[str, Any]] = {}  # only used when there is no identity store (open local mode)
+        if identity_store is not None:
+            with identity_store.lock:
+                identity_store.conn.executescript(MCP_SCHEMA)
         self.economics_dir = Path(economics_dir) if economics_dir else None
         self._blob_json: dict[str, Any] = {}  # content-addressed => immutable => safe to memoize
 
@@ -505,7 +519,8 @@ class Api:
             "reconciliation": "live",
             "projects": "identity_store" if self.identity_store is not None else "jobs_only",
             "connection_health": "registry" if self.registry is not None else "unavailable",
-            "quarantine": "unavailable", "mcp_connections": "stub", "assignments": "unavailable"}})
+            "quarantine": "live" if self.gmail_server is not None else "unavailable",
+            "mcp_connections": "vault" if self.vault is not None else "no_vault", "assignments": "unavailable"}})
 
     async def ws_next_actions(self, request: Request) -> Response:
         """Prioritised cross-job queue: open decisions, failed steps and waiting inputs (severity, then age)."""
@@ -572,11 +587,47 @@ class Api:
         return JSONResponse({"source": "ledger", "items": rows,
                              "note": "provider evidence needs the outbound adapter (#39); until then it is null"})
 
-    async def ws_quarantine(self, request: Request) -> Response:
-        return JSONResponse({"source": "unavailable", "items": [],
-                             "reason": "inbound mailbox quarantine lands with the Gmail adapter (#36)"})
+    # -- inbound quarantine: the mcp_gmail tools over the durable Gmail store (unavailable when none is configured)
+    async def _gmail(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        result = await self.server_call(self.gmail_server, name, args)
+        return result
 
-    # -- remote MCP onboarding (STUB: the real client is #37's remote_mcp.py; nothing here opens a network connection)
+    @staticmethod
+    async def server_call(server: Any, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        try:
+            res = await server.call_tool(name, args)
+        except Exception as exc:
+            return {"status": "ERROR", "error": {"code": "INVALID_INPUT", "message": str(exc)[:300]}}
+        return getattr(res, "structured_content", None) or {"status": "ERROR", "error": {"code": "INTERNAL", "message": "no content"}}
+
+    async def ws_quarantine(self, request: Request) -> Response:
+        if self.gmail_server is None:
+            return JSONResponse({"source": "unavailable", "items": [],
+                                 "reason": "no Gmail store is configured on this amberd (mcp_gmail, #36)"})
+        env = await self._gmail("gmail_list_quarantine", {"status": "OPEN", "limit": 200})
+        if env.get("status") == "ERROR":
+            return JSONResponse({"source": "unavailable", "items": [], "reason": (env.get("error") or {}).get("message", "")}, status_code=200)
+        items = [{"quarantine_id": q["quarantine_id"], "project_id": q["project_id"], "reason": q["reason"],
+                  "reasons": q.get("reasons", []), "candidates": q.get("candidates", []), "from": q["from_addr"],
+                  "subject": q["subject"], "received_at": q["received_at"], "status": q["status"]}
+                 for q in env["result"]["items"]]
+        return JSONResponse({"source": "live", "items": items})
+
+    async def ws_quarantine_resolve(self, request: Request) -> Response:
+        if self.gmail_server is None:
+            return JSONResponse({"error": {"code": "UNAVAILABLE", "message": "no Gmail store is configured"}}, status_code=503)
+        body = await _body(request)
+        try:
+            qid = int(request.path_params["quarantine_id"])
+        except ValueError:
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "quarantine_id must be an integer"}}, status_code=422)
+        action = "ASSIGN" if request.url.path.endswith("/assign") else "DISMISS"
+        args: dict[str, Any] = {"quarantine_id": qid, "action": action, "reviewer": str(body.get("reviewer") or "mission-control")}
+        if action == "ASSIGN":
+            args["job_id"] = body.get("job_id")
+        return await self._tool("gmail_assign_quarantine", {k: v for k, v in args.items() if v is not None}, server=self.gmail_server)
+
+    # -- remote MCP onboarding: endpoint + vault-sealed credential reference; discovery via RemoteMCPClient (#37)
     MCP_PRESETS = (
         {"preset_id": "gmail", "label": "Gmail MCP", "url": "https://gmailmcp.googleapis.com/mcp/v1", "auth": "oauth"},
         {"preset_id": "slack", "label": "Slack MCP", "url": None, "auth": "oauth"},
@@ -587,32 +638,129 @@ class Api:
     )
 
     @staticmethod
+    def _valid_mcp_url(url: str) -> str | None:
+        """None when acceptable, else the reason. https only (http only to loopback, for local mocks); no userinfo;
+        no private/link-local IP literals (metadata endpoints). Hostnames are not resolved here."""
+        import ipaddress
+        from urllib.parse import urlsplit
+
+        try:
+            u = urlsplit(url)
+            host = u.hostname or ""
+            u.port  # noqa: B018 (raises on a bad port)
+        except ValueError:
+            return "malformed URL"
+        if u.username or u.password:
+            return "credentials must not be embedded in the URL"
+        if not host:
+            return "an MCP endpoint URL with a host is required"
+        loop = host in LOOPBACK
+        if u.scheme != "https" and not (u.scheme == "http" and loop):
+            return "an https:// MCP endpoint URL is required"
+        try:
+            ip = ipaddress.ip_address(host)
+            if not loop and (ip.is_private or ip.is_link_local or ip.is_loopback or ip.is_reserved or ip.is_unspecified):
+                return "private or link-local addresses are not allowed"
+        except ValueError:
+            pass
+        return None
+
+    @staticmethod
     def _public_connection(c: dict[str, Any]) -> dict[str, Any]:
-        return {k: v for k, v in c.items() if k != "_credential"}  # credentials are write-only: never stored or rendered
+        tools = json.loads(c["tools_json"]) if isinstance(c.get("tools_json"), str) else c.get("tools", [])
+        state = c["state"]
+        return {"connection_id": c["connection_id"], "project_id": c["project_id"], "preset_id": c["preset_id"], "url": c["url"],
+                "credential_present": bool(c.get("secret_id")), "status": "CHECKED" if c.get("checked_at") else "CONFIGURED",
+                "stub": False,
+                "health": {"state": state, "detail": c["detail"], "checked_at": c.get("checked_at")},
+                "toolsets": [{"name": "tools", "tools": tools, "scopes": []}] if tools else []}  # never carries the credential
+
+    def _conn_rows(self) -> list[dict[str, Any]]:
+        if self.identity_store is None:
+            return list(self._mcp_memory.values())
+        with self.identity_store.lock:
+            return [dict(r) for r in self.identity_store.conn.execute(
+                "SELECT * FROM workspace_mcp_connections ORDER BY created_at, connection_id")]
+
+    def _conn_row(self, cid: str) -> dict[str, Any] | None:
+        return next((r for r in self._conn_rows() if r["connection_id"] == cid), None)
 
     async def ws_mcp_presets(self, request: Request) -> Response:
-        return JSONResponse({"presets": list(self.MCP_PRESETS), "stub": True})
+        return JSONResponse({"presets": list(self.MCP_PRESETS), "stub": False})
 
     async def ws_mcp_connections(self, request: Request) -> Response:
-        return JSONResponse({"connections": [self._public_connection(c) for c in self._mcp_connections.values()],
-                             "stub": True})
+        return JSONResponse({"connections": [self._public_connection(c) for c in self._conn_rows()], "stub": False})
 
     async def ws_mcp_connect(self, request: Request) -> Response:
         body = await _body(request)
         preset = next((p for p in self.MCP_PRESETS if p["preset_id"] == body.get("preset_id")), None)
         url = str(body.get("url") or (preset or {}).get("url") or "").strip()
-        if not re.fullmatch(r"https://[^\s/]+(/[^\s]*)?", url):
-            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "an https:// MCP endpoint URL is required"}},
-                                status_code=422)
+        bad = self._valid_mcp_url(url)
+        if bad:
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": bad}}, status_code=422)
         credential = body.get("credential")
-        cid = "mcp_" + hashlib.sha256(url.encode()).hexdigest()[:12]
-        conn = {"connection_id": cid, "preset_id": preset["preset_id"] if preset else "custom", "url": url,
-                "credential_present": bool(credential), "status": "PENDING_BACKEND", "stub": True,
-                "health": {"state": "unknown", "detail": "remote MCP client (#37 remote_mcp.py) is not installed; "
-                                                         "no connection was attempted"},
-                "toolsets": []}  # the secret is deliberately not retained by the stub
-        self._mcp_connections[cid] = conn
-        return JSONResponse(self._public_connection(conn), status_code=202)
+        project = request.headers.get("x-amber-project") or ""
+        by = str(body.get("connected_by") or "unknown")
+        tenant: str | None = None
+        if self.identity_store is not None and project:
+            with self.identity_store.lock:
+                row = self.identity_store.conn.execute("SELECT tenant_id FROM projects WHERE project_id=?", (project,)).fetchone()
+            tenant = row[0] if row else None
+            if tenant is None:
+                return JSONResponse({"error": {"code": "NOT_FOUND", "message": "project not found"}}, status_code=404)
+        secret_id = None
+        if credential:
+            if self.vault is None or tenant is None:
+                return JSONResponse({"error": {"code": "UNAVAILABLE", "message":
+                                     "no credential vault: set AMBER_IDENTITY_DB and AMBER_VAULT_KEYS and name a project (X-Amber-Project)"}},
+                                    status_code=503)
+            cid_hint = uuid.uuid4().hex[:12]
+            secret_id = self.vault.put(tenant, project, f"mcp:{cid_hint}", str(credential).encode(), owner_user_id=by, scopes=["mcp"])
+        cid = "mcp_" + uuid.uuid4().hex[:12]
+        row = {"connection_id": cid, "tenant_id": tenant or "", "project_id": project, "preset_id": preset["preset_id"] if preset else "custom",
+               "url": url, "secret_id": secret_id, "created_by": by, "created_at": time.time(), "state": "DISCONNECTED",
+               "detail": "not checked yet", "tools_json": "[]", "checked_at": None}
+        if self.identity_store is not None and tenant is not None:
+            with self.identity_store.lock:
+                self.identity_store.conn.execute(
+                    "INSERT INTO workspace_mcp_connections VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (cid, tenant, project, row["preset_id"], url, secret_id, by, row["created_at"], "DISCONNECTED",
+                     "not checked yet", "[]", None))
+        else:
+            self._mcp_memory[cid] = row
+        return JSONResponse(self._public_connection(row), status_code=201)
+
+    async def ws_mcp_check(self, request: Request) -> Response:
+        """Probe a stored connection with RemoteMCPClient (initialize + tools/list) and record state + discovered tools."""
+        from amber_connectors_sdk.remote_mcp import RemoteMCPClient, RemoteMCPError
+
+        row = self._conn_row(request.path_params["connection_id"])
+        if row is None:
+            return JSONResponse({"error": {"code": "NOT_FOUND", "message": "connection not found"}}, status_code=404)
+
+        async def token() -> str | None:
+            if not row["secret_id"] or self.vault is None:
+                return None
+            return self.vault.get(row["tenant_id"], row["project_id"], row["secret_id"]).decode()
+
+        client = RemoteMCPClient(row["connection_id"], [row["url"]], credentials=token, timeout_s=10.0)
+        tools: list[str] = []
+        try:
+            report = await client.check_health()
+            if report.state == "CONNECTED":
+                tools = sorted(t.name for t in await client.list_tools())
+            state, detail = report.state, report.detail
+        except RemoteMCPError as exc:
+            state, detail = client.state, str(exc)[:300]
+        except Exception as exc:  # vault errors (revoked/tampered) and anything else: reported, never raised to the UI
+            state, detail = "ERROR", f"{type(exc).__name__}: {str(exc)[:200]}"
+        row.update(state=state, detail=detail[:300], tools_json=json.dumps(tools), checked_at=time.time())
+        if self.identity_store is not None:
+            with self.identity_store.lock:
+                self.identity_store.conn.execute(
+                    "UPDATE workspace_mcp_connections SET state=?, detail=?, tools_json=?, checked_at=? WHERE connection_id=?",
+                    (row["state"], row["detail"], row["tools_json"], row["checked_at"], row["connection_id"]))
+        return JSONResponse(self._public_connection(row))
 
     # -- per-job workspace views
     async def ws_plan_review(self, request: Request) -> Response:
@@ -737,9 +885,9 @@ class Api:
         return await self._tool("create_procurement_job", {k: body[k] for k in keep if k in body})
 
     # ------------------------------------------------------------------ writes: the registered inbound MCP tools
-    async def _tool(self, name: str, args: dict[str, Any]) -> Response:
+    async def _tool(self, name: str, args: dict[str, Any], *, server: Any = None) -> Response:
         try:
-            result = await self.server.call_tool(name, args)
+            result = await (server or self.server).call_tool(name, args)
         except Exception as exc:  # ToolError for argument-shape problems the handler never saw
             log.warning("REST -> %s refused: %s", name, exc)
             return JSONResponse({"error": {"code": "INVALID_INPUT", "message": str(exc)[:400]}}, status_code=422)
@@ -857,8 +1005,9 @@ async def _engine_error(request: Request, exc: Exception) -> Response:
 
 
 def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None,
-              identity_store: Any = None, registry: Any = None) -> Starlette:
-    api = Api(engine, server, economics_dir, identity_store=identity_store, registry=registry)
+              identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None) -> Starlette:
+    api = Api(engine, server, economics_dir, identity_store=identity_store, registry=registry, vault=vault,
+              gmail_server=gmail_server)
     routes = [
         Route("/health", api.health),
         Route("/jobs", api.list_jobs),
@@ -886,6 +1035,9 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/workspace/connections/health", api.ws_connection_health),
         Route("/workspace/reconciliation", api.ws_reconciliation),
         Route("/workspace/quarantine", api.ws_quarantine),
+        Route("/workspace/quarantine/{quarantine_id}/assign", api.ws_quarantine_resolve, methods=["POST"]),
+        Route("/workspace/quarantine/{quarantine_id}/dismiss", api.ws_quarantine_resolve, methods=["POST"]),
+        Route("/workspace/mcp/connections/{connection_id}/check", api.ws_mcp_check, methods=["POST"]),
         Route("/workspace/mcp/presets", api.ws_mcp_presets),
         Route("/workspace/mcp/connections", api.ws_mcp_connections),
         Route("/workspace/mcp/connections", api.ws_mcp_connect, methods=["POST"]),
