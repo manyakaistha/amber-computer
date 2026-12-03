@@ -3,10 +3,13 @@ import { api } from "../api";
 import type { Job, Ticket } from "../types";
 import type { JobData } from "../useJob";
 import { humanize, money } from "../ui";
+import { deliveryFact, type RecommendOutput, type ScheduleOutput } from "../truth/delivery";
 
-type Recommendation = {
-  recommended_vendor?: string | null;
-  recommended_total_usd?: number | null;
+type Recommendation = RecommendOutput;
+
+const clock = (iso: string | null | undefined) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString([], { hour12: false }) : null;
 };
 
 export function Overview({ job, data, offline, onReview }: {
@@ -27,12 +30,28 @@ export function Overview({ job, data, offline, onReview }: {
     return () => { active = false; };
   }, [job.job_id, recommendation?.node_id, recommendationRef]);
 
+  const vendorId = output?.ref === recommendationRef ? output.value.recommended_vendor : null;
+  const scheduleNode = vendorId ? nodes.find((node) => node.node_id === `schedule_risk:${vendorId}` && node.status === "SUCCEEDED") : undefined;
+  const [schedule, setSchedule] = useState<{ ref: string; value: ScheduleOutput } | null>(null);
+  useEffect(() => {
+    if (!scheduleNode?.output_ref) return;
+    const ref = scheduleNode.output_ref;
+    let active = true;
+    api.node(job.job_id, scheduleNode.node_id).then((detail) => {
+      if (active && detail.node.output_ref === ref) setSchedule({ ref, value: detail.output as ScheduleOutput });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [job.job_id, scheduleNode?.node_id, scheduleNode?.output_ref]);
+
   const award = (ticket: Ticket) => nodes.some((node) => node.node_id === ticket.node_id && node.node_type === "procurement.award_approval");
   const previous = [...data.tickets].reverse().sort((a, b) => b.created_at.localeCompare(a.created_at))
     .find((ticket) => ticket.superseded && award(ticket));
   const active = data.tickets.filter((ticket) => ticket.actionable);
   const current = output?.ref === recommendationRef ? output?.value : null;
   const vendor = current?.recommended_vendor;
+  const delivery = deliveryFact(current, scheduleNode?.output_ref && schedule?.ref === scheduleNode.output_ref ? schedule.value : null);
+  const failedParts = Object.keys(data.resourceErrors ?? {}).filter((key) => key !== "dag" && key !== "tickets");
+  const updated = clock(data.lastUpdated);
   const oldVendor = (previous?.proposed_diff as Recommendation | undefined)?.recommended_vendor;
   const stale = nodes.some((node) => node.status === "STALE");
   const revision = data.events.filter((event) => event.event_type === "ARTIFACT_SUPERSEDED").at(-1);
@@ -72,8 +91,28 @@ export function Overview({ job, data, offline, onReview }: {
       </div>
       {procurement && <div className="overview-facts">
         <div><span>Recommended vendor</span><strong>{vendor ?? (current ? "No eligible vendor" : "Pending")}</strong></div>
-        <div><span>Leveled total</span><strong className="num">{money(current?.recommended_total_usd)}</strong></div>
-        <div><span>Delivery risk <abbr title="80th percentile delivery date">P80</abbr></span><strong>{vendor ? "Meets need date" : "Pending"}</strong></div>
+        <div><span>Vendor quoted price</span><strong className="num">{money(current?.recommended_price_usd)}</strong></div>
+        <div><span>Owner adders</span><strong className="num">{money(current?.owner_adders_usd)}</strong></div>
+        <div><span>Leveled comparison total</span><strong className="num">{money(current?.recommended_total_usd)}</strong></div>
+        <div className="truth-delivery" data-state={delivery.state}>
+          <span>Delivery risk <abbr title="80th percentile delivery date">P80</abbr> vs need date</span>
+          <strong className={delivery.state === "late" ? "warn" : delivery.state === "on_time" ? "ok" : "muted"}>
+            {delivery.state === "pending" && "Pending: recommendation not computed yet"}
+            {delivery.state === "unavailable" && "Unavailable: no P80 forecast recorded"}
+            {delivery.state === "check_passed_no_date" && "Passed the award schedule check · P80 date not recorded"}
+            {(delivery.state === "on_time" || delivery.state === "late") && <>
+              {delivery.p80 ? `P80 ${delivery.p80}` : "P80 not recorded"}{delivery.need ? ` vs need ${delivery.need}` : ""}
+              {" · "}{delivery.state === "late" ? "LATE" : "On time"}
+            </>}
+          </strong>
+          {delivery.basis && <small className="muted">{delivery.basis}</small>}
+          {delivery.note && <small className="muted">{delivery.note}</small>}
+          {delivery.orderBy && <small className="muted">If awarded at order-by {delivery.orderBy.award_date}: P80 {delivery.orderBy.p80} · {delivery.orderBy.late ? "LATE" : "On time"}</small>}
+        </div>
+      </div>}
+      {data.dag && <div className="truth-freshness muted" role="status">
+        {offline ? `Showing data from ${updated ?? "last load"} — reconnecting` : updated ? `Updated ${updated}` : data.initialLoading ? "Loading…" : "Not yet fully refreshed"}
+        {failedParts.length > 0 && <span className="warn"> · Some data could not be refreshed ({failedParts.join(", ")}); showing last known values.</span>}
       </div>}
       {submittals && data.dag && <div className="overview-facts"><div><span>Follow-up emails sent</span><strong className="num">{sent}</strong></div></div>}
       {revision && <div className={`change-line${stale ? " is-stale" : ""}`} aria-live="polite">
