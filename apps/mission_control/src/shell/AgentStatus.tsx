@@ -1,5 +1,6 @@
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
+import { humanize } from "../ui";
 import { Icon } from "./Icon";
 
 /** A readable projection of persisted work, approval, and effect state. No simulated progress. */
@@ -22,6 +23,7 @@ export function AgentStatus({
   const running =
     data.dag?.nodes.filter((n) => n.status === "RUNNING").length ?? 0;
   const effects = data.ledger.filter((e) => e.status === "COMMITTED").length;
+  const lastEffect = data.events.filter(event => event.event_type === "SIDE_EFFECT_COMMITTED").at(-1);
   const unknown = data.ledger.some((e) => e.status === "UNKNOWN_OUTCOME");
   const state = !data.live
     ? "offline"
@@ -56,6 +58,7 @@ export function AgentStatus({
   }[state];
   return (
     <section
+      key={state}
       className={`agent-status agent-${state}`}
       aria-label="Agent and review status"
     >
@@ -112,6 +115,7 @@ export function AgentStatus({
           </span>
         </div>
       </div>
+      {lastEffect && <div className="last-effect" key={lastEffect.seq}><span className="effect-seal"><Icon name="check" /></span><span>{lastEffect.node_id ? humanize(lastEffect.node_id) : "External action"} recorded</span><time dateTime={lastEffect.created_at}>{new Date(lastEffect.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>}
     </section>
   );
 }

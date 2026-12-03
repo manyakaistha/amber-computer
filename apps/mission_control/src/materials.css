@@ -1263,3 +1263,13 @@ body {
     gap: 9px;
   }
 }
+
+.last-effect { display:flex;align-items:center;gap:7px;color:#536e52;font-size:10px;margin-top:13px; }
+.last-effect time { margin-left:auto;color:#617361;font-size:10px; }
+.effect-seal { display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#e7efdd;box-shadow:inset 1px 1px 2px #cedbc1,inset -1px -1px 2px #fff; }
+.effect-seal svg { width:10px;height:10px; }
+@media(prefers-reduced-motion:no-preference) {
+  .last-effect { animation:request-arrive 320ms var(--soft-spring); }
+  .last-effect .effect-seal { animation:seal-arrive 450ms var(--soft-spring); }
+  .agent-review .handoff-current .handoff-icon { animation:seal-arrive 400ms var(--soft-spring); }
+}
