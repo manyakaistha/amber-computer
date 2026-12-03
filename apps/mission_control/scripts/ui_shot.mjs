@@ -1,7 +1,7 @@
 // Headless-Chrome evidence driver over raw CDP for Mission Control (#56). No dependencies; uses installed Chrome.
 // Usage: node apps/mission_control/scripts/ui_shot.mjs <plan.json>   (CHROME env overrides the browser path)
 // plan: { url, outDir, shots: [{ name, width, height, url?, settle?, fullPage?, reducedMotion?, steps? }] }
-// steps: {pointer:"Label"} hit-tested mouse | {key:"Tab"|"k", modifiers?, repeat?} | {text} | {probe:"return ..."} | {click} | {wait:ms}
+// per-shot "block": ["*/telemetry*"] blocks requests (partial-failure states). steps: {pointer:"Label"} hit-tested mouse | {key:"Tab"|"k", modifiers?, repeat?} | {text} | {probe:"return ..."} | {click} | {wait:ms}
 // Each shot starts from about:blank, so no page state leaks between shots. Writes <name>.png and shots.json (notes + console errors).
 // Each shot: fresh navigation to url, viewport set, steps run in order (JS evaluated in page, awaited), then PNG captured.
 import { spawn } from "node:child_process";
@@ -51,6 +51,8 @@ for (const s of plan.shots) {
   const scale = s.scale ?? 1;
   await send("Emulation.setDeviceMetricsOverride", { width: s.width, height: s.height, deviceScaleFactor: scale, mobile: s.width < 600 });
   if (s.reducedMotion) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  // Optional per-shot request blocking (e.g. ["*/telemetry*"]) to exercise partial-failure states without touching the backend.
+  await send("Network.enable"); await send("Network.setBlockedURLs", { urls: s.block ?? [] });
   // Same-URL/hash-only navigations do not reload; start each shot from a blank page so no state (open dialogs) leaks.
   await send("Page.navigate", { url: "about:blank" }); await sleep(200);
   await send("Page.navigate", { url: s.url ?? plan.url });
