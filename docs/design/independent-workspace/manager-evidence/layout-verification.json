@@ -1,0 +1,19 @@
+{
+  "app_sha": "f40cb050fd3237aaf08331a75e33bdea8cd1a784",
+  "data": "Fresh scripts/demo.py deterministic replay with mock providers",
+  "desktop": [
+    1440,
+    1000
+  ],
+  "mobile": [
+    390,
+    844
+  ],
+  "device_scale_factor": 1,
+  "desktop_action_in_view": true,
+  "mobile_assessment_cells_fit": true,
+  "mobile_controls_in_normal_flow": true,
+  "queue_time_localized": true,
+  "source_pdf_rendered": true,
+  "page_errors": []
+}
