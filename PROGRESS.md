@@ -79,3 +79,21 @@ Run `uv run --all-packages python evals/report_economics.py --runs 10 --live` wi
 | Full non-live gate #2 (final, after #27) | Green | gate on `b1ce931` | `uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider -q`: 506 passed, 7 deselected in 1194.78s (Windows 11, single run, no reruns) |
 | [#31](https://github.com/manyakaistha/amber-computer/issues/31) R1-M6 post-audit fixes (13 items) | Done | merges `f78351b`, `b16d479`, `4bf4086`, `e5b61ef`, `45e6409` | New tests fail on pre-fix code for #1, #2, #3, #4, #5, #7, #10; superseded receipts kept via FAILED tombstone ledger row (EXPIRED status needs a contract change) |
 | Full non-live gate #3 (after #31) | Green | gate on `45e6409` | `uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider -q`: 567 passed, 7 deselected in 1182.47s; lint OK (181); codegen OK (Windows 11, single run, no reruns) |
+
+## Enterprise queue (issue #32)
+
+Integration branch `integration/enterprise-wave-a` (not merged to `main`; the owner merges). Draft PRs target it.
+
+| Issue | PR | Status | Head | Verify evidence |
+|---|---|---|---|---|
+| [#34](https://github.com/manyakaistha/amber-computer/issues/34) E0 proof export, trace, cost | #44 | Draft, integrated | `9132194` | e0 16 passed; C-06/C-07 tests fail on pre-fix code |
+| [#35](https://github.com/manyakaistha/amber-computer/issues/35) E1 identity, RBAC, vault, mandates | #47 | Draft, integrated | `45c52fd` | e1+w4+inbound 26 passed; opt-in via `AMBER_IDENTITY_DB` |
+| [#36](https://github.com/manyakaistha/amber-computer/issues/36) E2 Gmail remote MCP ingest | #48 | Draft, integrated | `da9e210` | e2+mcp_email+contracts+inbound 73 passed; mock Streamable-HTTP Gmail MCP |
+| [#37](https://github.com/manyakaistha/amber-computer/issues/37) E3 MCP interop, `remote_mcp.py` | #45 | Draft, integrated | `2ac9fab` + fix `48474d8` | e3 37 passed; no failover after a write may have been sent |
+| [#38](https://github.com/manyakaistha/amber-computer/issues/38) E4 backup/restore, retention, migrations | #46 | Draft, integrated | `8d839d7` | e4 18 passed; restore after kill sends exactly once |
+| [#39](https://github.com/manyakaistha/amber-computer/issues/39) E5 outbound, UNKNOWN_OUTCOME | #52 | Draft, integrated | `0f38c4d` | e5 34 passed; ledger CHECK + migration v1 |
+| [#40](https://github.com/manyakaistha/amber-computer/issues/40) E6 construction workflows | #53 | Draft, integrated | `67586e7` | e6 44 passed; 6 PO lifecycle tools in contract (61 tools / 12 servers), optional behind `--enable-lifecycle` |
+| [#41](https://github.com/manyakaistha/amber-computer/issues/41) E7 adaptive planning | #51 | Draft, integrated | `001b104` | e7 35 passed; held-out live run is the owner's |
+| [#42](https://github.com/manyakaistha/amber-computer/issues/42) E8 Mission Control workspace | #49 | Draft, integrated | `c99579c` | e8+w4+e1+e3 46 passed; `npm run typecheck && npm run build` OK; local browser path checked |
+| [#43](https://github.com/manyakaistha/amber-computer/issues/43) E9 remote MCP adapters | #50 | Draft, integrated | `7486087` | e9 23 passed; tool names are public-doc defaults |
+| Full non-live gate on integration | — | Green after two integration fixes | `1a9de5c` | `uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider -q`: 850 passed, 8 deselected in 1741.87s (Windows 11, single run). Earlier runs: 36 failed on `8d5f27b`, 21 failed on `05ef1e9` (optional PO tools), fixed in `05ef1e9` and `1a9de5c` |
