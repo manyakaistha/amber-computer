@@ -281,6 +281,16 @@ class Api:
         return (pm if pm is not None else self.workspace.project_map(self.identity_store)).get(job_id, DEFAULT_PROJECT)
 
     # ------------------------------------------------------------------ reads
+    async def me(self, request: Request) -> Response:
+        """Who this request is, so the UI labels attribution honestly (#56). ``attribution`` is ``verified`` only when
+        the identity layer authenticated a tenant principal and will overwrite client-supplied actor fields; the
+        legacy static token, a plain AMBER_TOKEN bearer and open local mode all store ``resolved_by`` as sent."""
+        principal = (request.scope.get("state") or {}).get("amber_principal")
+        if principal is not None:
+            return JSONResponse({"identity": True, **principal})
+        return JSONResponse({"identity": self.identity_store is not None, "kind": "unverified", "auth_method": None,
+                             "actor": None, "tenant_id": None, "attribution": "client_label"})
+
     async def health(self, request: Request) -> Response:
         return JSONResponse({"ok": True, "owner": self.engine.owner, "started": self.engine.started})
 
@@ -1372,6 +1382,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
               workspace=WorkspaceStore(workspace_db) if workspace_db else None)
     routes = [
         Route("/health", api.health),
+        Route("/me", api.me),
         Route("/jobs", api.list_jobs),
         Route("/jobs/{job_id}", api.job_detail),
         Route("/jobs/{job_id}/dag", api.dag),

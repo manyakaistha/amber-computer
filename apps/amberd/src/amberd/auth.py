@@ -95,6 +95,9 @@ MCP_TOOLS: dict[str, tuple[Permission, str | None, str | None]] = {
 ACTOR_FIELDS = ("resolved_by", "requested_by", "approved_by", "actor", "reviewer", "connected_by", "assigned_by")  # client-supplied attribution is overwritten
 
 
+PRINCIPAL_STATE_KEY = "amber_principal"  # ASGI scope["state"]: who this request is, for GET /api/me
+
+
 class _Deny(Exception):
     def __init__(self, status: int, code: str, message: str) -> None:
         self.status, self.code, self.message = status, code, message
@@ -103,7 +106,7 @@ class _Deny(Exception):
 def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, str | None]:
     """(permission, kind, id) for a /api path; kind 'LIST' = scoped listing, 'GLOBAL' = cross-tenant data (legacy only)."""
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
-    if parts == ["health"]:
+    if parts in (["health"], ["me"]):  # /api/me only describes the caller itself (#56 attribution)
         return None, None, None
     if parts == ["jobs"] and method == "GET":
         return Permission.READ, "LIST", None
@@ -211,6 +214,12 @@ class IdentityAuth:
         except AuthError:
             await self._reply(scope, receive, send, 401, "UNAUTHORIZED", "Unauthorized", {"WWW-Authenticate": "Bearer"})
             return
+        # #56: tell the UI, per request, whether this caller's attribution is server-verified. The legacy static
+        # token is passed through unscoped and unstamped, so a client-supplied resolved_by is stored as typed.
+        scope["state"] = {**(scope.get("state") or {}), PRINCIPAL_STATE_KEY: {
+            "kind": "legacy_token" if p.legacy else "user", "auth_method": p.auth_method,
+            "actor": p.actor, "tenant_id": None if p.legacy else p.tenant_id,
+            "attribution": "client_label" if p.legacy else "verified"}}
         try:
             if p.legacy:
                 await self.app(scope, receive, send)

@@ -303,3 +303,37 @@ async def test_d_no_identity_configured_behavior_is_unchanged_over_http(tmp_path
             assert await job_nodes(w, r.json()["result"]["job_id"]) > 0
     finally:
         await teardown(w, live)
+
+
+# ======================================================================== #56: per-request attribution for the UI
+async def test_api_me_reports_per_request_whether_attribution_is_server_verified(tmp_path, monkeypatch):
+    """A tenant principal is verified (actor fields are overwritten server-side). The legacy static token is passed
+    through unscoped and unstamped, so even with identity configured its attribution is only a client label: the UI
+    must not claim a verified identity for it. Proven on the real server, including what a resolve actually stores."""
+    monkeypatch.setenv("AMBER_TOKEN", "static-dev-token")
+    monkeypatch.setenv("AMBER_ALLOW_STATIC_TOKEN", "1")
+    w, live = await boot(tmp_path, monkeypatch)
+    w.users, w.mandated = {}, {"pAlpha"}
+    try:
+        key = user(w, "mia", "pAlpha", Role.PROJECT_MANAGER)
+        async with httpx2.AsyncClient(base_url=live.base, timeout=30) as h:
+            me = (await h.get("/api/me", headers={"Authorization": f"Bearer {key}"})).json()
+            assert me == {"identity": True, "kind": "user", "auth_method": "api_key", "actor": f"user:{w.users['mia']}",
+                          "tenant_id": "tA", "attribution": "verified"}
+            legacy = (await h.get("/api/me", headers={"Authorization": "Bearer static-dev-token"})).json()
+            assert legacy["identity"] is True and legacy["kind"] == "legacy_token"
+            assert legacy["attribution"] == "client_label" and legacy["tenant_id"] is None
+            assert (await h.get("/api/me")).status_code == 401
+    finally:
+        await teardown(w, live)
+
+
+async def test_api_me_without_identity_is_an_unverified_client_label(tmp_path, monkeypatch):
+    w, live = await boot(tmp_path, monkeypatch, identity=False)
+    try:
+        async with httpx2.AsyncClient(base_url=live.base, timeout=30) as h:
+            me = (await h.get("/api/me")).json()
+        assert me == {"identity": False, "kind": "unverified", "auth_method": None, "actor": None, "tenant_id": None,
+                      "attribution": "client_label"}
+    finally:
+        await teardown(w, live)

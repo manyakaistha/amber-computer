@@ -250,3 +250,17 @@ scope, owners and reconcile notes persist with no `cli.py` change. `notification
 not passed by `cli.py` yet, so on a stock `amberd` the notifications route answers `source: "unavailable"` until the coordinator wires it.
 `identity_auth_from_env(..., quarantine_project=...)` is also accepted but not passed by `cli.py` yet (quarantine assign/dismiss under
 IdentityAuth stay 404 until the Gmail store lookup is wired).
+
+## GET /api/me — who this request is (attribution for the UI, #56)
+
+No body. This endpoint uses the same authentication as every other route: with identity configured, a request with no credentials gets 401. It describes only the caller, so it needs no project role.
+
+```json
+{"identity": true, "kind": "user", "auth_method": "api_key", "actor": "user:u_…", "tenant_id": "tA", "attribution": "verified"}
+```
+
+- `attribution` is `"verified"` only for a tenant principal (`kind: "user"`, authenticated by API key or OIDC). For these callers, amberd overwrites client-supplied `resolved_by`, `reviewer` and the other actor fields with `actor`.
+- The legacy static token (`AMBER_ALLOW_STATIC_TOKEN=1`) returns `kind: "legacy_token"`, `tenant_id: null` and `attribution: "client_label"`. That request is not stamped, so a `resolved_by` the client sends is stored as typed.
+- With no identity configured (open local mode or a plain `AMBER_TOKEN` bearer) the response is `{"identity": false, "kind": "unverified", "auth_method": null, "actor": null, "tenant_id": null, "attribution": "client_label"}`.
+
+The UI should decide whether to show an editable "Recorded as" field from `attribution` on each request, not from `sources.projects`.
