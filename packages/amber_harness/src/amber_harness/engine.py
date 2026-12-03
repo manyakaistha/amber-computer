@@ -24,6 +24,8 @@ from amber_harness.context import ConnectorRateLimited, NodeContext, NodeHandler
 from amber_harness.core import EngineError
 from amber_harness.events import DONE, canonical, sha256_hex
 from amber_harness.ids import new_job_id, ulid
+from amber_harness.planner.compensation import compensation_summary
+from amber_harness.planner.handlers import PLANNER_HANDLERS
 from amber_harness.store import HarnessStore
 from amber_harness.telemetry import Pricing, SpanRecorder, interrupt_orphan_calls, job_economics
 
@@ -42,12 +44,21 @@ def default_config_dir() -> Path | None:
     return None
 
 
+def _deferred_plan(c: Any, hitl_id: str) -> dict[str, Any] | None:
+    """The stored MISSING_INFO plan carried by an intake ticket (E7), or None."""
+    r = c.execute("SELECT proposed_diff FROM hitl_requests WHERE hitl_id=?", (hitl_id,)).fetchone()
+    if r is None or not r[0]:
+        return None
+    detail = (json.loads(r[0]) or {}).get("intake", {}).get("deferred_plan")
+    return detail if isinstance(detail, dict) and detail.get("kind") == "MISSING_INFO" else None
+
+
 class Engine:
     def __init__(self, store: HarnessStore, *, handlers: dict[str, NodeHandler], connectors: dict[str, Any] | None = None,
                  clock: Clock | None = None, pricing: Pricing | None = None, fanout: int = 4, lease_seconds: int = 300,
                  retry_base_seconds: float = 2.0, retry_max_seconds: float = 60.0) -> None:
         self.store = store
-        self.handlers = dict(handlers)
+        self.handlers = {**PLANNER_HANDLERS, **handlers}  # planner-owned wait.timer; a caller's own handler of that type wins
         self.connectors = dict(connectors or {})
         self.clock = clock or SystemClock()
         if pricing is None and (cfg := default_config_dir()) is not None:
@@ -66,6 +77,9 @@ class Engine:
         self.started = False
         # (goal_spec, dry_run) -> (plan | None, intake ticket specs); installed by amberd, which owns the templates
         self.intake_planner: Any = None
+        # E7: the E1 authority gate (planner.authority.AuthorityGate) revisions and deferred plans are checked against;
+        # installed by amberd, which owns identity. None = no plan-time authority check (dispatch still gates).
+        self.authority: Any = None
 
     # ------------------------------------------------------------------ lifecycle
     def side_effecting_types(self) -> set[str]:
@@ -146,6 +160,44 @@ class Engine:
         return await self._tx(lambda c: core.submit_plan(c, job_id, plan, set(self.handlers),
                                                          self.side_effecting_types(), if_absent=if_absent))
 
+    async def revise_plan(self, job_id: str, plan: dict[str, Any], *, reason: str, requested_by: str,
+                          constraint_patch: dict[str, Any] | None = None, evidence_text: str = "", catalog: Any = None,
+                          gate: Any = None, endpoints: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Structural replan (E7 40/41): validate ``plan`` (already-expanded nodes/edges) against the job's goal (with an
+        optional ``constraint_patch`` and ``evidence_text`` that grounds any new literal), re-check authority (RBAC +
+        mandates, V9) for every effect not yet executed, then apply it as plan_version+1 in one transaction.
+        Raises ``RevisionRefused`` / ``EngineError`` with nothing changed on any failure."""
+        from amber_harness.planner import revision
+        from amber_harness.planner.authority import check_plan_authority
+        from amber_harness.planner.capabilities import CapabilityCatalog
+        from amber_harness.planner.catalog_planner import _read_directory
+        from amber_harness.planner.plan_validator import ADAPTIVE_TYPES, MAX_NODES_ADAPTIVE, validate_composed_plan
+
+        gate = gate if gate is not None else self.authority
+        job = await self.store.read(lambda c: dict(core.job_row(c, job_id)))
+        spec = core._merge_patch(json.loads(job["goal_spec"]), constraint_patch or {})
+        catalog = catalog or CapabilityCatalog(None, gate=gate)
+        text = job["goal_text"] + ("\n" + evidence_text if evidence_text else "")
+        errs = validate_composed_plan(plan, goal_text=text, goal_spec=spec, catalog=catalog, allowed_types=ADAPTIVE_TYPES,
+                                      max_nodes=MAX_NODES_ADAPTIVE)
+        if not errs and gate is not None:
+            vendors = parties = None
+            if endpoints is not None and any(n["type"] == "effect.email" for n in plan["nodes"]):
+                vendors, parties, problem = await _read_directory(endpoints)
+                if problem:
+                    errs = [f"V7 {problem}"]
+            if not errs:
+                errs = check_plan_authority(plan, gate=gate, goal_spec=spec, vendors=vendors, parties=parties, catalog=catalog)
+        if errs:
+            raise EngineError("INVALID_INPUT", "revised plan rejected: " + "; ".join(errs[:6]))
+
+        def _tx(c: Any) -> dict[str, Any]:
+            if constraint_patch:  # same tx: evidence invalidation (stale reads, approvals) and the structure change together
+                core.apply_constraint_patch(c, job_id, constraint_patch, cause_seq=None, actor=f"human:{requested_by}")
+            return revision.apply_revision(c, job_id, plan, reason=reason, requested_by=requested_by,
+                                           known_types=set(self.handlers), side_effecting_types=self.side_effecting_types())
+        return await self._tx(_tx)
+
     def _artifact_rows(self, artifacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         rows = []
         for a in artifacts:
@@ -166,6 +218,11 @@ class Engine:
 
     async def resolve_hitl(self, **kw: Any) -> dict[str, Any]:
         kw.setdefault("now", iso(self.clock.now()))  # receipt expiry runs on the engine's injectable clock
+        if "intake_planner" not in kw:
+            deferred = await self.store.read(lambda c: _deferred_plan(c, kw.get("hitl_id", "")))
+            if deferred is not None:  # E7 MISSING_INFO: the answered ticket carries the plan to validate and start
+                from amber_harness.planner.adaptive import deferred_intake_planner
+                kw["intake_planner"] = deferred_intake_planner(deferred, self.authority)
         kw.setdefault("intake_planner", self.intake_planner)  # set by the admission layer (amberd) that owns templates
         kw.setdefault("known_types", set(self.handlers))
         kw.setdefault("side_effecting_types", self.side_effecting_types())
@@ -218,9 +275,12 @@ class Engine:
             # Cancel never dispatches (R-33/R-32): no connector call, no COMPENSATED. A draft with a provider record
             # (external_ref) is left in place there, untouched; one with none was only ever local state.
             disposition = {d["idem_key"]: "drafts_left_in_place" if d["external_ref"] else "discarded_local" for d in drafts}
+            comp = compensation_summary(c, job_id)
             core.emit(c, job_id, "JOB_CANCELLED", payload={"reason": reason, "requested_by": requested_by,
                                                             "draft_keys": [d["idem_key"] for d in drafts],
-                                                            "draft_disposition": disposition},
+                                                            "draft_disposition": disposition,
+                                                            "compensation_status": comp["compensation_status"],
+                                                            "standing_effects": comp["standing_effects"]},
                       proj=proj, actor=f"human:{requested_by}", dedupe_key=f"cancel:{job_id}")
             return {"drafts": drafts}
         try:
@@ -230,8 +290,9 @@ class Engine:
         left = [d["external_ref"] for d in out["drafts"] if d["external_ref"]]
         local = [d["idem_key"] for d in out["drafts"] if not d["external_ref"]]
         # drafts_voided / compensations_run are the frozen contract's fields: nothing was voided or compensated.
+        comp = await self.store.read(lambda c: compensation_summary(c, job_id))  # truthful: from the ledger, after the cancel
         return {"job_id": job_id, "status": "CANCELLED", "drafts_voided": [], "compensations_run": [],
-                "drafts_left_in_place": left, "drafts_discarded_local": local}
+                "drafts_left_in_place": left, "drafts_discarded_local": local, **comp}
 
     async def job_state(self, job_id: str, include: list[str] | None = None) -> dict[str, Any]:
         """Shape of tools.schema.json#/$defs/get_job_state_out (SATISFIED is reported as SUCCEEDED there)."""

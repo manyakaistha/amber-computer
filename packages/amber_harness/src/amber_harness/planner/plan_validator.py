@@ -16,6 +16,13 @@ V4 approval     every path from a source to an ``effect.email`` crosses a ``hitl
                 approval that gates no effect is rejected.
 V5 sink         exactly one ``complete.check``, the single node with no children, with every other node as an ancestor.
 V6 non-trivial  at least one ``mcp.call`` read.
+V8 waits        (adaptive vocabulary only) ``wait.timer`` has a purpose (deadline / reminder) and exactly one of a bounded
+                ``after`` or an ``until`` date (literal quoted from the goal, or a grounded date constraint); ``wait.event``
+                has a bounded ``timeout_after`` so no wait is unbounded, a small ``quorum``, and a ``reply_to`` that is an
+                upstream ``effect.email``.
+V11 evidence    (adaptive only) an approval that gates an effect and sits downstream of reads from two or more servers (other
+                than the recipient directory) must be downstream of a ``check.evidence`` node covering all those reads, so
+                contradictory specialists open an EVIDENCE_CONFLICT ticket instead of silently reaching a send.
 V7 directory    (``validate_recipients_in_directory``, fed the live directory by ``compose_plan``) every vendor id / role an
                 effect resolves, and every email address the goal quotes, must exist in the ERP / project directory, so a
                 name absent from it is rejected here instead of rendering an empty approval packet and failing the send.
@@ -23,6 +30,7 @@ V7 directory    (``validate_recipients_in_directory``, fed the live directory by
 from __future__ import annotations
 
 import re
+from datetime import date, datetime
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -31,6 +39,14 @@ from amber_harness.graph import validate_plan
 
 MAX_NODES = 30
 COMPOSED_TYPES = frozenset({"mcp.call", "hitl.approval", "effect.email", "complete.check"})
+# The adaptive planner (E7) adds typed waits. COMPOSED_TYPES stays frozen: it defines the #27 output schema, whose replay
+# fixtures are keyed by it. Bounded loops / fan-out are IR constructs expanded to plain nodes before validation (ir.py).
+WAIT_TYPES = frozenset({"wait.timer", "wait.event"})
+ADAPTIVE_TYPES = COMPOSED_TYPES | WAIT_TYPES | {"check.evidence"}
+MAX_NODES_ADAPTIVE = 60
+MAX_WAIT_MINUTES = 90 * 24 * 60
+WAIT_PURPOSES = ("deadline", "reminder")
+DATE_CONSTRAINTS = frozenset({"order_by_date", "required_on_site_date"})
 EFFECT_TYPES = frozenset({"effect.email"})
 CONSTRAINT_KEYS = frozenset({"package_id", "spec_section", "budget_cap_usd", "order_by_date", "required_on_site_date",
                              "vendor_pool"})
@@ -39,7 +55,9 @@ _ENTITY = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[A-Z]{1,5}-[A-Z0-9][A-Z0-9
                      r"|\b\d{4}-\d{2}-\d{2}\b")
 _PARAM_KEYS = {"mcp.call": {"server", "tool", "args"}, "hitl.approval": {"title", "question"},
                "effect.email": {"directory", "vendor_ids", "party_roles", "subject", "body_text", "mode"},
-               "complete.check": set()}
+               "complete.check": set(), "wait.timer": {"purpose", "after", "until"},
+               "wait.event": {"where", "timeout_after", "quorum", "distinct", "reply_to"},
+               "check.evidence": {"nodes", "agree"}}
 _DIRECTORY_FOR = {"vendor_ids": ("mcp-erp", "list_vendors"), "party_roles": ("mcp-erp", "list_project_parties")}
 
 
@@ -67,14 +85,89 @@ def _in_text(needle: str, text: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(needle)}(?![\w-])", text, re.I) is not None
 
 
-def validate_composed_plan(plan: dict[str, Any], *, goal_text: str, goal_spec: dict[str, Any], catalog: Any) -> list[str]:
-    """Rule violations of ``plan`` ({"nodes": [{id,type,params}], "edges": [[a, b]]}); empty list = valid."""
+def _bounded_delay(v: Any) -> int | None:
+    """Minutes of a ``{days,hours,minutes}`` delay, or None when malformed / zero / beyond MAX_WAIT_MINUTES."""
+    if not isinstance(v, dict) or not v or set(v) - {"days", "hours", "minutes"}:
+        return None
+    if not all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in v.values()):
+        return None
+    total = v.get("days", 0) * 1440 + v.get("hours", 0) * 60 + v.get("minutes", 0)
+    return total if 0 < total <= MAX_WAIT_MINUTES else None
+
+
+def parse_deadline(v: str) -> datetime | None:
+    """A deterministic instant for an ISO date (00:00Z that day) or datetime (naive = UTC); None when not ISO."""
+    from datetime import timezone
+    try:
+        if len(v) == 10:
+            return datetime.combine(date.fromisoformat(v), datetime.min.time(), tzinfo=timezone.utc)
+        d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _check_wait(i: str, n: dict[str, Any], params: dict[str, Any], goal_spec: dict[str, Any], anc: set[str],
+                byid: dict[str, dict[str, Any]], errs: list[str]) -> None:
+    if n["type"] == "wait.timer":
+        purpose = params.get("purpose", "deadline")
+        if purpose not in WAIT_PURPOSES:
+            errs.append(f"V8 {i}: purpose must be one of {list(WAIT_PURPOSES)}")
+        if ("after" in params) == ("until" in params):
+            errs.append(f"V8 {i}: a wait.timer needs exactly one of after / until")
+        elif "after" in params and _bounded_delay(params["after"]) is None:
+            errs.append(f"V8 {i}: after must be a non-zero {{days,hours,minutes}} delay of at most {MAX_WAIT_MINUTES // 1440} days")
+        elif "until" in params:
+            u = params["until"]
+            if _is_binding(u):
+                if (set(u) != {"$constraint"} or u["$constraint"] not in DATE_CONSTRAINTS
+                        or not isinstance(goal_spec.get(u["$constraint"]), str)
+                        or parse_deadline(goal_spec[u["$constraint"]]) is None):
+                    errs.append(f"V8 {i}: until may only bind a grounded ISO date constraint {sorted(DATE_CONSTRAINTS)}")
+            elif not isinstance(u, str) or parse_deadline(u) is None:
+                errs.append(f"V8 {i}: until must be an ISO date/datetime literal or a date constraint binding")
+    else:
+        where = params.get("where")
+        if not isinstance(where, dict) or not where or len(where) > 4 or not all(
+                isinstance(k, str) and isinstance(v, (str, int)) and not isinstance(v, bool) for k, v in where.items()):
+            errs.append(f"V8 {i}: where must be a small object of scalar match fields")
+        if _bounded_delay(params.get("timeout_after")) is None:
+            errs.append(f"V8 {i}: an event wait needs a bounded timeout_after (no unbounded waits)")
+        q = params.get("quorum")
+        if q is not None and not (isinstance(q, int) and not isinstance(q, bool) and 1 <= q <= 10):
+            errs.append(f"V8 {i}: quorum must be an integer 1..10")
+        if "reply_to" in params and not (params["reply_to"] in anc and byid.get(params["reply_to"], {}).get("type") in EFFECT_TYPES):
+            errs.append(f"V8 {i}: reply_to must be an upstream effect.email node")
+
+
+def _check_evidence_node(i: str, params: dict[str, Any], anc: set[str], byid: dict[str, dict[str, Any]], errs: list[str]) -> None:
+    nodes = params.get("nodes")
+    if not (isinstance(nodes, list) and nodes and all(isinstance(x, str) for x in nodes)):
+        errs.append(f"V11 {i}: nodes must be a non-empty list of upstream mcp.call ids")
+        return
+    refs = list(nodes)
+    for pair in params.get("agree", []) or []:
+        ok = isinstance(pair, dict) and all(isinstance(pair.get(k), dict) and isinstance(pair[k].get("node"), str)
+                                            and isinstance(pair[k].get("path", ""), str) for k in ("a", "b"))
+        if not ok:
+            errs.append(f"V11 {i}: each agree entry needs a and b of the form {{node, path}}")
+        else:
+            refs += [pair["a"]["node"], pair["b"]["node"]]
+    for r in refs:
+        if r not in anc or byid.get(r, {}).get("type") != "mcp.call":
+            errs.append(f"V11 {i}: {r!r} must be an upstream mcp.call node")
+
+
+def validate_composed_plan(plan: dict[str, Any], *, goal_text: str, goal_spec: dict[str, Any], catalog: Any,
+                           allowed_types: frozenset[str] = COMPOSED_TYPES, max_nodes: int = MAX_NODES) -> list[str]:
+    """Rule violations of ``plan`` ({"nodes": [{id,type,params}], "edges": [[a, b]]}); empty list = valid.
+    ``allowed_types`` / ``max_nodes`` default to the #27 vocabulary; the adaptive planner passes ADAPTIVE_TYPES."""
     errs: list[str] = []
     nodes = plan.get("nodes") if isinstance(plan, dict) else None
     if not isinstance(nodes, list) or not nodes:
         return ["V1 plan has no nodes"]
-    if len(nodes) > MAX_NODES:
-        errs.append(f"V1 {len(nodes)} nodes exceeds the limit of {MAX_NODES}")
+    if len(nodes) > max_nodes:
+        errs.append(f"V1 {len(nodes)} nodes exceeds the limit of {max_nodes}")
     byid: dict[str, dict[str, Any]] = {}
     for n in nodes:
         if not isinstance(n, dict) or not isinstance(n.get("id"), str) or not _ID.match(n["id"]):
@@ -82,8 +175,8 @@ def validate_composed_plan(plan: dict[str, Any], *, goal_text: str, goal_spec: d
             continue
         if n["id"] in byid:
             errs.append(f"V1 duplicate node id {n['id']}")
-        if n.get("type") not in COMPOSED_TYPES:
-            errs.append(f"V1 {n['id']}: node type {n.get('type')!r} is not in the composable vocabulary {sorted(COMPOSED_TYPES)}")
+        if n.get("type") not in allowed_types:
+            errs.append(f"V1 {n['id']}: node type {n.get('type')!r} is not in the composable vocabulary {sorted(allowed_types)}")
         if not isinstance(n.get("params", {}), dict):
             errs.append(f"V1 {n['id']}: params must be an object")
         byid[n["id"]] = n
@@ -157,6 +250,10 @@ def validate_composed_plan(plan: dict[str, Any], *, goal_text: str, goal_spec: d
                 errs.append(f"V2 {i}: args invalid for {server}.{tool}: {e.message}")
         elif n["type"] == "effect.email":
             _check_effect(i, params, byid, ancestors(i), goal_text, check_binding, errs)
+        elif n["type"] == "check.evidence":
+            _check_evidence_node(i, params, ancestors(i), byid, errs)
+        elif n["type"] in WAIT_TYPES:
+            _check_wait(i, n, params, goal_spec, ancestors(i), byid, errs)
         elif n["type"] == "hitl.approval":
             for key in ("title", "question"):
                 if not isinstance(params.get(key, ""), str):
@@ -197,6 +294,19 @@ def validate_composed_plan(plan: dict[str, Any], *, goal_text: str, goal_spec: d
     for a in sorted(approvals):
         if not any(a in near for near in gated_by.values()):
             errs.append(f"V4 {a}: a hitl.approval that gates no effect")
+
+    # V11 contradictory specialists cannot silently reach an effect (adaptive vocabulary only).
+    if "check.evidence" in allowed_types:
+        dirs = {byid[e].get("params", {}).get("directory") for e in effects}
+        for a in sorted({a for near in gated_by.values() for a in near}):
+            reads = {r for r in ancestors(a) if byid[r]["type"] == "mcp.call" and r not in dirs}
+            if len({byid[r]["params"].get("server") for r in reads}) >= 2:
+                covered: set[str] = set()
+                for chk in (x for x in ancestors(a) if byid[x]["type"] == "check.evidence"):
+                    covered |= set(byid[chk].get("params", {}).get("nodes") or [])
+                if not reads <= covered:
+                    errs.append(f"V11 {a}: reads from several servers {sorted(reads - covered)} feed this approval without a "
+                                "check.evidence node covering them (contradictory specialists must open a ticket)")
 
     # V5 sink, V6 non-trivial.
     sinks = [i for i, n in byid.items() if n["type"] == "complete.check"]
