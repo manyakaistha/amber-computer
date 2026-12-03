@@ -2,7 +2,7 @@
 
 The owner rejected the previous design. More glass and polished buttons did not solve the central problem: managers could not tell what the information meant, what Amber needed, or what would happen next. The current independent implementation addresses that core path. It still needs owner review and a real manager usability session.
 
-Start with [MANAGER-AUDIT.md](MANAGER-AUDIT.md), the [current evidence](intrinsic-evidence/), and the branch diff in [draft PR #61](https://github.com/manyakaistha/amber-computer/pull/61). The comparison branch is `design/independent-workspace`; the backend base remains `integration/54-followup` at `70b0f33`. Preserve Claude's separate branch and uncommitted work. Nothing is merged or deployed.
+Start with [MANAGER-AUDIT.md](MANAGER-AUDIT.md), the [current evidence](intrinsic-evidence/), and the branch diff in [draft PR #61](https://github.com/manyakaistha/amber-computer/pull/61). The comparison branch is `design/independent-workspace`; the tested backend base remains `70b0f33`. A fresh fetch found `integration/54-followup` at `a93bbfd`, including the new `GET /api/me` verified-attribution signal. That newer backend was inspected but not merged into this comparison branch; integration against it still needs its own connected check. Preserve Claude's separate branch and uncommitted work. Nothing is merged or deployed.
 
 Resources are available in this same branch:
 

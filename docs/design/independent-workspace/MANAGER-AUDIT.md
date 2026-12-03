@@ -60,7 +60,7 @@ This is agent walkthrough evidence, not a measured human usability study. The ow
 
 ## Remaining product work
 
-1. **Ownership and scoping:** wire verified current-user/team identities and assignment, then scope Jobs/Attention/Connections consistently by project. Do not infer ownership from a free-text reviewer name. The Review inbox is workspace-wide and must not be represented as personal assignment.
+1. **Ownership and scoping:** consume the newer `GET /api/me` verified-attribution contract from integration `a93bbfd` (not in this tested base), then wire team identities and assignment, then scope Jobs/Attention/Connections consistently by project. Do not infer ownership from a free-text reviewer name. The Review inbox is workspace-wide and must not be represented as personal assignment.
 2. **Other workflow briefs:** procure-package has the richest domain data. Submittal chasing, PO amendments, delivery confirmation, and reconciliation need equally clear domain-specific summaries and outcomes. The generic work history is useful but is not a complete business brief for each workflow.
 3. **Reports and operations:** render verified report bodies rather than only report citations; give uncertain actions a guided reconciliation flow; move circuit-breaker/RBAC/MCP diagnostics into an administrator-oriented destination. Existing diagnostic views are retained.
 4. **Richer intake and revision explanation:** add a server-provided field schema for complex input values, structured revision deltas, and an explicit document-ingestion contract. The current common-field forms do not claim to cover every possible adaptive planner schema. Uploading does not trigger unsupported reprocessing.
