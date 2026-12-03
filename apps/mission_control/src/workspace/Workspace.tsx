@@ -103,7 +103,7 @@ export function Workspace() {
       }));
       list.push({
         id: "act-review", group: "Actions", label: "Review the open decision", keywords: "approve reject award", run: () => {
-          const show = () => { const h = document.getElementById("w-sec-decision"); h?.scrollIntoView({ block: "start" }); h?.focus({ preventScroll: true }); };
+          const show = () => { const h = document.getElementById("w-next-heading") ?? document.getElementById("w-sec-decision"); h?.scrollIntoView({ block: "start" }); h?.focus({ preventScroll: true }); };
           if (route.kind === "job" && route.view === "summary") show(); else { go(jobHref(currentJobId)); window.setTimeout(show, 300); }
         },
       });
@@ -202,7 +202,7 @@ function jobMenu(jobId: string, view: JobView, jobHref: (id: string, v?: JobView
     { id: "completion", group: "Export", label: "Audit export", onSelect: to("completion") },
     { id: "workflow", group: "Technical details", label: "Workflow graph", onSelect: to("workflow") },
     { id: "history", group: "Technical details", label: "Ledger and event log", onSelect: to("history") },
-    { id: "reconcile", group: "Technical details", label: "Reconcile with ERP", disabled: true, note: "Not available yet (#54)" },
+    { id: "reconcile", group: "Technical details", label: "Reconcile with ERP", disabled: true, note: "Not connected yet", tip: "Waiting on backend endpoint; tracked in #54" },
   ];
   return items.filter((i) => i.id !== view);
 }
@@ -237,7 +237,7 @@ function Sidebar({ route, jobs, keys, decisions, pageHref, jobHref, project, set
   const projectItems: MenuItem[] = [
     { id: "p-none", group: "Project for new jobs and connections", label: `${project ? "" : "✓ "}No project`, onSelect: () => setProject("") },
     ...projects.map((p) => ({ id: `p-${p.project_id}`, group: "Project for new jobs and connections", label: `${p.project_id === project ? "✓ " : ""}${p.name}`, onSelect: () => setProject(p.project_id) })),
-    { id: "p-filter", group: "Filter", label: "Show only this project's jobs", disabled: true, note: "Not available yet (#54)" },
+    { id: "p-filter", group: "Filter", label: "Show only this project's jobs", disabled: true, note: "Not connected yet", tip: "Waiting on backend endpoint; tracked in #54" },
     { id: "p-setup", group: "Setup", label: "Set up a project…", onSelect: () => { window.location.hash = pageHref("start"); } },
   ];
   return (
@@ -304,7 +304,7 @@ function JobsPage({ jobs, keys, jobHref, loadedOnce, listError }: { jobs: Job[];
           ))}
         </ul>
       )}
-      <p className="w-unavailable">Filtering jobs by project is not available yet (#54).</p>
+      <p className="w-unavailable">Filtering jobs by project: <span title="Waiting on backend endpoint; tracked in #54">Not connected yet</span></p>
     </div>
   );
 }
@@ -323,9 +323,9 @@ function SettingsPage({ project, setProject, startHref }: { project: string; set
           </select>
           <span className="w-sub w-block">Sent with new jobs and connections. <a className="w-link" href={startHref}>Project setup</a></span>
         </dd></div>
-        <div className="w-prop"><dt>Upload documents</dt><dd className="w-muted">Not available yet (#54)</dd></div>
-        <div className="w-prop"><dt>Filter by project</dt><dd className="w-muted">Not available yet (#54)</dd></div>
-        <div className="w-prop"><dt>Reconcile with ERP</dt><dd className="w-muted">Not available yet (#54)</dd></div>
+        <div className="w-prop"><dt>Upload documents</dt><dd className="w-muted" title="Waiting on backend endpoint; tracked in #54">Not connected yet</dd></div>
+        <div className="w-prop"><dt>Filter by project</dt><dd className="w-muted" title="Waiting on backend endpoint; tracked in #54">Not connected yet</dd></div>
+        <div className="w-prop"><dt>Reconcile with ERP</dt><dd className="w-muted" title="Waiting on backend endpoint; tracked in #54">Not connected yet</dd></div>
       </dl>
     </div>
   );

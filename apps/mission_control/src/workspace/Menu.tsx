@@ -12,6 +12,8 @@ export interface MenuItem {
   disabled?: boolean;
   /** Shown under the label when disabled, e.g. why the action is unavailable. */
   note?: string;
+  /** Tooltip with the detail behind the note (e.g. which backend item it waits on). */
+  tip?: string;
   group?: string;
   onSelect?: () => void;
 }
@@ -122,7 +124,7 @@ export function MenuButton({ label, items, children, className = "w-iconbtn" }: 
                 {sep && <div role="separator" className="w-menu-sep" />}
                 {head && <div role="presentation" className="w-menu-group">{head}</div>}
                 <div role="menuitem" tabIndex={-1} data-id={it.id} aria-disabled={it.disabled || undefined}
-                  className="w-menu-item" onClick={() => activate(it)}>
+                  className="w-menu-item" title={it.tip} onClick={() => activate(it)}>
                   <span className="w-menu-label">{it.label}{it.note && <span className="w-menu-note">{it.note}</span>}</span>
                   {it.hint && <kbd className="w-kbd">{it.hint}</kbd>}
                 </div>

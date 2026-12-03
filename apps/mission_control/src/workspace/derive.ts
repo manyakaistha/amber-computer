@@ -78,7 +78,8 @@ export function plainStatus(job: Job, decisions: DecisionState, replanning: bool
     case "SUCCEEDED": {
       // Workflow completion is not business completion: name the persisted effect, never "issued/accepted/delivered".
       const poDraft = ledger.some((e) => e.action === "create_po_draft" && e.status === "COMMITTED");
-      return { text: poDraft ? "Workflow complete · PO draft created (not issued)" : "Workflow complete", tone: "ok" };
+      // Neutral, not green: green is reserved for on-time delivery facts.
+      return { text: poDraft ? "Workflow complete · PO draft created (not issued)" : "Workflow complete", tone: "neutral" };
     }
     case "FAILED": return { text: "Failed", tone: "bad" };
     case "BUDGET_EXCEEDED": return { text: "Over budget", tone: "bad" };

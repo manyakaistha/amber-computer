@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { deliveryFact, type RecommendOutput, type ScheduleOutput } from "../truth/delivery";
-import type { Citation, Dag, DagNode, Envelope, EventRow, Job, NodeStatus, Ticket } from "../types";
+import type { Citation, Dag, DagNode, Envelope, EventRow, Job, LedgerEntry, NodeStatus, Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
 import { DeliveryValue, JobDocument, type DocData, type JobDocumentProps, type Outcome } from "./JobDocument";
 
@@ -21,12 +21,12 @@ const JOB: Job = {
 const node = (node_id: string, node_type: string, status: NodeStatus): DagNode => ({
   node_id, node_type, status, params: {}, side_effecting: false, attempt: 1, max_attempts: 3, output_ref: "sha256:x", input_fingerprint: null, last_error: null, updated_at: ago(3),
 });
-const dag = (award: NodeStatus, rec: NodeStatus = "SUCCEEDED"): Dag => ({
+const dag = (award: NodeStatus, rec: NodeStatus = "SUCCEEDED", po: NodeStatus = "PENDING"): Dag => ({
   job_id: JOB.job_id, last_event_seq: 40, edges: [], nodes: [
     node("directory", "mcp.call", "SUCCEEDED"), node("spec", "mcp.call", "SUCCEEDED"), node("need_date", "mcp.call", "SUCCEEDED"),
     node("hitl_plan", "hitl.approval", "SUCCEEDED"), node("rfq_send:V-B", "email.rfq", "SUCCEEDED"), node("rfq_send:V-C", "email.rfq", "SUCCEEDED"),
     node("quote:V-B", "procurement.quote", "SUCCEEDED"), node("quote:V-C", "procurement.quote", "SUCCEEDED"), node("level_bids", "mcp.call", "SUCCEEDED"),
-    node("recommend", "decide.recommend", rec), node("hitl_award", "procurement.award_approval", award), node("po_draft", "procurement.po_draft", "PENDING"),
+    node("recommend", "decide.recommend", rec), node("hitl_award", "procurement.award_approval", award), node("po_draft", "procurement.po_draft", po),
   ],
 });
 
@@ -88,7 +88,14 @@ const base: DocData = {
   dag: dag("WAITING"), tickets: [OPEN_A, RESOLVED], ledger: [], citations: CITES, events: EVENTS, error: null, resourceErrors: {},
   lastUpdated: ago(1), initialLoading: false,
 };
-const PACKETS = [packet(OPEN_A, "V-C", 1329000), packet(OPEN_B, "V-B", 1241750)];
+// An escalation as the backend sends it: the title is cut mid-word; the full finding is in the question.
+const ESC = ticket({ hitl_id: "hitl_FIX_ESC", node_id: "recommend", trigger_type: "EVIDENCE_CONFLICT", created_at: ago(6), proposed_diff: null, citation_ids: ["cit_fix_3", "cit_fix_4"],
+  title: "Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited valu",
+  question: "R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65] and a blanket claim ('fully per plans and specs') contradicting the data; stricter reading governs eligibility; never averaged) (reported by mcp-spec-compliance/check_compliance:V-B, envelope NEEDS_HUMAN). Acknowledge to continue to the award recommendation, or stop the award." });
+const APPROVED_A = { ...OPEN_A, status: "APPROVED", actionable: false, resolved_by: "mission-control", resolved_at: ago(10) } as Ticket;
+const LEDGER: LedgerEntry[] = [{ idem_key: "fixture-po", node_id: "po_draft", connector: "erp", action: "create_po_draft", mode: "DRAFT", status: "COMMITTED",
+  external_ref: "PO-DRAFT-FIXTURE", prepared_at: ago(9), committed_at: ago(9) }];
+const PACKETS = [packet(OPEN_A, "V-C", 1329000), packet(OPEN_B, "V-B", 1241750), { ...packet(ESC, "V-B", 0), effects: [] }];
 const env = (e: Envelope) => e;
 const STALE: Outcome = { ticketId: REPLACED_A.hitl_id, title: REPLACED_A.title, decision: "approve",
   env: env({ status: "ERROR", error: { code: "STALE_NONCE", message: "decision_nonce does not match the current ticket" } }) };
@@ -104,6 +111,10 @@ const STATES: Record<string, { title: string; note: string; props: Fx }> = {
     props: { recommendation: null, data: { dag: dag("STALE", "RUNNING"), tickets: [REPLACED_A, RESOLVED], events: REV_EVENTS } } },
   "stale-refusal": { title: "STALE_NONCE refusal", note: "The replaced ticket's old approval was sent and Amber refused it; the new request is open.",
     props: { recommendation: REC_B, schedule: null, initialOutcome: STALE, data: { tickets: [OPEN_B, REPLACED_A, RESOLVED], events: REV_EVENTS_DONE } } },
+  "recheck-escalation": { title: "Re-checking with an open escalation", note: "Rev B arrived; the award node is STALE and the only open ticket is an escalation that must be answered first.",
+    props: { recommendation: null, data: { dag: dag("STALE", "WAITING"), tickets: [ESC, REPLACED_A, RESOLVED], events: REV_EVENTS } } },
+  complete: { title: "Complete (neutral)", note: "Job SUCCEEDED with a committed PO draft in the ledger: neutral status, not green.",
+    props: { job: { ...JOB, status: "SUCCEEDED", open_hitl: 0, node_counts: { SUCCEEDED: 12 } }, data: { dag: dag("SUCCEEDED", "SUCCEEDED", "SUCCEEDED"), tickets: [APPROVED_A, RESOLVED], ledger: LEDGER } } },
   delivery: { title: "Delivery: five states", note: "deliveryFact() from truth/delivery.ts with five inputs.", props: {} },
 };
 

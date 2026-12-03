@@ -1,4 +1,4 @@
-// The job as a document (issue #56): title, goal, a property list, then Needs your decision, Evidence, Activity and
+// The job as a document (issue #56): title, goal, a next-action brief, a property list, then Needs your decision, Evidence, Activity and
 // Workflow sections divided by hairlines. Presentational: every fetch lives in JobScreen, so #/dev/states can render
 // the same component with static props.
 import { useMemo, useRef, useState } from "react";
@@ -17,11 +17,12 @@ import {
 } from "./derive";
 import { Icon } from "./icons";
 import { Modal } from "./Modal";
+import { consequence, effectParts, fullTitle, isEscalation, shortTitle, type Consequence } from "./ticketText";
 
 
 export type DocData = Pick<JobData, "dag" | "tickets" | "ledger" | "citations" | "events" | "error" | "resourceErrors" | "lastUpdated" | "initialLoading">;
 
-export interface Outcome { ticketId: string; title: string; decision: Decision; env: Envelope }
+export interface Outcome { ticketId: string; title: string; decision: Decision; env: Envelope; escalation?: boolean }
 
 export interface JobDocumentProps {
   job: Job;
@@ -58,33 +59,37 @@ function Loaded(p: JobDocumentProps) {
   const status = plainStatus(job, ds, replanning, data.ledger);
   const failedParts = Object.keys(data.resourceErrors ?? {}).filter((k) => k !== "dag" && k !== "tickets");
   const procurement = job.job_type === "procure_package";
+  const flow = useDecisionFlow(p);
 
   return (
     <article className="w-doc" aria-labelledby="w-doc-title">
       <h1 id="w-doc-title" className="w-title" tabIndex={-1}>{job.goal_text}</h1>
       <p className="w-goal">{goalLine(job, data.events)}</p>
+      <p className="w-updated"><Freshness offline={p.offline} lastUpdated={data.lastUpdated ?? null} now={p.now} /></p>
 
       {failedParts.length > 0 && (
-        <p className="w-note" role="status">
-          Some details could not be refreshed ({failedParts.map(resourceName).join(", ")}). Showing the last values received; decisions are unaffected.
-        </p>
+        <div className="w-note-retry">
+          <p className="w-note" role="status">Some details could not be refreshed ({failedParts.map(resourceName).join(", ")}). Showing the last values received; decisions are unaffected.</p>
+          <button type="button" className="w-btn w-btn-sm" onClick={p.onRetry}>Retry</button>
+        </div>
       )}
+
+      <NextAction p={p} flow={flow} open={ds.open} rechecking={replanning || ds.rechecking} />
 
       <dl className="w-props" aria-label="Job properties">
         <Prop label="Status"><span className={`w-tone-${status.tone}`}>{status.text}</span></Prop>
         {procurement && <>
-          <Prop label="Recommended vendor">{rec ? (rec.recommended_vendor
+          <Prop label="Recommended vendor" primary>{rec ? (rec.recommended_vendor
             ? <>{p.vendorNames[rec.recommended_vendor] ? `${p.vendorNames[rec.recommended_vendor]} · ` : ""}<span className="w-mono">{rec.recommended_vendor}</span></>
             : <span className="w-tone-bad">No eligible vendor</span>) : <span className="w-muted">{replanning ? "Being re-checked" : "Not computed yet"}</span>}</Prop>
-          <Prop label="Delivery (P80 vs need)"><DeliveryValue fact={deliveryFact(rec, p.schedule)} /></Prop>
-          <Prop label="Vendor quoted price"><Money v={rec?.recommended_price_usd} /></Prop>
+          <Prop label="Delivery (P80 vs need)" primary><DeliveryValue fact={deliveryFact(rec, p.schedule)} /></Prop>
+          <Prop label="Vendor quoted price" primary><Money v={rec?.recommended_price_usd} /></Prop>
+          <Prop label="Leveled total" primary><Money v={rec?.recommended_total_usd} />{rec?.recommended_total_usd != null && <span className="w-sub"> · comparison basis, not the PO amount</span>}</Prop>
           <Prop label="Owner adders"><Money v={rec?.owner_adders_usd} /></Prop>
-          <Prop label="Leveled total"><Money v={rec?.recommended_total_usd} />{rec?.recommended_total_usd != null && <span className="w-sub"> comparison basis, not the PO amount</span>}</Prop>
         </>}
         {job.job_type === "chase_late_submittals" && (
-          <Prop label="Follow-ups sent"><span className="w-num">{data.ledger.filter((e) => e.status === "COMMITTED" && e.action === "send_email").length}</span></Prop>
+          <Prop label="Follow-ups sent" primary><span className="w-num">{data.ledger.filter((e) => e.status === "COMMITTED" && e.action === "send_email").length}</span></Prop>
         )}
-        <Prop label="Updated"><Freshness offline={p.offline} lastUpdated={data.lastUpdated ?? null} now={p.now} /></Prop>
       </dl>
 
       {revision && (
@@ -95,18 +100,19 @@ function Loaded(p: JobDocumentProps) {
         </p>
       )}
 
-      <DecisionSection {...p} ds={ds} revision={revision} />
+      <DecisionSection {...p} ds={ds} flow={flow} />
       <EvidenceSection {...p} />
       <ActivitySection {...p} revision={revision} />
       <WorkflowSection {...p} />
+      {flow.modal}
     </article>
   );
 }
 
 // ---- properties -----------------------------------------------------------------------------------------------
 
-function Prop({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="w-prop"><dt>{label}</dt><dd>{children}</dd></div>;
+function Prop({ label, children, primary }: { label: string; children: ReactNode; primary?: boolean }) {
+  return <div className={`w-prop${primary ? " w-prop-primary" : ""}`}><dt>{label}</dt><dd>{children}</dd></div>;
 }
 
 const Money = ({ v }: { v: number | null | undefined }) => v == null ? <span className="w-muted">Not available</span> : <span className="w-num">{money(v)}</span>;
@@ -131,8 +137,8 @@ export function DeliveryValue({ fact }: { fact: DeliveryFact }) {
 function Freshness({ offline, lastUpdated, now }: { offline: boolean; lastUpdated: string | null; now?: number }) {
   const t = clockTime(lastUpdated);
   if (offline) return <span className="w-tone-attention">Reconnecting · showing data from {t ?? "the last load"}</span>;
-  if (!lastUpdated) return <span className="w-muted">Not refreshed yet</span>;
-  return <span><time dateTime={lastUpdated} className="w-num">{t}</time> <span className="w-muted">· {relativeTime(lastUpdated, now)}</span></span>;
+  if (!lastUpdated) return <span>Not refreshed yet</span>;
+  return <span>Updated <time dateTime={lastUpdated} className="w-num">{t}</time> · {relativeTime(lastUpdated, now)}</span>;
 }
 
 function goalLine(job: Job, events: DocData["events"]): string {
@@ -155,8 +161,8 @@ function DocSkeleton({ job }: { job: Job }) {
       <h1 id="w-doc-title" className="w-title" tabIndex={-1}>{job.goal_text}</h1>
       <p className="w-goal w-muted">Loading job details…</p>
       <dl className="w-props" aria-hidden="true">
-        {["Status", "Recommended vendor", "Delivery (P80 vs need)", "Vendor quoted price", "Owner adders", "Leveled total", "Updated"].map((l, i) => (
-          <div key={l} className="w-prop"><dt>{l}</dt><dd><span className="w-skel" style={{ width: `${[38, 52, 64, 28, 22, 30, 34][i]}%` }} /></dd></div>
+        {["Status", "Recommended vendor", "Delivery (P80 vs need)", "Vendor quoted price", "Leveled total", "Owner adders"].map((l, i) => (
+          <div key={l} className="w-prop"><dt>{l}</dt><dd><span className="w-skel" style={{ width: `${[38, 52, 64, 28, 30, 22][i]}%` }} /></dd></div>
         ))}
       </dl>
       {["Needs your decision", "Evidence", "Activity"].map((s) => (
@@ -182,12 +188,12 @@ function CoreError({ job, error, onRetry }: { job: Job; error: string; onRetry: 
   );
 }
 
-// ---- Needs your decision --------------------------------------------------------------------------------------
+// ---- decision flow (one dialog for the brief, the detail section and the demo replay) -----------------------
 
 type Pending = { ticket: Ticket; decision: Decision; replayed: boolean };
+type Flow = ReturnType<typeof useDecisionFlow>;
 
-function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionState>; revision: Revision | null }) {
-  const { ds, data } = p;
+function useDecisionFlow(p: JobDocumentProps) {
   const [outcome, setOutcome] = useState<Outcome | null>(p.initialOutcome ?? null);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
@@ -199,6 +205,8 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
   const cancelRef = useRef<HTMLButtonElement>(null);
   const busy = submitting || Boolean(p.forceSubmitting);
   const packetFor = (t: Ticket) => p.packets.data?.find((x) => x.hitl_id === t.hitl_id);
+  const consequenceFor = (t: Ticket) => consequence(t, packetFor(t), Boolean(p.packets.data));
+  const bind = (t: Ticket, decision: Decision) => (el: HTMLButtonElement | null) => { triggers.current.set(`${t.hitl_id}:${decision}`, el); };
 
   const ask = (t: Ticket, decision: Decision, replayed = false) => {
     returnTo.current = triggers.current.get(`${t.hitl_id}:${decision}`) ?? null;
@@ -212,14 +220,14 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
     const { ticket, decision } = confirm;
     try {
       const env = await p.onDecide(ticket, decision, who.trim() || "mission-control");
-      setOutcome({ ticketId: ticket.hitl_id, title: ticket.title, decision, env });
+      setOutcome({ ticketId: ticket.hitl_id, title: shortTitle(ticket).text, decision, env, escalation: isEscalation(ticket) });
     } finally {
       inFlight.current = false;
       setSubmitting(false);
       returnTo.current = null;
       setConfirm(null);
       // The dialog's async "close" event restores focus to its opener; move focus to the authoritative result after it,
-      // and bring the result into view (a refusal or success must never land off-screen above the trigger).
+      // and bring the result into view (a refusal or success must never land off-screen).
       window.setTimeout(() => {
         const r = resultRef.current;
         if (!r) return;
@@ -229,7 +237,107 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
     }
   };
 
+  const modal = (
+    <Modal open={confirm !== null} onClose={() => { if (!inFlight.current) setConfirm(null); }} label="Confirm decision"
+      initialFocus={cancelRef} returnFocus={returnTo}>
+      {confirm && (
+        <ConfirmBody pending={confirm} packet={packetFor(confirm.ticket)} award={isAwardTicket(p.data.dag, confirm.ticket)}
+          c={consequenceFor(confirm.ticket)} vendorNames={p.vendorNames} who={who} setWho={setWho} busy={busy} cancelRef={cancelRef}
+          onCancel={() => setConfirm(null)} onConfirm={() => void submit()} />
+      )}
+    </Modal>
+  );
+  return { outcome, setOutcome, busy, ask, bind, triggers, resultRef, packetFor, consequenceFor, modal };
+}
+
+// ---- Next action brief (above the property list) ------------------------------------------------------------
+
+function NextAction({ p, flow, open, rechecking }: { p: JobDocumentProps; flow: Flow; open: Ticket[]; rechecking: boolean }) {
+  if (!flow.outcome && open.length === 0 && !rechecking) return null;
+  const onlyEscalations = open.length > 0 && open.every(isEscalation);
+  return (
+    <section className="w-next" aria-labelledby="w-next-heading">
+      <h2 id="w-next-heading" className={open.length ? "w-next-heading" : "w-sr"} tabIndex={-1}>
+        {open.length ? <>Next action{open.length > 1 && <span className="w-count"> · {open.length} waiting</span>}</> : "Latest"}
+      </h2>
+      {flow.outcome && <OutcomeNote o={flow.outcome} focusRef={flow.resultRef} onDismiss={() => flow.setOutcome(null)} />}
+      {rechecking && (
+        <p className="w-callout" role="status">
+          {onlyEscalations
+            ? `New evidence replaced the award request and Amber is re-checking the recommendation. ${open.length > 1 ? "These checks" : "This check"} must be answered before Amber can finish re-checking.`
+            : open.length
+              ? "New evidence replaced the award request. Amber is re-checking the recommendation."
+              : "New evidence replaced the award request. Amber is re-checking the recommendation; a new request will appear here when it is ready."}
+        </p>
+      )}
+      {open.length > 0 && p.offline && <p className="w-note" role="status">Reconnecting. Decisions are paused until Amber is reachable again.</p>}
+      {open.map((t) => <NextCard key={t.hitl_id} t={t} p={p} flow={flow} />)}
+    </section>
+  );
+}
+
+function NextCard({ t, p, flow }: { t: Ticket; p: JobDocumentProps; flow: Flow }) {
+  const st = shortTitle(t);
+  const c = flow.consequenceFor(t);
+  const effects = flow.packetFor(t)?.effects ?? [];
+  const parts = effects.slice(0, 2).map((e) => effectParts(e, p.vendorNames));
+  const disabled = p.offline || flow.busy;
+  const toDetail = () => {
+    const el = document.getElementById(`w-tk-${t.hitl_id}`);
+    el?.scrollIntoView({ block: "start" });
+    el?.focus({ preventScroll: true });
+  };
+  return (
+    <div className="w-next-card" data-kind={c.escalation ? "escalation" : "request"} aria-labelledby={`w-next-${t.hitl_id}`}>
+      <h3 id={`w-next-${t.hitl_id}`} className="w-next-title">{st.text}</h3>
+      {st.clipped && <details className="w-details w-next-full"><summary>Show full title</summary><p>{st.full}</p></details>}
+      <p className="w-next-ask">{c.ask}</p>
+      {flow.packetFor(t) && effects.length === 0 && (
+        <ul className="w-next-effects" aria-label="Exact effect if approved">
+          <li><span className="w-strong">No external action</span><span className="w-muted">nothing is sent outside Amber</span></li>
+        </ul>
+      )}
+      {parts.length > 0 && (
+        <ul className="w-next-effects" aria-label="Exact effect if approved">
+          {parts.map((x, i) => (
+            <li key={i}>
+              <span className="w-strong">{x.action}</span>
+              {x.vendor && <span>{x.vendorName ? `${x.vendorName} · ` : ""}<span className="w-mono">{x.vendor}</span></span>}
+              {x.to && !x.vendor && <span>{x.to}</span>}
+              {x.amount && <span className="w-num w-strong">{x.amount}</span>}
+              {x.mode && <span className="w-muted">{x.mode}</span>}
+            </li>
+          ))}
+          {effects.length > parts.length && <li className="w-muted">and {effects.length - parts.length} more, listed below</li>}
+        </ul>
+      )}
+      <dl className="w-next-conseq">
+        <div><dt>{c.approveLabel}</dt><dd>{c.approveText}</dd></div>
+        <div><dt>{c.rejectLabel}</dt><dd>{c.rejectText}</dd></div>
+      </dl>
+      <div className="w-actions w-decide-actions">
+        <button type="button" className="w-btn w-btn-primary w-btn-lg" disabled={disabled} ref={flow.bind(t, "approve")} onClick={() => flow.ask(t, "approve")}>
+          {flow.busy ? "Submitting…" : c.approveLabel}
+        </button>
+        <button type="button" className="w-btn w-btn-lg" disabled={disabled} ref={flow.bind(t, "reject")} onClick={() => flow.ask(t, "reject")}>{c.rejectLabel}</button>
+        {flow.busy && <span className="w-muted" role="status">Submitting decision…</span>}
+        <span className="w-grow" />
+        <button type="button" className="w-btn w-btn-quiet w-btn-sm w-next-more" onClick={toDetail}>Full request and evidence</button>
+      </div>
+    </div>
+  );
+}
+
+// ---- Needs your decision (detail; the buttons live in the brief) ----------------------------------------------
+
+function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionState>; flow: Flow }) {
+  const { ds, flow } = p;
   const open = ds.open;
+  const toButtons = (t: Ticket) => {
+    const b = flow.triggers.current.get(`${t.hitl_id}:approve`);
+    b?.scrollIntoView({ block: "center" });
+    b?.focus({ preventScroll: true });
+  };
   return (
     <section className="w-section" aria-labelledby="w-sec-decision">
       <header className="w-section-head">
@@ -239,42 +347,34 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
         <a className="w-link" href={p.viewHref("decisions")}>All decisions and instructions</a>
       </header>
 
-      {outcome && <OutcomeNote o={outcome} focusRef={resultRef} onDismiss={() => setOutcome(null)} />}
-
-      {ds.rechecking && (
-        <p className="w-callout" role="status">New evidence replaced the award request. Amber is re-checking the recommendation; a new request will appear here when it is ready.</p>
-      )}
       {p.packets.error && !p.packets.data && open.length > 0 && (
         <p className="w-note" role="status">Exact-effect details are unavailable right now. Decisions still work, and the confirmation restates what is known.</p>
       )}
 
-      {open.length === 0 && !ds.rechecking && <p className="w-empty">No decision is waiting for you.</p>}
+      {open.length === 0 && <p className="w-empty">{ds.rechecking ? "Nothing to decide while Amber re-checks; see the note above." : "No decision is waiting for you."}</p>}
 
-      {open.map((t) => (
-        <div key={t.hitl_id} className="w-decision" aria-labelledby={`w-tk-${t.hitl_id}`}>
-          <h3 id={`w-tk-${t.hitl_id}`} className="w-h3">{t.title}</h3>
-          <p className="w-question">{t.question}</p>
-          <div className="w-effects">
-            <div className="w-label">If you approve</div>
-            {packetFor(t) ? <>
-              {packetFor(t)!.effects.length > 0 && <dl className="w-confirm-effects w-effect-summary">{packetFor(t)!.effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={p.vendorNames} />)}</dl>}
-              {packetFor(t)!.effects.length > 0
-                ? <details className="w-details w-effect-exact"><summary>Exact effect record: terms and request hash</summary><EffectPackets packet={packetFor(t)} /></details>
-                : <EffectPackets packet={packetFor(t)} />}
-            </> : <p className="w-muted">{p.packets.data ? "No effect details were recorded for this request." : "Loading exact effect…"}</p>}
+      {open.map((t) => {
+        const packet = flow.packetFor(t);
+        const c = flow.consequenceFor(t);
+        return (
+          <div key={t.hitl_id} id={`w-tk-${t.hitl_id}`} tabIndex={-1} className="w-decision" aria-label={`Details: ${shortTitle(t).text}`}>
+            {open.length > 1 && <h3 className="w-h3">{shortTitle(t).text}</h3>}
+            {c.escalation
+              ? <p className="w-question w-muted">Raised as {humanize(t.trigger_type).toLowerCase()} · severity {t.severity.toLowerCase()}</p>
+              : <><div className="w-label">Request</div><p className="w-question">{t.question}</p></>}
+            <div className="w-effects">
+              <div className="w-label">If you {c.escalation ? "acknowledge" : "approve"}</div>
+              {packet ? <>
+                {packet.effects.length > 0 && <dl className="w-confirm-effects w-effect-summary">{packet.effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={p.vendorNames} />)}</dl>}
+                {packet.effects.length > 0
+                  ? <details className="w-details w-effect-exact"><summary>Exact effect record: terms and request hash</summary><EffectPackets packet={packet} /></details>
+                  : <EffectPackets packet={packet} />}
+              </> : <p className="w-muted">{p.packets.data ? "No effect details were recorded for this request." : "Loading exact effect…"}</p>}
+            </div>
+            <button type="button" className="w-btn w-btn-sm" onClick={() => toButtons(t)}>Go to {c.approveLabel} / {c.rejectLabel}</button>
           </div>
-          {p.offline && <p className="w-note" role="status">Reconnecting. Decisions are paused until Amber is reachable again.</p>}
-          <div className="w-actions w-decide-actions">
-            <button type="button" className="w-btn w-btn-primary w-btn-lg" disabled={p.offline || busy}
-              ref={(el) => { triggers.current.set(`${t.hitl_id}:approve`, el); }} onClick={() => ask(t, "approve")}>
-              {busy ? "Submitting…" : "Approve"}
-            </button>
-            <button type="button" className="w-btn w-btn-lg" disabled={p.offline || busy}
-              ref={(el) => { triggers.current.set(`${t.hitl_id}:reject`, el); }} onClick={() => ask(t, "reject")}>Reject</button>
-            {busy && <span className="w-muted" role="status">Submitting decision…</span>}
-          </div>
-        </div>
-      ))}
+        );
+      })}
 
       {ds.replaced.length > 0 && (
         <div className="w-sublist">
@@ -283,7 +383,7 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
             {ds.replaced.map((t) => (
               <li key={t.hitl_id} className="w-row-static">
                 <span className="w-tag">Replaced</span>
-                <span className="w-row-main">{t.title}</span>
+                <span className="w-row-main" title={fullTitle(t)}>{shortTitle(t, 72).text}</span>
                 <span className="w-muted w-num">{relativeTime(t.created_at, p.now)}</span>
               </li>
             ))}
@@ -293,9 +393,9 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
             <p className="w-muted">Sends a replaced request's old approval to show that Amber refuses it. Nothing is approved if the refusal works.</p>
             <div className="w-actions">
               {ds.replaced.filter((t) => t.actionable || t.superseded).map((t) => (
-                <button key={t.hitl_id} type="button" className="w-btn" disabled={p.offline || busy}
-                  ref={(el) => { triggers.current.set(`${t.hitl_id}:approve`, el); }} onClick={() => ask(t, "approve", true)}>
-                  Test previous approval{ds.replaced.length > 1 ? ` · ${t.title}` : ""}
+                <button key={t.hitl_id} type="button" className="w-btn" disabled={p.offline || flow.busy}
+                  ref={flow.bind(t, "approve")} onClick={() => flow.ask(t, "approve", true)}>
+                  Test previous approval{ds.replaced.length > 1 ? ` · ${shortTitle(t, 48).text}` : ""}
                 </button>
               ))}
             </div>
@@ -310,57 +410,49 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
             {ds.resolved.map((t) => (
               <li key={t.hitl_id} className="w-row-static">
                 <span className="w-tag">{humanize(t.status)}</span>
-                <span className="w-row-main">{t.title}</span>
+                <span className="w-row-main" title={fullTitle(t)}>{shortTitle(t, 72).text}</span>
                 <span className="w-muted">{t.resolved_by ?? ""}{t.resolved_at ? ` · ${relativeTime(t.resolved_at, p.now)}` : ""}</span>
               </li>
             ))}
           </ul>
         </details>
       )}
-
-      <Modal open={confirm !== null} onClose={() => { if (!inFlight.current) setConfirm(null); }} label="Confirm decision"
-        initialFocus={cancelRef} returnFocus={returnTo}>
-        {confirm && (
-          <ConfirmBody pending={confirm} packet={packetFor(confirm.ticket)} award={isAwardTicket(data.dag, confirm.ticket)}
-            vendorNames={p.vendorNames} who={who} setWho={setWho} busy={busy} cancelRef={cancelRef}
-            onCancel={() => setConfirm(null)} onConfirm={() => void submit()} />
-        )}
-      </Modal>
     </section>
   );
 }
 
-function ConfirmBody({ pending, packet, award, vendorNames, who, setWho, busy, cancelRef, onCancel, onConfirm }: {
-  pending: Pending; packet: ApprovalPacket | undefined; award: boolean; vendorNames: Record<string, string>; who: string;
+function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, busy, cancelRef, onCancel, onConfirm }: {
+  pending: Pending; packet: ApprovalPacket | undefined; award: boolean; c: Consequence; vendorNames: Record<string, string>; who: string;
   setWho: (s: string) => void; busy: boolean; cancelRef: RefObject<HTMLButtonElement | null>; onCancel: () => void; onConfirm: () => void;
 }) {
   const { ticket, decision, replayed } = pending;
   const effects = packet?.effects ?? [];
-  const verb = decision === "approve" ? "Approve" : "Reject";
+  const approve = decision === "approve";
+  const title = replayed ? "Send the replaced approval?"
+    : c.escalation ? (approve ? "Acknowledge and continue?" : "Stop here?")
+      : `${approve ? "Approve" : "Reject"} ${award ? "this award" : "this request"}?`;
+  const confirmLabel = replayed ? "Send old approval" : c.escalation ? (approve ? "Acknowledge and continue" : "Stop")
+    : `Confirm ${approve ? "approval" : "rejection"}`;
   return (
     <form method="dialog" className="w-dialog-body" onSubmit={(e) => { e.preventDefault(); onConfirm(); }}>
-      <h2 className="w-dialog-title">{replayed ? "Send the replaced approval?" : `${verb} ${award ? "this award" : "this request"}?`}</h2>
-      <p className="w-muted">{ticket.title}</p>
+      <h2 className="w-dialog-title">{title}</h2>
+      <p className="w-muted" title={fullTitle(ticket)}>{shortTitle(ticket, 120).text}</p>
       {replayed && <p className="w-callout">This request was replaced by newer evidence. Amber should refuse this approval; the result is shown exactly as Amber returns it.</p>}
-      {decision === "approve" ? (
-        effects.length ? (
-          <dl className="w-confirm-effects">
-            {effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={vendorNames} />)}
-          </dl>
-        ) : (
-          <p className="w-note">{packet ? "This decision does not send anything outside Amber." : "Exact effect details are unavailable. Review the request before approving."}</p>
-        )
-      ) : (
-        <p>Rejecting stops this step. Nothing is sent and no purchase order draft is created.</p>
+      {approve && effects.length > 0 && (
+        <dl className="w-confirm-effects">
+          {effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={vendorNames} />)}
+        </dl>
       )}
+      {approve && !packet && <p className="w-note">Exact effect details are unavailable. Review the request before approving.</p>}
+      <p className="w-consequence">{approve ? c.approveText : c.rejectText}</p>
       <label className="w-field">
         <span className="w-label">Recorded as <span className="w-muted">(a label, not a verified identity)</span></span>
         <input className="w-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={busy} />
       </label>
       <div className="w-actions w-dialog-actions">
         <button ref={cancelRef} type="button" className="w-btn w-btn-lg" disabled={busy} onClick={onCancel}>Cancel</button>
-        <button type="submit" className={`w-btn w-btn-lg ${decision === "approve" ? "w-btn-primary" : "w-btn-danger"}`} disabled={busy}>
-          {busy ? "Submitting…" : replayed ? "Send old approval" : `Confirm ${decision === "approve" ? "approval" : "rejection"}`}
+        <button type="submit" className={`w-btn w-btn-lg ${approve ? "w-btn-primary" : "w-btn-danger"}`} disabled={busy}>
+          {busy ? "Submitting…" : confirmLabel}
         </button>
       </div>
     </form>
@@ -393,23 +485,24 @@ function EffectSummary({ e, vendorNames }: { e: EffectPacket; vendorNames: Recor
 
 const OutcomeNote = ({ o, focusRef, onDismiss }: { o: Outcome; focusRef: RefObject<HTMLDivElement | null>; onDismiss: () => void }) => {
   const kind = outcomeKind(o.env);
-  const verb = o.decision === "approve" ? "Approval" : "Rejection";
+  const verb = o.escalation ? (o.decision === "approve" ? "Acknowledgement" : "Stop") : o.decision === "approve" ? "Approval" : "Rejection";
   return (
     <div ref={focusRef} tabIndex={-1} className={`w-outcome w-outcome-${kind}`} role="status" aria-live="polite">
       <div className="w-outcome-text">
-        <strong>{kind === "stale_refused" ? "Previous approval safely refused — new evidence replaced it"
+        <strong>{kind === "stale_refused" ? `Previous approval refused — it was for a replaced request (${o.title}).`
           : kind === "recorded" ? `${verb} recorded` : `${verb} could not be recorded`}</strong>
         <span className="w-muted">
-          {kind === "stale_refused" ? "Amber rejected the old decision token. Review the current recommendation."
+          {kind === "stale_refused" ? "Nothing was approved or sent."
             : kind === "recorded" ? `${o.title} · Amber returned ${o.env.status}.` : `${o.env.error?.code ?? "ERROR"}: ${o.env.error?.message ?? "no message"}`}
         </span>
-        <details className="w-details"><summary>Amber's response{o.env.error?.code ? ` · ${o.env.error.code}` : ` · ${o.env.status}`}</summary>
+        <details className="w-details"><summary>Amber's response{kind === "stale_refused" ? "" : o.env.error?.code ? ` · ${o.env.error.code}` : ` · ${o.env.status}`}</summary>
           <pre className="w-code">{JSON.stringify(o.env, null, 2)}</pre></details>
       </div>
       <button type="button" className="w-btn w-btn-quiet" onClick={onDismiss}>Dismiss</button>
     </div>
   );
 };
+
 
 // ---- Evidence -------------------------------------------------------------------------------------------------
 
@@ -468,7 +561,7 @@ function EvidenceSection(p: JobDocumentProps) {
           <button type="button" className="w-btn w-btn-quiet w-more" onClick={() => setLimit(list.length)}>Show all {list.length} citations</button>
         )}
       </>}
-      <p className="w-unavailable">Adding documents from here is not available yet; the upload backend is still being built (#54).</p>
+      <p className="w-unavailable">Adding documents from here: <span title="Waiting on backend endpoint; tracked in #54">Not connected yet</span></p>
     </section>
   );
 }
