@@ -12,7 +12,7 @@ import { ApiError } from "../api";
 import { relativeTime } from "../shell/jobs";
 import type { Dag, LedgerEntry } from "../types";
 import { humanize } from "../ui";
-import type { ReconcileRequest, ReconcileResult, ReconciliationItem } from "../workspaceTypes";
+import type { ApprovalPacket, ReconcileRequest, ReconcileResult, ReconciliationItem } from "../workspaceTypes";
 import { Modal } from "./Modal";
 
 export type ReconcileOutcome = ReconcileRequest["outcome"];
@@ -34,10 +34,12 @@ export const isReconcileTicket = (t: { options?: { option_id?: string; id?: stri
 
 const actionText = (r: ReconciliationItem) => r.action === "send_email" || r.action?.startsWith("send_") ? "Send an email" : humanize(r.action ?? "action");
 
-function target(r: ReconciliationItem, dag: Dag | null): string | null {
-  const params = dag?.nodes.find((n) => n.node_id === r.node_id)?.params ?? {};
-  const to = params.to_addrs;
-  return Array.isArray(to) && to.length > 0 && to.every((x) => typeof x === "string") ? (to as string[]).join(", ") : null;
+/** Recipient of this exact effect: the approved packet whose request_hash is the row's (the ledger itself holds no args),
+ *  else the step's own to_addrs param. Null when neither records one. */
+function target(r: ReconciliationItem, dag: Dag | null, packets: ApprovalPacket[] | null): string | null {
+  const strs = (v: unknown) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string") ? (v as string[]).join(", ") : null;
+  const effect = r.request_hash ? packets?.flatMap((p) => p.effects).find((e) => e.request_hash === r.request_hash) : undefined;
+  return strs(effect?.to_addrs) ?? strs(dag?.nodes.find((n) => n.node_id === r.node_id)?.params?.to_addrs);
 }
 
 function errorText(e: unknown): string {
@@ -52,8 +54,8 @@ function errorText(e: unknown): string {
   }
 }
 
-export function ReconcileSection({ rec, ledger, dag, verifiedActor, offline, now }: {
-  rec: ReconcileProps; ledger: LedgerEntry[]; dag: Dag | null; verifiedActor: string | null; offline: boolean; now?: number;
+export function ReconcileSection({ rec, ledger, dag, packets, verifiedActor, offline, now }: {
+  rec: ReconcileProps; ledger: LedgerEntry[]; dag: Dag | null; packets: ApprovalPacket[] | null; verifiedActor: string | null; offline: boolean; now?: number;
 }) {
   const [done, setDone] = useState<Record<string, Done>>({});
   const [confirm, setConfirm] = useState<{ row: ReconciliationItem; outcome: ReconcileOutcome } | null>(null);
@@ -117,7 +119,7 @@ export function ReconcileSection({ rec, ledger, dag, verifiedActor, offline, now
       <p className="w-muted">Amber sent these actions but never got an answer, so it does not know whether they arrived. It will not send them again on its own. Check the provider's Sent items, then say what happened.</p>
       {open > 0 && offline && <p className="w-note" role="status">Reconnecting. Reconciliation is paused until Amber is reachable again.</p>}
       {rows.map((r) => {
-        const to = target(r, dag);
+        const to = target(r, dag, packets);
         const d = done[r.idem_key];
         const pending = keys.has(r.idem_key) && !(d && d.result);
         return (
@@ -147,7 +149,7 @@ export function ReconcileSection({ rec, ledger, dag, verifiedActor, offline, now
       <Modal open={confirm !== null} onClose={() => { if (!inFlight.current) setConfirm(null); }} label="Confirm reconciliation"
         initialFocus={cancelRef} returnFocus={returnTo}>
         {confirm && (
-          <ConfirmReconcile row={confirm.row} outcome={confirm.outcome} to={target(confirm.row, dag)} extRef={ref} setExtRef={setRef}
+          <ConfirmReconcile row={confirm.row} outcome={confirm.outcome} to={target(confirm.row, dag, packets)} extRef={ref} setExtRef={setRef}
             who={who} setWho={setWho} verifiedActor={verifiedActor} busy={busy} cancelRef={cancelRef}
             onCancel={() => setConfirm(null)} onConfirm={() => void submit()} />
         )}
