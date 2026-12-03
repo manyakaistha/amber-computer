@@ -8,9 +8,15 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
   const [status, setStatus] = useState<DemoStatus | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [last, setLast] = useState<{ action: string; ok: boolean; body: unknown } | null>(null);
+  const [last, setLast] = useState<{
+    action: string;
+    ok: boolean;
+    body: unknown;
+  } | null>(null);
 
-  const poll = useCallback(() => { void demo.status().then(setStatus); }, []);
+  const poll = useCallback(() => {
+    void demo.status().then(setStatus);
+  }, []);
   useEffect(() => {
     poll();
     const t = window.setInterval(poll, 4000);
@@ -33,16 +39,63 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
   };
   return (
     <div className="demo">
-      <button className="btn" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>Sandbox demo</button>
-      <dialog ref={dialog} className="demo-pop glass-surface" aria-label="Demo controls">
-        <header className="row demo-head"><h2>Demo controls</h2><button autoFocus className="btn small" onClick={() => dialog.current?.close()}>Close</button></header>
+      <button
+        className="btn"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+      >
+        Sandbox demo
+      </button>
+      <dialog
+        ref={dialog}
+        className="demo-pop glass-surface"
+        aria-label="Demo controls"
+      >
+        <header className="row demo-head">
+          <h2>Demo controls</h2>
+          <button
+            autoFocus
+            className="btn small"
+            onClick={() => dialog.current?.close()}
+          >
+            Close
+          </button>
+        </header>
         <div className="row wrap">
-          <button className="btn primary" disabled={busy !== null || status.rev_b_injected === true} onClick={() => { void act("inject-rev-b"); dialog.current?.close(); }}>Add Rev B</button>
-          <button className="btn danger" disabled={busy !== null} onClick={() => void act("crash")}>Simulate crash</button>
-          <button className="btn" disabled={busy !== null} onClick={() => void act("resume")}>Resume</button>
+          <button
+            className="btn primary"
+            disabled={busy !== null || status.rev_b_injected === true}
+            onClick={() => {
+              void act("inject-rev-b");
+              dialog.current?.close();
+            }}
+          >
+            Add Rev B
+          </button>
+          <button
+            className="btn danger"
+            disabled={busy !== null}
+            onClick={() => void act("crash")}
+          >
+            Simulate crash
+          </button>
+          <button
+            className="btn"
+            disabled={busy !== null}
+            onClick={() => void act("resume")}
+          >
+            Resume
+          </button>
         </div>
-        {last && <p role="status" className={last.ok ? "ok" : "error"}>{last.ok ? "Demo action accepted." : "Demo action failed."}</p>}
-        <details className="inspect"><summary>Technical proof</summary><Json value={{ status, last }} collapsed /></details>
+        {last && (
+          <p role="status" className={last.ok ? "ok" : "error"}>
+            {last.ok ? "Demo action accepted." : "Demo action failed."}
+          </p>
+        )}
+        <details className="inspect">
+          <summary>Technical proof</summary>
+          <Json value={{ status, last }} collapsed />
+        </details>
       </dialog>
     </div>
   );

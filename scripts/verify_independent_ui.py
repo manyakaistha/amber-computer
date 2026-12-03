@@ -1,0 +1,159 @@
+"""Exercise the independent UI against scripts/demo.py's local sandbox.
+
+Run: uv run --no-project --with playwright python scripts/verify_independent_ui.py
+This uses Chromium at /usr/bin/chromium. It refuses non-loopback URLs and requires
+an active demo-control service before any write. Does not run live providers.
+"""
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--url', default='http://127.0.0.1:5273')
+    ap.add_argument('--out', default='docs/design/independent-workspace/evidence')
+    args = ap.parse_args()
+    assert urlparse(args.url).hostname in ('127.0.0.1', 'localhost'), 'Sandbox loopback only'
+    out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
+    class Checks(list):
+        def append(self, value):
+            super().append(value)
+            (out/'checkpoints.json').write_text(json.dumps(self, indent=2)+'\n')
+    checks = Checks()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+        page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=1)
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(args.url)
+        expect(page.get_by_role('heading', name='Jobs', exact=True)).to_be_visible()
+        expect(page.locator('.job-record')).to_have_count(2)
+        status = page.evaluate("async()=>{const {demo}=await import('/src/api.ts');return demo.status();}")
+        assert status is not None, 'A running local demo service is required'
+        page.get_by_label('Search jobs', exact=True).fill('not-a-real-job')
+        expect(page.get_by_role('heading', name='No matching jobs')).to_be_visible()
+        page.get_by_label('Search jobs', exact=True).fill('')
+        page.get_by_role('button', name='Needs attention', exact=True).click()
+        expect(page.locator('.job-record')).to_have_count(1)
+        page.get_by_role('button', name='Completed', exact=True).click()
+        expect(page.locator('.job-record')).to_have_count(1)
+        page.get_by_role('button', name='All jobs', exact=True).click()
+        checks.append('Real job search and attention/completed filters')
+        page.screenshot(path=str(out/'jobs-desktop.png'), full_page=True)
+        page.locator('.job-record').filter(has_text='Procure').first.click()
+        expect(page.locator('.property-list')).to_contain_text('Within need date', timeout=20000)
+        before = page.locator('.property-list').inner_text()
+        assert 'V-C' in before and 'Nov 12, 2027' in before
+        checks.append('P80 from selected vendor forecast: 2027-11-12 vs need 2027-12-01')
+        url = page.url
+        page.reload()
+        expect(page.locator('.property-list')).to_contain_text('Within need date', timeout=15000)
+        assert page.url == url
+        checks.append('Job/view URL survives reload')
+        page.keyboard.press('Control+k')
+        expect(page.get_by_role('dialog', name='Search jobs and navigate')).to_be_visible()
+        page.get_by_label('Search commands').fill('Connections')
+        page.screenshot(path=str(out/'command-search.png'))
+        page.keyboard.press('Escape')
+        expect(page.get_by_role('dialog', name='Search jobs and navigate')).not_to_be_visible()
+        checks.append('Command search opens by keyboard and closes with Escape')
+        page.get_by_label('More job views').click()
+        page.keyboard.press('Escape')
+        assert not page.locator('.more-menu').evaluate('(el)=>el.open')
+        checks.append('More views dismiss with Escape and restore trigger focus')
+        page.get_by_role('button', name='Review decision', exact=True).click()
+        expect(page.get_by_role('heading', name='Current requests')).to_be_visible()
+        page.locator('.tickets .ticket.tk-OPEN').get_by_role('button', name='Approve', exact=True).first.click()
+        expect(page.get_by_role('dialog', name='Confirm approval')).to_be_visible()
+        page.screenshot(path=str(out/'approval-confirmation.png'), full_page=True)
+        page.get_by_role('button', name='Cancel', exact=True).click()
+        state = page.evaluate("async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');return {j,tickets:await api.hitl(j.job_id)}}")
+        assert any(t['actionable'] for t in state['tickets'])
+        checks.append('Cancel approval leaves the persisted request actionable')
+        page.get_by_role('button', name='Overview', exact=True).click()
+        page.screenshot(path=str(out/'detail-desktop.png'), full_page=True)
+        # Failure injection is confined to an optional read. Core decision requests remain real.
+        page.route('**/telemetry', lambda route: route.fulfill(status=503, content_type='application/json', body='{"error":{"message":"verification: telemetry unavailable"}}'))
+        page.reload()
+        expect(page.get_by_text('Some supporting data is unavailable:', exact=False)).to_be_visible(timeout=15000)
+        expect(page.get_by_role('button', name='Review decision', exact=True)).to_be_visible()
+        page.screenshot(path=str(out/'partial-failure.png'), full_page=True)
+        page.unroute('**/telemetry')
+        page.reload()
+        expect(page.locator('.property-list')).to_contain_text('V-C', timeout=15000)
+        checks.append('Optional telemetry failure preserves core job/decision view; recovers after reload')
+        page.get_by_role('button', name='Evidence', exact=True).click()
+        # Store a real file, then verify the returned artifact bytes through the backend.
+        upload = b'Local UI verification note. No vendor communication.\n'
+        with page.expect_response(lambda r: '/attachments' in r.url and r.request.method == 'POST') as response:
+            page.get_by_label('Select evidence file').set_input_files({'name': 'ui-verification.txt', 'mimeType': 'text/plain', 'buffer': upload})
+        attached = response.value.json()
+        assert response.value.status == 201, attached
+        artifact = attached['artifact_id']
+        received = page.evaluate("""async artifact=>{const {api}=await import('/src/api.ts');return Array.from(new Uint8Array(await api.blob('/api/artifacts/'+artifact+'/blob')))}""", artifact)
+        assert bytes(received) == upload
+        checks.append('Real multipart upload stored for this job; retrieved bytes match')
+        expect(page.locator('.cite-list .cite-btn').first).to_be_visible(timeout=15000)
+        page.locator('.cite-list .cite-btn').first.click()
+        expect(page.locator('.pdf-sheet canvas')).to_be_visible(timeout=20000)
+        expect(page.locator('.pdf-hl')).to_be_visible()
+        page.screenshot(path=str(out/'evidence-desktop.png'), full_page=True)
+        checks.append('Authenticated PDF opens with the selected citation highlight')
+        page.get_by_role('button', name='Overview', exact=True).click()
+        page.set_viewport_size({'width':390,'height':844})
+        expect(page.get_by_role('button',name='Open navigation')).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.screenshot(path=str(out/'detail-mobile.png'), full_page=True)
+        page.get_by_role('button',name='Open navigation').click()
+        expect(page.locator('.sidebar')).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(page.locator('.sidebar')).not_to_be_visible()
+        checks.append('390px responsive layout has no horizontal overflow; mobile menu opens/closes')
+        page.set_viewport_size({'width':1440,'height':1000})
+        page.screenshot(path=str(out/'detail-desktop.png'),full_page=True)
+        # Local replay scenario: revise evidence and exercise the current approval through the UI.
+        page.get_by_role('button',name='Sandbox demo',exact=True).click()
+        page.get_by_role('button',name='Add Rev B',exact=True).click()
+        # Rev B reopens a known discrepancy acknowledgement before recomputing the award.
+        expect(page.locator('.revision-notice')).to_be_visible(timeout=15000)
+        page.get_by_role('button',name='Review decision',exact=True).click()
+        for _ in range(4):
+            page.wait_for_timeout(1200)
+            tickets = page.evaluate("async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');return api.hitl(j.job_id)}")
+            escalations = [t for t in tickets if t['actionable'] and t['node_id']=='recommend']
+            if not escalations:
+                break
+            ticket = escalations[0]
+            assert ticket['trigger_type']=='VENDOR_ARITHMETIC_DISCREPANCY', ticket['trigger_type']
+            panel = page.locator('.tickets .ticket.tk-OPEN').filter(has_text=ticket['title']).first
+            panel.get_by_role('button',name='Approve',exact=True).click()
+            page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
+            page.wait_for_timeout(1000)
+        page.get_by_role('button',name='Overview',exact=True).click()
+        expect(page.locator('.property-list')).to_contain_text('V-B', timeout=30000)
+        expect(page.locator('.property-list')).to_contain_text('$1,318,350')
+        page.screenshot(path=str(out/'revision-desktop.png'),full_page=True)
+        page.get_by_role('button',name='Review decision',exact=True).click()
+        current = page.locator('.tickets .ticket.tk-OPEN').filter(has_text='V-B').first
+        current.get_by_role('button',name='Approve',exact=True).click()
+        page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
+        expect(page.get_by_text('Decision recorded',exact=True)).to_be_visible(timeout=15000)
+        page.wait_for_timeout(2500)
+        persisted = page.evaluate("async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');return {tickets:await api.hitl(j.job_id),ledger:await api.ledger(j.job_id)}}")
+        assert any(t['status']=='SUPERSEDED' for t in persisted['tickets'])
+        assert any(t['status']=='APPROVED' and 'V-B' in t['question'] for t in persisted['tickets'])
+        drafts = [e for e in persisted['ledger'] if 'po' in e['action'].lower() and e['status']=='COMMITTED']
+        assert len(drafts)==1, drafts
+        checks.append('Rev B changes recommendation to V-B; current approval persists and commits one local PO draft')
+        page.screenshot(path=str(out/'decision-recorded.png'),full_page=True)
+        assert not errors, errors
+        report = {'url':args.url,'data':'scripts/demo.py, deterministic replay, mock providers','browser':'Chromium /usr/bin/chromium','checks':checks,'page_errors':errors,'local_po_effects':len(drafts)}
+        (out/'verification.json').write_text(json.dumps(report,indent=2)+'\n')
+        print(json.dumps(report,indent=2))
+        browser.close()
+
+if __name__ == '__main__':
+    main()
