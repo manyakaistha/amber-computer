@@ -140,14 +140,14 @@ export function HitlPanel({
       <EffectPackets
         packet={packets.data?.find((p) => p.hitl_id === t.hitl_id)}
       />
-      {(t.actionable || t.superseded) && (
+      {t.actionable && t.status === "OPEN" && (
         <div className="row">
           <button
-            className={t.status === "OPEN" ? "btn primary" : "btn danger"}
+            className="btn primary"
             disabled={offline || busy !== null}
             onClick={() => setProposed({ ticket: t, decision: "approve" })}
           >
-            {t.status === "OPEN" ? "Approve" : "Test previous approval"}
+            Approve
           </button>
           {t.actionable && (
             <button

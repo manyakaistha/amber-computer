@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright, expect
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--url', default='http://127.0.0.1:5273')
+    ap.add_argument('--stale-only', action='store_true', help='Check the read-only history and stale nonce after a completed replay')
     ap.add_argument('--out', default='docs/design/independent-workspace/evidence')
     args = ap.parse_args()
     assert urlparse(args.url).hostname in ('127.0.0.1', 'localhost'), 'Sandbox loopback only'
@@ -33,6 +34,17 @@ def main():
         expect(page.locator('.job-record')).to_have_count(2)
         status = page.evaluate("async()=>{const {demo}=await import('/src/api.ts');return demo.status();}")
         assert status is not None, 'A running local demo service is required'
+        if args.stale_only:
+            page.locator('.job-record').filter(has_text='Procure').first.click()
+            page.get_by_role('button',name='Decisions',exact=True).click()
+            expect(page.get_by_role('heading',name='Current requests')).to_be_visible()
+            expect(page.get_by_role('button',name='Test previous approval',exact=True)).to_have_count(0)
+            result=page.evaluate("""async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');const tickets=await api.hitl(j.job_id);const t=tickets.find(t=>t.status==='SUPERSEDED'&&t.node_id==='hitl_award');if(!t)throw Error('No superseded award');const before=(await api.ledger(j.job_id)).filter(e=>e.status==='COMMITTED'&&e.action.includes('po')).length;const response=await api.resolve(t.hitl_id,{decision_nonce:t.decision_nonce,decision:'approve',resolved_by:'mission-control'});const after=(await api.ledger(j.job_id)).filter(e=>e.status==='COMMITTED'&&e.action.includes('po')).length;return {code:response.error?.code,before,after}}""")
+            assert result=={'code':'STALE_NONCE','before':1,'after':1},result
+            (out/'stale-approval-verification.json').write_text(json.dumps({'history_read_only':True,**result},indent=2)+'\n')
+            print(json.dumps(result))
+            browser.close()
+            return
         page.get_by_label('Search jobs', exact=True).fill('not-a-real-job')
         expect(page.get_by_role('heading', name='No matching jobs')).to_be_visible()
         page.get_by_label('Search jobs', exact=True).fill('')
