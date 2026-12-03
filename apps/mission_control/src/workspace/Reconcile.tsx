@@ -77,6 +77,8 @@ export function ReconcileSection({ rec, ledger, events, tickets, dag, packets, v
   // Rows answered here stay listed (with their persisted outcome) after they leave the UNKNOWN_OUTCOME list.
   const keys = new Set(rec.rows.map((r) => r.idem_key));
   const rows = [...rec.rows, ...Object.values(done).filter((d) => !keys.has(d.row.idem_key)).map((d) => d.row)];
+  // A row resolved elsewhere while its dialog is open stays (and keeps the dialog) until Confirm or Cancel answers it.
+  if (confirm && !rows.some((r) => r.idem_key === confirm.row.idem_key)) rows.push(confirm.row);
   // Open reconcile tickets of this job that no listed row carries (list failed, still loading, or not caught up): the
   // generic decision flow hides them, so they are announced here rather than disappearing.
   const listed = new Set(rec.rows.map((r) => r.reconcile?.hitl_id).filter(Boolean));
