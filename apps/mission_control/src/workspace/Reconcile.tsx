@@ -116,7 +116,7 @@ export function ReconcileSection({ rec, ledger, dag, packets, verifiedActor, off
         <h2 id="w-sec-reconcile" className="w-h2" tabIndex={-1}>Needs reconciliation</h2>
         {open > 0 && <span className="w-count">{open}</span>}
       </header>
-      <p className="w-muted">Amber sent these actions but never got an answer, so it does not know whether they arrived. It will not send them again on its own. Check the provider's Sent items, then say what happened.</p>
+      {open > 0 && <p className="w-muted">Amber sent these actions but never got an answer, so it does not know whether they arrived. It will not send them again on its own. Check the provider's Sent items, then say what happened.</p>}
       {open > 0 && offline && <p className="w-note" role="status">Reconnecting. Reconciliation is paused until Amber is reachable again.</p>}
       {rows.map((r) => {
         const to = target(r, dag, packets);
