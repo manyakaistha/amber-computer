@@ -109,11 +109,20 @@ async def _serve_http(server, host: str, port: int, *, engine: Engine | None = N
 
     token = token_from_env(os.environ)
     app = server.streamable_http_app(host=host)
-    if engine is not None:
-        app = mount_api(app, build_api(engine, server, economics_dir=economics_dir))
     from amberd.auth import identity_auth_from_env  # enterprise path: opt-in via AMBER_IDENTITY_DB (issue #35)
 
-    identity_app = identity_auth_from_env(app, os.environ, engine)
+    id_store = vault = None
+    if os.environ.get("AMBER_IDENTITY_DB"):  # E8 (#42): the workspace API shares the identity store (+ vault if keyed)
+        from amberd.identity.store import IdentityStore
+        from amberd.identity.vault import Keyring, Vault
+
+        id_store = IdentityStore(os.environ["AMBER_IDENTITY_DB"])
+        if os.environ.get("AMBER_VAULT_KEYS"):
+            vault = Vault(id_store, Keyring.from_env(os.environ))
+    if engine is not None:
+        app = mount_api(app, build_api(engine, server, economics_dir=economics_dir, identity_store=id_store, vault=vault))
+
+    identity_app = identity_auth_from_env(app, os.environ, engine, store=id_store)
     if identity_app is not None:
         app = identity_app
         log.warning("amberd HTTP auth enabled: tenant/project identity + RBAC")

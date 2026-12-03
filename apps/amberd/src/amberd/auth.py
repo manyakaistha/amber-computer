@@ -8,6 +8,7 @@ credential. It is opt-in: ``cli`` only uses it when ``AMBER_IDENTITY_DB`` is set
 from __future__ import annotations
 
 import inspect
+import sqlite3
 import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
@@ -68,6 +69,10 @@ def token_from_env(environ: Mapping[str, str]) -> str | None:
 LEGACY = Principal(actor="legacy_static", tenant_id="legacy", user_id=None, auth_method="legacy_static", legacy=True)
 MAX_BODY = 1_000_000
 ScopeResolver = Callable[[str, str], "Awaitable[tuple[str, str] | None] | tuple[str, str] | None"]
+# kind -> (response list key, row field to match, what the allowed set holds)
+_LIST_FILTERS = {"LIST": ("jobs", "job_id", "job"), "LIST_ITEMS_JOB": ("items", "job_id", "job"),
+                 "LIST_ITEMS_PROJECT": ("items", "project_id", "project"),
+                 "LIST_CONNECTIONS": ("connections", "project_id", "project")}
 _JOB_ID_IN_RESPONSE = re.compile(r'\\?"job_id\\?"\s*:\s*\\?"([A-Za-z0-9_.:\-]+)')
 
 # MCP tool -> (permission, resource kind, argument naming the resource)
@@ -82,7 +87,7 @@ MCP_TOOLS: dict[str, tuple[Permission, str | None, str | None]] = {
     "cancel_job": (Permission.UPDATE_RECORD, "job", "job_id"),
     "resolve_hitl_approval": (Permission.APPROVE_ACTION, "hitl", "hitl_id"),
 }
-ACTOR_FIELDS = ("resolved_by", "requested_by", "approved_by", "actor")  # client-supplied attribution is overwritten
+ACTOR_FIELDS = ("resolved_by", "requested_by", "approved_by", "actor", "reviewer", "connected_by")  # client-supplied attribution is overwritten
 
 
 class _Deny(Exception):
@@ -97,6 +102,31 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
         return None, None, None
     if parts == ["jobs"] and method == "GET":
         return Permission.READ, "LIST", None
+    if parts == ["jobs"] and method == "POST":  # composer: create in the project named by X-Amber-Project
+        return Permission.UPDATE_RECORD, "PROJECT_HDR", None
+    if parts[:1] == ["workspace"]:  # E8 operator workspace (#42): scoped by project; lists are filtered per principal
+        rest = parts[1:]
+        if method == "GET":
+            if rest in (["sources"], ["capabilities"], ["mcp", "presets"]):
+                return Permission.READ, "MEMBER", None  # contract/static data, no tenant content
+            if rest in (["next-actions"], ["reconciliation"]):
+                return Permission.READ, "LIST_ITEMS_JOB", None
+            if rest == ["quarantine"]:
+                return Permission.READ, "LIST_ITEMS_PROJECT", None
+            if rest == ["mcp", "connections"]:
+                return Permission.READ, "LIST_CONNECTIONS", None
+            if rest == ["projects"]:
+                return Permission.READ, "LIST_PROJECTS", None
+            if rest == ["connections", "health"]:
+                return Permission.ADMIN_CONNECTIONS, "ADMIN_ANY", None  # registry health is global: admins only
+        elif method == "POST":
+            if rest == ["mcp", "connections"]:
+                return Permission.ADMIN_CONNECTIONS, "PROJECT_HDR", None
+            if len(rest) == 4 and rest[:2] == ["mcp", "connections"] and rest[3] == "check":
+                return Permission.ADMIN_CONNECTIONS, "mcpconn", rest[2]
+            if len(rest) == 3 and rest[0] == "quarantine" and rest[2] in ("assign", "dismiss"):
+                return Permission.UPDATE_RECORD, "quarantine", rest[1]
+        raise _Deny(403, "ROUTE_NOT_ALLOWED", "route is not available to tenant-scoped principals")
     if len(parts) >= 2 and parts[0] == "jobs":
         if method == "GET":
             return Permission.READ, "job", parts[1]
@@ -196,19 +226,34 @@ class IdentityAuth:
             perm, kind, rid = _rest_route(method, path)
             if kind == "GLOBAL":
                 raise _Deny(403, "ROUTE_NOT_ALLOWED", "cross-tenant aggregate; tenant-scoped principals cannot read it")
-            if kind == "LIST":
+            if kind in _LIST_FILTERS:
                 assert p.user_id
-                allowed = set(self.store.list_resources("job", p.tenant_id, self.store.visible_projects(p.tenant_id, p.user_id)))
-                list_filter = allowed
+                key, field, by = _LIST_FILTERS[kind]
+                projects = self.store.visible_projects(p.tenant_id, p.user_id)
+                allowed = set(self.store.list_resources("job", p.tenant_id, projects)) if by == "job" else set(projects)
+                list_filter = (key, field, allowed)
+            elif kind == "LIST_PROJECTS":
+                assert p.user_id
+                list_filter = ("projects", "project_id", set(self.store.visible_projects(p.tenant_id, p.user_id)))
+            elif kind == "MEMBER":
+                self._authorize(p, self._any_project(p), perm)  # type: ignore[arg-type]
+            elif kind == "ADMIN_ANY":
+                self._authorize_any(p, perm)  # type: ignore[arg-type]
+            elif kind == "PROJECT_HDR":
+                project = self._header_project(p, scope)
+                self._authorize(p, project, perm)  # type: ignore[arg-type]
+                register_project = project
             elif kind:
                 self._authorize(p, await self._scope_of(p, kind, rid or ""), perm)  # type: ignore[arg-type]
-            if kind in ("hitl", "job") and body:
-                new_body = self._stamp(p, body, ("resolved_by",) if kind == "hitl" else
-                                       ("requested_by",) if path.endswith("/steer") else ())
+            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body:
+                force = (("resolved_by",) if kind == "hitl" else ("reviewer",) if kind == "quarantine"
+                         else ("connected_by",) if path.endswith("/mcp/connections") else
+                         ("requested_by",) if path.endswith("/steer") else ())
+                new_body = self._stamp(p, body, force)
         else:  # MCP JSON-RPC
             new_body, register_project = await self._check_mcp(p, scope, method, body)
         if list_filter is not None:
-            wrap_send = self._filter_jobs(send, list_filter)
+            wrap_send = self._filter_list(send, *list_filter)
         elif register_project:
             wrap_send = self._register_jobs(send, p, register_project)
         replay = [new_body]
@@ -264,6 +309,25 @@ class IdentityAuth:
                 raise _Deny(403, "TOOL_NOT_ALLOWED", f"{rpc} is not available to tenant-scoped principals")
         return json.dumps(msg).encode(), create_project
 
+    def _header_project(self, p: Principal, scope: Scope) -> str:
+        """The project a create/connect request targets (X-Amber-Project): 404 when it is not in the caller's tenant."""
+        hdr = [v for n, v in scope["headers"] if n.lower() == b"x-amber-project"]
+        project = hdr[0].decode() if len(hdr) == 1 else ""
+        if not self.store.project_in_tenant(p.tenant_id, project):
+            raise _Deny(404, "NOT_FOUND", "project not found")
+        return project
+
+    def _authorize_any(self, p: Principal, perm: Permission) -> None:
+        """Pass if the principal holds ``perm`` in at least one visible project (for global, non-tenant resources)."""
+        last: _Deny | None = None
+        for project in self.store.visible_projects(p.tenant_id, p.user_id or ""):
+            try:
+                self._authorize(p, project, perm)
+                return
+            except _Deny as d:
+                last = d
+        raise last or _Deny(403, "PERMISSION_DENIED", "principal has no project membership")
+
     def _any_project(self, p: Principal) -> str:
         projects = self.store.visible_projects(p.tenant_id, p.user_id or "")
         if not projects:
@@ -299,6 +363,10 @@ class IdentityAuth:
 
     # ---- response wrappers ------------------------------------------------------------------------------------
     def _filter_jobs(self, send: Send, allowed: set[str]) -> Send:
+        return self._filter_list(send, "jobs", "job_id", allowed)
+
+    def _filter_list(self, send: Send, key: str, field: str, allowed: set[str]) -> Send:
+        """Keep only rows of ``obj[key]`` whose ``field`` is allowed; recompute aggregates so counts cannot leak."""
         start: Message | None = None
         buf: list[bytes] = []
 
@@ -313,10 +381,17 @@ class IdentityAuth:
             data = b"".join(buf)
             try:
                 obj = json.loads(data)
-                obj["jobs"] = [j for j in obj.get("jobs", []) if j.get("job_id") in allowed]
+                obj[key] = [j for j in obj.get(key, []) if j.get(field) in allowed]
+                if key == "items" and "total" in obj:
+                    obj["total"] = len(obj[key])
+                    if "counts" in obj:
+                        kept = {k: sum(1 for i in obj[key] if i.get("kind") == k) for k in obj["counts"]}
+                        obj["counts"] = {k: n for k, n in kept.items() if n}
+                if key == "projects":
+                    obj["tenants"] = [t for t in obj.get("tenants", []) if any(x["tenant_id"] == t["tenant_id"] for x in obj[key])]
                 data = json.dumps(obj).encode()
             except (ValueError, AttributeError):
-                data = b'{"jobs": []}'  # fail closed on anything unparseable
+                data = json.dumps({key: []}).encode()  # fail closed on anything unparseable
             headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]  # type: ignore[index]
             await send({**start, "headers": [*headers, (b"content-length", str(len(data)).encode())]})  # type: ignore[arg-type]
             await send({"type": "http.response.body", "body": data})
@@ -342,7 +417,8 @@ class IdentityAuth:
         await JSONResponse({"error": {"code": code, "message": message}}, status_code=status, headers=headers)(scope, receive, send)
 
 
-def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any = None) -> ASGIApp | None:
+def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any = None, *,
+                           store: IdentityStore | None = None) -> ASGIApp | None:
     """Wrap ``app`` in ``IdentityAuth`` when ``AMBER_IDENTITY_DB`` is set, else return None (legacy path unchanged).
 
     The static ``AMBER_TOKEN`` is honoured only with ``AMBER_ALLOW_STATIC_TOKEN=1``. OIDC (optional) needs
@@ -356,7 +432,7 @@ def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any
     db = environ.get("AMBER_IDENTITY_DB")
     if not db:
         return None
-    store = IdentityStore(db)
+    store = store or IdentityStore(db)  # cli shares one store with the REST workspace API (E8)
     oidc = None
     if environ.get("AMBER_OIDC_ISSUER"):
         jwks = Path(environ["AMBER_OIDC_JWKS_FILE"])
@@ -368,10 +444,28 @@ def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any
                         rate_limit_per_minute=int(environ.get("AMBER_RATE_LIMIT_PER_MINUTE", "0")) or None)
 
 
-def engine_scope_resolver(store: IdentityStore, engine: Any) -> ScopeResolver:
+def engine_scope_resolver(store: IdentityStore, engine: Any, *,
+                          quarantine_project: Callable[[str], str | None] | None = None) -> ScopeResolver:
     """Scope resolver for a running engine: jobs come from the identity store; a HITL ticket / artifact inherits its
     job's scope (artifacts with no job are shared and therefore unscoped = invisible to tenant principals)."""
+    def tenant_of(project: str | None) -> tuple[str, str] | None:
+        if not project:
+            return None
+        with store.lock:
+            row = store.conn.execute("SELECT tenant_id FROM projects WHERE project_id=?", (project,)).fetchone()
+        return (row[0], project) if row else None
+
     async def resolve(kind: str, rid: str) -> tuple[str, str] | None:
+        if kind == "mcpconn":  # E8 remote MCP connection rows live in the identity store
+            with store.lock:
+                try:
+                    row = store.conn.execute("SELECT tenant_id, project_id FROM workspace_mcp_connections"
+                                             " WHERE connection_id=?", (rid,)).fetchone()
+                except sqlite3.OperationalError:
+                    row = None
+            return (row[0], row[1]) if row else None
+        if kind == "quarantine":  # the gmail store knows the project; the identity store knows its tenant
+            return tenant_of(quarantine_project(rid)) if quarantine_project else None
         if kind == "hitl":
             row = await engine.store.read(lambda c: c.execute("SELECT job_id FROM hitl_requests WHERE hitl_id=?", (rid,)).fetchone())
         elif kind == "artifact":

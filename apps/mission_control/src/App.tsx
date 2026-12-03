@@ -7,11 +7,17 @@ import { EconomicsPanel } from "./panels/Economics";
 import { HitlPanel } from "./panels/Hitl";
 import { Overview } from "./panels/Overview";
 import { LedgerPanel } from "./panels/Ledger";
+import { Composer, PlanReviewView } from "./panels/Composer";
+import { ConnectionsPanel, NextActionsPanel } from "./panels/Inboxes";
+import { CompletionPanel, EvidenceSearchPanel, TimelinePanel } from "./panels/JobExtras";
+import { Onboarding } from "./panels/Onboarding";
 import type { Citation, Job } from "./types";
-import { humanize } from "./ui";
+import { humanize, Panel } from "./ui";
 import { useJob } from "./useJob";
 
-type Tab = "dag" | "citations" | "hitl" | "economics" | "ledger";
+type Tab = "dag" | "citations" | "hitl" | "economics" | "ledger" | "plan" | "timeline" | "search" | "audit";
+type Section = "jobs" | "workspace";
+type WsTab = "actions" | "onboarding" | "new" | "connections";
 
 const TITLES: Record<string, string> = { procure_package: "Procurement", chase_late_submittals: "Chase late submittals" };
 
@@ -32,6 +38,10 @@ export function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dag");
+  const [section, setSection] = useState<Section>("jobs");
+  const [wsTab, setWsTab] = useState<WsTab>("actions");
+  const [waiting, setWaiting] = useState(0);
+  const [project, setProject] = useState("");  // sent as X-Amber-Project on create/connect (tenant-scoped amberd)
   const [citation, setCitation] = useState<Citation | null>(null);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -57,7 +67,10 @@ export function App() {
   const tabs: [Tab, string, number | null][] = [
     ["dag", "Workflow", null], ["citations", "Evidence", null], ["hitl", "Decisions", open || null],
     ["ledger", "Ledger", null], ["economics", "Economics", null],
+    ["plan", "Plan", null], ["timeline", "Timeline", null], ["search", "Search evidence", null], ["audit", "Audit", null],
   ];
+  const wsTabs: [WsTab, string][] = [["actions", "Next actions"], ["onboarding", "Onboarding"], ["new", "New job"], ["connections", "Connections"]];
+  const openJob = (id: string) => { setJobId(id); setCitation(null); setTab("dag"); setSection("jobs"); loadJobs(); };
 
   return (
     <div className="black-glass app">
@@ -70,7 +83,12 @@ export function App() {
             {jobs.map((j) => <option key={j.job_id} value={j.job_id}>{labels.get(j.job_id)}</option>)}
           </select>
         </label>
+        <nav className="glass-capsule" aria-label="Sections">
+          <button className={`tab${section === "jobs" ? " on" : ""}`} aria-pressed={section === "jobs"} onClick={() => setSection("jobs")}>Jobs</button>
+          <button className={`tab${section === "workspace" ? " on" : ""}`} aria-pressed={section === "workspace"} onClick={() => setSection("workspace")}>Workspace{waiting ? <span className="badge amber">{waiting}</span> : null}</button>
+        </nav>
         <div className="grow" />
+        {offline && <span className="live off" role="status">Offline, reconnecting</span>}
         {data.live && <span className="live on">Live</span>}
         <DemoControls onActed={changed} />
       </header>
@@ -80,7 +98,17 @@ export function App() {
             <details><summary>Connection details</summary>{listError ?? data.error}</details>
           </div>
         </div>}
-        {!jobId ? <p className="empty big">{listError ? "Jobs will appear when Amber reconnects." : "No jobs to show yet."}</p> : (
+        {section === "workspace" ? (
+          <div className="view">
+            <nav className="tabs glass-capsule" aria-label="Workspace views">
+              {wsTabs.map(([id, label]) => <button key={id} aria-pressed={wsTab === id} className={`tab${wsTab === id ? " on" : ""}`} onClick={() => setWsTab(id)}>{label}</button>)}
+            </nav>
+            {wsTab === "actions" && <NextActionsPanel onOpenJob={openJob} onCounts={setWaiting} />}
+            {wsTab === "onboarding" && <Onboarding onJobCreated={openJob} project={project} setProject={setProject} />}
+            {wsTab === "new" && <Composer onCreated={() => loadJobs()} project={project} />}
+            {wsTab === "connections" && <ConnectionsPanel />}
+          </div>
+        ) : !jobId ? <p className="empty big">{listError ? "Jobs will appear when Amber reconnects." : "No jobs to show yet."}</p> : (
           <>
             {job && <Overview key={`summary-${jobId}`} job={job} data={data} offline={offline} onReview={() => {
               setTab("hitl");
@@ -99,6 +127,10 @@ export function App() {
               {tab === "hitl" && <HitlPanel jobId={jobId} tickets={data.tickets} onChanged={changed} offline={offline} staleAward={Boolean(staleAward)} />}
               {tab === "economics" && <EconomicsPanel jobId={jobId} jobEconomics={data.economics} />}
               {tab === "ledger" && <LedgerPanel ledger={data.ledger} events={data.events} />}
+              {tab === "plan" && <Panel title="Plan review"><PlanReviewView jobId={jobId} /></Panel>}
+              {tab === "timeline" && <TimelinePanel jobId={jobId} />}
+              {tab === "search" && <EvidenceSearchPanel jobId={jobId} citations={data.citations} onOpen={openCitation} />}
+              {tab === "audit" && <CompletionPanel jobId={jobId} />}
             </div>
           </>
         )}
