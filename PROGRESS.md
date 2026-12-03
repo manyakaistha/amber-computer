@@ -97,3 +97,19 @@ Integration branch `integration/enterprise-wave-a` (not merged to `main`; the ow
 | [#42](https://github.com/manyakaistha/amber-computer/issues/42) E8 Mission Control workspace | #49 | Draft, integrated | `c99579c` | e8+w4+e1+e3 46 passed; `npm run typecheck && npm run build` OK; local browser path checked |
 | [#43](https://github.com/manyakaistha/amber-computer/issues/43) E9 remote MCP adapters | #50 | Draft, integrated | `7486087` | e9 23 passed; tool names are public-doc defaults |
 | Full non-live gate on integration | — | Green after two integration fixes | `1a9de5c` | `uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider -q`: 850 passed, 8 deselected in 1741.87s (Windows 11, single run). Earlier runs: 36 failed on `8d5f27b`, 21 failed on `05ef1e9` (optional PO tools), fixed in `05ef1e9` and `1a9de5c` |
+
+## Enterprise follow-up (issue #54)
+Integration branch `integration/54-followup`, based on main `34f80cc`. It is not merged; the owner merges. The slice PRs are drafts targeting main, with `Refs #54`. The UI rendering for #54's UI items belongs to the #56 design work.
+
+| Slice | PR | Head | Evidence |
+|---|---|---|---|
+| A: API surfaces. Reconcile UNKNOWN_OUTCOME, server-side `?project=`, attachment upload, completion counts, owner, notifications, artifacts leak fix | #58 | `8176854` | `test_54_api_surfaces` 14 passed; regression across 8 files 92 passed. Shapes are in `docs/api/issue-54-workspace-endpoints.md` |
+| B: adaptive planner, steer revision, authority, mandates, budget guard | #59 | `3f04779` | `test_54_planner_budgets` 20 passed; worker regression 160 passed |
+| Actor bound per request (ASGI state into the MCP request context) | this branch | `613ea1b` | `test_54_actor_context_http` 7 passed on a real uvicorn server, with 3 principals on one stateful session |
+| C: plain-text quote evidence into leveling, PO amendment stage | #60 | `6bc8d61` | `test_54_quote_amend` 9 passed; worker regression 241 passed |
+| `cli.py` pass: Gmail runtime, registry health, notifications, dispatch-layer budget guard, lifecycle flag, mirroring of sent vendor mail | this branch | `260777e`, `12feeee` | `test_54_cli_wiring`; 15-file regression 226 passed |
+| `amend_po` only from an explicit job_type | this branch | `80aa842` | Planner, intake, budget and inbound suites 95 passed |
+| Connected demo | — | `80aa842` | `scripts/demo.py --fresh --finish --ui none --no-hold`: both jobs SUCCEEDED; 10 COMMITTED effects, 0 duplicate keys; 9 outbound messages with 9 distinct keys; one V-B PO, DRAFT, $1,294,350, `issued_at` NULL |
+| Full gate on the integrated candidate | — | `80aa842` | Windows mirror of `scripts/verify.sh`, run once: blueprint 8/8; codegen OK; lint OK (237); `911 passed, 8 deselected in 1685.92s`; ALL GREEN |
+
+Observed Windows flake, which is not retried away: `evals/test_connectors_e2e.py::test_email_over_http_idempotent_guarded_and_crash_safe` once raised `sqlite3.OperationalError: disk I/O error` reading `mail.db` right after its mock server stopped. That was on `d1d9cce`, in 1 of 3 full runs. It has not been seen on this branch.
