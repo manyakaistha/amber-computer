@@ -5,6 +5,12 @@ import type { DagEdge, Envelope, LedgerEntry, NodeStatus } from "./types";
 
 export interface WorkspaceSources { sources: Record<string, string> }
 
+/** 201 body of POST /api/jobs/{id}/attachments (issue #54 endpoint doc, "Attachments"). */
+export interface AttachmentResult {
+  artifact_id: string; sha256: string; filename: string; content_type: string; bytes: number; job_id: string; kind: string;
+  duplicate: boolean; blob_url: string;
+}
+
 export interface NextAction {
   kind: "decision" | "missing_info" | "conflict" | "failed_step";
   job_id: string; ref: string; node_id: string; severity: string; title: string; detail: string; created_at: string;

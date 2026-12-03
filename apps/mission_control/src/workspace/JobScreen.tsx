@@ -37,6 +37,9 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
   const openCount = data.tickets.filter((t) => t.status === "OPEN").length;
   const packets = useAsync(() => ws.packets(jobId), [jobId, data.tickets.length, openCount], 0);
   const offline = Boolean(data.error || (data.dag && !data.live));
+  // "Add document" is offered only when amberd reports the attachments route as live (#54); main's amberd does not.
+  const sources = useAsync(() => ws.sources(), [], 0);
+  const attachLive = sources.data?.attachments === "live";
 
   const [citation, setCitation] = useState<Citation | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -46,11 +49,19 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
     try { return await resolveTicket(t, decision, who); } finally { data.refresh(); onJobsChanged(); }
   }, [data, onJobsChanged]);
 
+  const addDocument = useCallback(async (file: File) => {
+    const r = await ws.attachDocument(jobId, file);
+    data.refresh();
+    onJobsChanged();
+    return r;
+  }, [jobId, data, onJobsChanged]);
+
   return (
     <>
       <JobDocument job={job} data={data} recommendation={rec} schedule={schedule} vendorNames={vendorNames}
         packets={{ data: packets.data, error: packets.error }} offline={offline} onRetry={data.refresh} onDecide={onDecide}
-        onOpenCitation={openCitation} selectedCitation={selected} viewHref={viewHref} />
+        onOpenCitation={openCitation} selectedCitation={selected} viewHref={viewHref}
+        addDocument={attachLive ? addDocument : undefined} />
       <CitationSheet citation={citation} onClose={() => setCitation(null)} />
     </>
   );

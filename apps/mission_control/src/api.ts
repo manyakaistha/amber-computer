@@ -3,7 +3,7 @@ import type {
 } from "./types";
 import type {
   ApprovalPacket, CapabilityManifest, Completion, ConnectionHealth, EvidenceSearch, JobCreateRequest, JobCreateResponse,
-  McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, TimelineEntry,
+  AttachmentResult, McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, TimelineEntry,
   WorkspaceProjects, WorkspaceSources,
 } from "./workspaceTypes";
 
@@ -89,6 +89,12 @@ export const ws = {
   timeline: (id: string) => request<{ entries: TimelineEntry[] }>(`/api/jobs/${id}/timeline`).then((r) => r.entries),
   evidence: (id: string, q: string) => request<EvidenceSearch>(`/api/jobs/${id}/evidence/search?q=${encodeURIComponent(q)}`),
   completion: (id: string) => request<Completion>(`/api/jobs/${id}/completion`),
+  // Multipart upload, field `file`. No Content-Type here: the browser sets it with the boundary.
+  attachDocument: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<AttachmentResult>(`/api/jobs/${id}/attachments`, { method: "POST", body: form });
+  },
   auditExport: async (id: string, format: "json" | "markdown"): Promise<string> => {
     const res = await fetch(`/api/jobs/${id}/audit-export?format=${format}`, { headers: authHeaders() });
     if (!res.ok) throw new ApiError(res.status, `HTTP_${res.status}`, `audit export failed (${res.status})`);
