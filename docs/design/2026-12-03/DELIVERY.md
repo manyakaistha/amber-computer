@@ -5,7 +5,7 @@
 - Branch: `design/mission-control-hackathon-plan`.
 - Base: `c883175fb71a800d268272bf7e524e694a42018c`, after a successful fast-forward pull.
 - Design issue: https://github.com/manyakaistha/amber-computer/issues/56.
-- Planning PR: publication URL is added here after creation.
+- Draft planning PR: https://github.com/manyakaistha/amber-computer/pull/57.
 - Scope: documentation, council reports, reference snapshots, and next-thread instructions. No application implementation.
 
 ## Council and review
@@ -37,3 +37,5 @@ Pause this schedule before Vishal's new thread adopts implementation feedback. I
 Application tests, builds, lint/codegen, browser rendering, screenshots, live providers, and performance runs were not executed, as requested. No UI change or working-product claim is made. The plan's runtime and screenshot acceptance scenarios are future work.
 
 Publication verification consists of reading the created GitHub issue, reading the draft planning PR and its diff metadata, inspecting the staged file scope, and reading back the schedule configuration. Reference integrity is recorded by exact upstream revisions and file hashes. No unrelated untracked files are included.
+
+The 16 manifest entries matched their recorded hashes, and authored local Markdown links resolved. The first link scan incorrectly treated fenced screenshot-template placeholders as file links; excluding code fences resolved that scan without changing the template. This was document-package integrity inspection, not an application check.
