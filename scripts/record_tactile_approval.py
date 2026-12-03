@@ -6,7 +6,12 @@ import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
-out = Path('docs/design/independent-workspace/tactile-evidence')
+import argparse
+parser=argparse.ArgumentParser()
+parser.add_argument('--out',default='docs/design/independent-workspace/tactile-evidence')
+args=parser.parse_args()
+out = Path(args.out)
+out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
     warm = browser.new_page()
@@ -16,13 +21,13 @@ with sync_playwright() as p:
     expect(warm.locator('.job-record').filter(has_text='Procure').first).to_be_visible(timeout=45000)
     warm.locator('.job-record').filter(has_text='Procure').first.click()
     warm.get_by_role('button', name='Review decision', exact=True).click()
-    expect(warm.locator('.ticket.tk-OPEN .review-properties')).to_contain_text('Draft order amount', timeout=15000)
+    expect(warm.locator('.ticket.tk-OPEN .decision-offer')).to_contain_text('Draft order amount', timeout=15000)
     url = warm.url
     warm.close()
     page = browser.new_page(viewport={'width':1100,'height':900}, device_scale_factor=1,
                             record_video_dir=str(out/'motion-raw'), record_video_size={'width':880,'height':720})
     page.goto(url)
-    approve = page.locator('.ticket.tk-OPEN').get_by_role('button', name='Approve').first
+    approve = page.locator('.ticket.tk-OPEN .decision-actions .btn.primary').first
     expect(approve).to_be_enabled(timeout=15000)
     page.evaluate("""()=>{const f=window.fetch;window.fetch=async(...args)=>{const r=await f(...args);if(String(args[0]).includes('/resolve'))await new Promise(done=>setTimeout(done,1800));return r;}}""")
     approve.click()

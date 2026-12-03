@@ -14,7 +14,7 @@ export function AgentStatus({
   onReview: () => void;
 }) {
   const waiting = data.tickets.filter(
-    (t) => t.actionable && t.status === "OPEN",
+    (t) => t.actionable && t.status === "OPEN" && !(t.node_id === "hitl_award" && data.dag?.nodes.some(n => n.node_type === "procurement.award_approval" && n.status === "STALE")),
   ).length;
   const running =
     data.dag?.nodes.filter((n) => n.status === "RUNNING").length ?? 0;

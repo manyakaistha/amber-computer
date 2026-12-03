@@ -2,12 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { api, ws } from "../api";
 import { useAsync } from "../resilience";
 import { CitationView } from "./Citations";
-import { isDraftRequest, ReviewBrief } from "./ReviewBrief";
+import { ReviewBrief } from "./ReviewBrief";
 import { Icon } from "../shell/Icon";
-import type { Citation, Envelope, Ticket } from "../types";
+import type { Citation, Envelope, Ticket, Job } from "../types";
+import type { JobData } from "../useJob";
+import { useDecisionContext } from "./useDecisionContext";
+import { decisionLabels } from "./decisionModel";
+import { WorkResult } from "./WorkStory";
+import { EffectPackets } from "./JobExtras";
+import { DecisionActions, type PendingDecision } from "./DecisionActions";
 import { humanize, Json, shortTime } from "../ui";
 
-type Outcome = { ticket: string; env: Envelope };
+type Outcome = {
+  ticket: string;
+  env: Envelope;
+  decision: "approve" | "reject" | "edit";
+};
 
 function Banner({ o, onClose }: { o: Outcome; onClose: () => void }) {
   const code = o.env.error?.code;
@@ -31,7 +41,11 @@ function Banner({ o, onClose }: { o: Outcome; onClose: () => void }) {
         </b>
         {ok && (
           <p>
-            Your decision is saved. Check the job overview for what Amber does next.
+            {o.decision === "reject"
+              ? "This request was declined. Amber has not received permission for the action. Check the job record for its resulting state."
+              : o.decision === "edit"
+                ? "Your information is saved. Amber will recheck the affected work. This did not approve the previous action."
+                : "Your decision is saved. Amber can now continue according to that choice. The record below updates when the resulting action is confirmed."}
           </p>
         )}
         {stale && (
@@ -60,6 +74,9 @@ export function HitlPanel({
   staleAward,
   citations,
   selectedRequest,
+  job,
+  data,
+  embedded = false,
 }: {
   jobId: string;
   tickets: Ticket[];
@@ -68,7 +85,11 @@ export function HitlPanel({
   staleAward: boolean;
   citations: Citation[];
   selectedRequest: string | null;
+  job?: Job;
+  data?: JobData;
+  embedded?: boolean;
 }) {
+  const context = useDecisionContext(jobId, data?.dag);
   const packets = useAsync(
     () => ws.packets(jobId),
     [
@@ -92,12 +113,13 @@ export function HitlPanel({
     evidenceDialog.current?.showModal();
   };
   const confirmation = useRef<HTMLDialogElement>(null);
-  const [proposed, setProposed] = useState<{
-    ticket: Ticket;
-    decision: "approve" | "reject";
-  } | null>(null);
+  const [proposed, setProposed] = useState<PendingDecision | null>(null);
+  const [comment, setComment] = useState("");
   useEffect(() => {
-    if (proposed) confirmation.current?.showModal();
+    if (proposed) {
+      setComment("");
+      confirmation.current?.showModal();
+    }
   }, [proposed]);
   const [who, setWho] = useState("mission-control");
   const [busy, setBusy] = useState<string | null>(null);
@@ -105,7 +127,8 @@ export function HitlPanel({
   const [instruction, setInstruction] = useState("");
   const [steerOut, setSteerOut] = useState<Envelope | null>(null);
 
-  const decide = async (t: Ticket, decision: "approve" | "reject") => {
+  const decide = async (proposal: PendingDecision) => {
+    const { ticket: t, decision, option_id, constraint_patch } = proposal;
     setBusy(t.hitl_id + decision);
     setOutcome(null);
     try {
@@ -113,11 +136,15 @@ export function HitlPanel({
         decision_nonce: t.decision_nonce,
         decision,
         resolved_by: who,
+        ...(option_id ? { option_id } : {}),
+        ...(constraint_patch ? { constraint_patch } : {}),
+        ...(comment.trim() ? { comment: comment.trim() } : {}),
       });
-      setOutcome({ ticket: t.hitl_id, env });
+      setOutcome({ ticket: t.hitl_id, env, decision });
     } catch (error) {
       setOutcome({
         ticket: t.hitl_id,
+        decision,
         env: {
           status: "ERROR",
           error: { code: "REQUEST_FAILED", message: String(error) },
@@ -152,8 +179,12 @@ export function HitlPanel({
   const open = sorted.filter(
     (t) => t.status === "OPEN" && !(staleAward && t.node_id === "hitl_award"),
   );
-  const selected = open.find(t => t.hitl_id === selectedRequest);
-  const displayed = selected ? [selected] : open;
+  const selected = open.find((t) => t.hitl_id === selectedRequest);
+  const displayed = selected
+    ? [selected]
+    : selectedRequest && sorted.some((t) => t.hitl_id === selectedRequest)
+      ? []
+      : open;
   const history = sorted.filter((t) => t.status !== "OPEN");
 
   const renderTicket = (t: Ticket) => (
@@ -167,26 +198,18 @@ export function HitlPanel({
         packet={packetFor(t)}
         citations={citations}
         onOpenCitation={openSource}
+        context={context}
+        job={job}
       />
       {t.actionable && t.status === "OPEN" && (
-        <div className="row">
-          <button
-            className="btn primary"
-            disabled={offline || busy !== null || !packetFor(t)}
-            onClick={() => setProposed({ ticket: t, decision: "approve" })}
-          >
-            {isDraftRequest(packetFor(t)) ? "Approve draft preparation" : "Approve request"}
-          </button>
-          {t.actionable && (
-            <button
-              className="btn"
-              disabled={offline || busy !== null}
-              onClick={() => setProposed({ ticket: t, decision: "reject" })}
-            >
-              Decline request
-            </button>
-          )}
-        </div>
+        <DecisionActions
+          ticket={t}
+          packet={packetFor(t)}
+          disabled={
+            offline || busy !== null || !packetFor(t) || context.loading
+          }
+          onPropose={setProposed}
+        />
       )}
       <details className="inspect">
         <summary>Request record</summary>
@@ -199,19 +222,45 @@ export function HitlPanel({
     </li>
   );
   return (
-    <section className="manager-review" aria-labelledby="review-heading">
-      <div className="manager-review-heading">
-        <div>
-          <h2 id="review-heading" tabIndex={-1}>Review requests</h2>
-          <p>Amber pauses here when it needs a decision before continuing.</p>
+    <section
+      className="manager-review"
+      aria-labelledby={embedded ? "inbox-request-heading" : "review-heading"}
+    >
+      {!embedded && (
+        <div className="manager-review-heading">
+          <div>
+            <h2 id="review-heading" tabIndex={-1}>
+              Review requests
+            </h2>
+            <p>Amber pauses here when it needs a decision before continuing.</p>
+          </div>
+          {open.length > 0 && <span>{open.length} waiting</span>}
         </div>
-        {open.length > 0 && <span>{open.length} waiting</span>}
-      </div>
-      {selected && open.length > 1 && (
-        <a className="manager-review-all" href={`?view=detail&job=${encodeURIComponent(jobId)}&tab=hitl`}>See all requests on this job</a>
       )}
-      <dialog ref={evidenceDialog} className="approval-confirm review-evidence-dialog" aria-label="Supporting evidence" onClose={() => setSource(null)}>
-        <header className="row"><h2>Supporting evidence</h2><button autoFocus className="btn" onClick={() => evidenceDialog.current?.close()}>Back to request</button></header>
+      {selected && open.length > 1 && (
+        <a
+          className="manager-review-all"
+          href={`?view=detail&job=${encodeURIComponent(jobId)}&tab=hitl`}
+        >
+          See all requests on this job
+        </a>
+      )}
+      <dialog
+        ref={evidenceDialog}
+        className="approval-confirm review-evidence-dialog"
+        aria-label="Supporting evidence"
+        onClose={() => setSource(null)}
+      >
+        <header className="row">
+          <h2>Supporting evidence</h2>
+          <button
+            autoFocus
+            className="btn"
+            onClick={() => evidenceDialog.current?.close()}
+          >
+            Back to request
+          </button>
+        </header>
         <CitationView citation={source} />
       </dialog>
       <dialog
@@ -223,19 +272,76 @@ export function HitlPanel({
         <h2 id="confirm-title">
           {proposed?.decision === "approve"
             ? "Confirm approval"
-            : "Confirm rejection"}
+            : proposed?.decision === "edit"
+              ? "Confirm updated information"
+              : "Confirm rejection"}
         </h2>
-        {proposed?.decision === "approve" && (
+        {proposed?.decision === "approve" && !proposed.option_id && (
           <ReviewBrief
             ticket={proposed.ticket}
             packet={packetFor(proposed.ticket)}
             citations={citations}
             compact
             onOpenCitation={openSource}
+            context={context}
+            job={job}
           />
         )}
-        {proposed?.decision === "reject" && <p>Amber will record that you declined this request. It will not receive approval for this action.</p>}
-        {proposed && !tickets.some(t => t.hitl_id === proposed.ticket.hitl_id && t.decision_nonce === proposed.ticket.decision_nonce && t.actionable) && <p className="banner banner-stale" role="alert">This request changed or is no longer actionable. Close this review and open the current request.</p>}
+        {proposed?.label && (
+          <section className="confirmation-choice">
+            <h3>{proposed.label}</h3>
+            <p>{proposed.consequence}</p>
+            {proposed.constraint_patch && (
+              <dl>
+                {Object.entries(proposed.constraint_patch).map(
+                  ([field, value]) => (
+                    <div key={field}>
+                      <dt>{humanize(field)}</dt>
+                      <dd>
+                        {Array.isArray(value)
+                          ? value.join(", ")
+                          : String(value)}
+                      </dd>
+                    </div>
+                  ),
+                )}
+              </dl>
+            )}
+          </section>
+        )}
+        {proposed?.option_id && packetFor(proposed.ticket)?.effects.length ? (
+          <EffectPackets packet={packetFor(proposed.ticket)} />
+        ) : null}
+        {proposed?.decision === "reject" && (
+          <p>
+            {decisionLabels(proposed.ticket, packetFor(proposed.ticket)).reject}{" "}
+            Review the job’s instructions before starting any follow-up work.
+          </p>
+        )}
+        {proposed && (
+          <label className="field review-note">
+            <span>Note for the job record (optional)</span>
+            <textarea
+              className="glass-field"
+              rows={2}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Explain your decision or what needs to change…"
+            />
+          </label>
+        )}
+        {proposed &&
+          !tickets.some(
+            (t) =>
+              t.hitl_id === proposed.ticket.hitl_id &&
+              t.decision_nonce === proposed.ticket.decision_nonce &&
+              t.actionable,
+          ) && (
+            <p className="banner banner-stale" role="alert">
+              This request changed or is no longer actionable. Close this review
+              and open the current request.
+            </p>
+          )}
         <div className="row wrap">
           <button
             autoFocus
@@ -262,22 +368,34 @@ export function HitlPanel({
               if (proposed) {
                 const p = proposed;
                 confirmation.current?.close();
-                void decide(p.ticket, p.decision);
+                void decide(p);
               }
             }}
           >
             {proposed?.decision === "approve"
               ? "Confirm approval"
-              : "Confirm rejection"}
+              : proposed?.decision === "edit"
+                ? "Confirm updated information"
+                : "Confirm rejection"}
           </button>
         </div>
       </dialog>
-      {offline && <p className="banner banner-stale" role="status">Reconnect to Amber before making a decision.</p>}
-      {packets.loading && open.length > 0 && <p role="status">Checking the request details…</p>}
-      {packets.error && <div className="banner banner-err" role="alert">
-        <p>Request details could not be loaded. Try again before deciding.</p>
-        <button className="btn" onClick={packets.reload}>Try again</button>
-      </div>}
+      {offline && (
+        <p className="banner banner-stale" role="status">
+          Reconnect to Amber before making a decision.
+        </p>
+      )}
+      {packets.loading && open.length > 0 && (
+        <p role="status">Checking the request details…</p>
+      )}
+      {packets.error && (
+        <div className="banner banner-err" role="alert">
+          <p>Request details could not be loaded. Try again before deciding.</p>
+          <button className="btn" onClick={packets.reload}>
+            Try again
+          </button>
+        </div>
+      )}
       {busy && (
         <div className="action-request-state" role="status">
           <span className="request-spinner" aria-hidden="true" />
@@ -294,20 +412,49 @@ export function HitlPanel({
         </div>
       )}
       {outcome && <Banner o={outcome} onClose={() => setOutcome(null)} />}
-      {open.length ? (
+      {outcome?.env.status === "OK" && job && <WorkResult job={job} />}
+      {displayed.length ? (
         <ul className="tickets">{displayed.map(renderTicket)}</ul>
       ) : (
         <p className="muted">No decision is waiting for you.</p>
       )}
       {history.length > 0 && (
         <details className="inspect">
-          <summary>Decision history ({history.length})</summary>
+          <summary>Previous decisions on this job ({history.length})</summary>
           <ul className="plain review-history">
-            {history.map(t => (
-              <li key={t.hitl_id}><details>
-                <summary>{t.title} <span className="muted">{t.superseded ? "Replaced by a newer request" : humanize(t.status)}</span></summary>
-                <p>{t.question}</p>
-              </details></li>
+            {history.map((t) => (
+              <li key={t.hitl_id}>
+                <details>
+                  <summary>
+                    {t.title}{" "}
+                    <span className="muted">
+                      {t.superseded
+                        ? "Replaced by a newer request"
+                        : humanize(t.status)}
+                    </span>
+                  </summary>
+                  <p>{t.question}</p>
+                  <p className="review-history-meta">
+                    {t.resolved_at
+                      ? new Date(t.resolved_at).toLocaleString()
+                      : "Resolution time not recorded"}
+                    {t.resolved_by ? ` · ${t.resolved_by}` : ""}
+                  </p>
+                  {typeof t.resolution?.option_id === "string" && (
+                    <p>
+                      Selected option:{" "}
+                      {t.options.find(
+                        (o) =>
+                          (o.option_id ?? o.id) === t.resolution?.option_id,
+                      )?.label ?? t.resolution.option_id}
+                    </p>
+                  )}
+                  {typeof t.resolution?.comment === "string" &&
+                    t.resolution.comment && (
+                      <p>Review note: {t.resolution.comment}</p>
+                    )}
+                </details>
+              </li>
             ))}
           </ul>
         </details>
@@ -316,7 +463,11 @@ export function HitlPanel({
         <summary>Review settings</summary>
         <label className="field inline">
           <span>Name used in the review record</span>
-          <input className="glass-field" value={who} onChange={(e) => setWho(e.target.value)} />
+          <input
+            className="glass-field"
+            value={who}
+            onChange={(e) => setWho(e.target.value)}
+          />
         </label>
       </details>
       <details className="steer">

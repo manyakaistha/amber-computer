@@ -4,43 +4,6 @@ import { ws } from "../api";
 import { QUARANTINE_FIXTURE } from "../fixtures";
 import { EmptyState, Resource, SourceBadge, useAsync } from "../resilience";
 import { Json, Panel, shortTime } from "../ui";
-import { Icon } from "../shell/Icon";
-import type { Job } from "../types";
-import type { NextAction } from "../workspaceTypes";
-
-const ACTION_LABEL: Record<NextAction["kind"], string> = {
-  decision: "Decision needed",
-  missing_info: "Information needed",
-  conflict: "Check conflicting information",
-  failed_step: "Work interrupted",
-};
-
-export function NextActionsPanel({ jobs, onOpen }: { jobs: Job[]; onOpen: (item: NextAction) => void }) {
-  const requests = useAsync(() => ws.nextActions(), [], 5000);
-  return (
-    <Resource res={requests} rows={3}>{({ items }) =>
-      items.length === 0 ? (
-        <EmptyState title="You’re caught up" hint="Amber will put new requests here when it needs your help." />
-      ) : (
-        <ul className="attention-list" aria-label="Requests that need your attention">
-          {items.map((item) => {
-            const job = jobs.find(j => j.job_id === item.job_id);
-            const label = item.node_id === "hitl_award" ? "Review a purchase order draft" : ACTION_LABEL[item.kind];
-            return (
-              <li key={`${item.kind}-${item.ref}`}>
-                <span className="attention-icon"><Icon name={item.kind === "failed_step" ? "clock" : "inbox"} /></span>
-                <div><h2>{label}</h2><p>{job?.goal_text ?? "Open the job for context"}</p></div>
-                <button className="btn primary" onClick={() => onOpen(item)}>
-                  {item.kind === "failed_step" ? "See what stopped" : "Review request"}<Icon name="arrow" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )
-    }</Resource>
-  );
-}
 
 export function ConnectionsPanel() {
   const health = useAsync(() => ws.health(), []);

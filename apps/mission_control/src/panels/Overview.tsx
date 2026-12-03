@@ -4,6 +4,7 @@ import type { Job } from "../types";
 import type { JobData } from "../useJob";
 import { humanize, money, StatusPill } from "../ui";
 import { Icon } from "../shell/Icon";
+import { useDecisionContext } from "./useDecisionContext";
 
 type Recommendation = {
   recommended_vendor?: string | null;
@@ -29,6 +30,7 @@ export function Overview({
   data: JobData;
   offline: boolean;
 }) {
+  const context = useDecisionContext(job.job_id, data.dag);
   const recommendation = data.dag?.nodes.find(
     (n) => n.node_type === "decide.recommend",
   );
@@ -147,7 +149,7 @@ export function Overview({
             <div>
               <dt>Recommended vendor</dt>
               <dd>
-                {vendor ??
+                {(vendor ? context.names[vendor] ? `${context.names[vendor]} · ${vendor}` : vendor : null) ??
                   (current
                     ? "No eligible vendor"
                     : stale

@@ -34,16 +34,17 @@ def main():
         page.goto(args.url)
         if not args.stale_only:
             expect(page.get_by_role('heading', name='Needs your attention', exact=True)).to_be_visible()
-            request = page.locator('.attention-list > li').filter(has_text='Review a purchase order draft')
+            request = page.locator('.queue-item').first
             expect(request).to_be_visible(timeout=45000)
-            page.screenshot(path=str(out/'attention.png'),full_page=True)
-            request.get_by_role('button',name='Review request').click()
+            request.click()
             card = page.locator('.ticket.tk-OPEN')
-            expect(card.locator('.review-properties')).to_contain_text('$1,329,000',timeout=15000)
-            expect(card.get_by_text('The order stays unissued',exact=False)).to_be_visible()
+            expect(card.locator('.decision-offer')).to_contain_text('$1,329,000',timeout=15000)
+            expect(card.locator('.decision-offer')).to_contain_text('Cobalt Switchgear Co. (SYNTHETIC)',timeout=15000)
+            expect(card.get_by_text('The only eligible supplier in the current comparison.',exact=True)).to_be_visible()
+            expect(card.locator('.review-impact')).to_contain_text('It stays unissued and the supplier receives nothing.')
+            expect(card.locator('.supplier-comparison')).to_contain_text('Does not meet requirement R-02')
             expect(page.get_by_text('Name used in the review record')).not_to_be_visible()
-            page.screenshot(path=str(out/'manager-review.png'),full_page=True)
-            card.get_by_text('Check the supporting evidence',exact=False).click()
+            page.screenshot(path=str(out/'attention.png'),full_page=True)
             evidence_button = card.locator('.review-sources button').first
             evidence_button.click()
             evidence = page.get_by_role('dialog',name='Supporting evidence')
@@ -51,7 +52,19 @@ def main():
             evidence.get_by_role('button',name='Back to request').click()
             expect(evidence_button).to_be_focused()
             expect(card.get_by_role('button',name='Approve draft preparation')).to_be_visible()
-            checks.append('First arrival opens attention queue; review names amount and outcome; evidence closes back to the same request')
+            assert 'request=' in page.url
+            saved_url = page.url
+            page.reload()
+            expect(page.locator('.decision-offer')).to_contain_text('Cobalt',timeout=20000)
+            assert page.url == saved_url
+            page.get_by_label('Find a request').fill('no-such-request')
+            expect(page.get_by_text('No matching requests',exact=True)).to_be_visible()
+            page.get_by_label('Find a request').fill('')
+            page.get_by_role('button',name='Job details',exact=True).click()
+            page.get_by_role('button',name='Decisions',exact=True).click()
+            expect(page.locator('.supplier-comparison')).to_contain_text('Cobalt',timeout=20000)
+            page.screenshot(path=str(out/'manager-review.png'),full_page=True)
+            checks.append('First arrival shows a contextual inbox, legal supplier names, cost comparison, alternatives and source excerpts; source returns focus; request URL reloads and queue search works')
         page.goto(args.url.rstrip('/') + '/?view=jobs')
         expect(page.get_by_role('heading', name='Jobs', exact=True)).to_be_visible()
         expect(page.locator('.job-record')).to_have_count(2)
@@ -101,7 +114,7 @@ def main():
         checks.append('More views dismiss with Escape and restore trigger focus')
         page.get_by_role('button', name='Review decision', exact=True).click()
         expect(page.get_by_role('heading', name='Review requests')).to_be_visible()
-        page.locator('.tickets .ticket.tk-OPEN').get_by_role('button', name='Approve').first.click()
+        page.locator('.tickets .ticket.tk-OPEN .decision-actions .btn.primary').first.click()
         expect(page.get_by_role('dialog', name='Confirm approval')).to_be_visible()
         page.screenshot(path=str(out/'approval-confirmation.png'), full_page=True)
         page.get_by_role('button', name='Cancel', exact=True).click()
@@ -127,10 +140,17 @@ def main():
             page.get_by_label('Select evidence file').set_input_files({'name': 'ui-verification.txt', 'mimeType': 'text/plain', 'buffer': upload})
         attached = response.value.json()
         assert response.value.status == 201, attached
+        expect(page.locator('.job-files')).to_contain_text('ui-verification.txt',timeout=15000)
         artifact = attached['artifact_id']
         received = page.evaluate("""async artifact=>{const {api}=await import('/src/api.ts');return Array.from(new Uint8Array(await api.blob('/api/artifacts/'+artifact+'/blob')))}""", artifact)
         assert bytes(received) == upload
-        checks.append('Real multipart upload stored for this job; retrieved bytes match')
+        file_row = page.locator('.job-files li').filter(has_text='ui-verification.txt')
+        with page.expect_download() as pending_download:
+            file_row.get_by_role('button',name='Download file',exact=True).click()
+        downloaded = pending_download.value
+        downloaded.save_as(str(out/'downloaded-ui-verification.txt'))
+        assert (out/'downloaded-ui-verification.txt').read_bytes() == upload
+        checks.append('Real multipart upload remains visible in the job document library; retrieved bytes match')
         expect(page.locator('.cite-list .cite-btn').first).to_be_visible(timeout=15000)
         page.locator('.cite-list .cite-btn').first.click()
         expect(page.locator('.pdf-sheet canvas')).to_be_visible(timeout=20000)
@@ -164,7 +184,7 @@ def main():
             ticket = escalations[0]
             assert ticket['trigger_type']=='VENDOR_ARITHMETIC_DISCREPANCY', ticket['trigger_type']
             panel = page.locator(f'[data-ticket-id="{ticket["hitl_id"]}"]')
-            panel.get_by_role('button',name='Approve').click()
+            panel.locator('.decision-actions .btn.primary').click()
             page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
             page.wait_for_timeout(1000)
         page.get_by_role('button',name='Overview',exact=True).click()
@@ -181,7 +201,7 @@ def main():
             page.set_viewport_size({'width':1440,'height':1000})
             page.screenshot(path=str(out/'review-desktop.png'),full_page=True)
 
-        current.get_by_role('button',name='Approve').click()
+        current.locator('.decision-actions .btn.primary').click()
         page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
         if args.record_motion:
             expect(page.get_by_text('Recording your decision',exact=True)).to_be_visible()
@@ -196,7 +216,9 @@ def main():
             assert page.locator('.outcome-icon').evaluate('(el)=>getComputedStyle(el).animationName')=='none'
             page.emulate_media(reduced_motion='no-preference')
             checks.append('Real approval pending/recorded feedback and reduced-motion alternative; response delivery delayed 2400ms for observation')
-        page.wait_for_timeout(2500)
+        expect(page.locator('.order-receipts')).to_contain_text('Drafted',timeout=15000)
+        page.screenshot(path=str(out/'draft-receipt.png'),full_page=True)
+        page.wait_for_timeout(500)
         persisted = page.evaluate("async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');return {tickets:await api.hitl(j.job_id),ledger:await api.ledger(j.job_id)}}")
         assert any(t['status']=='SUPERSEDED' for t in persisted['tickets'])
         assert any(t['status']=='APPROVED' and 'V-B' in t['question'] for t in persisted['tickets'])

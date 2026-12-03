@@ -20,6 +20,8 @@ export function EffectPackets({ packet }: { packet: ApprovalPacket | undefined }
         <dl key={`${e.request_hash ?? e.node_id ?? i}`} className="packet">
           <dt>Action</dt><dd>{e.connector}/{e.action}{e.mode ? ` (${e.mode === "DRAFT" ? "draft only" : e.mode.toLowerCase()})` : ""}</dd>
           {vendor && <><dt>Vendor</dt><dd>{vendor}</dd></>}
+          {typeof args.erp_item_id === "string" && <><dt>ERP item</dt><dd>{args.erp_item_id}</dd></>}
+          {typeof args.budget_code === "string" && <><dt>Budget code</dt><dd>{args.budget_code}</dd></>}
           {to && <><dt>To</dt><dd>{to.join(", ")}</dd></>}
           {e.subject !== undefined && <><dt>Subject</dt><dd>{e.subject}</dd></>}
           {typeof e.body === "string" && <><dt>Body</dt><dd><pre className="mono">{e.body}</pre></dd></>}

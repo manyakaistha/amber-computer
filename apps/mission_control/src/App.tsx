@@ -8,7 +8,7 @@ import { HitlPanel } from "./panels/Hitl";
 import { Overview } from "./panels/Overview";
 import { LedgerPanel } from "./panels/Ledger";
 import { Composer, PlanReviewView } from "./panels/Composer";
-import { ConnectionsPanel, NextActionsPanel } from "./panels/Inboxes";
+import { ConnectionsPanel } from "./panels/Inboxes";
 import {
   CompletionPanel,
   EvidenceSearchPanel,
@@ -19,6 +19,9 @@ import type { Citation, Job } from "./types";
 import { humanize, Panel, StatusPill } from "./ui";
 import { useJob } from "./useJob";
 import { UploadEvidence } from "./panels/UploadEvidence";
+import { JobFiles } from "./panels/JobFiles";
+import { ManagerInbox } from "./panels/ManagerInbox";
+import { WorkActivity, WorkMilestones, WorkResult } from "./panels/WorkStory";
 import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 
@@ -91,10 +94,15 @@ export function App() {
   const more = useRef<HTMLDetailsElement>(null);
   const first = useRef<HTMLHeadingElement>(null);
   const go = useCallback(
-    (area: Area, job = route.job, tab: Tab = "summary", request: string | null = null) => {
+    (
+      area: Area,
+      job = route.job,
+      tab: Tab = "summary",
+      request: string | null = null,
+    ) => {
       const next = { area, job, tab, request };
       const q = new URLSearchParams({ view: area });
-      if (job && area === "detail") {
+      if (job && (area === "detail" || area === "actions")) {
         q.set("job", job);
         q.set("tab", tab);
         if (request) q.set("request", request);
@@ -106,7 +114,8 @@ export function App() {
       if (more.current) more.current.open = false;
       if (palette.current?.open) palette.current.close();
       requestAnimationFrame(() => {
-        if (tab === "hitl" && area === "detail") document.getElementById("review-heading")?.focus();
+        if (tab === "hitl" && area === "detail")
+          document.getElementById("review-heading")?.focus();
         else first.current?.focus();
       });
     },
@@ -139,11 +148,21 @@ export function App() {
     return () => window.clearInterval(t);
   }, [loadJobs]);
   const jobId = route.job ?? jobs[0]?.job_id ?? null;
-  const data = useJob(jobId, loadJobs);
+  const data = useJob(route.area === "detail" ? jobId : null, loadJobs);
   const job = jobs.find((j) => j.job_id === jobId);
   const pending = jobs.reduce((sum, j) => sum + j.open_hitl, 0);
   const open = data.tickets.filter(
-    (t) => t.actionable && t.status === "OPEN",
+    (t) =>
+      t.actionable &&
+      t.status === "OPEN" &&
+      !(
+        t.node_id === "hitl_award" &&
+        data.dag?.nodes.some(
+          (n) =>
+            n.node_type === "procurement.award_approval" &&
+            n.status === "STALE",
+        )
+      ),
   ).length;
   const offline = Boolean(listError || data.error || !data.live);
   const staleAward = Boolean(
@@ -194,7 +213,8 @@ export function App() {
         e.preventDefault();
         showPalette();
       }
-      if (e.key === "Escape" && mobile && !palette.current?.open) closeNavigation();
+      if (e.key === "Escape" && mobile && !palette.current?.open)
+        closeNavigation();
       if (e.key === "Escape" && more.current?.open) {
         more.current.open = false;
         more.current.querySelector("summary")?.focus();
@@ -232,7 +252,10 @@ export function App() {
       <a className="skip" href="#workspace-main">
         Skip to content
       </a>
-      <aside id="workspace-navigation" className={`sidebar${mobile ? " mobile-open" : ""}`}>
+      <aside
+        id="workspace-navigation"
+        className={`sidebar${mobile ? " mobile-open" : ""}`}
+      >
         <div className="workspace-brand">
           <span className="workspace-mark">a</span>
           <div>
@@ -257,7 +280,8 @@ export function App() {
             onClick={() => go("actions")}
           >
             <Icon name="inbox" />
-            Attention{pending > 0 && <span className="nav-count">{pending}</span>}
+            Attention
+            {pending > 0 && <span className="nav-count">{pending}</span>}
           </button>
           <button
             className={
@@ -298,8 +322,8 @@ export function App() {
               className={`connection-dot${data.live ? " connected" : ""}`}
             />
             <span>
-              {data.live
-                ? "Job stream connected"
+              {(route.area === "detail" ? data.live : loaded && !listError)
+                ? "Connected to Amber"
                 : listError
                   ? "Server unavailable"
                   : "Connecting to Amber"}
@@ -319,7 +343,10 @@ export function App() {
           >
             <Icon name="menu" />
           </button>
-          <button className="breadcrumb" onClick={() => go("jobs")}>
+          <button
+            className="breadcrumb"
+            onClick={() => go(route.area === "detail" ? "jobs" : route.area)}
+          >
             <Icon name="jobs" />
             {areaTitle}
           </button>
@@ -540,92 +567,18 @@ export function App() {
                         data={data}
                         onReview={() => selectTab("hitl")}
                       />
-                      <Overview
+                      <Overview job={job} data={data} offline={offline} />
+                      {job.job_type === "procure_package" && (
+                        <WorkMilestones data={data} />
+                      )}
+                      <WorkResult
                         job={job}
-                        data={data}
-                        offline={offline}
+                        onHistory={() => selectTab("audit")}
                       />
-                      <div className="summary-columns">
-                        <section>
-                          <h2>Recent activity</h2>
-                          <ol className="activity-feed">
-                            {data.events
-                              .slice(-4)
-                              .reverse()
-                              .map((ev) => (
-                                <li key={ev.seq}>
-                                  <span className="activity-marker">
-                                    <Icon
-                                      name={
-                                        ev.event_type.includes("FAILED")
-                                          ? "clock"
-                                          : "check"
-                                      }
-                                    />
-                                  </span>
-                                  <div>
-                                    <span>{humanize(ev.event_type)}</span>
-                                    <p>
-                                      {ev.node_id
-                                        ? humanize(ev.node_id)
-                                        : "Job state updated"}
-                                    </p>
-                                  </div>
-                                  <time>
-                                    {new Date(ev.created_at).toLocaleTimeString(
-                                      [],
-                                      { hour: "2-digit", minute: "2-digit" },
-                                    )}
-                                  </time>
-                                </li>
-                              ))}
-                          </ol>
-                          {!data.events.length && (
-                            <p className="muted">No activity received yet.</p>
-                          )}
-                          <button
-                            className="text-button"
-                            onClick={() => selectTab("timeline")}
-                          >
-                            View all activity <Icon name="arrow" />
-                          </button>
-                        </section>
-                        <section className="evidence-preview">
-                          <h2>
-                            Source evidence <span>{data.citations.length}</span>
-                          </h2>
-                          <p>
-                            Trace the recommendation back to the original
-                            documents.
-                          </p>
-                          {data.citations.slice(0, 3).map((c) => (
-                            <button
-                              key={c.citation_id}
-                              onClick={() => openCitation(c)}
-                            >
-                              <Icon name="file" />
-                              <span>
-                                {c.source_label ??
-                                  c.artifact?.logical_name ??
-                                  "Source document"}
-                                <small>
-                                  {c.artifact?.revision
-                                    ? `Revision ${c.artifact.revision}`
-                                    : c.anchor_type}
-                                  {c.page != null ? ` · Page ${c.page}` : ""}
-                                </small>
-                              </span>
-                              <Icon name="chevron" />
-                            </button>
-                          ))}
-                          {!data.citations.length && (
-                            <p className="muted">
-                              Evidence will appear when source documents have
-                              been processed.
-                            </p>
-                          )}
-                        </section>
-                      </div>
+                      <WorkActivity
+                        data={data}
+                        onAll={() => selectTab("timeline")}
+                      />
                       <p className="freshness">
                         {data.updatedAt
                           ? `Data refreshed ${new Date(data.updatedAt).toLocaleTimeString()}`
@@ -651,6 +604,7 @@ export function App() {
                         jobId={jobId!}
                         onUploaded={changed}
                       />
+                      <JobFiles jobId={jobId!} version={data.updatedAt} />
                       <CitationsPanel
                         jobId={jobId!}
                         citations={data.citations}
@@ -664,6 +618,8 @@ export function App() {
                       selectedRequest={route.request}
                       citations={data.citations}
                       jobId={jobId!}
+                      job={job}
+                      data={data}
                       tickets={data.tickets}
                       onChanged={changed}
                       offline={offline}
@@ -700,31 +656,61 @@ export function App() {
             <>
               <div className="page-heading">
                 <div>
-
                   <h1 ref={first} tabIndex={-1}>
                     Needs your attention
                   </h1>
-                  <p>Start here to review Amber’s requests or see what is holding up a job.</p>
+                  <p>
+                    Amber prepares the work. Review its requests here, with the
+                    reasons and documents together.
+                  </p>
                 </div>
-                <button className="btn" onClick={() => go("jobs")}>Browse all jobs<Icon name="arrow" /></button>
+                <button className="btn" onClick={() => go("jobs")}>
+                  Browse all jobs
+                  <Icon name="arrow" />
+                </button>
               </div>
-              <NextActionsPanel jobs={jobs} onOpen={(item) => {
-                if (item.kind === "failed_step") go("detail", item.job_id, "dag");
-                else go("detail", item.job_id, "hitl", item.ref);
-              }} />
-              {jobs.some(j => j.status === "SUCCEEDED") && (
-                <section className="attention-completed" aria-labelledby="finished-jobs">
+              <ManagerInbox
+                jobs={jobs}
+                selectedRef={route.request}
+                onSelect={(item) =>
+                  go("actions", item.job_id, "summary", item.ref)
+                }
+                onOpenJob={(id, workflow) =>
+                  id
+                    ? go("detail", id, workflow ? "dag" : "summary")
+                    : go("jobs")
+                }
+                onJobsChanged={loadJobs}
+              />
+              {jobs.some((j) => j.status === "SUCCEEDED") && (
+                <section
+                  className="attention-completed"
+                  aria-labelledby="finished-jobs"
+                >
                   <h2 id="finished-jobs">Recently finished</h2>
                   <ul className="attention-list">
-                    {jobs.filter(j => j.status === "SUCCEEDED")
+                    {jobs
+                      .filter((j) => j.status === "SUCCEEDED")
                       .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-                      .slice(0, 3).map(j => (
+                      .slice(0, 3)
+                      .map((j) => (
                         <li key={j.job_id}>
-                          <span className="attention-icon"><Icon name="check" /></span>
-                          <div><h3>{jobTitle(j)}</h3><p>{date(j.updated_at)}</p></div>
-                          <button className="btn" onClick={() => openJob(j.job_id)}>View job<Icon name="arrow" /></button>
+                          <span className="attention-icon">
+                            <Icon name="check" />
+                          </span>
+                          <div>
+                            <h3>{jobTitle(j)}</h3>
+                            <p>{date(j.updated_at)}</p>
+                          </div>
+                          <button
+                            className="btn"
+                            onClick={() => openJob(j.job_id)}
+                          >
+                            View job
+                            <Icon name="arrow" />
+                          </button>
                         </li>
-                    ))}
+                      ))}
                   </ul>
                 </section>
               )}
@@ -757,7 +743,13 @@ export function App() {
                   </p>
                 </div>
               </div>
-              <Composer onCreated={openJob} project={project} />
+              <Composer
+                onCreated={(id) => {
+                  go("detail", id, "hitl");
+                  loadJobs();
+                }}
+                project={project}
+              />
             </>
           )}
           {route.area === "setup" && (

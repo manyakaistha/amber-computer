@@ -1,5 +1,5 @@
 import type {
-  Citation, Dag, Economics, EconomicsReport, Envelope, EventRow, Job, LedgerEntry, NodeDetail, Span, Ticket,
+  Citation, Dag, Economics, EconomicsReport, Envelope, EventRow, Job, JobFile, LedgerEntry, NodeDetail, Span, Ticket,
 } from "./types";
 import type {
   ApprovalPacket, CapabilityManifest, Completion, ConnectionHealth, EvidenceSearch, JobCreateRequest, JobCreateResponse,
@@ -45,6 +45,7 @@ export const api = {
     }
     return out;
   },
+  files: (id: string) => request<{ artifacts: JobFile[] }>(`/api/jobs/${id}/artifacts`).then(r => r.artifacts),
   hitl: (id: string) => request<{ tickets: Ticket[] }>(`/api/jobs/${id}/hitl`).then((r) => r.tickets),
   ledger: (id: string) => request<{ entries: LedgerEntry[] }>(`/api/jobs/${id}/ledger`).then((r) => r.entries),
   citations: (id: string) => request<{ citations: Citation[] }>(`/api/jobs/${id}/citations`).then((r) => r.citations),
@@ -58,7 +59,7 @@ export const api = {
     return res.arrayBuffer();
   },
   // Writes are the inbound MCP tools; the body is the unchanged AmberEnvelope even on STALE_NONCE (HTTP 409).
-  resolve: (hitlId: string, body: { decision_nonce: string; decision: "approve" | "reject"; resolved_by: string; comment?: string }) =>
+  resolve: (hitlId: string, body: { decision_nonce: string; decision: "approve" | "reject" | "edit"; resolved_by: string; comment?: string; option_id?: string; constraint_patch?: Record<string, unknown> }) =>
     envelopePost(`/api/hitl/${hitlId}/resolve`, body),
   steer: (id: string, body: { instruction: string; confirm?: boolean; requested_by: string }) =>
     envelopePost(`/api/jobs/${id}/steer`, body),
