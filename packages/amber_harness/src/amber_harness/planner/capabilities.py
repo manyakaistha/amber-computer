@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from amber_connectors_sdk.protocols import CAPABILITY_CATALOG, ToolCapability
+from amber_harness.mcp_pool import OPTIONAL_TOOLS
 from amber_schemas.validate import _ref_closure, registry
 
 from amber_harness.events import canonical, sha256_hex
@@ -76,7 +77,11 @@ class CapabilityCatalog:
                 defs = _ref_closure(in_def)
                 schema = {**defs[in_def], "$defs": defs}
                 out_def = reg[server][tool]["out"].rsplit("/", 1)[-1]
-            offered = (cap.side_effect == "read_only" and in_planner and not tool.startswith("lookup_") and schema is not None)
+            # Flag-gated optional tools (mcp_pool.OPTIONAL_TOOLS, e.g. the E6 PO lifecycle) may be absent on a stock
+            # server, so the planner never offers them.
+            optional = tool in OPTIONAL_TOOLS.get(server, frozenset())
+            offered = (cap.side_effect == "read_only" and in_planner and not tool.startswith("lookup_") and schema is not None
+                       and not optional)
             enabled = available_servers is None or server in available_servers
             permitted = gate is None or gate.permits(cap.side_effect)
             self._all[(server, tool)] = Capability(
