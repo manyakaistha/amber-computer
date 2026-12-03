@@ -24,18 +24,24 @@ body {
 }
 .workspace-app {
   padding: 18px;
-  gap: 18px;
+  gap: 24px;
   grid-template-columns: 220px minmax(0, 1fr);
   background: var(--soft-canvas);
 }
 .sidebar {
-  background: transparent;
-  border: 0;
-  height: calc(100dvh - 36px);
-  padding: 12px 0 0;
+  top: 18px;
+  align-self: start;
+  height: auto;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  background: var(--soft-surface);
+  border: 1px solid #fff;
+  border-radius: 24px;
+  box-shadow: var(--soft-raised);
+  padding: 14px 10px 12px;
 }
 .workspace-brand {
-  padding: 3px 14px;
+  padding: 3px 5px;
   gap: 12px;
   color: var(--soft-ink);
   font-weight: 650;
@@ -62,7 +68,7 @@ body {
   border: 1px solid #e5e8e1;
   box-shadow: var(--soft-inset);
   border-radius: 12px;
-  margin: 28px 0 18px;
+  margin: 17px 0 12px;
   padding: 12px;
   color: #637576;
   min-height: 44px;
@@ -73,9 +79,9 @@ body {
 .sidebar-nav {
   background: #f5f6f2;
   border: 1px solid #ffffffb3;
-  border-radius: 24px;
+  border-radius: 16px;
   box-shadow: var(--soft-inset);
-  padding: 15px 8px 18px;
+  padding: 10px 5px;
   gap: 5px;
 }
 .sidebar-nav > p {
@@ -135,19 +141,20 @@ body {
   margin: 14px 11px 10px;
 }
 .sidebar-bottom {
-  margin-top: auto;
-  padding: 22px 8px 15px;
+  margin-top: 10px;
+  padding: 8px 2px 0;
+  border-top: 1px solid #dce2d9;
 }
 .sidebar-bottom > button {
   background: #f4f5f1;
   border-radius: 14px;
-  box-shadow: var(--soft-button);
-  border: 1px solid #fff;
-  padding: 11px 13px;
+  box-shadow: none;
+  border: 0;
+  padding: 8px 10px;
   width: 100%;
 }
 .workspace-note {
-  padding-top: 22px;
+  padding-top: 9px;
   color: #63756b;
 }
 .workspace-stage {
@@ -1082,12 +1089,12 @@ body {
   .sidebar {
     display: none;
     position: fixed;
-    left: 8px;
-    top: 8px;
-    bottom: 8px;
-    width: 260px;
-    height: calc(100dvh - 16px);
-    padding: 18px 15px;
+    left: 12px;
+    top: 68px;
+    bottom: auto;
+    width: min(260px, calc(100vw - 24px));
+    max-height: calc(100dvh - 80px);
+    padding: 12px;
     background: #f1f4eb;
     border: 1px solid #fff;
     border-radius: 21px;

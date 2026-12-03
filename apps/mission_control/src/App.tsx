@@ -174,6 +174,11 @@ export function App() {
       ),
     [jobs, query, filter],
   );
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const closeNavigation = () => {
+    setMobile(false);
+    mobileToggle.current?.focus();
+  };
   const showPalette = useCallback(() => {
     setCommand("");
     palette.current?.showModal();
@@ -184,7 +189,7 @@ export function App() {
         e.preventDefault();
         showPalette();
       }
-      if (e.key === "Escape") setMobile(false);
+      if (e.key === "Escape" && mobile && !palette.current?.open) closeNavigation();
       if (e.key === "Escape" && more.current?.open) {
         more.current.open = false;
         more.current.querySelector("summary")?.focus();
@@ -200,7 +205,7 @@ export function App() {
       document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [showPalette]);
+  }, [showPalette, mobile]);
   const areaTitle = {
     jobs: "Jobs",
     detail: "Jobs",
@@ -222,7 +227,7 @@ export function App() {
       <a className="skip" href="#workspace-main">
         Skip to content
       </a>
-      <aside className={`sidebar${mobile ? " mobile-open" : ""}`}>
+      <aside id="workspace-navigation" className={`sidebar${mobile ? " mobile-open" : ""}`}>
         <div className="workspace-brand">
           <span className="workspace-mark">a</span>
           <div>
@@ -230,7 +235,7 @@ export function App() {
           </div>
           <button
             className="mobile-close btn ghost"
-            onClick={() => setMobile(false)}
+            onClick={closeNavigation}
             aria-label="Close navigation"
           >
             ×
@@ -300,9 +305,11 @@ export function App() {
       <div className="workspace-stage">
         <header className="workspace-bar">
           <button
+            ref={mobileToggle}
             className="btn ghost mobile-toggle"
             aria-label="Open navigation"
             aria-expanded={mobile}
+            aria-controls="workspace-navigation"
             onClick={() => setMobile(!mobile)}
           >
             <Icon name="menu" />
