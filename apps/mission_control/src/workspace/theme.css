@@ -127,7 +127,8 @@ body { min-height: 100%; }
 .w-change { margin: 16px 0 0; padding: 8px 0 8px 12px; border-left: 2px solid var(--w-attention); font-size: 13.5px; }
 .w-change strong { font-weight: 600; }
 
-.w-section { padding: 28px 0 8px; border-top: 1px solid var(--w-hair); margin-top: 28px; }
+.w-section { padding: 28px 0 8px; border-top: 1px solid var(--w-hair); margin-top: 28px; scroll-margin-top: 64px; }
+.w-section :is(h2, [tabindex="-1"]) { scroll-margin-top: 64px; }
 .w-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; min-height: 28px; }
 .w-h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .w-h2:focus { outline: none; }

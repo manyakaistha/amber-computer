@@ -354,7 +354,7 @@ function ConfirmBody({ pending, packet, award, vendorNames, who, setWho, busy, c
         <p>Rejecting stops this step. Nothing is sent and no purchase order draft is created.</p>
       )}
       <label className="w-field">
-        <span className="w-label">Recorded as</span>
+        <span className="w-label">Recorded as <span className="w-muted">(a label, not a verified identity)</span></span>
         <input className="w-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={busy} />
       </label>
       <div className="w-actions w-dialog-actions">
