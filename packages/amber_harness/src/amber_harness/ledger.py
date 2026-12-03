@@ -10,6 +10,13 @@
                 FAILED    -> the provider permanently refused this request: raise, never re-send (#6)
                 same key, different request_hash -> refuse (programming error; never re-send)
 
+UNKNOWN_OUTCOME (E5): an effect whose outcome cannot be known (the request left and the answer was lost: timeout, 5xx,
+crash between PREPARED and COMMITTED on a connector that cannot prove non-delivery) is parked in status UNKNOWN_OUTCOME.
+It is NEVER re-sent. It leaves that status only through positive provider evidence (``probe``/``lookup`` finds it ->
+COMMITTED) or an explicit, attributed operator resolution (``resolve_unknown``). A connector MAY expose
+``probe(action, idempotency_key=) -> {"state": "DELIVERED"|"NEVER_SENT"|"UNKNOWN", "response": {...}}``; without it the
+legacy rule applies (lookup hit -> reconcile, miss -> first dispatch again).
+
 Dispatch gate (R-28): a first dispatch (no ledger row) must claim a single-use receipt minted from an APPROVED ticket
 (``receipts.py``) in the SAME tx that inserts PREPARED, so an unauthorized effect leaves no ledger row and a cancel can
 never interleave between authorization and PREPARED. A PREPARED row whose lookup HITS is reconciliation (it records
@@ -30,6 +37,15 @@ from amber_harness.events import DuplicateEvent, canonical, emit, sha256_hex
 
 class PermanentRefusal(EngineError):
     """The provider rejected an effect and the ledger recorded it as terminal."""
+
+
+class UnknownOutcome(EngineError):
+    """The effect may or may not have happened. Nothing is re-sent; an operator reconciliation item is required."""
+
+    def __init__(self, connector: str, action: str, key: str, reason: str):
+        super().__init__("UNKNOWN_OUTCOME", f"{connector}/{action} outcome unknown ({reason}); reconciliation required, "
+                                            "the effect is never re-sent blindly")
+        self.connector, self.action, self.key, self.reason = connector, action, key, reason
 
 
 class DispatchRefused(PermanentRefusal):
@@ -66,6 +82,8 @@ def _prepare(c: Any, *, key: str, job_id: str, node_id: str, connector: str, act
             return "COMMITTED", json.loads(r["response_json"]) if r["response_json"] else {}
         if r["status"] == "FAILED":  # terminal: the provider permanently refused this exact request (#6)
             return "FAILED", json.loads(r["response_json"]) if r["response_json"] else {}
+        if r["status"] == "UNKNOWN_OUTCOME":
+            return "UNKNOWN", None
         return "RECONCILE", None
     c.execute("INSERT INTO idempotency_ledger(idem_key,job_id,node_id,connector,action,request_hash,mode,status,compensation)"
               " VALUES (?,?,?,?,?,?,?,'PREPARED',?)",
@@ -106,13 +124,77 @@ def _fail(c: Any, *, key: str, error: dict[str, Any]) -> None:
 
 def _commit(c: Any, *, key: str, job_id: str, node_id: str, response: dict[str, Any], via: str) -> None:
     c.execute("UPDATE idempotency_ledger SET status='COMMITTED', external_ref=?, response_json=?,"
-              " committed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE idem_key=? AND status='PREPARED'",
+              " committed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE idem_key=? AND status IN ('PREPARED','UNKNOWN_OUTCOME')",
               (response.get("external_ref"), canonical(response), key))
     try:
         emit(c, job_id, "SIDE_EFFECT_COMMITTED", node_id=node_id,
              payload={"key": key, "external_ref": response.get("external_ref"), "via": via}, dedupe_key=f"commit:{key}")
     except DuplicateEvent:
         pass
+
+
+def unknown_round(c: Any, job_id: str, key: str) -> int:
+    """How many times this effect was parked UNKNOWN_OUTCOME (a re-sent-then-lost effect can be parked again)."""
+    return int(c.execute("SELECT COUNT(*) FROM event_log WHERE job_id=? AND dedupe_key LIKE ?",
+                         (job_id, f"unknown:{key}:%")).fetchone()[0])
+
+
+def _mark_unknown(c: Any, *, key: str, job_id: str, node_id: str, connector: str, action: str, reason: str) -> None:
+    cur = c.execute("UPDATE idempotency_ledger SET status='UNKNOWN_OUTCOME' WHERE idem_key=? AND status='PREPARED'", (key,))
+    if cur.rowcount:
+        emit(c, job_id, "MCP_CALL_INTERRUPTED", node_id=node_id,
+             payload={"key": key, "connector": connector, "action": action, "reason": f"UNKNOWN_OUTCOME: {reason}"},
+             dedupe_key=f"unknown:{key}:{unknown_round(c, job_id, key) + 1}")
+
+
+def _reopen_prepared(c: Any, *, key: str) -> None:
+    c.execute("UPDATE idempotency_ledger SET status='PREPARED' WHERE idem_key=? AND status='UNKNOWN_OUTCOME'", (key,))
+
+
+async def _probe(conn: Any, action: str, key: str, *, was_unknown: bool) -> tuple[str, dict[str, Any] | None]:
+    """``(DELIVERED, response) | (NEVER_SENT, None) | (UNKNOWN, None)``. Only a connector that can PROVE non-delivery may
+    answer NEVER_SENT; a bare lookup miss proves it only for a row that was never declared UNKNOWN_OUTCOME."""
+    probe = getattr(conn, "probe", None)
+    if probe is not None:
+        v = await probe(action, idempotency_key=key)
+        state = v.get("state")
+        if state == "DELIVERED":
+            return "DELIVERED", dict(v.get("response") or {})
+        return ("NEVER_SENT", None) if state == "NEVER_SENT" else ("UNKNOWN", None)
+    found = await conn.lookup(action, idempotency_key=key)
+    if found is not None:
+        return "DELIVERED", found
+    return ("UNKNOWN", None) if was_unknown else ("NEVER_SENT", None)
+
+
+async def resolve_unknown(engine: Any, *, job_id: str, node_id: str, key: str, resolution: str, resolved_by: str,
+                          external_ref: str | None = None, note: str = "") -> dict[str, Any]:
+    """Explicit operator resolution of an UNKNOWN_OUTCOME row (the ONLY way out besides provider evidence).
+
+    ``DELIVERED`` -> COMMITTED with the operator-supplied ``external_ref`` (recorded as operator evidence);
+    ``NOT_DELIVERED`` -> the connector's ``operator_release`` hook is told first (so its own journal agrees), then the row
+    returns to PREPARED: the next dispatch re-validates the receipt and re-sends ONCE under the SAME key."""
+    if resolution not in ("DELIVERED", "NOT_DELIVERED"):
+        raise EngineError("INVALID_INPUT", "resolution must be DELIVERED or NOT_DELIVERED")
+    if not resolved_by.strip():
+        raise EngineError("INVALID_INPUT", "an operator resolution must name the operator")
+    row = await engine.store.read(lambda c: c.execute(
+        "SELECT status, connector, action FROM idempotency_ledger WHERE idem_key=? AND job_id=?", (key, job_id)).fetchone())
+    if row is None or row["status"] != "UNKNOWN_OUTCOME":
+        raise EngineError("CONFLICT", f"{key[:12]} is not UNKNOWN_OUTCOME")
+    if resolution == "DELIVERED":
+        if not external_ref:
+            raise EngineError("INVALID_INPUT", "DELIVERED needs the provider message reference the operator verified")
+        resp = {"external_ref": external_ref, "resolved_by": resolved_by, "resolution": "operator_confirmed_delivered",
+                "note": note}
+        await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=resp, via="operator"))
+        return resp
+    conn = engine.connectors.get(row["connector"])
+    release = getattr(conn, "operator_release", None)
+    if release is not None:
+        await release(row["action"], idempotency_key=key, operator=resolved_by, note=note)
+    await engine.store.tx(lambda c: _reopen_prepared(c, key=key))
+    return {"resolution": "operator_confirmed_not_delivered", "resolved_by": resolved_by, "note": note}
 
 
 async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str, action: str, args: dict[str, Any],
@@ -134,16 +216,25 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
         err = (stored or {}).get("error", {})
         raise PermanentRefusal(err.get("code", "UPSTREAM_ERROR"),
                                f"{connector}/{action} was refused earlier: {err.get('message', '')}")
+
+    async def park_unknown(reason: str) -> UnknownOutcome:
+        await engine.store.tx(lambda c: _mark_unknown(c, key=key, job_id=job_id, node_id=node_id, connector=connector,
+                                                      action=action, reason=reason))
+        return UnknownOutcome(connector, action, key, reason)
     async with engine.spans.span(job_id, "CONNECTOR", f"{connector}/{action}", node_id=node_id,
                                  parent_span_id=parent_span_id, attrs={"idem_key": key, "mode": mode}) as sp:
-        if state == "RECONCILE":
-            found = await conn.lookup(action, idempotency_key=key)
-            if found is not None:
+        if state in ("RECONCILE", "UNKNOWN"):
+            verdict, found = await _probe(conn, action, key, was_unknown=state == "UNKNOWN")
+            if verdict == "DELIVERED":
                 sp.attrs["via"] = "reconcile"
-                await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=found,
+                await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=found or {},
                                                        via="reconcile"))
-                return found
-            # lookup miss: nothing was delivered, so this is a first dispatch and must still be authorized, expiry included
+                return found or {}
+            if verdict == "UNKNOWN":
+                raise await park_unknown("no positive provider evidence and non-delivery cannot be proven")
+            if state == "UNKNOWN":
+                await engine.store.tx(lambda c: _reopen_prepared(c, key=key))
+            # proven not sent: this is a first dispatch and must still be authorized, expiry included
             await engine.store.tx(lambda c: _revalidate_recovered(
                 c, key=key, job_id=job_id, node_id=node_id, connector=connector, action=action, request_hash=rhash,
                 now=iso(engine.clock.now())))
@@ -162,6 +253,10 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
                     raise  # PREPARED stays: the retry reconciles with the SAME key
                 await engine.store.tx(lambda c: _fail(c, key=key, error={"code": e.code, "message": e.message}))
                 raise PermanentRefusal(e.code, e.message) from e
+            except Exception as e:
+                if getattr(e, "outcome_unknown", False):  # the request left and the answer was lost: never re-send
+                    raise await park_unknown(f"{type(e).__name__}: {e}"[:300]) from e
+                raise
             chaos.maybe_kill("after_send", node_id)
             sp.attrs["via"] = "act"
             await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id, response=resp, via="act"))

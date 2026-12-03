@@ -1,19 +1,26 @@
 """Pinned outbound Streamable HTTP MCP calls and the deterministic procurement handlers."""
 from __future__ import annotations
 
+import asyncio
+import contextvars
 import json
+import os
 import re
 from contextlib import asynccontextmanager
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
 from amber_connectors_sdk.protocols import ConnectorUnavailable
+from amber_connectors_sdk.remote_mcp import ElicitationDecision
 
+from amber_harness import core, receipts
 from amber_harness.context import ConnectorRateLimited, NodeContext, NodeRejected
 from amber_harness.core import EngineError
 from amber_harness.events import canonical, emit, sha256_hex
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
-from amber_harness.ids import span_id
+from amber_harness.ids import hitl_id_for, span_id
 from amber_harness.nodes import email_effect
 from amber_harness.receipts import effect_record
 
@@ -742,7 +749,7 @@ PROCUREMENT_SERVERS = {"mcp-doc-parser", "mcp-bid-leveler", "mcp-spec-compliance
 
 def outbound_handlers(endpoints: dict[str, McpEndpoint]) -> dict[str, Any]:
     handlers = (McpCall(endpoints), ReadProcurementContext(), EvaluateQuote(endpoints), ForecastQuote(endpoints), VendorRfqEmail(endpoints),
-                Recommend(), ApproveAward(), DraftPurchaseOrder(endpoints))
+                Recommend(), ApproveAward(), DraftPurchaseOrder(endpoints), MailSend())
     from amber_harness.submittal_nodes import submittal_handlers  # local: that module imports this one
 
     return {**{h.node_type: h for h in handlers}, **submittal_handlers(endpoints)}
@@ -759,3 +766,253 @@ def endpoints_from_config(servers: list[dict[str, Any]]) -> dict[str, McpEndpoin
         )
         for server in servers if server.get("enabled")
     }
+
+
+# =====================================================================================================================
+# E5 (#39): approved outbound mail. The send is gated by (1) the single-use receipt bound to the exact packet
+# (ledger.py/receipts.py), (2) the E1 mandate gate below when identity is enabled, and (3) the elicitation bridges that
+# answer the vendor MCP server's own "really send?" form from that same receipt, never auto-accepting.
+# =====================================================================================================================
+@dataclass(frozen=True)
+class Dispatch:
+    """The effect currently being dispatched (set around ``connector.act`` so the elicitation bridge can see it)."""
+    job_id: str
+    node_id: str
+    key: str
+    approver: str
+    recipients: tuple[str, ...]
+
+
+CURRENT_DISPATCH: contextvars.ContextVar[Dispatch | None] = contextvars.ContextVar("amber_current_dispatch", default=None)
+
+
+class MandateDenied(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(f"{code}: {message}")
+        self.code, self.message = code, message
+
+
+class IdentityMandateGate:
+    """E1 ``Authorizer.authorize_action`` at dispatch. The approver recorded on the receipt (``human:user:<id>``) is the
+    principal; the job's tenant/project scope comes from the identity store. Fail closed: an unscoped job or an approver that
+    is not a provisioned user is refused, except the explicit local-dev static principal (mandate-exempt, and audited as such)."""
+
+    def __init__(self, store: Any, authorizer: Any) -> None:
+        self.store, self.authorizer = store, authorizer
+
+    def check(self, *, job_id: str, approver: str, recipients: tuple[str, ...]) -> None:
+        from amberd.identity.models import ActionSpec, AuthorizationError, Permission, Principal
+
+        who = approver.removeprefix("human:")
+        scope = self.store.resource_scope("job", job_id)
+        if who == "legacy_static":
+            principal = Principal(actor="legacy_static", tenant_id="legacy", user_id=None, auth_method="legacy_static", legacy=True)
+            project = scope["project_id"] if scope else ""
+        elif scope is None:
+            raise MandateDenied("CROSS_TENANT_OR_UNKNOWN_PROJECT", f"job {job_id} has no tenant/project scope in the identity store")
+        elif not who.startswith("user:"):
+            raise MandateDenied("APPROVER_NOT_A_USER", f"approver {approver!r} is not a provisioned user; an effect needs a mandate")
+        else:
+            principal = Principal(actor=who, tenant_id=scope["tenant_id"], user_id=who.removeprefix("user:"), auth_method="dispatch")
+            project = scope["project_id"]
+        try:
+            self.authorizer.authorize_action(principal, project, ActionSpec(Permission.SEND_MESSAGE, recipients=tuple(recipients)))
+        except AuthorizationError as e:
+            raise MandateDenied(e.code, e.message) from None
+
+
+def mandate_gate_from_env(environ: Mapping[str, str] | None = None) -> IdentityMandateGate | None:
+    """``None`` (no gate; the Round 1 demo is unchanged) unless ``AMBER_IDENTITY_DB`` is set."""
+    env = os.environ if environ is None else environ
+    path = env.get("AMBER_IDENTITY_DB")
+    if not path:
+        return None
+    from amberd.identity.mandates import Authorizer
+    from amberd.identity.store import IdentityStore
+
+    store = IdentityStore(path)
+    return IdentityMandateGate(store, Authorizer(store))
+
+
+class ApprovedMailConnector:
+    """Wraps a mail connector (e.g. ``mcp_gmail.sender.GmailOutboundConnector``) for the ledger: mandate check at dispatch,
+    dispatch context for the elicitation bridge, and translation of the connector's typed refusals to engine errors."""
+
+    def __init__(self, inner: Any, engine: Any, gate: IdentityMandateGate | None = None) -> None:
+        self.inner, self.engine, self.gate = inner, engine, gate
+        self.name = inner.name
+
+    @staticmethod
+    def _recipients(args: dict[str, Any]) -> tuple[str, ...]:
+        return tuple(dict.fromkeys([*args.get("to_addrs", ()), *args.get("cc_addrs", ()), *args.get("bcc_addrs", ())]))
+
+    async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+        info = await self.engine.store.read(lambda c: c.execute(
+            "SELECT l.job_id, l.node_id, r.approver FROM idempotency_ledger l LEFT JOIN dispatch_receipts r"
+            " ON r.consumed_idem_key=l.idem_key WHERE l.idem_key=?", (idempotency_key,)).fetchone())
+        if info is None or info["approver"] is None:
+            raise EngineError("CONFLICT", "no ledger row / receipt backs this send")
+        d = Dispatch(info["job_id"], info["node_id"], idempotency_key, info["approver"], self._recipients(args))
+        if self.gate is not None and mode == "COMMIT":
+            try:
+                self.gate.check(job_id=d.job_id, approver=d.approver, recipients=d.recipients)
+            except MandateDenied as e:
+                raise EngineError("CONFLICT", f"mandate refused the send: {e}") from e
+        tok = CURRENT_DISPATCH.set(d)
+        try:
+            return await self.inner.act(action, args, idempotency_key=idempotency_key, mode=mode)
+        except Exception as e:
+            kind = getattr(e, "amber_kind", None)
+            if kind == "refused":
+                raise EngineError("UPSTREAM_ERROR", str(e)) from e
+            if kind == "invalid":
+                raise EngineError("INVALID_INPUT", str(e)) from e
+            if kind == "not_delivered":
+                raise EngineError("UPSTREAM_ERROR", str(e), retryable=True) from e
+            raise
+        finally:
+            CURRENT_DISPATCH.reset(tok)
+
+    async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        return await self.inner.lookup(action, idempotency_key=idempotency_key)
+
+    async def probe(self, action: str, *, idempotency_key: str) -> dict[str, Any]:
+        return await self.inner.probe(action, idempotency_key=idempotency_key)
+
+    async def operator_release(self, action: str, **kw: Any) -> None:
+        await self.inner.operator_release(action, **kw)
+
+
+_ADDR_IN_TEXT = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+
+
+def _fill_confirm_form(schema: dict[str, Any]) -> dict[str, Any] | None:
+    """Content for a pure confirmation form (only boolean properties), else None. Never invents any other value."""
+    props = schema.get("properties") or {}
+    if not props or any(p.get("type") != "boolean" for p in props.values()):
+        return None
+    return {k: True for k in props}
+
+
+class HitlElicitationBridge:
+    """``ElicitationBridge`` (E3 adapter contract) for elicitations the receipt cannot answer: opens an Amber HITL ticket whose
+    payload is ``{server, message, requested_schema, tool, trace_id}`` and waits for the human decision through the normal
+    nonce-checked ``resolve_hitl`` path. APPROVED -> accept (content = the JSON object in the approval comment, else a
+    pure-boolean confirm form); REJECTED -> decline; EDITED/SUPERSEDED/expired/timeout -> cancel. Never accepts without a
+    recorded human decision."""
+
+    def __init__(self, engine: Any, *, timeout_s: float = 900.0, poll_s: float = 0.25) -> None:
+        self.engine, self.timeout_s, self.poll_s = engine, timeout_s, poll_s
+
+    async def request_approval(self, server: str, message: str, requested_schema: dict[str, Any],
+                               context: dict[str, Any]) -> ElicitationDecision:
+        d = CURRENT_DISPATCH.get()
+        if d is None:
+            return ElicitationDecision("decline")  # no dispatch to attach a ticket to
+        key = f"elicit:{d.key}:{sha256_hex(canonical({'m': message, 's': requested_schema}))[:16]}"
+        gen = await self.engine.store.read(lambda c: core.node_generation(c, d.job_id, d.node_id))
+        hid = hitl_id_for(d.job_id, d.node_id, gen, key)
+        existing = await self.engine.store.read(lambda c: c.execute("SELECT 1 FROM hitl_requests WHERE hitl_id=?", (hid,)).fetchone())
+        if existing is None:
+            ticket = core.new_ticket(
+                d.job_id, d.node_id, gen, trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
+                title=f"{server} asks for confirmation", question=message,
+                options=[{"option_id": "approve", "label": "Approve", "effect": "accept"},
+                         {"option_id": "reject", "label": "Reject", "effect": "decline"}],
+                proposed_diff={"elicitation": {"server": server, "message": message, "requested_schema": requested_schema,
+                                               "tool": context.get("tool"), "trace_id": context.get("trace_id")}}, key=key)
+            await self.engine.store.tx(lambda c: emit(
+                c, d.job_id, "HITL_OPENED", node_id=d.node_id, payload={"hitl_id": ticket["id"], "elicitation": True},
+                proj=[{"t": "hitl", "status": "OPEN", **ticket}]))
+        waited = 0.0
+        while True:
+            row = await self.engine.store.read(lambda c: c.execute(
+                "SELECT status, resolution FROM hitl_requests WHERE hitl_id=?", (hid,)).fetchone())
+            if row is not None and row["status"] != "OPEN":
+                break
+            if waited >= self.timeout_s:
+                return ElicitationDecision("cancel")
+            await asyncio.sleep(self.poll_s)
+            waited += self.poll_s
+        if row["status"] == "REJECTED":
+            return ElicitationDecision("decline")
+        if row["status"] != "APPROVED":
+            return ElicitationDecision("cancel")
+        comment = (json.loads(row["resolution"]) or {}).get("comment")
+        try:
+            content = json.loads(comment) if comment else _fill_confirm_form(requested_schema)
+        except ValueError:
+            content = None
+        return ElicitationDecision("accept", content) if isinstance(content, dict) else ElicitationDecision("decline")
+
+
+class ReceiptElicitationBridge:
+    """Answers the vendor's own "send this?" form FROM the approved receipt of the effect being dispatched.
+
+    Accept only if (a) a dispatch is in progress and its consumed receipt is still valid, (b) every address mentioned in the
+    server's message is a recipient of the approved packet (the server must not be asking about a different send), and
+    (c) the form is a pure confirmation (booleans only). Anything else goes to ``fallback`` (a human ticket) or is declined."""
+
+    def __init__(self, engine: Any, fallback: Any | None = None) -> None:
+        self.engine, self.fallback = engine, fallback
+        self.accepted: list[str] = []
+
+    async def request_approval(self, server: str, message: str, requested_schema: dict[str, Any],
+                               context: dict[str, Any]) -> ElicitationDecision:
+        d = CURRENT_DISPATCH.get()
+        if d is None:
+            return ElicitationDecision("decline")
+        why = await self.engine.store.read(lambda c: receipts.authorize(
+            c, job_id=d.job_id, key=d.key, request_hash="", claim=False, node_id=""))
+        if why is not None:
+            return ElicitationDecision("decline")
+        allowed = {a.lower() for a in d.recipients}
+        if any(a.lower() not in allowed for a in _ADDR_IN_TEXT.findall(message)):
+            return ElicitationDecision("decline")  # the server is asking about a send the approver did not see
+        content = _fill_confirm_form(requested_schema)
+        if content is None:
+            return await self.fallback.request_approval(server, message, requested_schema, context) if self.fallback else ElicitationDecision("decline")
+        self.accepted.append(d.key)
+        return ElicitationDecision("accept", content)
+
+
+# ------------------------------------------------------------------------------- mail.send node (multi-turn aware)
+class MailSend:
+    """Approved, ledgered email through the official Gmail MCP connector (``mcp_gmail.sender``).
+
+    Multi-turn (clarifications, quote revisions, reminders, escalations): ``reply_to_node`` names an upstream ``mail.send``
+    node whose recorded ``thread_id``/``message_id`` bind this message to the same Gmail thread; ``in_reply_to`` /
+    ``references`` are carried in the packet. Every change of recipient, body, attachment or thread binding changes the packet
+    hash, so the previous approval cannot release it: a fresh approval of the new exact packet is required."""
+
+    node_type = "mail.send"
+    version = "0.1.0"
+    side_effecting = True
+
+    @staticmethod
+    async def _packet(ctx: NodeContext, params: dict[str, Any]) -> Any:
+        from mcp_gmail.sender import AttachmentRef, render_packet  # lazy: only mail jobs need the gmail package
+
+        thread_id, reply_to = params.get("thread_id"), params.get("reply_to_message_id")
+        refs = list(params.get("references") or [])
+        if params.get("reply_to_node"):
+            up = await ctx.upstream(params["reply_to_node"])
+            thread_id, reply_to = up.get("thread_id") or thread_id, up.get("message_id") or reply_to
+            refs += [r for r in up.get("references", []) if r not in refs]
+        atts = [AttachmentRef(a["filename"], a["sha256"], a.get("mime_type", "application/octet-stream")) for a in params.get("attachments", [])]
+        return render_packet(ctx.job_id, ctx.node_id, to=params["to_addrs"], subject=params["subject"],
+                             body_text=params.get("body_text", ""), cc=params.get("cc_addrs"), bcc=params.get("bcc_addrs"),
+                             attachments=atts, thread_id=thread_id, reply_to_message_id=reply_to,
+                             in_reply_to=params.get("in_reply_to"), references=refs)
+
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        p = await self._packet(ctx, params)
+        return [receipts.effect_record(params.get("connector", "gmail"), "send_email", p.args(), params.get("mode", "COMMIT"),
+                                       to_addrs=list(p.to), subject=p.subject, body=p.rendered_body(), packet=p.preview())]
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        await ctx.inputs()
+        p = await self._packet(ctx, params)
+        r = await ctx.side_effect(params.get("connector", "gmail"), "send_email", p.args(), mode=params.get("mode", "COMMIT"))
+        return {"message_id": r["external_ref"], "thread_id": r.get("thread_id"), "correlation_id": p.correlation_id,
+                "to_addrs": list(p.to), "references": list(p.references)}
