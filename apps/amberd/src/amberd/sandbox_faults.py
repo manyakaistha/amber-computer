@@ -57,7 +57,9 @@ def _locked(path: Path, *, timeout: float = 10.0, stale: float = 30.0):
             fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
             os.close(fd)
             break
-        except FileExistsError:
+        except (FileExistsError, PermissionError):
+            # Windows: creating a file whose previous holder is mid-unlink (delete pending) raises PermissionError,
+            # not FileExistsError. Both mean "held by someone else": wait, never fail the send.
             try:
                 if time.time() - lock.stat().st_mtime > stale:
                     lock.unlink()
@@ -79,7 +81,8 @@ def _locked(path: Path, *, timeout: float = 10.0, stale: float = 30.0):
 def _read(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (FileNotFoundError, ValueError):  # absent or unreadable JSON = nothing armed. Any other OSError propagates:
+        # treating a transiently locked file as empty would let the next write erase outstanding arms.
         return {"unknown_sends": 0, "parked": [], "released": [], "attempts": {}}
     n = data.get("unknown_sends", 0)
     att = data.get("attempts", {})
