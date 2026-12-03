@@ -16,12 +16,15 @@ import yaml
 from amber_connectors_sdk.blobs import BlobIntegrityError
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome, register_tool
+from amber_harness.actor_context import CURRENT_ACTOR
+from amber_harness.budget_guard import BudgetExceeded, budget_ticket
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for
 from amber_harness.llm import structured_llm_from_env
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
+from amber_harness.planner.adaptive import adaptive_planner_enabled, plan_adaptive
 from amber_harness.planner.catalog_planner import catalog_planner_enabled, compose_plan
 from amber_harness.planner.goals import INTENT_CATALOG_NEEDS, goal_validator, parse_goal
 from amber_harness.planner.steering import steer
@@ -56,9 +59,11 @@ def _hitl_trigger(open_hitl: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg: list[dict[str, Any]],
-                 endpoints: dict[str, McpEndpoint] | None = None, allow_eval_fixtures: bool = False) -> MCPServer:
+                 endpoints: dict[str, McpEndpoint] | None = None, allow_eval_fixtures: bool = False,
+                 router: Any = "env") -> MCPServer:
     s = MCPServer(name=SERVER, version=VERSION, instructions=INSTRUCTIONS)
-    router = structured_llm_from_env() if os.environ.get("AMBER_LLM_PROVIDERS") else None
+    if isinstance(router, str) and router == "env":  # an explicit router (or None) is for tests / embedding; default = env
+        router = structured_llm_from_env() if os.environ.get("AMBER_LLM_PROVIDERS") else None
     goal_schema = goal_validator()
 
     async def goal_spec_of(job_id: str) -> dict[str, Any]:
@@ -126,20 +131,48 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     # ------------------------------------------------------------------ create_procurement_job
     async def create_procurement_job(a: dict[str, Any]) -> ToolOutcome:
         overrides = dict(a.get("goal_overrides") or {})
-        gs, usage = await parse_goal(a["goal_text"], overrides, templates, router)
+        # #54: every harness-side model call below goes through the budget guard (job max_usd, project budget, unknown
+        # prices), including an idempotent retry's calls, which are billed to (and checked against) the existing job.
+        actor = CURRENT_ACTOR.get()
+        guard = engine.budget_guard
+        budget = await guard.begin(client_request_id=a["client_request_id"], max_usd=float(a.get("max_usd", 5.0)),
+                                   scope=(actor.tenant_id, actor.project_id) if actor and actor.project_id else None)
+        llm = budget.wrap(router)
+        parked: BudgetExceeded | None = None
+        try:
+            gs, usage = await parse_goal(a["goal_text"], overrides, templates, llm)
+        except BudgetExceeded as e:  # refused before any call: classify offline (no model) and park the job below
+            parked = e
+            gs, usage = await parse_goal(a["goal_text"], overrides, templates, None)
         if not goal_schema.is_valid(gs):
             raise ToolFailure("INVALID_INPUT", "Parsed goal does not satisfy the GoalSpec contract")
         if gs["job_type"] in EVAL_ONLY_JOB_TYPES and not allow_eval_fixtures:
             raise ToolFailure("INVALID_INPUT", f"job_type {gs['job_type']!r} is an eval fixture and is not available "
                                                "through public admission")
         dry_run = bool(a.get("dry_run"))
-        composed, planned = None, None
-        if catalog_planner_enabled() and not has_template(gs["job_type"]):  # #27 B: flag off => this line is inert
-            planned = await compose_plan(a["goal_text"], gs, router, dry_run=dry_run,
-                                         available_servers=None if endpoints is None else set(endpoints), endpoints=endpoints)
-            composed = planned.plan
-        plan, tickets = intake_plan(gs, dry_run, composed, planned.note if planned is not None else None)
-        unresolved = set(gs.get("unresolved_fields", [])) | {"job_type" if tk["field"] == "capability_gap" else tk["field"] for tk in tickets}
+        composed, planned, adaptive = None, None, None
+        try:
+            if parked is not None:
+                raise parked
+            if adaptive_planner_enabled() and not has_template(gs["job_type"]):  # #54: opt-in adaptive planner (E7)
+                adaptive = await plan_adaptive(a["goal_text"], gs, llm, gate=engine.authority_gate(actor=actor.actor if actor else None,
+                                                                                                  scope=actor),
+                                               endpoints=endpoints, dry_run=dry_run,
+                                               available_servers=None if endpoints is None else set(endpoints))
+            elif catalog_planner_enabled() and not has_template(gs["job_type"]):  # #27 B: flag off => this line is inert
+                planned = await compose_plan(a["goal_text"], gs, llm, dry_run=dry_run,
+                                             available_servers=None if endpoints is None else set(endpoints), endpoints=endpoints)
+                composed = planned.plan
+        except BudgetExceeded as e:
+            parked = e
+        if parked is not None:
+            plan, tickets = None, [budget_ticket(parked)]
+        elif adaptive is not None:
+            plan, tickets = adaptive.plan, adaptive.tickets
+        else:
+            plan, tickets = intake_plan(gs, dry_run, composed, planned.note if planned is not None else None)
+        unresolved = set() if parked is not None else (
+            set(gs.get("unresolved_fields", [])) | {"job_type" if tk["field"] == "capability_gap" else tk["field"] for tk in tickets})
         if unresolved:
             gs["unresolved_fields"] = sorted(unresolved)
         job_id, created = await engine.create_job(goal_text=a["goal_text"], client_request_id=a["client_request_id"],
@@ -149,6 +182,12 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
             await engine.spans.observe_llm(job_id, "planner.goal", *usage)
         if planned is not None and planned.usage is not None:
             await engine.spans.observe_llm(job_id, "planner.catalog", *planned.usage)
+        if adaptive is not None and adaptive.usage is not None:
+            await engine.spans.observe_llm(job_id, "planner.adaptive", *adaptive.usage)
+        budget.adopt(job_id)
+        if parked is not None:
+            await guard.emit_exceeded(job_id, parked)
+        await guard.settle(job_id, budget.scope)  # BUDGET_WARNING / BUDGET_EXCEEDED from persisted spend
         if plan is not None:
             await engine.submit_plan(job_id, plan, if_absent=True)  # crash between create and plan => re-submitted
         st = await engine.job_state(job_id)
@@ -158,7 +197,9 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
             "SELECT 1 FROM dag_nodes WHERE job_id=? AND node_id='hitl_plan'", (job_id,)).fetchone())
         if has_plan_gate:
             result["plan_hitl_id"] = hitl_id_for(job_id, "hitl_plan", 0, "")
-        return ToolOutcome(result=result, job_id=job_id)
+        warnings = None if parked is None else [{"code": "BUDGET_EXCEEDED", "message": f"No model call was made ({parked.reason}); "
+                                                 f"the job is parked with a ticket: {parked.detail}"}]
+        return ToolOutcome(result=result, job_id=job_id, warnings=warnings)
 
     # ------------------------------------------------------------------ get_job_state
     async def get_job_state(a: dict[str, Any]) -> ToolOutcome:
@@ -226,7 +267,8 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     # ------------------------------------------------------------------ steer_job
     async def steer_job(a: dict[str, Any]) -> ToolOutcome:
         await require_job(a["job_id"])
-        out = await steer(engine, a["job_id"], a["instruction"], bool(a.get("confirm")), a["requested_by"])
+        out = await steer(engine, a["job_id"], a["instruction"], bool(a.get("confirm")), a["requested_by"], router=router,
+                          endpoints=endpoints, available_servers=None if endpoints is None else set(endpoints))
         return ToolOutcome(result=out, job_id=a["job_id"])
 
     # ------------------------------------------------------------------ get_verified_report

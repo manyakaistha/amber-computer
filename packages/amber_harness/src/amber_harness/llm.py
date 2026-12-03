@@ -78,6 +78,15 @@ class RoutedStructuredLLM:
             raise ValueError("at least one provider is required")
         self.providers = providers
 
+    def models(self) -> list[str]:
+        """Model ids the configured providers will call (those that declare one): the budget guard prices these BEFORE a call."""
+        return sorted({m for p in self.providers if isinstance(m := getattr(p, "model", None), str)})
+
+    def with_budget(self, budget: Any) -> Any:
+        """This router behind the #54 budget guard (``budget_guard.CallBudget``): every ``complete`` is checked first."""
+        from amber_harness.budget_guard import GuardedLLM
+        return GuardedLLM(self, budget)
+
     async def complete(self, *, system: str, messages: list[dict[str, Any]], schema: dict[str, Any]) -> LlmResult:
         errors = []
         limited: LlmRateLimited | None = None
