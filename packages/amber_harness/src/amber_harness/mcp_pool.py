@@ -21,6 +21,15 @@ class ContractMismatch(RuntimeError):
     """A server advertises a tool schema that differs from the frozen contract."""
 
 
+# Contract tools a server may leave unadvertised (feature-flagged). Anything it DOES advertise must still match the
+# contract exactly, and calling one it did not advertise is refused. E6 (#40): mcp-erp exposes the PO lifecycle only
+# with --enable-lifecycle.
+OPTIONAL_TOOLS: dict[str, frozenset[str]] = {
+    "mcp-erp": frozenset({"issue_po", "record_supplier_ack", "amend_po", "record_delivery", "resolve_po_exception",
+                          "get_po"}),
+}
+
+
 @dataclass
 class McpEndpoint:
     server: str
@@ -81,7 +90,8 @@ class McpEndpoint:
         async with asyncio.timeout(min(10, self.timeout_s)):
             advertised = await client.list_tools()
         tools = {tool.name: tool for tool in advertised.tools}
-        if advertised.next_cursor or len(tools) != len(advertised.tools) or set(tools) != want:
+        required = want - OPTIONAL_TOOLS.get(self.server, frozenset())
+        if advertised.next_cursor or len(tools) != len(advertised.tools) or not required <= set(tools) <= want:
             raise ContractMismatch(f"{self.server} advertises {sorted(tools)}, contract has {sorted(want)}")
         hashes = {}
         for name, t in tools.items():
@@ -139,7 +149,9 @@ class McpEndpoint:
             raise EngineError("INVALID_INPUT", f"{self.server}.{tool} is not in the contract")
         recovery = self._half_open if self._failures >= self.failure_threshold else nullcontext()
         async with self._gate, recovery:
-            ready, client, _ = await self._session()
+            ready, client, hashes = await self._session()
+            if tool not in hashes:
+                raise EngineError("INVALID_INPUT", f"{self.server}.{tool} is optional and not enabled on this server")
             try:
                 meta = RequestParamsMeta(parent_span_id=parent_span_id) if parent_span_id else None
                 reply = await client.call_tool(tool, args, read_timeout_seconds=self.timeout_s, meta=meta)

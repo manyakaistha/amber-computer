@@ -77,3 +77,13 @@ Figures come from `telemetry_spans`. They carry an `ESTIMATE` badge unless the l
 ## Build
 
 `npm ci && npm run build` (runs `tsc --noEmit` then `vite build`; output in `dist/`, git-ignored).
+
+## Operator workspace (issue #42)
+
+The header has a `Jobs` / `Workspace` switch. Jobs keeps every Round 1 view and adds `Plan`, `Timeline`, `Search evidence` and `Audit`
+tabs; Decisions now shows the exact rendered effect (recipients, subject, body, amounts, terms). Workspace holds Next actions,
+Onboarding (project, remote MCP setup, sample project), New job (composer + plan review) and Connections (health, send reconciliation,
+quarantine). Routes: `GET /api/workspace/{sources,next-actions,projects,capabilities,connections/health,reconciliation,quarantine,mcp/presets,mcp/connections}`,
+`POST /api/workspace/mcp/connections`, `POST /api/jobs`, and `GET /api/jobs/{id}/{plan-review,approval-packets,timeline,evidence/search,completion,audit-export}`.
+Not live yet and labelled in the UI: remote MCP connections (stub until #37), quarantine (fixtures until #36), accepted/delivered counts and
+provider evidence on reconciliation (#39), assignment/escalation ownership (no persistence), connection health (needs a wired specialist registry).

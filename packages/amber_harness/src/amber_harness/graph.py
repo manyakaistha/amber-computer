@@ -56,3 +56,24 @@ def validate_plan(node_ids: list[str], edges: list[tuple[str, str]]) -> None:
         g.add_edge(a, b)
     if not nx.is_directed_acyclic_graph(g):
         raise ValueError(f"plan has a cycle: {nx.find_cycle(g)}")
+
+
+def ancestors_of(parents: dict[str, set[str]], node: str) -> set[str]:
+    """Every transitive parent of ``node`` in a parent map."""
+    out: set[str] = set()
+    stack = list(parents.get(node, ()))
+    while stack:
+        p = stack.pop()
+        if p not in out:
+            out.add(p)
+            stack.extend(parents.get(p, ()))
+    return out
+
+
+def topo_order(node_ids: list[str], edges: list[tuple[str, str]]) -> list[str]:
+    """Deterministic (lexicographic) topological order; raises ValueError on a cycle or unknown edge endpoint."""
+    validate_plan(node_ids, edges)
+    g = nx.DiGraph()
+    g.add_nodes_from(sorted(node_ids))
+    g.add_edges_from(edges)
+    return list(nx.lexicographical_topological_sort(g))
