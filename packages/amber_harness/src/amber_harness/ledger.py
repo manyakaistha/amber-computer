@@ -255,7 +255,19 @@ async def side_effect(engine: Any, *, job_id: str, node_id: str, connector: str,
                 raise PermanentRefusal(e.code, e.message) from e
             except Exception as e:
                 if getattr(e, "outcome_unknown", False):  # the request left and the answer was lost: never re-send
-                    raise await park_unknown(f"{type(e).__name__}: {e}"[:300]) from e
+                    reason = f"{type(e).__name__}: {e}"[:300]
+                    await engine.store.tx(lambda c: _mark_unknown(c, key=key, job_id=job_id, node_id=node_id,
+                                                                  connector=connector, action=action, reason=reason))
+                    try:  # one immediate evidence check; anything but positive evidence leaves the row UNKNOWN_OUTCOME
+                        verdict, found = await _probe(conn, action, key, was_unknown=True)
+                    except Exception:  # noqa: BLE001 - an inconclusive probe is not a negative
+                        verdict, found = "UNKNOWN", None
+                    if verdict == "DELIVERED":
+                        sp.attrs["via"] = "reconcile"
+                        await engine.store.tx(lambda c: _commit(c, key=key, job_id=job_id, node_id=node_id,
+                                                               response=found or {}, via="reconcile"))
+                        return found or {}
+                    raise UnknownOutcome(connector, action, key, reason) from e
                 raise
             chaos.maybe_kill("after_send", node_id)
             sp.attrs["via"] = "act"

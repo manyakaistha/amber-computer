@@ -990,6 +990,21 @@ class MailSend:
     side_effecting = True
 
     @staticmethod
+    async def _effect_node(ctx: NodeContext, params: dict[str, Any]) -> str:
+        """The mail node this packet belongs to. ``preview`` runs in the APPROVAL node's context, so the node is found by its
+        params; two mail nodes with byte-identical params are refused (add a distinguishing ``send_id``)."""
+        if ctx.node_type == "mail.send":
+            return ctx.node_id
+        want = canonical(params)
+        rows = await ctx.engine.store.read(lambda c: c.execute(
+            "SELECT node_id, params FROM dag_nodes WHERE job_id=? AND node_type='mail.send' ORDER BY node_id", (ctx.job_id,)).fetchall())
+        hits = [r["node_id"] for r in rows if canonical(json.loads(r["params"])) == want]
+        if len(hits) != 1:
+            raise EngineError("INVALID_INPUT", f"cannot bind the mail packet to one node ({len(hits)} mail.send nodes have these "
+                                               "params); give each a distinct send_id")
+        return hits[0]
+
+    @staticmethod
     async def _packet(ctx: NodeContext, params: dict[str, Any]) -> Any:
         from mcp_gmail.sender import AttachmentRef, render_packet  # lazy: only mail jobs need the gmail package
 
@@ -1000,7 +1015,7 @@ class MailSend:
             thread_id, reply_to = up.get("thread_id") or thread_id, up.get("message_id") or reply_to
             refs += [r for r in up.get("references", []) if r not in refs]
         atts = [AttachmentRef(a["filename"], a["sha256"], a.get("mime_type", "application/octet-stream")) for a in params.get("attachments", [])]
-        return render_packet(ctx.job_id, ctx.node_id, to=params["to_addrs"], subject=params["subject"],
+        return render_packet(ctx.job_id, await MailSend._effect_node(ctx, params), to=params["to_addrs"], subject=params["subject"],
                              body_text=params.get("body_text", ""), cc=params.get("cc_addrs"), bcc=params.get("bcc_addrs"),
                              attachments=atts, thread_id=thread_id, reply_to_message_id=reply_to,
                              in_reply_to=params.get("in_reply_to"), references=refs)

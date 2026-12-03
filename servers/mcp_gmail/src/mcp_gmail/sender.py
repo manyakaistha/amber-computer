@@ -274,7 +274,12 @@ class GmailOutboundConnector:
 
     async def _discovered(self) -> set[str]:
         if self._tools is None:
-            self._tools = {t.name for t in await self.client.list_tools()}
+            try:
+                self._tools = {t.name for t in await self.client.list_tools()}
+            except Exception as e:  # noqa: BLE001 - tools/list is read-only: no send request has been made yet
+                code = getattr(e, "code", "DISCOVERY_FAILED")
+                raise SendNotDelivered(code if code in ("AUTH_EXPIRED", "PAUSED") else "DISCOVERY_FAILED",
+                                       f"Gmail MCP tool discovery failed ({type(e).__name__}); nothing was sent") from e
         return self._tools
 
     def _mail_args(self, p: Packet, tool: str) -> dict[str, Any]:
