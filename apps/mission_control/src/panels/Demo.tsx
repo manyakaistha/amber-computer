@@ -33,7 +33,7 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
   };
   return (
     <div className="demo">
-      <button className="btn" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>Demo controls</button>
+      <button className="btn" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>Sandbox demo</button>
       <dialog ref={dialog} className="demo-pop glass-surface" aria-label="Demo controls">
         <header className="row demo-head"><h2>Demo controls</h2><button autoFocus className="btn small" onClick={() => dialog.current?.close()}>Close</button></header>
         <div className="row wrap">

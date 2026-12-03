@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 export function StatusPill({ status }: { status: string }) {
-  return <span className={`pill st-${status}`}>{status}</span>;
+  return <span className={`pill st-${status}`}>{{ WAITING_HUMAN: "Needs decision", WAITING_EXTERNAL: "Waiting for replies", SUCCEEDED: "Workflow finished", RUNNING: "In progress", PREPARED: "Prepared", UNKNOWN_OUTCOME: "Outcome unknown" }[status] ?? humanize(status)}</span>;
 }
 
 export function Json({ value, collapsed = false }: { value: unknown; collapsed?: boolean }) {

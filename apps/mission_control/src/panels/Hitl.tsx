@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ws } from "../api";
 import { useAsync } from "../resilience";
 import { EffectPackets } from "./JobExtras";
@@ -25,6 +25,9 @@ function Banner({ o, onClose }: { o: Outcome; onClose: () => void }) {
 
 export function HitlPanel({ jobId, tickets, onChanged, offline, staleAward }: { jobId: string; tickets: Ticket[]; onChanged: () => void; offline: boolean; staleAward: boolean }) {
   const packets = useAsync(() => ws.packets(jobId), [jobId, tickets.length, tickets.filter((t) => t.status === "OPEN").length], 0);
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const [proposed, setProposed] = useState<{ ticket: Ticket; decision: "approve" | "reject" } | null>(null);
+  useEffect(() => { if (proposed) confirmation.current?.showModal(); }, [proposed]);
   const [who, setWho] = useState("mission-control");
   const [busy, setBusy] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -65,10 +68,10 @@ export function HitlPanel({ jobId, tickets, onChanged, offline, staleAward }: { 
       <EffectPackets packet={packets.data?.find((p) => p.hitl_id === t.hitl_id)} />
       {(t.actionable || t.superseded) && (
         <div className="row">
-          <button className={t.status === "OPEN" ? "btn primary" : "btn danger"} disabled={offline || busy !== null} onClick={() => void decide(t, "approve")}>
+          <button className={t.status === "OPEN" ? "btn primary" : "btn danger"} disabled={offline || busy !== null} onClick={() => setProposed({ ticket: t, decision: "approve" })}>
             {t.status === "OPEN" ? "Approve" : "Test previous approval"}
           </button>
-          {t.actionable && <button className="btn" disabled={offline || busy !== null} onClick={() => void decide(t, "reject")}>Reject</button>}
+          {t.actionable && <button className="btn" disabled={offline || busy !== null} onClick={() => setProposed({ ticket: t, decision: "reject" })}>Reject</button>}
         </div>
       )}
       <details className="inspect"><summary>Technical proof</summary>
@@ -79,8 +82,15 @@ export function HitlPanel({ jobId, tickets, onChanged, offline, staleAward }: { 
   );
   return (
     <Panel title="Decisions" aside={<label className="field inline"><span>Reviewer</span><input className="glass-field" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Reviewer name" /></label>}>
+      <dialog ref={confirmation} className="approval-confirm" aria-labelledby="confirm-title" onClose={() => setProposed(null)}>
+        <h2 id="confirm-title">{proposed?.decision === "approve" ? "Confirm approval" : "Confirm rejection"}</h2>
+        <p>{proposed?.ticket.question}</p>
+        <EffectPackets packet={packets.data?.find(p => p.hitl_id === proposed?.ticket.hitl_id)} />
+        <p className="muted small-text">This records your decision against the current request. Approval may release the proposed actions. New evidence can invalidate this request.</p>
+        <div className="row wrap"><button autoFocus className="btn" onClick={() => confirmation.current?.close()}>Cancel</button><button className="btn primary" disabled={offline || busy !== null || !proposed} onClick={() => { if (proposed) { const p = proposed; confirmation.current?.close(); void decide(p.ticket, p.decision); } }}>{proposed?.decision === "approve" ? "Confirm approval" : "Confirm rejection"}</button></div>
+      </dialog>
       <h3 id="review-heading" tabIndex={-1}>Current requests</h3>
-      {packets.error && !packets.data && <p className="muted small-text" role="status">Exact-effect details are unavailable right now; decisions still work.</p>}
+      {packets.error && !packets.data && <p className="muted small-text" role="status">Exact-effect details could not load. Inspect the request before deciding; do not approve an effect you cannot verify.</p>}
       {outcome && <Banner o={outcome} onClose={() => setOutcome(null)} />}
       {open.length ? <ul className="tickets">{open.map(renderTicket)}</ul> : <p className="muted">No decision is waiting for you.</p>}
       {history.length > 0 && <details className="inspect"><summary>Decision history ({history.length})</summary><ul className="tickets">{history.map(renderTicket)}</ul></details>}

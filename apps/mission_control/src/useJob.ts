@@ -12,10 +12,12 @@ export interface JobData {
   economics: Economics | null;
   live: boolean;
   error: string | null;
+  warnings: string[];
+  updatedAt: string | null;
   refresh: () => void;
 }
 
-const EMPTY: Omit<JobData, "live" | "error" | "refresh"> = {
+const EMPTY: Omit<JobData, "live" | "error" | "refresh" | "warnings" | "updatedAt"> = {
   dag: null, tickets: [], ledger: [], citations: [], events: [], spans: [], economics: null,
 };
 
@@ -26,17 +28,28 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
   const latestLoad = useRef(0);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const current = useRef<string | null>(null);
 
   const load = useCallback(async (id: string) => {
     const generation = ++latestLoad.current;
     try {
-      const [dag, tickets, ledger, citations, events, tel] = await Promise.all([
+      const [dag, tickets, ledger, citations, events, tel] = await Promise.allSettled([
         api.dag(id), api.hitl(id), api.ledger(id), api.citations(id), api.events(id), api.telemetry(id),
       ]);
       if (current.current !== id || generation !== latestLoad.current) return;
-      setData({ dag, tickets, ledger, citations, events, spans: tel.spans, economics: tel.economics });
+      if (dag.status === "rejected" || tickets.status === "rejected") throw new Error("The workflow or current approval requests could not be refreshed.");
+      setData(previous => ({ dag: dag.value, tickets: tickets.value,
+        ledger: ledger.status === "fulfilled" ? ledger.value : previous.ledger,
+        citations: citations.status === "fulfilled" ? citations.value : previous.citations,
+        events: events.status === "fulfilled" ? events.value : previous.events,
+        spans: tel.status === "fulfilled" ? tel.value.spans : previous.spans,
+        economics: tel.status === "fulfilled" ? tel.value.economics : previous.economics }));
+      setWarnings([[ledger, "action history"], [citations, "evidence"], [events, "activity"], [tel, "usage"]]
+        .filter(([result]) => typeof result !== "string" && result.status === "rejected").map(([, name]) => name as string));
+      setUpdatedAt(new Date().toISOString());
       setLoadedJob(id);
       setError(null);
     } catch (e) {
@@ -53,6 +66,8 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
     current.current = jobId;
     setData(EMPTY);
     setLoadedJob(null);
+    setWarnings([]);
+    setUpdatedAt(null);
     setError(null);
     setLive(false);
     if (!jobId) return;
@@ -77,5 +92,5 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
   }, [jobId, load, refresh, onJobChange]);
 
   const matching = loadedJob === jobId;
-  return { ...(matching ? data : EMPTY), live: matching && live, error: current.current === jobId ? error : null, refresh };
+  return { ...(matching ? data : EMPTY), warnings: matching ? warnings : [], updatedAt: matching ? updatedAt : null, live: matching && live, error: current.current === jobId ? error : null, refresh };
 }

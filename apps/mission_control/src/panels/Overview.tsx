@@ -1,87 +1,62 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { Job, Ticket } from "../types";
+import type { Job } from "../types";
 import type { JobData } from "../useJob";
-import { humanize, money } from "../ui";
+import { humanize, money, StatusPill } from "../ui";
+import { Icon } from "../shell/Icon";
 
 type Recommendation = {
   recommended_vendor?: string | null;
   recommended_total_usd?: number | null;
+  recommended_rev?: string | null;
+  recommended_price_usd?: number | null;
+  owner_adders_usd?: number | null;
+  dates?: { need_date?: string; forecast_basis?: string; order_by_sensitivity?: Record<string, { p80_at_planned_award?: string | null }> };
 };
-
-export function Overview({ job, data, offline, onReview }: {
-  job: Job; data: JobData; offline: boolean; onReview: () => void;
-}) {
-  const nodes = data.dag?.nodes ?? [];
-  const recommendation = nodes.find((node) => node.node_type === "decide.recommend");
-  const recommendationRef = recommendation?.status === "SUCCEEDED" ? recommendation.output_ref : null;
+export function Overview({ job, data, offline, onReview }: { job: Job; data: JobData; offline: boolean; onReview: () => void }) {
+  const recommendation = data.dag?.nodes.find(n => n.node_type === "decide.recommend");
+  const ref = recommendation?.status === "SUCCEEDED" ? recommendation.output_ref : null;
   const [output, setOutput] = useState<{ ref: string; value: Recommendation } | null>(null);
   useEffect(() => {
-    if (!recommendation || !recommendationRef) return;
+    if (!recommendation || !ref) return;
     let active = true;
-    api.node(job.job_id, recommendation.node_id).then((detail) => {
-      if (active && detail.node.output_ref === recommendationRef) {
-        setOutput({ ref: recommendationRef, value: detail.output as Recommendation });
-      }
-    }).catch(() => {});
+    api.node(job.job_id, recommendation.node_id).then(detail => { if (active && detail.node.output_ref === ref) setOutput({ ref, value: detail.output as Recommendation }); }).catch(() => { if (active) setOutput(null); });
     return () => { active = false; };
-  }, [job.job_id, recommendation?.node_id, recommendationRef]);
-
-  const award = (ticket: Ticket) => nodes.some((node) => node.node_id === ticket.node_id && node.node_type === "procurement.award_approval");
-  const previous = [...data.tickets].reverse().sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .find((ticket) => ticket.superseded && award(ticket));
-  const active = data.tickets.filter((ticket) => ticket.actionable);
-  const current = output?.ref === recommendationRef ? output?.value : null;
+  }, [job.job_id, recommendation?.node_id, ref]);
+  const current = output?.ref === ref ? output.value : null;
   const vendor = current?.recommended_vendor;
-  const oldVendor = (previous?.proposed_diff as Recommendation | undefined)?.recommended_vendor;
-  const stale = nodes.some((node) => node.status === "STALE");
-  const revision = data.events.filter((event) => event.event_type === "ARTIFACT_SUPERSEDED").at(-1);
-  const revisionCause = revision && data.events.findLast((event) =>
-    event.event_type === "EXTERNAL_EVENT_RECEIVED" && event.seq < revision.seq &&
-    Array.isArray(event.payload.artifact_ids) && event.payload.artifact_ids.includes(revision.payload.artifact_id));
-  const affected = new Set(data.events.filter((event) => revisionCause && event.event_type === "NODE_INVALIDATED" && event.payload.cause_seq === revisionCause.seq).map((event) => event.node_id));
-  const rerun = new Set(data.events.filter((event) => revisionCause && event.seq > revisionCause.seq && event.event_type === "NODE_STARTED" && affected.has(event.node_id)).map((event) => event.node_id)).size;
-  const cached = new Set(data.events.filter((event) => revisionCause && event.seq < revisionCause.seq && event.node_id &&
-    ["NODE_SUCCEEDED", "NODE_SATISFIED"].includes(event.event_type) && !affected.has(event.node_id)).map((event) => event.node_id)).size;
-  const replanning = stale || Boolean(revision && affected.size && !current && recommendation && ["READY", "RUNNING"].includes(recommendation.status));
-  const status = offline ? "Offline" : replanning ? "Re-planning" : active.length || job.status === "WAITING_HUMAN" ? "Needs approval" :
-    job.status === "SUCCEEDED" ? "Complete" : ["RUNNING", "PLANNING", "CREATED"].includes(job.status) ? "Running" :
-    job.status === "WAITING_EXTERNAL" ? "Waiting for replies" : humanize(job.status);
+  const forecast = data.dag?.nodes.find(n => n.node_type === "procurement.forecast" && n.node_id.endsWith(`:${vendor}`));
+  const forecastKey = forecast?.status === "SUCCEEDED" && forecast.output_ref && vendor ? `${job.job_id}:${vendor}:${forecast.output_ref}` : null;
+  const [forecastValue, setForecastValue] = useState<{ key: string; p80: string } | null>(null);
+  useEffect(() => {
+    if (!forecastKey || !forecast || !vendor) return;
+    let active = true;
+    api.node(job.job_id, forecast.node_id).then(detail => {
+      const value = detail.output as { vendor_id?: string; schedule?: { dates?: { P80?: string } } };
+      if (active && detail.node.output_ref === forecast.output_ref && value.vendor_id === vendor && value.schedule?.dates?.P80) setForecastValue({ key: forecastKey, p80: value.schedule.dates.P80 });
+    }).catch(() => { if (active) setForecastValue(null); });
+    return () => { active = false; };
+  }, [job.job_id, forecastKey, forecast?.node_id, forecast?.output_ref, vendor]);
+  const p80 = (vendor ? current?.dates?.order_by_sensitivity?.[vendor]?.p80_at_planned_award : null) ?? (forecastValue?.key === forecastKey ? forecastValue?.p80 : null);
+  const need = current?.dates?.need_date;
+  const dateText = (value: string) => new Date(value + "T00:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const validDate = (value: string | null | undefined): value is string => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)));
+  const hasForecast = validDate(p80) && validDate(need);
+  const active = data.tickets.filter(t => t.actionable && t.status === "OPEN");
+  const stale = Boolean(data.dag?.nodes.some(n => n.status === "STALE"));
+  const revision = data.events.filter(ev => ev.event_type === "ARTIFACT_SUPERSEDED").at(-1);
   const procurement = job.job_type === "procure_package";
-  const submittals = job.job_type === "chase_late_submittals";
-  const sent = data.ledger.filter((entry) => entry.status === "COMMITTED" && entry.action === "send_email").length;
-  const revisionName = revision?.payload.revision;
-  const logicalName = revision?.payload.logical_name;
-  const revisionLabel = typeof revisionName === "string"
-    ? `${typeof logicalName === "string" && logicalName.startsWith("quote:") ? `${logicalName.slice(6)} · ` : ""}Rev ${revisionName} received`
-    : "Updated evidence received";
-
-  return (
-    <section className="overview glass-surface" aria-label="Job summary">
-      <div className="overview-main">
-        <div>
-          <span className={`pill st-${offline ? "FAILED" : replanning || active.length ? "STALE" : job.status}`}>{status}</span>
-          <h1>{procurement ? "Choose a supplier" : submittals ? "Chase late submittals" : "Job overview"}</h1>
-          <p>{job.goal_text}</p>
-        </div>
-        <div className="overview-action">
-          {active.length > 0 && !offline && !replanning
-            ? <><span>{active.length === 1 ? active[0].question : `${active.length} decisions need your review.`}</span><button className="btn primary" onClick={onReview}>{active.some(award) ? "Review award" : "Review decision"}</button></>
-            : <span className="muted">{offline ? "Showing the last available job data." : replanning ? "Amber is checking the new evidence." : data.dag ? "No decision needed right now." : "Loading job details…"}</span>}
-        </div>
-      </div>
-      {procurement && <div className="overview-facts">
-        <div><span>Recommended vendor</span><strong>{vendor ?? (current ? "No eligible vendor" : "Pending")}</strong></div>
-        <div><span>Leveled total</span><strong className="num">{money(current?.recommended_total_usd)}</strong></div>
-        <div><span>Delivery risk <abbr title="80th percentile delivery date">P80</abbr></span><strong>{vendor ? "Meets need date" : "Pending"}</strong></div>
-      </div>}
-      {submittals && data.dag && <div className="overview-facts"><div><span>Follow-up emails sent</span><strong className="num">{sent}</strong></div></div>}
-      {revision && <div className={`change-line${stale ? " is-stale" : ""}`} aria-live="polite">
-        <strong>{revisionLabel}</strong>
-        {oldVendor && vendor && oldVendor !== vendor && <span>Award recommendation: <b>{oldVendor} → {vendor}</b> ({money(current?.recommended_total_usd)})</span>}
-        {affected.size > 0 && <span className="revision-count">{replanning ? `${affected.size} steps to revisit` : `${rerun} re-run`} · {cached} cached</span>}
-        {previous && <span>Previous approval can no longer be used.</span>}
-      </div>}
-    </section>
-  );
+  return <section className="job-overview" aria-label="Job summary">
+    <dl className="property-list">
+      <div><dt>Status</dt><dd><StatusPill status={job.status} />{offline && <span className="muted">Live updates unavailable</span>}</dd></div>
+      <div><dt>Workflow</dt><dd>{humanize(job.job_type ?? "general")}</dd></div>
+      {procurement && <><div><dt>Recommended vendor</dt><dd>{vendor ?? (current ? "No eligible vendor" : stale ? "Rechecking evidence…" : "Pending recommendation")}{current?.recommended_rev && <span className="property-tag">Revision {current.recommended_rev}</span>}</dd></div>
+      <div><dt>Vendor quoted price</dt><dd className="num">{money(current?.recommended_price_usd)}</dd></div><div><dt>Owner adders</dt><dd className="num">{money(current?.owner_adders_usd)}</dd></div>
+      <div><dt>Leveled comparison</dt><dd className="num">{money(current?.recommended_total_usd)}<span className="muted">Includes owner adders; not the PO amount</span></dd></div>
+      <div><dt>Delivery forecast · P80</dt><dd>{hasForecast ? <><span className={p80! <= need! ? "ok" : "error"}>{dateText(p80!)}{p80! <= need! ? " · Within need date" : " · After need date"}</span><span className="muted">Needed {dateText(need!)} · Basis: {humanize(current?.dates?.forecast_basis ?? "planned award date")}</span></> : <span className="muted">{current ? "Forecast unavailable in the current evidence" : "Waiting for verified forecast"}</span>}</dd></div></>}
+      <div><dt>Last updated</dt><dd>{new Date(job.updated_at).toLocaleString()}</dd></div>
+    </dl>
+    {revision && <div className="revision-notice" role="status"><Icon name="clock" /><span>Updated evidence received. {stale ? "Amber is rechecking affected steps." : "The current recommendation reflects the latest processed evidence."} Superseded approvals cannot be reused.</span></div>}
+    <section className="next-decision"><div className="decision-symbol"><Icon name={active.length ? "inbox" : "check"} /></div><div><h2>{active.length ? "Your decision is the next step" : stale ? "Checking new evidence" : "No decision waiting"}</h2><p>{offline ? "Showing the last received state. Reconnect before making a decision." : active.length ? active[0].question : stale ? "Affected steps will update before a new approval is requested." : "Amber will surface the next request here when it needs your input."}</p>{active.length > 0 && <span className="decision-context">{active.length} {active.length === 1 ? "request" : "requests"} · Review the exact proposed effects before approving</span>}</div>{active.length > 0 && <button className="btn primary" onClick={onReview}>Review decision<Icon name="arrow" /></button>}</section>
+  </section>;
 }
