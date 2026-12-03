@@ -1,4 +1,4 @@
-// The job as a document (issue #56): title, goal, a next-action brief, a property list, then Needs your decision, Evidence, Activity and
+// The job as a document (issue #56): title, goal, the next action (the one decision area), a property list, then Decisions, Evidence, Activity and
 // Workflow sections divided by hairlines. Presentational: every fetch lives in JobScreen, so #/dev/states can render
 // the same component with static props.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +19,7 @@ import {
 import { Icon } from "./icons";
 import { Modal } from "./Modal";
 import { isReconcileTicket, ReconcileSection, type ReconcileProps } from "./Reconcile";
-import { consequence, effectParts, fullTitle, isEscalation, shortTitle, type Consequence } from "./ticketText";
+import { consequence, effectParts, fullTitle, isEscalation, modeBadge, shortTitle, type Badge, type Consequence } from "./ticketText";
 
 
 export type DocData = Pick<JobData, "dag" | "tickets" | "ledger" | "citations" | "events" | "error" | "resourceErrors" | "lastUpdated" | "initialLoading">;
@@ -80,7 +80,7 @@ function Loaded(p: JobDocumentProps) {
 
       {failedParts.length > 0 && (
         <div className="w-note-retry">
-          <p className="w-note" role="status">Some details could not be refreshed ({failedParts.map(resourceName).join(", ")}). Showing the last values received; decisions are unaffected.</p>
+          <p className="w-badges" role="status"><Badges items={[{ text: `Not refreshed · ${failedParts.map(resourceName).join(", ")}`, tone: "attention" }]} /></p>
           <button type="button" className="w-btn w-btn-sm" onClick={p.onRetry}>Retry</button>
         </div>
       )}
@@ -95,7 +95,7 @@ function Loaded(p: JobDocumentProps) {
             : <span className="w-tone-bad">No eligible vendor</span>) : <span className="w-muted">{replanning ? "Being re-checked" : "Not computed yet"}</span>}</Prop>
           <Prop label="Delivery (P80 vs need)" primary><DeliveryValue fact={deliveryFact(rec, p.schedule)} /></Prop>
           <Prop label="Vendor quoted price" primary><Money v={rec?.recommended_price_usd} /></Prop>
-          <Prop label="Leveled total" primary><Money v={rec?.recommended_total_usd} />{rec?.recommended_total_usd != null && <span className="w-sub"> · comparison basis, not the PO amount</span>}</Prop>
+          <Prop label="Leveled total" primary><Money v={rec?.recommended_total_usd} />{rec?.recommended_total_usd != null && <> <Badges items={[{ text: "Comparison basis · not PO amount" }]} /></>}</Prop>
           <Prop label="Owner adders"><Money v={rec?.owner_adders_usd} /></Prop>
         </>}
         {job.job_type === "chase_late_submittals" && (
@@ -107,7 +107,7 @@ function Loaded(p: JobDocumentProps) {
         <p className="w-change" role="status">
           <strong>{revision.label}</strong> → {revision.changed
             ? <>recommendation changed: <span className="w-mono">{revision.oldVendor}</span> → <span className="w-mono">{revision.newVendor}</span></>
-            : replanning || ds.rechecking ? "Amber is re-checking the recommendation." : "recommendation re-checked."}
+            : replanning || ds.rechecking ? "re-checking" : "recommendation re-checked"}
         </p>
       )}
 
@@ -178,7 +178,7 @@ function DocSkeleton({ job }: { job: Job }) {
           <div key={l} className="w-prop"><dt>{l}</dt><dd><span className="w-skel" style={{ width: `${[38, 52, 64, 28, 30, 22][i]}%` }} /></dd></div>
         ))}
       </dl>
-      {["Needs your decision", "Evidence", "Activity"].map((s) => (
+      {["Decisions", "Evidence", "Activity"].map((s) => (
         <section key={s} className="w-section" aria-hidden="true"><h2 className="w-h2">{s}</h2>
           <span className="w-skel" style={{ width: "72%" }} /><span className="w-skel" style={{ width: "56%" }} /></section>
       ))}
@@ -192,9 +192,8 @@ function CoreError({ job, error, onRetry }: { job: Job; error: string; onRetry: 
     <article className="w-doc" aria-labelledby="w-doc-title">
       <h1 id="w-doc-title" className="w-title" tabIndex={-1}>{job.goal_text}</h1>
       <div className="w-error" role="alert">
-        <h2 className="w-h2">This job could not be loaded</h2>
-        <p>Amber did not return the job's steps or decisions, so nothing here is shown as current. No decision can be made until it loads.</p>
-        <div className="w-actions"><button type="button" className="w-btn" onClick={onRetry}>Retry</button></div>
+        <h2 className="w-h2">Job not loaded</h2>
+        <div className="w-actions"><Badges items={[{ text: "Decisions unavailable", tone: "attention" }]} /><button type="button" className="w-btn" onClick={onRetry}>Retry</button></div>
         <details className="w-details"><summary>Error details</summary><code className="w-code">{error}</code></details>
       </div>
     </article>
@@ -264,133 +263,103 @@ function useDecisionFlow(p: JobDocumentProps) {
   return { outcome, setOutcome, busy, ask, bind, triggers, resultRef, packetFor, consequenceFor, modal };
 }
 
-// ---- Next action brief (above the property list) ------------------------------------------------------------
+// ---- Next action (the one decision area: title, effect, request disclosure, action-named buttons) ------------
+
+/** Short state or consequence chips; the text is the fact, never an instruction. */
+export function Badges({ items }: { items: Badge[] }) {
+  return <>{items.map((b) => <span key={b.text} className="w-badge" data-tone={b.tone}>{b.text}</span>)}</>;
+}
 
 function NextAction({ p, flow, open, rechecking }: { p: JobDocumentProps; flow: Flow; open: Ticket[]; rechecking: boolean }) {
   if (!flow.outcome && open.length === 0 && !rechecking) return null;
   const onlyEscalations = open.length > 0 && open.every(isEscalation);
   return (
     <section className="w-next" aria-labelledby="w-next-heading">
-      <h2 id="w-next-heading" className={open.length ? "w-next-heading" : "w-sr"} tabIndex={-1}>
-        {open.length ? <>Next action{open.length > 1 && <span className="w-count"> · {open.length} waiting</span>}</> : "Latest"}
-      </h2>
+      <div className="w-next-head">
+        <h2 id="w-next-heading" className={open.length ? "w-next-heading" : "w-sr"} tabIndex={-1}>
+          {open.length ? <>Next action{open.length > 1 && <span className="w-count"> · {open.length} waiting</span>}</> : "Latest"}
+        </h2>
+        {rechecking && <span className="w-badges" role="status">
+          <Badges items={[{ text: open.length ? "Re-checking · award request replaced" : "Re-checking · award request pending", tone: "attention" }]} />
+        </span>}
+      </div>
       {flow.outcome && <OutcomeNote o={flow.outcome} focusRef={flow.resultRef} onDismiss={() => flow.setOutcome(null)}
         verifiedActor={p.verifiedActor ?? null}
         recordedBy={p.verifiedActor ? p.data.tickets.find((t) => t.hitl_id === flow.outcome?.ticketId && t.status !== "OPEN")?.resolved_by ?? null : null} />}
-      {rechecking && (
-        <p className="w-callout" role="status">
-          {onlyEscalations
-            ? `New evidence replaced the award request and Amber is re-checking the recommendation. ${open.length > 1 ? "These checks" : "This check"} must be answered before Amber can finish re-checking.`
-            : open.length
-              ? "New evidence replaced the award request. Amber is re-checking the recommendation."
-              : "New evidence replaced the award request. Amber is re-checking the recommendation; a new request will appear here when it is ready."}
-        </p>
-      )}
-      {open.length > 0 && p.offline && <p className="w-note" role="status">Reconnecting. Decisions are paused until Amber is reachable again.</p>}
-      {open.map((t) => <NextCard key={t.hitl_id} t={t} p={p} flow={flow} />)}
+      {open.map((t) => <NextCard key={t.hitl_id} t={t} p={p} flow={flow} blocksRecheck={rechecking && onlyEscalations} />)}
     </section>
   );
 }
 
-function NextCard({ t, p, flow }: { t: Ticket; p: JobDocumentProps; flow: Flow }) {
+function NextCard({ t, p, flow, blocksRecheck }: { t: Ticket; p: JobDocumentProps; flow: Flow; blocksRecheck: boolean }) {
   const st = shortTitle(t);
   const c = flow.consequenceFor(t);
-  const effects = flow.packetFor(t)?.effects ?? [];
+  const packet = flow.packetFor(t);
+  const effects = packet?.effects ?? [];
   const parts = effects.slice(0, 2).map((e) => effectParts(e, p.vendorNames));
   const disabled = p.offline || flow.busy;
-  const toDetail = () => {
-    const el = document.getElementById(`w-tk-${t.hitl_id}`);
-    el?.scrollIntoView({ block: "start" });
-    el?.focus({ preventScroll: true });
-  };
+  const meta: Badge[] = [
+    ...(c.escalation ? [{ text: `${humanize(t.trigger_type)} · ${t.severity.toLowerCase()} severity` }] : []),
+    ...(blocksRecheck ? [{ text: "Blocks re-check", tone: "attention" as const }] : []),
+  ];
+  const showDetail = !c.escalation || st.clipped;
   return (
-    <div className="w-next-card" data-kind={c.escalation ? "escalation" : "request"} aria-labelledby={`w-next-${t.hitl_id}`}>
+    <div className="w-next-card" data-kind={c.escalation ? "escalation" : "request"} aria-labelledby={`w-next-${t.hitl_id}`}
+      id={`w-tk-${t.hitl_id}`} tabIndex={-1}>
       <h3 id={`w-next-${t.hitl_id}`} className="w-next-title">{st.text}</h3>
-      {st.clipped && <details className="w-details w-next-full"><summary>Show full title</summary><p>{st.full}</p></details>}
-      <p className="w-next-ask">{c.ask}</p>
-      {flow.packetFor(t) && effects.length === 0 && (
-        <ul className="w-next-effects" aria-label="Exact effect if approved">
-          <li><span className="w-strong">No external action</span><span className="w-muted">nothing is sent outside Amber</span></li>
-        </ul>
+      {meta.length > 0 && <p className="w-badges w-next-meta"><Badges items={meta} /></p>}
+      {c.ask && <p className="w-next-ask">{c.ask}</p>}
+      <ul className="w-next-effects" aria-label={c.escalation ? "Effect if you continue" : "Effect if approved"}>
+        {parts.length > 0 ? parts.map((x, i) => (
+          <li key={i}>
+            <span className="w-strong">{x.action}</span>
+            {x.vendor && <span>{x.vendorName ? `${x.vendorName} · ` : ""}<span className="w-mono">{x.vendor}</span></span>}
+            {x.to && !x.vendor && <span>{x.to}</span>}
+            {x.amount && <span className="w-num w-strong">{x.amount}</span>}
+            {x.mode && <Badges items={[x.mode]} />}
+          </li>
+        )) : <li><Badges items={c.approveBadges} /></li>}
+        {effects.length > parts.length && <li className="w-muted">+{effects.length - parts.length} more effects</li>}
+      </ul>
+      {showDetail && (
+        <details className="w-details w-next-full">
+          <summary>{c.escalation ? "Full finding" : "Request"}</summary>
+          {c.escalation ? <p>{st.full}</p> : <p className="w-question">{t.question}</p>}
+          {packet && (effects.length > 0 ? <>
+            <dl className="w-confirm-effects w-effect-summary">{effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={p.vendorNames} />)}</dl>
+            <details className="w-details w-effect-exact"><summary>Exact effect record: terms and request hash</summary><div className="w-effects"><EffectPackets packet={packet} /></div></details>
+          </> : <div className="w-effects"><EffectPackets packet={packet} /></div>)}
+        </details>
       )}
-      {parts.length > 0 && (
-        <ul className="w-next-effects" aria-label="Exact effect if approved">
-          {parts.map((x, i) => (
-            <li key={i}>
-              <span className="w-strong">{x.action}</span>
-              {x.vendor && <span>{x.vendorName ? `${x.vendorName} · ` : ""}<span className="w-mono">{x.vendor}</span></span>}
-              {x.to && !x.vendor && <span>{x.to}</span>}
-              {x.amount && <span className="w-num w-strong">{x.amount}</span>}
-              {x.mode && <span className="w-muted">{x.mode}</span>}
-            </li>
-          ))}
-          {effects.length > parts.length && <li className="w-muted">and {effects.length - parts.length} more, listed below</li>}
-        </ul>
-      )}
-      <dl className="w-next-conseq">
-        <div><dt>{c.approveLabel}</dt><dd>{c.approveText}</dd></div>
-        <div><dt>{c.rejectLabel}</dt><dd>{c.rejectText}</dd></div>
-      </dl>
       <div className="w-actions w-decide-actions">
         <button type="button" className="w-btn w-btn-primary w-btn-lg" disabled={disabled} ref={flow.bind(t, "approve")} onClick={() => flow.ask(t, "approve")}>
           {flow.busy ? "Submitting…" : c.approveLabel}
         </button>
         <button type="button" className="w-btn w-btn-lg" disabled={disabled} ref={flow.bind(t, "reject")} onClick={() => flow.ask(t, "reject")}>{c.rejectLabel}</button>
         {flow.busy && <span className="w-muted" role="status">Submitting decision…</span>}
-        <span className="w-grow" />
-        <button type="button" className="w-btn w-btn-quiet w-btn-sm w-next-more" onClick={toDetail}>Full request and evidence</button>
+        {p.offline && <span className="w-badges" role="status"><Badges items={[{ text: "Paused · reconnecting", tone: "attention" }]} /></span>}
       </div>
     </div>
   );
 }
 
-// ---- Needs your decision (detail; the buttons live in the brief) ----------------------------------------------
+// ---- Decisions (history: replaced and earlier decisions; the open one lives in Next action) ------------------
 
 function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionState>; flow: Flow }) {
   const { ds, flow } = p;
   const open = ds.open;
-  const toButtons = (t: Ticket) => {
-    const b = flow.triggers.current.get(`${t.hitl_id}:approve`);
-    b?.scrollIntoView({ block: "center" });
-    b?.focus({ preventScroll: true });
-  };
   return (
     <section className="w-section" aria-labelledby="w-sec-decision">
       <header className="w-section-head">
-        <h2 id="w-sec-decision" className="w-h2" tabIndex={-1}>Needs your decision</h2>
-        {open.length > 0 && <span className="w-count">{open.length}</span>}
+        <h2 id="w-sec-decision" className="w-h2" tabIndex={-1}>Decisions</h2>
+        {open.length > 0 && <span className="w-count">{open.length} open</span>}
         <span className="w-grow" />
         <a className="w-link" href={p.viewHref("decisions")}>All decisions and instructions</a>
       </header>
 
-      {p.packets.error && !p.packets.data && open.length > 0 && (
-        <p className="w-note" role="status">Exact-effect details are unavailable right now. Decisions still work, and the confirmation restates what is known.</p>
-      )}
-
-      {open.length === 0 && <p className="w-empty">{ds.rechecking ? "Nothing to decide while Amber re-checks; see the note above." : "No decision is waiting for you."}</p>}
-
-      {open.map((t) => {
-        const packet = flow.packetFor(t);
-        const c = flow.consequenceFor(t);
-        return (
-          <div key={t.hitl_id} id={`w-tk-${t.hitl_id}`} tabIndex={-1} className="w-decision" aria-label={`Details: ${shortTitle(t).text}`}>
-            {open.length > 1 && <h3 className="w-h3">{shortTitle(t).text}</h3>}
-            {c.escalation
-              ? <p className="w-question w-muted">Raised as {humanize(t.trigger_type).toLowerCase()} · severity {t.severity.toLowerCase()}</p>
-              : <><div className="w-label">Request</div><p className="w-question">{t.question}</p></>}
-            <div className="w-effects">
-              <div className="w-label">If you {c.escalation ? "acknowledge" : "approve"}</div>
-              {packet ? <>
-                {packet.effects.length > 0 && <dl className="w-confirm-effects w-effect-summary">{packet.effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={p.vendorNames} />)}</dl>}
-                {packet.effects.length > 0
-                  ? <details className="w-details w-effect-exact"><summary>Exact effect record: terms and request hash</summary><EffectPackets packet={packet} /></details>
-                  : <EffectPackets packet={packet} />}
-              </> : <p className="w-muted">{p.packets.data ? "No effect details were recorded for this request." : "Loading exact effect…"}</p>}
-            </div>
-            <button type="button" className="w-btn w-btn-sm" onClick={() => toButtons(t)}>Go to {c.approveLabel} / {c.rejectLabel}</button>
-          </div>
-        );
-      })}
+      {open.length === 0 && (ds.rechecking
+        ? <p className="w-empty"><Badges items={[{ text: "Re-checking · award request pending", tone: "attention" }]} /></p>
+        : <p className="w-empty">No decision is waiting for you.</p>)}
 
       {ds.replaced.length > 0 && (
         <div className="w-sublist">
@@ -406,7 +375,6 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
           </ul>
           <details className="w-details w-demo">
             <summary>Demo controls</summary>
-            <p className="w-muted">Sends a replaced request's old approval to show that Amber refuses it. Nothing is approved if the refusal works.</p>
             <div className="w-actions">
               {ds.replaced.filter((t) => t.actionable || t.superseded).map((t) => (
                 <button key={t.hitl_id} type="button" className="w-btn" disabled={p.offline || flow.busy}
@@ -414,6 +382,7 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
                   Test previous approval{ds.replaced.length > 1 ? ` · ${shortTitle(t, 48).text}` : ""}
                 </button>
               ))}
+              <Badges items={[{ text: "Replaced request · expect refusal" }]} />
             </div>
           </details>
         </div>
@@ -444,27 +413,30 @@ function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, veri
   const { ticket, decision, replayed } = pending;
   const effects = packet?.effects ?? [];
   const approve = decision === "approve";
+  const what = award ? "this award" : "this request";
+  const named = (label: string, generic: string) => label !== generic;
   const title = replayed ? "Send the replaced approval?"
-    : c.escalation ? (approve ? "Acknowledge and continue?" : "Stop here?")
-      : `${approve ? "Approve" : "Reject"} ${award ? "this award" : "this request"}?`;
-  const confirmLabel = replayed ? "Send old approval" : c.escalation ? (approve ? "Acknowledge and continue" : "Stop")
-    : `Confirm ${approve ? "approval" : "rejection"}`;
+    : approve ? (named(c.approveLabel, "Approve") && named(c.approveLabel, "Acknowledge and continue") ? `${c.approveLabel}?` : c.escalation ? "Acknowledge and continue?" : `Approve ${what}?`)
+      : c.escalation ? (named(c.rejectLabel, "Stop") ? `${c.rejectLabel}?` : "Stop here?") : `Reject ${what}?`;
+  const confirmLabel = replayed ? "Send old approval"
+    : approve ? (c.approveLabel === "Approve" ? "Confirm approval" : c.approveLabel)
+      : c.escalation ? c.rejectLabel : "Confirm rejection";
+  const badges: Badge[] = replayed ? [{ text: "Replaced request · expect refusal", tone: "attention" }] : approve ? c.approveBadges : c.rejectBadges;
   return (
     <form method="dialog" className="w-dialog-body" onSubmit={(e) => { e.preventDefault(); onConfirm(); }}>
       <h2 className="w-dialog-title">{title}</h2>
       <p className="w-muted" title={fullTitle(ticket)}>{shortTitle(ticket, 120).text}</p>
-      {replayed && <p className="w-callout">This request was replaced by newer evidence. Amber should refuse this approval; the result is shown exactly as Amber returns it.</p>}
-      {approve && effects.length > 0 && (
+      {approve && !replayed && effects.length > 0 && (
         <dl className="w-confirm-effects">
           {effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={vendorNames} />)}
         </dl>
       )}
-      <p className="w-consequence">{approve ? c.approveText : c.rejectText}</p>
+      {badges.length > 0 && !(approve && !replayed && effects.length > 0) && <p className="w-badges w-consequence"><Badges items={badges} /></p>}
       {verifiedActor ? (
-        <p className="w-field"><span className="w-label">Recorded as <span className="w-mono">{verifiedActor}</span> <span className="w-muted">(verified by Amber)</span></span></p>
+        <p className="w-field"><span className="w-label">Recorded as <span className="w-mono">{verifiedActor}</span> <Badges items={[{ text: "Verified by Amber" }]} /></span></p>
       ) : (
         <label className="w-field">
-          <span className="w-label">Recorded as <span className="w-muted">(a label, not a verified identity)</span></span>
+          <span className="w-label">Recorded as <Badges items={[{ text: "Unverified label" }]} /></span>
           <input className="w-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={busy} />
         </label>
       )}
@@ -488,10 +460,11 @@ function EffectSummary({ e, vendorNames }: { e: EffectPacket; vendorNames: Recor
   const vendor = e.vendor_id ?? (typeof args.vendor_id === "string" ? args.vendor_id : undefined);
   const to = e.to_addrs ?? (Array.isArray(args.to_addrs) ? (args.to_addrs as string[]) : undefined);
   const amount = typeof e.amount_usd === "number" ? e.amount_usd : typeof args.amount_usd === "number" ? (args.amount_usd as number) : undefined;
-  const action = e.action === "create_po_draft" ? "Create a purchase order draft" : e.action === "send_email" ? "Send an email" : humanize(e.action ?? "action");
+  const action = e.action === "create_po_draft" ? "Create a purchase order draft" : e.action === "send_email" ? (e.mode === "DRAFT" ? "Email draft" : "Send an email") : humanize(e.action ?? "action");
+  const mode = modeBadge(e);
   return (
     <>
-      <dt>Action</dt><dd>{action} <span className="w-muted">· {e.connector}/{e.action}{e.mode === "DRAFT" ? " · draft only" : e.mode ? ` · ${e.mode.toLowerCase()}` : ""}</span></dd>
+      <dt>Action</dt><dd>{action} <span className="w-muted">· {e.connector}/{e.action}</span>{mode && <> <Badges items={[mode]} /></>}</dd>
       {vendor && <><dt>Vendor</dt><dd>{vendorNames[vendor] ? `${vendorNames[vendor]} · ` : ""}<span className="w-mono">{vendor}</span></dd></>}
       {amount !== undefined && <><dt>Amount</dt><dd className="w-num w-strong">{money(amount)}</dd></>}
       {typeof e.leveled_total_usd === "number" && e.leveled_total_usd !== amount && <><dt>Leveled total</dt><dd className="w-num">{money(e.leveled_total_usd)}</dd></>}
@@ -514,12 +487,12 @@ const OutcomeNote = ({ o, focusRef, onDismiss, verifiedActor = null, recordedBy 
   return (
     <div ref={focusRef} tabIndex={-1} className={`w-outcome w-outcome-${kind}`} role="status" aria-live="polite">
       <div className="w-outcome-text">
-        <strong>{kind === "stale_refused" ? `Previous approval refused — it was for a replaced request (${o.title}).`
-          : kind === "recorded" ? `${verb} recorded` : `${verb} could not be recorded`}</strong>
+        <strong>{kind === "stale_refused" ? "Refused: replaced request" : kind === "recorded" ? `${verb} recorded` : `${verb} could not be recorded`}</strong>
         <span className="w-muted">
-          {kind === "stale_refused" ? "Nothing was approved or sent."
-            : kind === "recorded" ? `${o.title} · Amber returned ${o.env.status}.${recordedBy ? ` Recorded as ${recordedBy}${recordedBy === verifiedActor ? " (verified)" : ""}.` : ""}` : `${o.env.error?.code ?? "ERROR"}: ${o.env.error?.message ?? "no message"}`}
+          {kind === "stale_refused" ? o.title
+            : kind === "recorded" ? `${o.title} · Amber returned ${o.env.status}${recordedBy ? ` · recorded as ${recordedBy}${recordedBy === verifiedActor ? " (verified)" : ""}` : ""}` : `${o.env.error?.code ?? "ERROR"}: ${o.env.error?.message ?? "no message"}`}
         </span>
+        {kind === "stale_refused" && <span className="w-badges"><Badges items={[{ text: "Nothing approved · nothing sent" }]} /></span>}
         <details className="w-details"><summary>Amber's response{kind === "stale_refused" ? "" : o.env.error?.code ? ` · ${o.env.error.code}` : ` · ${o.env.status}`}</summary>
           <pre className="w-code">{JSON.stringify(o.env, null, 2)}</pre></details>
       </div>
@@ -562,7 +535,7 @@ function EvidenceSection(p: JobDocumentProps) {
         <span className="w-grow" />
         <a className="w-link" href={p.viewHref("search")}>Search evidence</a>
       </header>
-      {data.citations.length === 0 ? <p className="w-empty">No citations yet. They appear as Amber reads documents.</p> : <>
+      {data.citations.length === 0 ? <p className="w-empty">No citations yet.</p> : <>
         {cited.length > 0 && (
           <div className="w-seg" role="group" aria-label="Evidence filter">
             <button type="button" aria-pressed={effectiveTab === "cited"} onClick={() => setTab("cited")}>Supports the decision <span className="w-num">{cited.length}</span></button>
@@ -588,7 +561,7 @@ function EvidenceSection(p: JobDocumentProps) {
       </>}
       {p.addDocument
         ? <AddDocument add={p.addDocument} />
-        : <p className="w-unavailable">Adding documents from here: <span title="Waiting on backend endpoint; tracked in #54">Not connected yet</span></p>}
+        : <p className="w-unavailable">Add documents <Badges items={[{ text: "Unavailable" }]} /></p>}
     </section>
   );
 }
