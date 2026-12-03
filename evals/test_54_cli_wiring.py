@@ -10,10 +10,8 @@ Gmail proof flow: ``chase_late_submittals`` with ``await_replies`` (the job flow
 ``vendor_email``): vendor reply -> mock remote Gmail MCP -> ``GmailRuntime`` sync -> correlation -> outbox -> engine external
 event -> ``submittals.replies`` -> cited finding -> approval ticket -> ONE ERP ``update_submittal`` through the ledger.
 
-STATED SIMULATION (the one link that is not production wiring): nothing in amberd mirrors a SENT chaser into the Gmail
-store's ``outbound`` / ``vendors`` tables (grep: no non-test caller of ``record_outbound`` / ``upsert_vendor``; the ledger row
-for a send carries the Message-ID but not the recipients). The test therefore seeds both from the chaser the job really sent
-(its Message-ID and recipients are read from the committed chase output). Without them correlation correctly quarantines.
+The send side is real too: ``OutboundMirror`` (installed on the engine's email connector by ``cli``) mirrors each COMMITTED
+chaser's Message-ID, recipients, job and project into the Gmail store, so correlation works purely from the real send.
 """
 from __future__ import annotations
 
@@ -195,11 +193,10 @@ async def test_vendor_reply_through_remote_gmail_mcp_updates_the_erp_only_after_
                 chaser_id, a = chaser["message_id"], chaser["submittal_ids"][0]
                 assert va["rfq_email"] in chaser["to_addrs"]
 
-                # ---- SIMULATED LINK (see module docstring): the chaser the job really sent, mirrored into the Gmail store
-                gs = GmailStore(gpath)
-                gs.upsert_vendor("default", va["rfq_email"], "V-A")
-                gs.record_outbound(OutboundRecord(chaser_id, job, "default", tuple(chaser["to_addrs"]), None))
-                gs.close()
+                # ---- the REAL send was mirrored into the Gmail store by amberd itself (no seeding in this test)
+                assert grows(gpath, "SELECT message_id, job_id, project_id FROM outbound WHERE message_id=?", chaser_id) == [(chaser_id, job, "default")]
+                assert len(grows(gpath, "SELECT message_id FROM outbound")) == len(chase["sent"]) == 5
+                assert grows(gpath, "SELECT address FROM vendors WHERE address=?", va["rfq_email"].lower()) == [(va["rfq_email"].lower(),)]
 
                 before_erp, before_mail = erp_log(world), len(mail_rows(world))
                 assert erp_ledger(world) == []
@@ -257,8 +254,22 @@ async def test_vendor_reply_through_remote_gmail_mcp_updates_the_erp_only_after_
                                            " ON l.idem_key=r.consumed_idem_key AND l.request_hash=r.request_hash"
                                            " WHERE r.effect_node_id='log_update'") == [("CONSUMED", "COMMITTED")]
                 assert len(mail_rows(world)) == before_mail
-                # the same email redelivered by the outbox changes nothing
                 assert grows(gpath, "SELECT COUNT(*) FROM messages") == [(1,)]
+                # a reply to an unknown Message-ID is never applied to a job: an authorized vendor's is buffered, a stranger's
+                # (here even replying to a REAL chaser id) is quarantined
+                gmail.deliver(OPS, make_email(frm=va["rfq_email"], to=[OPS], subject="Re: ?", body=f"{a} will be submitted by 2027-04-01",
+                                              message_id="<reply-gmail-2@v-a.example>", in_reply_to="<never-sent@amber.local>"))
+                gmail.deliver(OPS, make_email(frm="stranger@elsewhere.example", to=[OPS], subject="Re: chaser", body=f"{a} submitted",
+                                              message_id="<reply-gmail-3@elsewhere.example>", in_reply_to=chaser_id))
+
+                async def two_more():
+                    r = grows(gpath, "SELECT provider_message_id, disposition, job_id FROM messages WHERE message_id IN (?,?) ORDER BY message_id",
+                              "<reply-gmail-2@v-a.example>", "<reply-gmail-3@elsewhere.example>")
+                    return r if len(r) == 2 else None
+                got = await eventually(two_more, what="two uncorrelatable replies ingested")
+                assert [(d, j) for _, d, j in got] == [("BUFFERED", None), ("QUARANTINED", None)], got
+                assert grows(gpath, "SELECT COUNT(*) FROM event_outbox WHERE status='PENDING'") == [(0,)]
+                assert erp_ledger(world) == [("update_submittal", "COMMIT", "COMMITTED", a)]
         finally:
             await amberd.stop()
         # clean shutdown: no orphaned sync task or thread left in this process
@@ -505,3 +516,54 @@ async def test_demo_lifecycle_flag_enables_the_po_lifecycle_tools_and_default_is
             assert ("amend_po" in hashes and "issue_po" in hashes) is enabled, sorted(hashes)
     assert "--enable-lifecycle" in (ROOT / "scripts/demo.py").read_text() and not [
         a for a in demo_mod.DemoWorld.__dict__ if a == "enable_lifecycle" and demo_mod.DemoWorld.enable_lifecycle]
+
+
+# ======================================================================================== outbound mirror behaviour
+async def test_outbound_mirror_is_idempotent_and_never_breaks_or_resends_the_email(tmp_path):
+    class Inner:
+        name = "email"
+
+        def __init__(self):
+            self.acts = 0
+
+        async def act(self, action, args, *, idempotency_key, mode):
+            self.acts += 1
+            return {"message_id": "<m1@amber.local>", "external_ref": "<m1@amber.local>", "thread_id": "t1", "status": "SENT"}
+
+        async def lookup(self, action, *, idempotency_key):
+            return {"message_id": "<m2@amber.local>", "external_ref": "<m2@amber.local>", "status": "SENT"}
+
+    class Store:
+        path = str(tmp_path / "harness.db")
+
+        async def read(self, fn):
+            class C:
+                def execute(self, *a):
+                    class R:
+                        def fetchone(self):
+                            return ["job_1"]
+                    return R()
+            return fn(C())
+
+    class Eng:
+        store = Store()
+        connectors: dict = {}
+
+    good = cli.OutboundMirror(Inner(), Eng(), str(tmp_path / "g.db"), {})
+    args = {"to_addrs": ["Rfq@V-A.example"], "cc_addrs": ["pm@gc.example"]}
+    r1 = await good.act("send_rfq", args, idempotency_key="k1", mode="COMMIT")
+    r2 = await good.act("send_rfq", args, idempotency_key="k1", mode="COMMIT")  # a retry of the same key
+    assert r1 == r2 and good.failures == []
+    assert grows(tmp_path / "g.db", "SELECT message_id, job_id, project_id, thread_id FROM outbound") == [("<m1@amber.local>", "job_1", "default", "t1")]
+    assert sorted(a for (a,) in grows(tmp_path / "g.db", "SELECT address FROM vendors")) == ["pm@gc.example", "rfq@v-a.example"]
+    await good.act("send_rfq", args, idempotency_key="k2", mode="DRAFT")  # drafts are not sends
+    assert len(grows(tmp_path / "g.db", "SELECT 1 FROM outbound")) == 1
+
+    broken_dir = tmp_path / "is_a_dir"
+    broken_dir.mkdir()
+    inner = Inner()
+    bad = cli.OutboundMirror(inner, Eng(), str(broken_dir), {})
+    res = await bad.act("send_rfq", args, idempotency_key="k3", mode="COMMIT")
+    assert res["status"] == "SENT" and inner.acts == 1 and len(bad.failures) == 1, "a mirror failure must not fail or re-send the email"
+    await bad.lookup("send_rfq", idempotency_key="k4")
+    assert len(bad.failures) == 2 and "recipients are unknown" in bad.failures[1]["error"]

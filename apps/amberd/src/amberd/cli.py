@@ -95,6 +95,111 @@ class _EngineSink:
         return await self.engine.submit_external_event(**ev)
 
 
+class OutboundMirror:
+    """Mirrors every COMMITTED vendor email into the Gmail store's ``outbound`` / ``vendors`` tables, so a reply is correlated
+    to its job from the REAL send (Message-ID, recipients, job, project): no hand seeding.
+
+    Installed OUTERMOST on ``engine.connectors["email"]`` (``install_gmail_mirror``). It runs AFTER the provider answered and is
+    never on the send's critical path: a mirror failure (or a 10s stall) is logged, kept in ``failures`` (reported by Gmail
+    health as an error) and never fails, delays beyond the bound, or re-sends the email. Idempotent: ``record_outbound`` is
+    ``ON CONFLICT(message_id) DO NOTHING`` and ``upsert_vendor`` an upsert, so the same key replays to no duplicate rows.
+    The recipients of an approved send are by construction ERP-directory parties (the recipient guard), so they become the
+    project's authorized senders for correlation. A send recovered through ``lookup`` (crash between send and commit) carries no
+    recipients: it is recorded as a failure, never guessed.
+    """
+
+    def __init__(self, inner: Any, engine: Engine, db: str, environ: Mapping[str, str]) -> None:
+        self.inner, self.engine, self.db, self.env = inner, engine, db, environ
+        self.name = getattr(inner, "name", "email")
+        self.failures: list[dict[str, Any]] = []
+        self.mirrored = 0
+        self._id_store: Any = None
+        self._workspace: Any = None
+
+    def __getattr__(self, name: str) -> Any:  # probe / operator_release / anything else of the wrapped connector
+        return getattr(self.inner, name)
+
+    def _project(self, job_id: str) -> str:
+        if self.env.get("AMBER_IDENTITY_DB"):
+            if self._id_store is None:
+                from amberd.identity.store import IdentityStore
+                self._id_store = IdentityStore(self.env["AMBER_IDENTITY_DB"])
+            with self._id_store.lock:
+                row = self._id_store.resource_scope("job", job_id)
+            if row is not None:
+                return row["project_id"]
+        from amberd.workspace_store import DEFAULT_PROJECT, WorkspaceStore, workspace_db_path
+
+        if self._workspace is None:
+            self._workspace = WorkspaceStore(workspace_db_path(self.engine.store.path))
+        with self._workspace.lock:
+            row = self._workspace.conn.execute("SELECT project_id FROM job_projects WHERE job_id=?", (job_id,)).fetchone()
+        return row[0] if row else DEFAULT_PROJECT
+
+    def _write(self, rec: Any, addresses: tuple[str, ...]) -> None:
+        from mcp_gmail.store import GmailStore
+
+        store = GmailStore(self.db)  # its own connection, in this worker thread
+        try:
+            with store.tx():
+                store.record_outbound(rec)
+                for a in addresses:
+                    store.upsert_vendor(rec.project_id, a)
+        finally:
+            store.close()
+
+    async def _mirror(self, args: dict[str, Any], key: str, result: dict[str, Any]) -> None:
+        from mcp_gmail.correlate import OutboundRecord
+
+        mid = result.get("external_ref") or result.get("message_id")
+        if not mid:
+            raise ValueError("the provider answered with no Message-ID")
+        job = await self.engine.store.read(lambda c: (c.execute("SELECT job_id FROM idempotency_ledger WHERE idem_key=?", (key,)).fetchone() or [None])[0])
+        if job is None:
+            raise ValueError(f"no ledger row for key {key[:12]}")
+        addrs = tuple(dict.fromkeys(a.lower() for a in [*args.get("to_addrs", ()), *args.get("cc_addrs", ())]))
+        rec = OutboundRecord(str(mid), job, self._project(job), addrs, result.get("thread_id"))
+        await asyncio.to_thread(self._write, rec, addrs)
+        self.mirrored += 1
+
+    def _fail(self, what: str, e: BaseException | str) -> None:
+        msg = f"{what}: {e}"[:300]
+        log.warning("gmail outbound mirror failed (the send is unaffected): %s", msg)
+        self.failures.append({"error": msg})
+
+    async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+        result = await self.inner.act(action, args, idempotency_key=idempotency_key, mode=mode)
+        if mode == "COMMIT" and result.get("status") != "DRAFTED":
+            try:
+                await asyncio.wait_for(self._mirror(args, idempotency_key, result), 10)
+            except Exception as e:  # noqa: BLE001 - never fail or re-send a committed email because of the mirror
+                self._fail(f"message {result.get('external_ref') or result.get('message_id')}", f"{type(e).__name__}: {e}")
+        return result
+
+    async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        found = await self.inner.lookup(action, idempotency_key=idempotency_key)
+        if found is not None:
+            self._fail(f"message {found.get('external_ref') or found.get('message_id')}",
+                       "recovered through lookup after a crash: its recipients are unknown, so a reply to it will be quarantined")
+        return found
+
+
+def install_gmail_mirror(engine: Engine, environ: Mapping[str, str] | None = None) -> OutboundMirror | None:
+    """With ``AMBER_GMAIL_DB`` set, mirror committed vendor emails into the Gmail store. Idempotent; None when unconfigured."""
+    env = os.environ if environ is None else environ
+    if not env.get("AMBER_GMAIL_DB"):
+        return None
+    existing = getattr(engine, "gmail_mirror", None)
+    if existing is not None:
+        return existing
+    inner = engine.connectors.get("email")
+    if inner is None:
+        return None
+    engine.gmail_mirror = OutboundMirror(inner, engine, env["AMBER_GMAIL_DB"], env)  # type: ignore[attr-defined]
+    engine.connectors["email"] = engine.gmail_mirror
+    return engine.gmail_mirror
+
+
 class GmailRuntime:
     """The durable Gmail store, its MCP tools, the specialist-registry probe and the background sync, all one lifecycle.
 
@@ -213,9 +318,12 @@ class GmailRuntime:
     def state(self) -> dict[str, Any]:
         """What the health endpoint reports about the runtime itself (the store reports the mailboxes)."""
         failed = list(self.last_dispatch.get("failed", []))
-        err = self.last_error or (f"{len(failed)} event(s) could not be delivered to the engine: {failed[0]['error']}" if failed else None)
+        mirror = getattr(self.engine, "gmail_mirror", None)
+        mfail = list(mirror.failures) if mirror is not None else []
+        err = self.last_error or (f"{len(mfail)} sent email(s) were not mirrored into the Gmail store: {mfail[0]['error']}" if mfail else None) or (f"{len(failed)} event(s) could not be delivered to the engine: {failed[0]['error']}" if failed else None)
         return {"running": self.running, "interval_seconds": self.interval, "passes": self.passes, "last_pass_at": self.last_pass_at,
-                "last_error": err, "undeliverable_events": failed}
+                "last_error": err, "undeliverable_events": failed,
+                "outbound_mirror": {"installed": mirror is not None, "mirrored": mirror.mirrored if mirror else 0, "failures": mfail}}
 
 
 async def build_registry(endpoints: Mapping[str, Any] | None, gmail: GmailRuntime | None) -> Any:
@@ -285,6 +393,7 @@ async def serve(a: argparse.Namespace) -> None:
     log.info("budget guard on model-using specialists: %s", sorted(guarded))
     if install_identity(engine) is not None:
         log.warning("amberd identity wired: per-actor plan authority, mandate gate at dispatch, project model budgets")
+    install_gmail_mirror(engine)  # after install_identity: outermost on the email connector
     boot = await engine.start()
     log.warning("amberd up: owner=%s reclaimed=%d verified_jobs=%d", engine.owner, len(boot["reclaimed"]),
                 len(boot["verified_jobs"]))
@@ -333,6 +442,8 @@ async def _serve_http(server, host: str, port: int, *, engine: Engine | None = N
         id_store = IdentityStore(os.environ["AMBER_IDENTITY_DB"])
         if os.environ.get("AMBER_VAULT_KEYS"):
             vault = Vault(id_store, Keyring.from_env(os.environ))
+    if engine is not None:
+        install_gmail_mirror(engine)  # idempotent (serve() already did)
     gmail = GmailRuntime(os.environ["AMBER_GMAIL_DB"], engine, os.environ) if os.environ.get("AMBER_GMAIL_DB") else None
     notifications = os.environ.get("AMBER_NOTIFICATIONS_DB") or None
     if notifications:  # create the log (and its table) so the read-only API reads an empty log, not a missing file
