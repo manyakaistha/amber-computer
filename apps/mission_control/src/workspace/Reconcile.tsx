@@ -35,7 +35,8 @@ type Done = { row: ReconciliationItem; outcome: ReconcileOutcome; result: Reconc
 export const isReconcileTicket = (t: { options?: { option_id?: string; id?: string }[] }) =>
   (t.options ?? []).some((o) => (o.option_id ?? o.id) === "confirm_delivered");
 
-const actionText = (r: ReconciliationItem) => r.action === "send_email" || r.action?.startsWith("send_") ? "Send an email" : humanize(r.action ?? "action");
+const actionText = (r: ReconciliationItem) => r.connector === "email" || r.action?.startsWith("send_") ? "email" : humanize(r.action ?? "action").toLowerCase();
+const heading = (r: ReconciliationItem, to: string | null) => `Delivery unknown · ${actionText(r)}${to ? ` to ${to}` : ""}`;
 
 /** Recipient of this exact effect: the approved packet whose request_hash is the row's (the ledger itself holds no args),
  *  else the step's own to_addrs param. Null when neither records one. */
@@ -46,14 +47,14 @@ function target(r: ReconciliationItem, dag: Dag | null, packets: ApprovalPacket[
 }
 
 function errorText(e: unknown): string {
-  if (!(e instanceof ApiError)) return "Could not reach Amber. Whether the decision was recorded is not known; the ledger below shows the current state.";
+  if (!(e instanceof ApiError)) return "No answer from Amber · outcome of this request unknown";
   switch (e.status) {
-    case 401: return "Amber did not accept your credentials. Nothing was recorded.";
-    case 403: return "Your role cannot reconcile actions on this job (approver, project manager or admin is needed). Nothing was recorded.";
-    case 404: return "Amber has no such action for this job. Nothing was recorded.";
-    case 409: return "This action is no longer waiting: it was already resolved, or a resolution is being applied. Nothing new was recorded.";
-    case 422: return `Amber refused the details: ${e.message}. Nothing was recorded.`;
-    default: return `Amber returned ${e.status} ${e.code}: ${e.message}. Nothing is known to be recorded.`;
+    case 401: return "401 · credentials refused · not recorded";
+    case 403: return "403 · role cannot reconcile (approver, project manager or admin) · not recorded";
+    case 404: return "404 · no such action in this job · not recorded";
+    case 409: return "409 · already resolved or being applied · not recorded";
+    case 422: return `422 · ${e.message} · not recorded`;
+    default: return `${e.status} ${e.code} · ${e.message} · not recorded`;
   }
 }
 
@@ -124,26 +125,23 @@ export function ReconcileSection({ rec, ledger, events, tickets, dag, packets, v
         <h2 id="w-sec-reconcile" className="w-h2" tabIndex={-1}>Needs reconciliation</h2>
         {open > 0 && <span className="w-count">{open}</span>}
       </header>
-      {open > 0 && <p className="w-muted">Amber sent these actions but never got an answer, so it does not know whether they arrived. It will not send them again on its own. Check the provider's Sent items, then say what happened.</p>}
-      {open > 0 && offline && <p className="w-note" role="status">Reconnecting. Reconciliation is paused until Amber is reachable again.</p>}
+      {open > 0 && offline && <p className="w-note" role="status">Reconnecting · paused</p>}
       {unlisted > 0 && (
-        <p className="w-note" role="status">{unlisted === 1 ? "A send whose outcome is unknown is" : `${unlisted} sends whose outcome is unknown are`} waiting for you, but {rec.error
-          ? `the list of unknown outcomes could not be loaded (${rec.error}). Amber retries automatically.`
-          : rec.loading ? "the list of unknown outcomes is still loading." : "the list of unknown outcomes does not show it yet. It refreshes automatically."}</p>
+        <p className="w-note" role="status">Delivery unknown · {unlisted} waiting · {rec.error ? `list unavailable (${rec.error})` : rec.loading ? "list loading" : "list not updated yet"}</p>
       )}
       {rows.map((r) => {
         const to = target(r, dag, packets);
         const d = done[r.idem_key];
         const pending = keys.has(r.idem_key) && !(d && d.result);
         return (
-          <div key={r.idem_key} className="w-decision" aria-label={`Unknown outcome: ${actionText(r)}`}>
-            <h3 className="w-h3">{actionText(r)}{to ? ` to ${to}` : ""}</h3>
+          <div key={r.idem_key} className="w-decision" aria-label={heading(r, to)}>
+            <h3 className="w-h3">{heading(r, to)}</h3>
             <dl className="w-confirm-effects">
               <dt>Action</dt><dd><span className="w-mono">{r.connector}/{r.action}</span>{r.mode ? <span className="w-muted"> · {r.mode.toLowerCase()}</span> : null}</dd>
               {to && <><dt>Recipient</dt><dd>{to}</dd></>}
               <dt>Attempted</dt><dd><time dateTime={r.prepared_at} className="w-num" title={new Date(r.prepared_at).toLocaleString()}>{relativeTime(r.prepared_at, now)}</time>
                 <span className="w-muted"> · step <span className="w-mono">{r.node_id}</span></span></dd>
-              <dt>Why unknown</dt><dd>{r.interruption?.reason ? r.interruption.reason.replace(/^UNKNOWN_OUTCOME:\s*/, "") : <span className="w-muted">No reason was recorded</span>}</dd>
+              <dt>Cause</dt><dd>{r.interruption?.reason ? r.interruption.reason.replace(/^UNKNOWN_OUTCOME:\s*/, "") : <span className="w-muted">Not recorded</span>}</dd>
             </dl>
             {d && <ResultNote d={d} entry={ledger.find((e) => e.idem_key === r.idem_key) ?? null} verifiedActor={verifiedActor}
               via={commitVia(events, r.idem_key)}
@@ -151,7 +149,7 @@ export function ReconcileSection({ rec, ledger, events, tickets, dag, packets, v
             {pending && (
               <div className="w-actions w-decide-actions">
                 <button type="button" className="w-btn w-btn-lg" disabled={offline || busy} ref={(el) => { triggers.current.set(`${r.idem_key}:delivered`, el); }}
-                  onClick={() => ask(r, "delivered")}>Delivered</button>
+                  onClick={() => ask(r, "delivered")}>Mark delivered</button>
                 <button type="button" className="w-btn w-btn-lg" disabled={offline || busy} ref={(el) => { triggers.current.set(`${r.idem_key}:not_delivered`, el); }}
                   onClick={() => ask(r, "not_delivered")}>Not delivered — re-send once</button>
                 {busy && <span className="w-muted" role="status">Submitting…</span>}
@@ -181,29 +179,27 @@ function ConfirmReconcile({ row, outcome, to, extRef, setExtRef, who, setWho, ve
   const missingRef = delivered && !extRef.trim();
   return (
     <form method="dialog" className="w-dialog-body" onSubmit={(e) => { e.preventDefault(); onConfirm(); }}>
-      <h2 className="w-dialog-title">{delivered ? "Record as delivered?" : "Not delivered — re-send once?"}</h2>
-      <p className="w-muted">{actionText(row)}{to ? ` to ${to}` : ""} · <span className="w-mono">{row.connector}/{row.action}</span></p>
-      <p className="w-consequence">{delivered
-        ? "Amber records this action as delivered. Nothing is sent again."
-        : "Amber re-sends this exact action once, through the mock connector in the sandbox. It is the same approved message under the same key, so it goes out once, never twice."}</p>
+      <h2 className="w-dialog-title">{delivered ? "Mark delivered?" : "Not delivered — re-send once?"}</h2>
+      <p className="w-muted">{heading(row, to)} · <span className="w-mono">{row.connector}/{row.action}</span></p>
+      <p className="w-consequence"><strong>{delivered ? "Records delivered · no send" : `Sends once more · mock ${row.connector}`}</strong></p>
       {delivered && (
         <label className="w-field">
-          <span className="w-label">Message ID you found in the provider's Sent items <span className="w-muted">(required, recorded as evidence)</span></span>
+          <span className="w-label">Message ID from Sent items <span className="w-muted">(required)</span></span>
           <input className="w-input" value={extRef} onChange={(e) => setExtRef(e.target.value)} maxLength={500} required disabled={busy} />
         </label>
       )}
       {verifiedActor ? (
-        <p className="w-field"><span className="w-label">Recorded as <span className="w-mono">{verifiedActor}</span> <span className="w-muted">(verified by Amber)</span></span></p>
+        <p className="w-field"><span className="w-label">Recorded as <span className="w-mono">{verifiedActor}</span> <span className="w-muted">(verified)</span></span></p>
       ) : (
         <label className="w-field">
-          <span className="w-label">Recorded as <span className="w-muted">(a label, not a verified identity)</span></span>
+          <span className="w-label">Recorded as <span className="w-muted">(label, unverified)</span></span>
           <input className="w-input" value={who} onChange={(e) => setWho(e.target.value)} disabled={busy} />
         </label>
       )}
       <div className="w-actions w-dialog-actions">
         <button ref={cancelRef} type="button" className="w-btn w-btn-lg" disabled={busy} onClick={onCancel}>Cancel</button>
         <button type="submit" className="w-btn w-btn-lg w-btn-primary" disabled={busy || missingRef}>
-          {busy ? "Submitting…" : delivered ? "Confirm delivered" : "Confirm re-send once"}
+          {busy ? "Submitting…" : delivered ? "Mark delivered" : "Re-send once"}
         </button>
       </div>
     </form>
@@ -225,30 +221,31 @@ function ResultNote({ d, entry, via, verifiedActor, focusRef }: {
   const extRef = entry ? entry.external_ref : d.result?.row.external_ref ?? null;
   let head: string;
   let text: string;
+  const ref = extRef ?? "no message ID";
   if (d.error || !d.result) {
-    head = d.outcome === "delivered" ? "Not recorded as delivered" : "Re-send not recorded";
-    text = d.error ?? "No answer from Amber.";
+    head = d.outcome === "delivered" ? "Not marked delivered" : "Re-send not recorded";
+    text = d.error ?? "No answer from Amber";
   } else if (status === "COMMITTED" && d.outcome === "delivered") {
-    head = "Recorded as delivered";
-    text = `Ledger: COMMITTED · message ID ${extRef ?? "not recorded"}. Nothing was sent again.`;
+    head = "Delivered";
+    text = `Ledger COMMITTED · ${ref} · no send`;
   } else if (status === "COMMITTED" && via === "act") {
     head = "Re-sent once";
-    text = `Ledger: COMMITTED · new message ID ${extRef ?? "not recorded"}.`;
+    text = `Ledger COMMITTED · ${ref}`;
   } else if (status === "COMMITTED" && via === "reconcile") {
-    head = "Not re-sent: the provider already had it";
-    text = `Ledger: COMMITTED · message ID ${extRef ?? "not recorded"}, found by the provider lookup before any re-send. Nothing was sent again.`;
+    head = "Not re-sent · provider already had it";
+    text = `Ledger COMMITTED · ${ref} · no send`;
   } else if (status === "COMMITTED") {
     head = "Committed";
-    text = `Ledger: COMMITTED · message ID ${extRef ?? "not recorded"}. How it was committed is not loaded yet.`;
+    text = `Ledger COMMITTED · ${ref}`;
   } else if (status === "PREPARED") {
-    head = "Released for one re-send";
-    text = "Ledger: PREPARED. Amber sends this exact action once when the step runs; this note updates when it is committed.";
+    head = "Re-send pending";
+    text = "Ledger PREPARED";
   } else if (status === "UNKNOWN_OUTCOME") {
-    head = "Decision recorded, not applied yet";
-    text = "Ledger: still UNKNOWN_OUTCOME. Amber applies the decision when the step runs next; this note updates when it does.";
+    head = "Recorded · not applied yet";
+    text = "Ledger UNKNOWN_OUTCOME";
   } else {
-    head = "Decision recorded";
-    text = `Ledger: ${status ?? "not loaded"}.`;
+    head = "Recorded";
+    text = `Ledger ${status ?? "not loaded"}`;
   }
   const failed = Boolean(d.error || !d.result);
   const by = d.result?.resolved_by;
@@ -256,7 +253,7 @@ function ResultNote({ d, entry, via, verifiedActor, focusRef }: {
     <div ref={focusRef} tabIndex={-1} className={`w-outcome w-outcome-${failed ? "failed" : "recorded"}`} role="status" aria-live="polite">
       <div className="w-outcome-text">
         <strong>{head}</strong>
-        <span className="w-muted">{text}{by ? ` Recorded as ${by}${by === verifiedActor ? " (verified)" : ""}.` : ""}</span>
+        <span className="w-muted">{text}{by ? ` · by ${by}${by === verifiedActor ? " (verified)" : ""}` : ""}</span>
         {d.result && (
           <details className="w-details"><summary>Amber's response · {d.result.path} · {d.result.settled ? "settled" : "not settled yet"}</summary>
             <pre className="w-code">{JSON.stringify(d.result, null, 2)}</pre></details>
