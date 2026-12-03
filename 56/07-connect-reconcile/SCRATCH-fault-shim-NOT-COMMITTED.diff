@@ -1,0 +1,36 @@
+diff --git a/packages/amber_harness/src/amber_harness/outbound.py b/packages/amber_harness/src/amber_harness/outbound.py
+index 885126f..5a47fa1 100644
+--- a/packages/amber_harness/src/amber_harness/outbound.py
++++ b/packages/amber_harness/src/amber_harness/outbound.py
+@@ -64,6 +64,23 @@ def specialist_usage(env: dict[str, Any]) -> dict[str, Any]:
+     return out
+ 
+ 
++class _Scratch56LostAnswer(Exception):
++    outcome_unknown = True  # same contract as evals/test_54_api_surfaces.py UnknownSend
++
++
++def _scratch56_lose_answer() -> None:
++    """SCRATCH-ONLY: when the arm file holds {"n": k>0}, decrement it and raise BEFORE mcp-email is called."""
++    from pathlib import Path
++    f = Path(r"C:/Users/vishalpj/AppData/Local/Temp/claude/58e11fa37d277a83/6e4c946c-cc7c-4396-8833-b03de747f65e/scratchpad/rec56/lose_next_send.json")
++    if not f.is_file():
++        return
++    n = int(json.loads(f.read_text() or "{}").get("n", 0))
++    if n <= 0:
++        return
++    f.write_text(json.dumps({"n": n - 1}))
++    raise _Scratch56LostAnswer("gateway timeout after the request left (scratch fault injection)")
++
++
+ class McpLedgeredConnector:
+     """``LedgeredConnector`` over ``mcp-email``: the provider dedupes on ``idempotency_key``."""
+ 
+@@ -73,6 +90,7 @@ class McpLedgeredConnector:
+     async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+         if action not in ("send_email", "send_rfq", "send_clarification", "send_reminder"):
+             raise EngineError("INTERNAL", f"mcp-email cannot perform {action!r}")
++        _scratch56_lose_answer()  # SCRATCH-ONLY fault injection (#56 proof); never committed
+         env = await self.endpoint.call("send_email", {**args, "idempotency_key": idempotency_key, "mode": mode})
+         res = _ok(self.endpoint.server, "send_email", env)
+         return {**res, "external_ref": res["message_id"]}

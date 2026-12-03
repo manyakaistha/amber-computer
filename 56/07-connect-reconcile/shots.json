@@ -1,0 +1,78 @@
+{
+  "report": [
+    {
+      "name": "rec-24-FIXTURE-two-rows",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-reconcile\\rec-24-FIXTURE-two-rows.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/dev/states/reconcile",
+      "notes": [
+        "ok",
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "rec-25-FIXTURE-provider-had-it",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-reconcile\\rec-25-FIXTURE-provider-had-it.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/dev/states/reconcile-found",
+      "notes": [
+        "ok",
+        "pointer Not delivered — re-send once @638,450",
+        "pointer Re-send once @879,552",
+        {
+          "probe": "focus",
+          "value": "Not re-sent · provider already had it\nLedger COMMITTED · <found-by-lookup@fixture> · no send · by mission-control\nAmber's response · hitl · settled"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "rec-26-FIXTURE-list-error",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-reconcile\\rec-26-FIXTURE-list-error.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/dev/states/reconcile-list-error",
+      "notes": [
+        "ok",
+        {
+          "probe": "block",
+          "value": "Needs reconciliation\n\nDelivery unknown · 1 waiting · list unavailable (HTTP_502: Bad Gateway)"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}
