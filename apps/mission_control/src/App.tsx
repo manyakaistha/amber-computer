@@ -19,6 +19,7 @@ import type { Citation, Job } from "./types";
 import { humanize, Panel, StatusPill } from "./ui";
 import { useJob } from "./useJob";
 import { UploadEvidence } from "./panels/UploadEvidence";
+import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 
 type Tab =
@@ -521,6 +522,11 @@ export function App() {
                 <div className="job-view" key={jobId}>
                   {route.tab === "summary" && (
                     <>
+                      <AgentStatus
+                        job={job}
+                        data={data}
+                        onReview={() => selectTab("hitl")}
+                      />
                       <Overview
                         job={job}
                         data={data}
@@ -643,6 +649,8 @@ export function App() {
                   )}
                   {route.tab === "hitl" && (
                     <HitlPanel
+                      citations={data.citations}
+                      onOpenCitation={openCitation}
                       jobId={jobId!}
                       tickets={data.tickets}
                       onChanged={changed}

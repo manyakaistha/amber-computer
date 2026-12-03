@@ -14,6 +14,7 @@ from playwright.sync_api import sync_playwright, expect
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--url', default='http://127.0.0.1:5273')
+    ap.add_argument('--record-motion', action='store_true', help='Capture tactile pending/outcome states with an injected response delivery delay')
     ap.add_argument('--stale-only', action='store_true', help='Check the read-only history and stale nonce after a completed replay')
     ap.add_argument('--out', default='docs/design/independent-workspace/evidence')
     args = ap.parse_args()
@@ -26,7 +27,8 @@ def main():
     checks = Checks()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
-        page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=1)
+        recording = {'record_video_dir':str(out/'motion-raw'),'record_video_size':{'width':1440,'height':1000}} if args.record_motion else {}
+        page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=1, **recording)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(args.url)
@@ -140,7 +142,7 @@ def main():
                 break
             ticket = escalations[0]
             assert ticket['trigger_type']=='VENDOR_ARITHMETIC_DISCREPANCY', ticket['trigger_type']
-            panel = page.locator('.tickets .ticket.tk-OPEN').filter(has_text=ticket['title']).first
+            panel = page.locator(f'[data-ticket-id="{ticket["hitl_id"]}"]')
             panel.get_by_role('button',name='Approve',exact=True).click()
             page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
             page.wait_for_timeout(1000)
@@ -150,9 +152,27 @@ def main():
         page.screenshot(path=str(out/'revision-desktop.png'),full_page=True)
         page.get_by_role('button',name='Review decision',exact=True).click()
         current = page.locator('.tickets .ticket.tk-OPEN').filter(has_text='V-B').first
+        if args.record_motion:
+            page.evaluate('''()=>{const original=window.fetch;window.fetch=async(...args)=>{const response=await original(...args);if(String(args[0]).includes('/resolve'))await new Promise(r=>setTimeout(r,2400));return response;}}''')
+            page.set_viewport_size({'width':390,'height':844})
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            page.screenshot(path=str(out/'review-mobile.png'),full_page=True)
+            page.set_viewport_size({'width':1440,'height':1000})
+            page.screenshot(path=str(out/'review-desktop.png'),full_page=True)
+
         current.get_by_role('button',name='Approve',exact=True).click()
         page.get_by_role('dialog',name='Confirm approval').get_by_role('button',name='Confirm approval',exact=True).click()
+        if args.record_motion:
+            expect(page.get_by_text('Recording your decision',exact=True)).to_be_visible()
+            assert page.locator('.request-spinner').evaluate('(el)=>getComputedStyle(el).animationName')=='agent-turn'
+            page.screenshot(path=str(out/'approval-pending.png'),full_page=True)
         expect(page.get_by_text('Decision recorded',exact=True)).to_be_visible(timeout=15000)
+        if args.record_motion:
+            page.screenshot(path=str(out/'approval-recorded.png'),full_page=True)
+            page.emulate_media(reduced_motion='reduce')
+            assert page.locator('.outcome-icon').evaluate('(el)=>getComputedStyle(el).animationName')=='none'
+            page.emulate_media(reduced_motion='no-preference')
+            checks.append('Real approval pending/recorded feedback and reduced-motion alternative; response delivery delayed 2400ms for observation')
         page.wait_for_timeout(2500)
         persisted = page.evaluate("async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');return {tickets:await api.hitl(j.job_id),ledger:await api.ledger(j.job_id)}}")
         assert any(t['status']=='SUPERSEDED' for t in persisted['tickets'])
@@ -165,7 +185,9 @@ def main():
         report = {'url':args.url,'data':'scripts/demo.py, deterministic replay, mock providers','browser':'Chromium /usr/bin/chromium','checks':checks,'page_errors':errors,'local_po_effects':len(drafts)}
         (out/'verification.json').write_text(json.dumps(report,indent=2)+'\n')
         print(json.dumps(report,indent=2))
+        video = page.video if args.record_motion else None
         browser.close()
+        if video: print('Motion recording:',video.path())
 
 if __name__ == '__main__':
     main()
