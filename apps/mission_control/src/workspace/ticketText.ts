@@ -61,7 +61,7 @@ function effectText(effects: EffectPacket[]): string {
   return `Runs ${effects.map((e) => `${e.connector ?? "?"}/${e.action ?? "?"}${e.mode === "DRAFT" ? " (draft)" : ""}`).join(", ")}.`;
 }
 
-export function consequence(t: Ticket, packet: ApprovalPacket | undefined, packetsLoaded: boolean): Consequence {
+export function consequence(t: Ticket, packet: ApprovalPacket | undefined, packets: "loaded" | "loading" | "error"): Consequence {
   const m = t.question.match(ASK);
   if (isEscalation(t)) {
     const toWhat = m?.[1]?.trim();
@@ -76,7 +76,8 @@ export function consequence(t: Ticket, packet: ApprovalPacket | undefined, packe
   return {
     escalation: false, approveLabel: "Approve", rejectLabel: "Reject",
     ask: clipWords(firstSentence(t.question), 140),
-    approveText: packet ? effectText(packet.effects) : packetsLoaded ? "Exact effect details were not recorded for this request." : "Loading the exact effect…",
+    approveText: packet ? effectText(packet.effects) : packets === "loaded" ? "Exact effect details were not recorded for this request."
+      : packets === "error" ? "Exact effect details are unavailable right now; review the full request before approving." : "Loading the exact effect…",
     rejectText: "Rejects this request; Amber records the rejection and does not run this action.",
   };
 }

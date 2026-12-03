@@ -3,6 +3,7 @@
 import type { Dag, EventRow, Job, LedgerEntry, Ticket } from "../types";
 import type { RecommendOutput } from "../truth/delivery";
 import { humanize, stepLabel } from "../ui";
+import { shortTitle } from "./ticketText";
 
 /** Stable "JOB-n" keys in creation order. */
 export function jobKeys(jobs: Job[]): Map<string, string> {
@@ -124,7 +125,7 @@ function eventText(e: EventRow, titles: Map<string, string>, rev: Revision | nul
   switch (e.event_type) {
     case "JOB_CREATED": return { text: "Job created" };
     case "PLAN_COMPILED": return { text: typeof p.node_count === "number" ? `Plan prepared · ${p.node_count} steps` : "Plan prepared" };
-    case "HITL_OPENED": return { text: `Asked for a decision: ${str("title") ?? "approval"}` };
+    case "HITL_OPENED": return { text: `Asked for a decision: ${(str("hitl_id") && titles.get(str("hitl_id")!)) ?? str("title") ?? "approval"}` };
     case "HITL_RESOLVED": {
       const id = str("hitl_id");
       const res = p.resolution as { decision?: string } | undefined;
@@ -159,7 +160,7 @@ function eventText(e: EventRow, titles: Map<string, string>, rev: Revision | nul
 
 /** Single-line, plain-language activity. `all` keeps every event; otherwise only the notable ones (plus recommendation results). */
 export function activity(events: EventRow[], tickets: Ticket[], rev: Revision | null, all = false): ActivityLine[] {
-  const titles = new Map(tickets.map((t) => [t.hitl_id, t.title]));
+  const titles = new Map(tickets.map((t) => [t.hitl_id, shortTitle(t, 88).text]));
   return [...events].sort((a, b) => a.seq - b.seq)
     .filter((e) => all || NOTABLE.has(e.event_type) || (e.event_type === "NODE_SUCCEEDED" && e.node_id === "recommend"))
     .map((e) => {

@@ -205,7 +205,7 @@ function useDecisionFlow(p: JobDocumentProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const busy = submitting || Boolean(p.forceSubmitting);
   const packetFor = (t: Ticket) => p.packets.data?.find((x) => x.hitl_id === t.hitl_id);
-  const consequenceFor = (t: Ticket) => consequence(t, packetFor(t), Boolean(p.packets.data));
+  const consequenceFor = (t: Ticket) => consequence(t, packetFor(t), p.packets.data ? "loaded" : p.packets.error ? "error" : "loading");
   const bind = (t: Ticket, decision: Decision) => (el: HTMLButtonElement | null) => { triggers.current.set(`${t.hitl_id}:${decision}`, el); };
 
   const ask = (t: Ticket, decision: Decision, replayed = false) => {
@@ -443,7 +443,6 @@ function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, busy
           {effects.map((e, i) => <EffectSummary key={e.request_hash ?? i} e={e} vendorNames={vendorNames} />)}
         </dl>
       )}
-      {approve && !packet && <p className="w-note">Exact effect details are unavailable. Review the request before approving.</p>}
       <p className="w-consequence">{approve ? c.approveText : c.rejectText}</p>
       <label className="w-field">
         <span className="w-label">Recorded as <span className="w-muted">(a label, not a verified identity)</span></span>

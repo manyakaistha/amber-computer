@@ -417,3 +417,5 @@ body { min-height: 100%; }
   .w-next-effects li { display: grid; row-gap: 2px; }
   .w-next-effects li > span + span::before { content: none; }
 }
+/* Titles and activity lines wrap at word boundaries instead of being cut mid-word. */
+.w-row-static .w-row-main, .w-act-text { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
