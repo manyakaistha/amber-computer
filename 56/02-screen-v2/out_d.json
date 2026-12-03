@@ -1,0 +1,18 @@
+{
+  "report": [
+    {
+      "name": "46-fx-packets-error-dialog",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\46-fx-packets-error-dialog.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=9207#/dev/states/packets-error",
+      "notes": [
+        "pointer Approve @452,400",
+        {
+          "probe": "dialog",
+          "value": "Approve this award?\n\nApprove V-C Rev A\n\nExact effect details are unavailable right now; review the full request before approving.\n\nRecorded as (a label, not a verified identity)\nCancel\nConfirm approval"
+        }
+      ]
+    }
+  ],
+  "consoleErrors": 0
+}

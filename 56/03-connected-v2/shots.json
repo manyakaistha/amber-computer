@@ -1,0 +1,30 @@
+{
+  "report": [
+    {
+      "name": "c05-reconnected-1440",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\connected-v2\\c05-reconnected-1440.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "posted http://127.0.0.1:18710/demo/crash",
+        {
+          "probe": "offlineText",
+          "value": [
+            "Reconnecting"
+          ]
+        },
+        "snap c03-offline-1440",
+        "posted http://127.0.0.1:18710/demo/resume",
+        {
+          "probe": "afterResumeText",
+          "value": "no status/alert text"
+        },
+        {
+          "probe": "hash",
+          "value": "#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary"
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}

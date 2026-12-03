@@ -1,0 +1,157 @@
+{
+ "url": "http://127.0.0.1:15173/?v=0#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+ "outDir": "C:/Users/vishalpj/Documents/GitHub/amber-computer/.claude/worktrees/design-56-workspace/var/ux-proof/screen-v2",
+ "shots": [
+  {
+   "name": "40-job1-earlier-decisions-1440",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=201#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "pointer": "Earlier decisions (4)",
+     "selector": "summary"
+    },
+    {
+     "label": "rows",
+     "probe": "return [...document.querySelectorAll('.w-row-static .w-row-main')].map(e=>e.textContent).join(' || ')"
+    }
+   ]
+  },
+  {
+   "name": "41-job1-earlier-decisions-390",
+   "width": 390,
+   "height": 844,
+   "url": "http://127.0.0.1:15173/?v=202#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "pointer": "Earlier decisions (4)",
+     "selector": "summary"
+    },
+    {
+     "label": "rows",
+     "probe": "return [...document.querySelectorAll('.w-row-static .w-row-main')].map(e=>e.textContent).join(' || ')"
+    }
+   ]
+  },
+  {
+   "name": "42-job1-activity-1440",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=203#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "probe": "document.getElementById('w-sec-activity').scrollIntoView({block:'start'}); return [...document.querySelectorAll('.w-act-text')].map(e=>e.textContent).filter(t=>/Escalation/.test(t)).join(' || ')",
+     "label": "activity"
+    }
+   ]
+  },
+  {
+   "name": "43-job1-review-command",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=204#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "probe": "window.scrollTo(0,3000); return scrollY",
+     "label": "scrolled"
+    },
+    {
+     "key": "k",
+     "modifiers": 2
+    },
+    {
+     "text": "Review the open"
+    },
+    {
+     "key": "Enter",
+     "after": 900
+    },
+    {
+     "label": "focus",
+     "probe": "const a=document.activeElement; return a.id+' | top '+Math.round(a.getBoundingClientRect().top)+' | approveBottom '+Math.round(document.querySelector('.w-next-card .w-btn-primary').getBoundingClientRect().bottom)"
+    }
+   ]
+  },
+  {
+   "name": "44-job2-complete-1440",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=205#/jobs/job_01M8YFNWN8GZ26MH3NF4EZM7NK/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "label": "status",
+     "probe": "const s=document.querySelector('.w-props .w-prop dd span'); return s.textContent+' | '+getComputedStyle(s).color"
+    },
+    {
+     "label": "issue-numbers-in-text",
+     "probe": "const t=document.body.innerText; return JSON.stringify(t.split(String.fromCharCode(10)).filter(l=>/#[0-9]+/.test(l)))"
+    }
+   ]
+  },
+  {
+   "name": "45-fx-packets-error",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=206#/dev/states/packets-error",
+   "settle": 4000,
+   "steps": [
+    {
+     "label": "brief",
+     "probe": "return document.querySelector('.w-next-conseq').innerText"
+    }
+   ]
+  },
+  {
+   "name": "46-fx-packets-error-dialog",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=207#/dev/states/packets-error",
+   "settle": 4000,
+   "steps": [
+    {
+     "pointer": "Approve",
+     "selector": ".w-next-card button"
+    },
+    {
+     "label": "dialog",
+     "probe": "return document.querySelector('dialog[open]').innerText"
+    }
+   ]
+  },
+  {
+   "name": "47-fx-offline",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=208#/dev/states/offline",
+   "settle": 4000
+  },
+  {
+   "name": "48-fx-submitting",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=209#/dev/states/submitting",
+   "settle": 4000
+  },
+  {
+   "name": "49-fx-stale-replaced",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=210#/dev/states/stale-replaced",
+   "settle": 4000,
+   "fullPage": true
+  },
+  {
+   "name": "50-fx-loading",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=211#/dev/states/loading",
+   "settle": 4000
+  }
+ ]
+}

@@ -1,0 +1,352 @@
+{
+ "url": "http://127.0.0.1:15173/?v=0#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+ "outDir": "C:/Users/vishalpj/Documents/GitHub/amber-computer/.claude/worktrees/design-56-workspace/var/ux-proof/screen-v2",
+ "shots": [
+  {
+   "name": "01-job1-1440",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=1#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "label": "approve-rect",
+     "probe": "const b=document.querySelector('.w-next-card .w-btn-primary'); const r=b.getBoundingClientRect(); const e=document.querySelector('.w-next-effects')?.getBoundingClientRect(); const c=document.querySelector('.w-next-conseq')?.getBoundingClientRect(); return JSON.stringify({approve:b.textContent, top:Math.round(r.top), bottom:Math.round(r.bottom), vh:innerHeight, scrollY:scrollY, docScroll:document.scrollingElement.scrollTop, effectsBottom:e&&Math.round(e.bottom), conseqBottom:c&&Math.round(c.bottom), reject:document.querySelector('.w-next-card .w-decide-actions .w-btn:not(.w-btn-primary)').getBoundingClientRect().bottom})"
+    },
+    {
+     "label": "issue-numbers-in-text",
+     "probe": "const t=document.body.innerText; return JSON.stringify(t.split(String.fromCharCode(10)).filter(l=>/#[0-9]+/.test(l)))"
+    },
+    {
+     "label": "status-color",
+     "probe": "const s=document.querySelector('.w-props .w-prop dd span'); return s.textContent+' '+getComputedStyle(s).color"
+    }
+   ]
+  },
+  {
+   "name": "02-job1-1440-full",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=2#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "fullPage": true
+  },
+  {
+   "name": "03-job1-960",
+   "width": 960,
+   "height": 720,
+   "url": "http://127.0.0.1:15173/?v=3#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "label": "approve-rect",
+     "probe": "const b=document.querySelector('.w-next-card .w-btn-primary'); const r=b.getBoundingClientRect(); const e=document.querySelector('.w-next-effects')?.getBoundingClientRect(); const c=document.querySelector('.w-next-conseq')?.getBoundingClientRect(); return JSON.stringify({approve:b.textContent, top:Math.round(r.top), bottom:Math.round(r.bottom), vh:innerHeight, scrollY:scrollY, docScroll:document.scrollingElement.scrollTop, effectsBottom:e&&Math.round(e.bottom), conseqBottom:c&&Math.round(c.bottom), reject:document.querySelector('.w-next-card .w-decide-actions .w-btn:not(.w-btn-primary)').getBoundingClientRect().bottom})"
+    }
+   ]
+  },
+  {
+   "name": "04-job1-390",
+   "width": 390,
+   "height": 844,
+   "url": "http://127.0.0.1:15173/?v=4#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "label": "approve-rect",
+     "probe": "const b=document.querySelector('.w-next-card .w-btn-primary'); const r=b.getBoundingClientRect(); const e=document.querySelector('.w-next-effects')?.getBoundingClientRect(); const c=document.querySelector('.w-next-conseq')?.getBoundingClientRect(); return JSON.stringify({approve:b.textContent, top:Math.round(r.top), bottom:Math.round(r.bottom), vh:innerHeight, scrollY:scrollY, docScroll:document.scrollingElement.scrollTop, effectsBottom:e&&Math.round(e.bottom), conseqBottom:c&&Math.round(c.bottom), reject:document.querySelector('.w-next-card .w-decide-actions .w-btn:not(.w-btn-primary)').getBoundingClientRect().bottom})"
+    }
+   ]
+  },
+  {
+   "name": "05-job1-390-full",
+   "width": 390,
+   "height": 844,
+   "url": "http://127.0.0.1:15173/?v=5#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "fullPage": true
+  },
+  {
+   "name": "06-dialog-open",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=6#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "pointer": "Approve",
+     "selector": ".w-next-card button"
+    },
+    {
+     "label": "focus",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "label": "dialog-text",
+     "probe": "return document.querySelector('dialog[open]').innerText.slice(0,600)"
+    }
+   ]
+  },
+  {
+   "name": "07-dialog-cancel",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=7#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "pointer": "Approve",
+     "selector": ".w-next-card button"
+    },
+    {
+     "pointer": "Cancel",
+     "selector": "dialog[open] button"
+    },
+    {
+     "label": "dialog-open",
+     "probe": "return String(!!document.querySelector('dialog[open]'))"
+    },
+    {
+     "label": "focus-after-cancel",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    }
+   ]
+  },
+  {
+   "name": "08-dialog-escape-reject",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=8#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "pointer": "Reject",
+     "selector": ".w-next-card button"
+    },
+    {
+     "label": "dialog-text",
+     "probe": "return document.querySelector('dialog[open]').innerText.slice(0,400)"
+    },
+    {
+     "key": "Escape"
+    },
+    {
+     "label": "dialog-open",
+     "probe": "return String(!!document.querySelector('dialog[open]'))"
+    },
+    {
+     "label": "focus-after-escape",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    }
+   ]
+  },
+  {
+   "name": "09-tab-discovery",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=9#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab1",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab2",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab3",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab4",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab5",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab6",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab7",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab8",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab9",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab10",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab11",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab12",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab13",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab14",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab15",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab16",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab17",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab18",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab19",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab20",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab21",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab22",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab23",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab24",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Tab",
+     "after": 150
+    },
+    {
+     "label": "tab25",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,253 @@
+{
+  "report": [
+    {
+      "name": "01-job1-1440",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\01-job1-1440.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=1#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        {
+          "probe": "approve-rect",
+          "value": "{\"approve\":\"Approve\",\"top\":422,\"bottom\":458,\"vh\":900,\"scrollY\":0,\"docScroll\":0,\"effectsBottom\":355,\"conseqBottom\":408,\"reject\":458.25}"
+        },
+        {
+          "probe": "issue-numbers-in-text",
+          "value": "[]"
+        },
+        {
+          "probe": "status-color",
+          "value": "Waiting for your decision rgb(148, 80, 10)"
+        }
+      ]
+    },
+    {
+      "name": "02-job1-1440-full",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\02-job1-1440-full.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=2#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": []
+    },
+    {
+      "name": "03-job1-960",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\03-job1-960.png",
+      "viewport": "960x720@1",
+      "url": "http://127.0.0.1:15173/?v=3#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        {
+          "probe": "approve-rect",
+          "value": "{\"approve\":\"Approve\",\"top\":422,\"bottom\":458,\"vh\":720,\"scrollY\":0,\"docScroll\":0,\"effectsBottom\":355,\"conseqBottom\":408,\"reject\":458.25}"
+        }
+      ]
+    },
+    {
+      "name": "04-job1-390",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\04-job1-390.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=4#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        {
+          "probe": "approve-rect",
+          "value": "{\"approve\":\"Approve\",\"top\":671,\"bottom\":707,\"vh\":844,\"scrollY\":0,\"docScroll\":0,\"effectsBottom\":516,\"conseqBottom\":657,\"reject\":706.75}"
+        }
+      ]
+    },
+    {
+      "name": "05-job1-390-full",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\05-job1-390-full.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=5#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": []
+    },
+    {
+      "name": "06-dialog-open",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\06-dialog-open.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=6#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "pointer Approve @572,440",
+        {
+          "probe": "focus",
+          "value": "BUTTON|Cancel"
+        },
+        {
+          "probe": "dialog-text",
+          "value": "Approve this award?\n\nApprove V-C Rev A\n\nAction\nCreate a purchase order draft · erp/create_po_draft · draft only\nVendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nAmount\n$1,329,000\nDelivery terms\nShip 10/15/2027 provided approved submittals returned by 03/05/2027; day-for-day thereafter\n\nCreates a purchase order draft in ERP · draft only, nothing is sent to the vendor.\n\nRecorded as (a label, not a verified identity)\nCancel\nConfirm approval"
+        }
+      ]
+    },
+    {
+      "name": "07-dialog-cancel",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\07-dialog-cancel.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=7#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "pointer Approve @572,440",
+        "pointer Cancel @748,637",
+        {
+          "probe": "dialog-open",
+          "value": "false"
+        },
+        {
+          "probe": "focus-after-cancel",
+          "value": "BUTTON|Approve"
+        }
+      ]
+    },
+    {
+      "name": "08-dialog-escape-reject",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\08-dialog-escape-reject.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=8#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "pointer Reject @660,440",
+        {
+          "probe": "dialog-text",
+          "value": "Reject this award?\n\nApprove V-C Rev A\n\nRejects this request; Amber records the rejection and does not run this action.\n\nRecorded as (a label, not a verified identity)\nCancel\nConfirm rejection"
+        },
+        "key Escapex1",
+        {
+          "probe": "dialog-open",
+          "value": "false"
+        },
+        {
+          "probe": "focus-after-escape",
+          "value": "BUTTON|Reject"
+        }
+      ]
+    },
+    {
+      "name": "09-tab-discovery",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\09-tab-discovery.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=9#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "key Tabx1",
+        {
+          "probe": "tab1",
+          "value": "BUTTON|AAmberAll projects"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab2",
+          "value": "A|New job"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab3",
+          "value": "BUTTON|Search or jump toCtrl K"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab4",
+          "value": "A|Decisions1"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab5",
+          "value": "A|Jobs"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab6",
+          "value": "A|Connections"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab7",
+          "value": "A|JOB-1Procure the Alpha 480V main switchgear packag"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab8",
+          "value": "A|JOB-2Chase every submittal more than a week late"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab9",
+          "value": "A|Settings"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab10",
+          "value": "BUTTON|Help and shortcuts"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab11",
+          "value": "BUTTON|Demo controls"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab12",
+          "value": "A|Jobs"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab13",
+          "value": "BUTTON|Job views and actions"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab14",
+          "value": "BUTTON|Previous job"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab15",
+          "value": "BUTTON|Next job"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab16",
+          "value": "BUTTON|Approve"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab17",
+          "value": "BUTTON|Reject"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab18",
+          "value": "BUTTON|Full request and evidence"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab19",
+          "value": "A|All decisions and instructions"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab20",
+          "value": "SUMMARY|Exact effect record: terms and request hash"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab21",
+          "value": "BUTTON|Go to Approve / Reject"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab22",
+          "value": "SUMMARY|Earlier decisions (4)"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab23",
+          "value": "A|Search evidence"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab24",
+          "value": "BUTTON|Supports the decision 3"
+        },
+        "key Tabx1",
+        {
+          "probe": "tab25",
+          "value": "BUTTON|All citations 89"
+        }
+      ]
+    }
+  ],
+  "consoleErrors": 0
+}

@@ -1,0 +1,234 @@
+{
+ "url": "http://127.0.0.1:15173/?v=0#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+ "outDir": "C:/Users/vishalpj/Documents/GitHub/amber-computer/.claude/worktrees/design-56-workspace/var/ux-proof/screen-v2",
+ "shots": [
+  {
+   "name": "10-ctrlk-escape-focus",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=101#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "steps": [
+    {
+     "key": "Tab",
+     "repeat": 16
+    },
+    {
+     "label": "focus-before",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "k",
+     "modifiers": 2
+    },
+    {
+     "label": "focus-in-palette",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    },
+    {
+     "key": "Escape"
+    },
+    {
+     "label": "focus-after-escape",
+     "probe": "const a=document.activeElement; return (a.tagName+'|'+(a.textContent||a.getAttribute('aria-label')||a.placeholder||'').trim().slice(0,50))"
+    }
+   ]
+  },
+  {
+   "name": "20-fx-recheck-escalation",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=102#/dev/states/recheck-escalation",
+   "settle": 4000,
+   "steps": [
+    {
+     "label": "approve-rect",
+     "probe": "const b=document.querySelector('.w-next-card .w-btn-primary'); const r=b.getBoundingClientRect(); const e=document.querySelector('.w-next-effects')?.getBoundingClientRect(); const c=document.querySelector('.w-next-conseq')?.getBoundingClientRect(); return JSON.stringify({approve:b.textContent, top:Math.round(r.top), bottom:Math.round(r.bottom), vh:innerHeight, scrollY:scrollY, docScroll:document.scrollingElement.scrollTop, effectsBottom:e&&Math.round(e.bottom), conseqBottom:c&&Math.round(c.bottom), reject:document.querySelector('.w-next-card .w-decide-actions .w-btn:not(.w-btn-primary)').getBoundingClientRect().bottom})"
+    },
+    {
+     "label": "callout",
+     "probe": "return document.querySelector('.w-next .w-callout').innerText"
+    }
+   ]
+  },
+  {
+   "name": "21-fx-recheck-escalation-fulltitle",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=103#/dev/states/recheck-escalation",
+   "settle": 4000,
+   "steps": [
+    {
+     "pointer": "Show full title"
+    },
+    {
+     "label": "full",
+     "probe": "return document.querySelector('.w-next-full p').innerText"
+    }
+   ]
+  },
+  {
+   "name": "22-fx-recheck-escalation-dialog",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=104#/dev/states/recheck-escalation",
+   "settle": 4000,
+   "steps": [
+    {
+     "pointer": "Acknowledge and continue",
+     "selector": ".w-next-card button"
+    },
+    {
+     "label": "dialog",
+     "probe": "return document.querySelector('dialog[open]').innerText"
+    }
+   ]
+  },
+  {
+   "name": "23-fx-recheck-escalation-390",
+   "width": 390,
+   "height": 844,
+   "url": "http://127.0.0.1:15173/?v=105#/dev/states/recheck-escalation",
+   "settle": 4000,
+   "fullPage": true
+  },
+  {
+   "name": "24-fx-complete-neutral",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=106#/dev/states/complete",
+   "settle": 4000,
+   "steps": [
+    {
+     "label": "status",
+     "probe": "const s=document.querySelector('.w-props .w-prop dd span'); return s.textContent+' | '+s.className+' | '+getComputedStyle(s).color"
+    },
+    {
+     "label": "owner-adders-color",
+     "probe": "const d=[...document.querySelectorAll('.w-prop')].pop().querySelector('dd span'); return d.textContent+' '+getComputedStyle(d).color"
+    },
+    {
+     "label": "ok-color-ref",
+     "probe": "return getComputedStyle(document.documentElement).getPropertyValue('--w-ok')"
+    }
+   ]
+  },
+  {
+   "name": "25-fx-stale-refusal",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=107#/dev/states/stale-refusal",
+   "settle": 4000,
+   "steps": [
+    {
+     "label": "outcome",
+     "probe": "return document.querySelector('.w-outcome').innerText"
+    }
+   ]
+  },
+  {
+   "name": "26-fx-stale-refusal-390",
+   "width": 390,
+   "height": 844,
+   "url": "http://127.0.0.1:15173/?v=108#/dev/states/stale-refusal",
+   "settle": 4000
+  },
+  {
+   "name": "27-fx-replay-focus",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=109#/dev/states/stale-refusal",
+   "settle": 4000,
+   "steps": [
+    {
+     "label": "hash",
+     "probe": "return location.hash"
+    },
+    {
+     "pointer": "Demo controls",
+     "selector": "summary"
+    },
+    {
+     "pointer": "Test previous approval"
+    },
+    {
+     "label": "dialog",
+     "probe": "return document.querySelector('dialog[open]').innerText.slice(0,200)"
+    },
+    {
+     "label": "hash-before-confirm",
+     "probe": "return location.hash"
+    },
+    {
+     "pointer": "Send old approval",
+     "selector": "dialog[open] button"
+    },
+    {
+     "wait": 1200
+    },
+    {
+     "label": "focused-result",
+     "probe": "const o=document.activeElement; const r=o.getBoundingClientRect(); return JSON.stringify({cls:o.className, text:o.innerText.slice(0,200), top:Math.round(r.top), bottom:Math.round(r.bottom), vh:innerHeight})"
+    }
+   ]
+  },
+  {
+   "name": "28-fx-partial-retry",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=110#/dev/states/partial",
+   "settle": 4000,
+   "steps": [
+    {
+     "pointer": "Retry"
+    },
+    {
+     "label": "note",
+     "probe": "return document.querySelector('.w-note-retry').innerText"
+    }
+   ]
+  },
+  {
+   "name": "29-fx-partial-390",
+   "width": 390,
+   "height": 844,
+   "url": "http://127.0.0.1:15173/?v=111#/dev/states/partial",
+   "settle": 4000
+  },
+  {
+   "name": "31-live-partial-retry",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=112#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+   "settle": 9000,
+   "block": [
+    "*/telemetry*"
+   ],
+   "steps": [
+    {
+     "label": "note",
+     "probe": "const n=document.querySelector('.w-note-retry'); return n? n.innerText : 'NO NOTE'"
+    },
+    {
+     "label": "dag-fetches-before",
+     "probe": "return performance.getEntriesByType('resource').filter(e=>/\\/dag/.test(e.name)).length"
+    },
+    {
+     "pointer": "Retry",
+     "after": 2000
+    },
+    {
+     "label": "dag-fetches-after",
+     "probe": "return performance.getEntriesByType('resource').filter(e=>/\\/dag/.test(e.name)).length"
+    }
+   ]
+  },
+  {
+   "name": "30-fx-index",
+   "width": 1440,
+   "height": 900,
+   "url": "http://127.0.0.1:15173/?v=113#/dev/states/",
+   "settle": 4000
+  }
+ ]
+}

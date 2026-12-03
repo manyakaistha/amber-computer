@@ -1,0 +1,191 @@
+{
+  "report": [
+    {
+      "name": "10-ctrlk-escape-focus",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\10-ctrlk-escape-focus.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=101#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "key Tabx16",
+        {
+          "probe": "focus-before",
+          "value": "BUTTON|Approve"
+        },
+        "key 2+kx1",
+        {
+          "probe": "focus-in-palette",
+          "value": "INPUT|Type a command or search"
+        },
+        "key Escapex1",
+        {
+          "probe": "focus-after-escape",
+          "value": "BUTTON|Approve"
+        }
+      ]
+    },
+    {
+      "name": "20-fx-recheck-escalation",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\20-fx-recheck-escalation.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=102#/dev/states/recheck-escalation",
+      "notes": [
+        {
+          "probe": "approve-rect",
+          "value": "{\"approve\":\"Acknowledge and continue\",\"top\":566,\"bottom\":602,\"vh\":900,\"scrollY\":0,\"docScroll\":0,\"effectsBottom\":480,\"conseqBottom\":552,\"reject\":602}"
+        },
+        {
+          "probe": "callout",
+          "value": "New evidence replaced the award request and Amber is re-checking the recommendation. This check must be answered before Amber can finish re-checking."
+        }
+      ]
+    },
+    {
+      "name": "21-fx-recheck-escalation-fulltitle",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\21-fx-recheck-escalation-fulltitle.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=103#/dev/states/recheck-escalation",
+      "notes": [
+        "pointer Show full title @452,394",
+        {
+          "probe": "full",
+          "value": "Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65] and a blanket claim ('fully per plans and specs') contradicting the data; stricter reading governs eligibility; never averaged) (reported by mcp-spec-compliance/check_compliance:V-B, envelope NEEDS_HUMAN)."
+        }
+      ]
+    },
+    {
+      "name": "22-fx-recheck-escalation-dialog",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\22-fx-recheck-escalation-dialog.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=104#/dev/states/recheck-escalation",
+      "notes": [
+        "pointer Acknowledge and continue @511,450",
+        {
+          "probe": "dialog",
+          "value": "Acknowledge and continue?\n\nEscalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65]…\n\nRecords your acknowledgement; Amber continues to the award recommendation.\n\nRecorded as (a label, not a verified identity)\nCancel\nAcknowledge and continue"
+        }
+      ]
+    },
+    {
+      "name": "23-fx-recheck-escalation-390",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\23-fx-recheck-escalation-390.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=105#/dev/states/recheck-escalation",
+      "notes": []
+    },
+    {
+      "name": "24-fx-complete-neutral",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\24-fx-complete-neutral.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=106#/dev/states/complete",
+      "notes": [
+        {
+          "probe": "status",
+          "value": "Workflow complete · PO draft created (not issued) | w-tone-neutral | rgb(27, 27, 26)"
+        },
+        {
+          "probe": "owner-adders-color",
+          "value": "$0 rgb(92, 92, 88)"
+        },
+        {
+          "probe": "ok-color-ref",
+          "value": "#1d7041"
+        }
+      ]
+    },
+    {
+      "name": "25-fx-stale-refusal",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\25-fx-stale-refusal.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=107#/dev/states/stale-refusal",
+      "notes": [
+        {
+          "probe": "outcome",
+          "value": "Previous approval refused — it was for a replaced request (Approve V-C Rev A).\nNothing was approved or sent.\nAmber's response\nDismiss"
+        }
+      ]
+    },
+    {
+      "name": "26-fx-stale-refusal-390",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\26-fx-stale-refusal-390.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=108#/dev/states/stale-refusal",
+      "notes": []
+    },
+    {
+      "name": "27-fx-replay-focus",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\27-fx-replay-focus.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=109#/dev/states/stale-refusal",
+      "notes": [
+        {
+          "probe": "hash",
+          "value": "#/dev/states/stale-refusal"
+        },
+        "pointer Demo controls @438,450",
+        "pointer Test previous approval @468,450",
+        {
+          "probe": "dialog",
+          "value": "Send the replaced approval?\n\nApprove V-C Rev A\n\nThis request was replaced by newer evidence. Amber should refuse this approval; the result is shown exactly as Amber returns it.\n\nExact effect details a"
+        },
+        {
+          "probe": "hash-before-confirm",
+          "value": "#/dev/states/stale-refusal"
+        },
+        "pointer Send old approval @864,602",
+        {
+          "probe": "focused-result",
+          "value": "{\"cls\":\"w-outcome w-outcome-stale_refused\",\"text\":\"Previous approval refused — it was for a replaced request (Approve V-C Rev A).\\nNothing was approved or sent.\\nAmber's response\\nDismiss\",\"top\":253,\"bottom\":356,\"vh\":900}"
+        }
+      ]
+    },
+    {
+      "name": "28-fx-partial-retry",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\28-fx-partial-retry.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=110#/dev/states/partial",
+      "notes": [
+        "pointer Retry @1028,237",
+        {
+          "probe": "note",
+          "value": "Some details could not be refreshed (evidence, costs). Showing the last values received; decisions are unaffected.\n\nRetry"
+        }
+      ]
+    },
+    {
+      "name": "29-fx-partial-390",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\29-fx-partial-390.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=111#/dev/states/partial",
+      "notes": []
+    },
+    {
+      "name": "31-live-partial-retry",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\31-live-partial-retry.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=112#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        {
+          "probe": "note",
+          "value": "Some details could not be refreshed (costs). Showing the last values received; decisions are unaffected.\n\nRetry"
+        },
+        {
+          "probe": "dag-fetches-before",
+          "value": 3
+        },
+        "pointer Retry @1148,225",
+        {
+          "probe": "dag-fetches-after",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "30-fx-index",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\30-fx-index.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=113#/dev/states/",
+      "notes": []
+    }
+  ],
+  "consoleErrors": 0
+}

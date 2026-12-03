@@ -1,0 +1,37 @@
+{
+ "url": "http://127.0.0.1:15173/#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+ "outDir": "C:/Users/vishalpj/Documents/GitHub/amber-computer/.claude/worktrees/design-56-workspace/var/ux-proof/connected-v2",
+ "shots": [
+  {
+   "name": "c05-reconnected-1440",
+   "width": 1440,
+   "height": 900,
+   "settle": 9000,
+   "steps": [
+    {
+     "post": "http://127.0.0.1:18710/demo/crash",
+     "after": 9000
+    },
+    {
+     "probe": "const m=[...document.querySelectorAll('[role=status],[role=alert],.w-banner,[class*=offline],[class*=conn]')].map(e=>e.textContent.trim()).filter(Boolean); return m.length?m.slice(0,4):'no status/alert text'",
+     "label": "offlineText"
+    },
+    {
+     "snap": "c03-offline-1440"
+    },
+    {
+     "post": "http://127.0.0.1:18710/demo/resume",
+     "after": 15000
+    },
+    {
+     "probe": "const m=[...document.querySelectorAll('[role=status],[role=alert],.w-banner,[class*=offline],[class*=conn]')].map(e=>e.textContent.trim()).filter(Boolean); return m.length?m.slice(0,4):'no status/alert text'",
+     "label": "afterResumeText"
+    },
+    {
+     "probe": "return location.hash",
+     "label": "hash"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{"url":"http://127.0.0.1:15173/#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary","outDir":"C:/Users/vishalpj/Documents/GitHub/amber-computer/.claude/worktrees/design-56-workspace/var/ux-proof/connected-v2","shots":[
+ {"name":"c02-double-submit-result-1440","width":1440,"height":900,"settle":9000,"delay":{"pattern":"*/resolve*","ms":4000},"steps":[
+  {"pointer":"Approve","selector":".w-next button"},
+  {"probe":"return document.querySelector('dialog[open]') ? document.querySelector('dialog[open]').getAttribute('aria-label') : 'no dialog'","label":"dialog"},
+  {"pointer":"Confirm approval","selector":"dialog[open] button","double":true,"after":400},
+  {"probe":"const b=document.querySelector('dialog[open] button[type=submit]'); return b ? {text:b.textContent.trim(),disabled:b.disabled} : 'no submit button'","label":"submitButtonInFlight"},
+  {"snap":"c01-submitting-1440"},
+  {"wait":6500},
+  {"probe":"const o=document.querySelector('[class*=w-outcome]'); return o ? {cls:o.className,text:o.textContent.trim().slice(0,160),focused:o.contains(document.activeElement)||o===document.activeElement} : 'no outcome'","label":"outcome"}
+ ]}]}

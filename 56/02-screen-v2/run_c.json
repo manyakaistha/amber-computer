@@ -1,0 +1,131 @@
+{
+  "report": [
+    {
+      "name": "40-job1-earlier-decisions-1440",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\40-job1-earlier-decisions-1440.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=201#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "pointer Earlier decisions (4) @570,450",
+        {
+          "probe": "rows",
+          "value": "Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence… || Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs… || Escalation: V-A: line items sum to $1,182,400 but the printed total is… || Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558…"
+        }
+      ]
+    },
+    {
+      "name": "41-job1-earlier-decisions-390",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\41-job1-earlier-decisions-390.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=202#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        "pointer Earlier decisions (4) @78,422",
+        {
+          "probe": "rows",
+          "value": "Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence… || Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs… || Escalation: V-A: line items sum to $1,182,400 but the printed total is… || Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558…"
+        }
+      ]
+    },
+    {
+      "name": "42-job1-activity-1440",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\42-job1-activity-1440.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=203#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        {
+          "probe": "activity",
+          "value": "Asked for a decision: Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta… || Approved: Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta… || Asked for a decision: Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100… || Approved: Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100… || Asked for a decision: Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence… || Approved: Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence…"
+        }
+      ]
+    },
+    {
+      "name": "43-job1-review-command",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\43-job1-review-command.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=204#/jobs/job_01M8YFN5FW61QC8WA2AXP19PH7/summary",
+      "notes": [
+        {
+          "probe": "scrolled",
+          "value": 1603
+        },
+        "key 2+kx1",
+        "typed",
+        "key Enterx1",
+        {
+          "probe": "focus",
+          "value": "w-next-heading | top 64 | approveBottom 311"
+        }
+      ]
+    },
+    {
+      "name": "44-job2-complete-1440",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\44-job2-complete-1440.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=205#/jobs/job_01M8YFNWN8GZ26MH3NF4EZM7NK/summary",
+      "notes": [
+        {
+          "probe": "status",
+          "value": "Workflow complete | rgb(27, 27, 26)"
+        },
+        {
+          "probe": "issue-numbers-in-text",
+          "value": "[]"
+        }
+      ]
+    },
+    {
+      "name": "45-fx-packets-error",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\45-fx-packets-error.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=206#/dev/states/packets-error",
+      "notes": [
+        {
+          "probe": "brief",
+          "value": "Approve\nExact effect details are unavailable right now; review the full request before approving.\nReject\nRejects this request; Amber records the rejection and does not run this action."
+        }
+      ]
+    },
+    {
+      "name": "46-fx-packets-error-dialog",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\46-fx-packets-error-dialog.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=207#/dev/states/packets-error",
+      "notes": [
+        "pointer Approve @452,400",
+        {
+          "probe": "dialog",
+          "value": "Approve this award?\n\nApprove V-C Rev A\n\nExact effect details are unavailable. Review the request before approving.\n\nExact effect details are unavailable right now; review the full request before approving.\n\nRecorded as (a label, not a verified identity)\nCancel\nConfirm approval"
+        }
+      ]
+    },
+    {
+      "name": "47-fx-offline",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\47-fx-offline.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=208#/dev/states/offline",
+      "notes": []
+    },
+    {
+      "name": "48-fx-submitting",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\48-fx-submitting.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=209#/dev/states/submitting",
+      "notes": []
+    },
+    {
+      "name": "49-fx-stale-replaced",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\49-fx-stale-replaced.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=210#/dev/states/stale-replaced",
+      "notes": []
+    },
+    {
+      "name": "50-fx-loading",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\screen-v2\\50-fx-loading.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=211#/dev/states/loading",
+      "notes": []
+    }
+  ],
+  "consoleErrors": 0
+}
