@@ -482,17 +482,18 @@ export function App() {
                   <nav aria-label="Job views">
                     {(
                       [
-                        ["summary", "Overview"],
-                        ["dag", "Workflow"],
-                        ["citations", "Evidence"],
-                        ["hitl", "Decisions"],
-                      ] as [Tab, string][]
-                    ).map(([id, label]) => (
+                        ["summary", "Overview", "jobs"],
+                        ["dag", "Workflow", "connect"],
+                        ["citations", "Evidence", "file"],
+                        ["hitl", "Decisions", "inbox"],
+                      ] as [Tab, string, string][]
+                    ).map(([id, label, icon]) => (
                       <button
                         key={id}
                         aria-current={route.tab === id ? "page" : undefined}
                         onClick={() => selectTab(id)}
                       >
+                        <Icon name={icon} />
                         {label}
                         {id === "hitl" && open > 0 && (
                           <span className="nav-count">{open}</span>
@@ -538,7 +539,6 @@ export function App() {
                         job={job}
                         data={data}
                         offline={offline}
-                        onReview={() => selectTab("hitl")}
                       />
                       <div className="summary-columns">
                         <section>

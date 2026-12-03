@@ -39,7 +39,7 @@ export function AgentStatus({
   const title = {
     offline: "Reconnecting to your agent",
     unknown: "An action needs reconciliation",
-    review: "The next move is yours.",
+    review: "Ready for your review",
     working: "Amber is working on it.",
     finished: "This workflow has finished.",
     waiting: "Waiting for the next update.",
@@ -68,13 +68,13 @@ export function AgentStatus({
           <span className="agent-letter">a</span>
         </span>
         <div>
-          <span className="agent-caption">AMBER / WORKING WITH YOU</span>
+          <span className="agent-caption">Workflow status</span>
           <h2>{title}</h2>
           <p>{description}</p>
         </div>
         {waiting > 0 && (
-          <button className="btn agent-review" onClick={onReview}>
-            Open review
+          <button className="btn primary agent-review" onClick={onReview}>
+            Review decision
             <Icon name="arrow" />
           </button>
         )}

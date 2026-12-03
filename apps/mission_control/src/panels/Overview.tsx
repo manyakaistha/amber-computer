@@ -24,12 +24,10 @@ export function Overview({
   job,
   data,
   offline,
-  onReview,
 }: {
   job: Job;
   data: JobData;
   offline: boolean;
-  onReview: () => void;
 }) {
   const recommendation = data.dag?.nodes.find(
     (n) => n.node_type === "decide.recommend",
@@ -225,41 +223,12 @@ export function Overview({
           </span>
         </div>
       )}
-      <section className="next-decision">
-        <div className="decision-symbol">
-          <Icon name={active.length ? "inbox" : "check"} />
-        </div>
-        <div>
-          <h2>
-            {active.length
-              ? "Your decision is the next step"
-              : stale
-                ? "Checking new evidence"
-                : "No decision waiting"}
-          </h2>
-          <p>
-            {offline
-              ? "Showing the last received state. Reconnect before making a decision."
-              : active.length
-                ? active[0].question
-                : stale
-                  ? "Affected steps will update before a new approval is requested."
-                  : "Amber will surface the next request here when it needs your input."}
-          </p>
-          {active.length > 0 && (
-            <span className="decision-context">
-              {active.length} {active.length === 1 ? "request" : "requests"} ·
-              Review the exact proposed effects before approving
-            </span>
-          )}
-        </div>
-        {active.length > 0 && (
-          <button className="btn primary" onClick={onReview}>
-            Review decision
-            <Icon name="arrow" />
-          </button>
-        )}
-      </section>
+      {active.length > 0 && (
+        <details className="overview-request">
+          <summary>Current request</summary>
+          <p>{active[0].question}</p>
+        </details>
+      )}
     </section>
   );
 }

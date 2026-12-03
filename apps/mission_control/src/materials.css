@@ -1280,3 +1280,175 @@ body {
   .last-effect .effect-seal { animation:seal-arrive 450ms var(--soft-spring); }
   .agent-review .handoff-current .handoff-icon { animation:seal-arrive 400ms var(--soft-spring); }
 }
+
+/* Dense chrome and reading surfaces share a small set of corner and spacing values. */
+.workspace-app {
+  --glass-rim: #fff;
+  --glass-shadow: 0 14px 34px #31505c24, 0 3px 8px #243c4a12, inset 0 1px 0 #fff;
+  --glass-fill: linear-gradient(150deg, #ffffffd9, #ecf5f5b8);
+  --surface-radius: 32px;
+  --control-radius: 18px;
+  gap: 14px;
+  background:
+    radial-gradient(ellipse at 4% 3%, #c1e5eb 0, transparent 50%),
+    radial-gradient(ellipse at 84% 0%, #cdd9ee 0, transparent 44%),
+    #e9efed;
+}
+.sidebar, .workspace-stage, .agent-status, .ticket:has(.review-brief),
+.approval-confirm, .command-palette {
+  border-radius: var(--surface-radius);
+  corner-shape: squircle;
+}
+.sidebar, .workspace-stage {
+  background: #f6fafa;
+  border-color: var(--glass-rim);
+  box-shadow: var(--glass-shadow);
+}
+@supports (backdrop-filter: blur(16px)) {
+  .sidebar, .workspace-stage {
+    background: var(--glass-fill);
+    backdrop-filter: blur(16px) saturate(148%);
+  }
+}
+.workspace-stage {
+  /* Keep the job-view popup above the document rather than clipping it at the header. */
+  overflow: clip;
+}
+.workspace-bar {
+  min-height: 56px;
+  padding: 8px 18px;
+  background: #ffffff75;
+  border-color: #36627619;
+}
+.workspace-content { padding: 24px clamp(16px, 3vw, 36px) 30px; }
+.sidebar { padding: 12px 9px 9px; }
+.workspace-search { margin: 13px 0 8px; }
+.sidebar-nav {
+  gap: 3px;
+  padding: 7px 5px;
+  border-radius: 23px;
+  corner-shape: squircle;
+  background: #34627310;
+  box-shadow: inset 0 1px 3px #23435224, inset 0 -1px 0 #ffffffb0;
+}
+.sidebar-nav > button { padding: 8px 10px; min-height: 37px; }
+.sidebar-nav .recent-job { min-height: 34px; }
+.sidebar-divider { margin: 7px 8px; }
+.sidebar-bottom { margin-top: 7px; padding-top: 5px; }
+.workspace-note { padding-top: 5px; }
+.document-heading, .document-nav, .job-view:has(.job-overview),
+.job-view:has(.review-brief) { max-width: 1000px; }
+.document-meta { margin-bottom: 8px; }
+.document-nav {
+  margin-top: 14px;
+  padding: 4px;
+  border-radius: 22px;
+  corner-shape: squircle;
+  background: #3a687615;
+  border-color: #3a687621;
+  box-shadow: inset 0 2px 5px #375b641a, 0 1px 0 #ffffffcf;
+}
+.document-nav > nav { gap: 3px; }
+.document-nav > nav > button { padding: 7px 12px; min-height: 36px; }
+.document-nav > nav > button[aria-current] {
+  color: #124963;
+  background: linear-gradient(#fff, #ecf8fa);
+  box-shadow: 0 2px 5px #1843542b, inset 0 1px 0 #fff;
+}
+.document-nav svg, .btn svg, .sidebar-nav svg { width: 16px; height: 16px; }
+.job-view { margin-top: 14px; }
+.btn, .document-nav > nav > button, .sidebar-nav > button,
+.workspace-mark, .record-icon, .agent-emblem, .review-stamp {
+  border-radius: var(--control-radius);
+  corner-shape: squircle;
+}
+.btn {
+  gap: 8px;
+  padding: 7px 13px;
+  min-height: 36px;
+  background: linear-gradient(#fff, #eaf4f5);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 5px #284d5c24;
+  color: #234956;
+}
+.btn.primary {
+  background: linear-gradient(155deg, #226986, #12384f 85%);
+  border-color: #174258;
+  color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff63, 0 4px 9px #13384f42;
+}
+.btn.primary:hover { background: linear-gradient(155deg, #287d99, #18465e); }
+.btn.primary:not(:disabled):active { box-shadow: inset 0 2px 5px #0c2f44, 0 1px 2px #13384f42; }
+.btn.ghost { background: transparent; box-shadow: none; }
+.agent-status {
+  padding: 15px 17px 13px;
+  background: linear-gradient(120deg, #f6fcff, #deeff4 68%, #f3f8fc);
+  box-shadow: var(--glass-shadow);
+}
+.agent-status-heading { gap: 12px; align-items: center; }
+.agent-status-heading h2 { color: #133b51; margin-top: 0; }
+.agent-status-heading p, .agent-caption { color: #47616c; }
+.agent-caption { font-size: 11px; letter-spacing: 0; }
+.agent-emblem { width: 42px; height: 42px; background: linear-gradient(140deg, #fff, #bddde9); box-shadow: 0 3px 8px #365d752b; }
+.agent-letter { color: #245771; font-size: 30px; }
+.agent-handoff { margin-top: 11px; padding: 8px 10px; background: #dcecf2; border-color: #cfdee7; box-shadow: inset 0 1px 4px #24485f23; }
+.agent-handoff > div, .agent-handoff small, .last-effect { color: #385965; }
+.handoff-line { background: #9fbcc7; }
+.last-effect { margin-top: 8px; }
+.agent-review { margin-left: auto; }
+.job-overview, .summary-columns > section {
+  border: 1px solid #fff;
+  border-radius: 24px;
+  corner-shape: squircle;
+  background: #ffffffdc;
+  box-shadow: 0 2px 9px #31505c15;
+  padding: 12px 16px;
+}
+.job-overview { margin-top: 12px; }
+.property-list { margin: 0; padding: 0; gap: 7px; }
+.overview-request { margin-top: 10px; border-top: 1px solid #dce6e9; padding-top: 7px; color: #395664; font-size: 12px; }
+.overview-request summary { padding: 3px 0; font-weight: 600; }
+.overview-request p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.summary-columns { gap: 12px; padding-top: 12px; }
+.evidence-preview { border-color: #fff; }
+.activity-feed { margin-top: 6px; }
+.activity-feed li, .evidence-preview > button { padding-block: 7px; }
+.freshness { margin-top: 14px; padding-top: 9px; }
+.ticket:has(.review-brief) {
+  padding: 16px 19px;
+  gap: 10px;
+  background: linear-gradient(144deg, #fbfeff, #eaf4f7);
+  box-shadow: var(--glass-shadow);
+}
+.review-brief > h3 { color: #153f55; margin: 10px 0 12px; }
+.review-properties { background: #fff; gap: 8px; padding: 12px 14px; border-color: #deebef; box-shadow: inset 0 1px 4px #3f6b7f19; }
+.review-properties dd, .review-properties dd.review-amount { color: #1b4257; }
+.review-properties dt, .review-consequence > p { color: #46616c; }
+.review-consequence { margin: 9px 0 5px; }
+.review-original { padding: 7px 0; }
+.review-sources { padding-top: 9px; }
+.review-sources button { min-height: 44px; background: #f7fcff; color: #264d63; box-shadow: 0 2px 5px #31505c22; }
+.ticket > .row { padding-top: 3px; }
+.approval-confirm, .command-palette { background: #f5fafb; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .sidebar, .workspace-stage { background: #f8fbfc; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .workspace-search, .sidebar-nav > button, .review-sources button { transition: none; }
+  .btn:not(:disabled):hover, .btn:not(:disabled):active,
+  .review-sources button:hover, .review-sources button:active { transform: none; }
+}
+@media (max-width: 800px) {
+  .document-nav > nav > button { gap: 5px; }
+}
+@media (max-width: 600px) {
+  .workspace-app { --surface-radius: 24px; --control-radius: 14px; }
+  .workspace-bar { padding-inline: 11px; }
+  .document-nav > nav > button { padding: 6px; }
+  .document-nav > nav > button > svg { display: none; }
+  .agent-review { margin-left: 54px; }
+  .job-overview, .summary-columns > section { padding: 11px 12px; }
+}
+@media (pointer: coarse) {
+  .btn, .sidebar-nav > button, .sidebar-nav .recent-job,
+  .document-nav > nav > button { min-height: 44px; }
+}
