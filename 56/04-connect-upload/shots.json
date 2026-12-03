@@ -1,0 +1,237 @@
+{
+  "report": [
+    {
+      "name": "01-before",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\01-before.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "button visible after 0ms",
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03-result",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\03-result.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "button visible after 0ms",
+        "focused before button: V-C quotep. 2“Total $1,329,000”Supports ",
+        "key Tabx1",
+        {
+          "probe": "activeElement",
+          "value": "BUTTON.w-btn w-btn-sm | Add document"
+        },
+        "key Enterx1",
+        "file chooser opened (selectSingle) -> synthetic-56-connect-r4.pdf",
+        {
+          "probe": "buttonInFlight",
+          "value": "Uploading… disabled=true"
+        },
+        "snap 02-uploading",
+        {
+          "probe": "resultLine",
+          "value": "Document added\nsynthetic-56-connect-r4.pdf · SOURCE_PDF · 626 bytes · sha256 3f788b43bc5e\nDismiss"
+        },
+        {
+          "probe": "activeElement",
+          "value": "DIV.w-outcome w-outcome-recorded w-details | Document addedsynthetic-56-connect-r4.pdf · SOURCE_PDF · 626 bytes · sha256 3f788b43bc5eDismiss"
+        },
+        "scrolled",
+        {
+          "probe": "delayedRequests",
+          "value": 1
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04-activity-after-upload",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\04-activity-after-upload.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "Read Attachment:synthetic-56-connect pdf Rev ab111f1f || Read Attachment:synthetic-56-connect-r2 pdf Rev 5fb87fb4 || Read Attachment:synthetic-56-connect-r3 pdf Rev 69a13d07 || Read Attachment:synthetic-56-connect-r4 pdf Rev 3f788b43",
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05-duplicate",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\05-duplicate.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "button visible after 0ms",
+        "focused before button: V-C quotep. 2“Total $1,329,000”Supports ",
+        "key Tabx1",
+        {
+          "probe": "activeElement",
+          "value": "BUTTON.w-btn w-btn-sm | Add document"
+        },
+        "key  x1",
+        "file chooser opened (selectSingle) -> synthetic-56-connect-r4.pdf",
+        {
+          "probe": "resultLine",
+          "value": "Duplicate — already attached, nothing changed\nsynthetic-56-connect-r4.pdf · SOURCE_PDF · 626 bytes · sha256 3f788b43bc5e\nDismiss"
+        },
+        {
+          "probe": "activeElement",
+          "value": "DIV.w-outcome w-outcome-recorded w-details | Duplicate — already attached, nothing changedsynthetic-56-connect-r4.pdf · SOURCE_PDF · 626 bytes · sha256 3f788b43bc5eD"
+        },
+        "scrolled",
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06-error-415-exe",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\06-error-415-exe.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "button visible after 0ms",
+        "pointer Add document @560,450",
+        "file chooser opened (selectSingle) -> synthetic-56-not-allowed.exe",
+        {
+          "probe": "resultLine",
+          "value": "Not added\nsynthetic-56-not-allowed.exe is not an accepted type (PDF, XLSX, EML, TXT, PNG or JPG). Nothing was added.\nDismiss"
+        },
+        {
+          "probe": "activeElement",
+          "value": "DIV.w-outcome w-outcome-failed w-details | Not addedsynthetic-56-not-allowed.exe is not an accepted type (PDF, XLSX, EML, TXT, PNG or JPG). Nothing was added.Dismi"
+        },
+        "scrolled",
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07-error-422-empty",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\07-error-422-empty.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "button visible after 0ms",
+        "pointer Add document @560,450",
+        "file chooser opened (selectSingle) -> synthetic-56-empty.txt",
+        {
+          "probe": "resultLine",
+          "value": "Not added\nsynthetic-56-empty.txt is empty or could not be read. Nothing was added.\nDismiss"
+        },
+        {
+          "probe": "activeElement",
+          "value": "DIV.w-outcome w-outcome-failed w-details | Not addedsynthetic-56-empty.txt is empty or could not be read. Nothing was added.Dismiss"
+        },
+        "scrolled",
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08-fallback-sources-blocked",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\08-fallback-sources-blocked.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "after 0ms: Adding documents from here: Not connected yet | addButton=false",
+        {
+          "probe": "blockedRequests",
+          "value": [
+            "http://127.0.0.1:15173/api/workspace/sources (inspector)",
+            "http://127.0.0.1:15173/api/workspace/sources (inspector)"
+          ]
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "09-duplicate-mobile",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-upload\\09-duplicate-mobile.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YJ6YFW7WMQK4WD5JMS47S3/summary",
+      "notes": [
+        "button visible after 3750ms",
+        "pointer Add document @67,422",
+        "file chooser opened (selectSingle) -> synthetic-56-connect-r4.pdf",
+        {
+          "probe": "resultLine",
+          "value": "Duplicate — already attached, nothing changed\nsynthetic-56-connect-r4.pdf · SOURCE_PDF · 626 bytes · sha256 3f788b43bc5e\nDismiss"
+        },
+        "scrolled",
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}
