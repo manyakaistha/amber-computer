@@ -53,10 +53,21 @@ export function ReviewBrief({
   const missingField = ticket.node_id.startsWith("intake:")
     ? ticket.node_id.slice(7).replaceAll("_", " ")
     : null;
+  const missingLabel = missingField
+    ? ({
+        "budget cap usd": "Project budget",
+        "package id": "Package",
+        "spec section": "Specification section",
+        "vendor pool": "Suppliers",
+        "planned award date": "Planned award date",
+        "required on site date": "Required on-site date",
+        "order by date": "Order-by date",
+      }[missingField] ?? missingField)
+    : null;
   const title = draft
-    ? "Prepare this purchase order draft?"
+    ? "Purchase order draft"
     : missingField
-      ? `Provide the ${missingField}`
+      ? missingLabel
       : ticket.trigger_type === "VENDOR_ARITHMETIC_DISCREPANCY"
         ? "Acknowledge a difference in the supplier’s quote"
         : ticket.title;
@@ -68,21 +79,14 @@ export function ReviewBrief({
       <div className="decision-kicker">
         <span className="review-dot" />
         {draft
-          ? "Your approval is needed · Draft only"
-          : "Your decision is needed"}
+          ? "Awaiting approval · Draft only"
+          : missingField
+            ? "Information required"
+            : "Decision pending"}
       </div>
       <h3>{title}</h3>
-      {draft ? (
-        <p className="review-summary">
-          Review the supplier, the comparison, and the delivery conditions.
-          Amber is waiting for permission to create the draft.
-        </p>
-      ) : (
-        <p className="review-summary">
-          {missingField
-            ? "Amber needs this information before it can plan the job. Enter it below to recheck the same job. No purchase or message is authorized by this update."
-            : ticket.question}
-        </p>
+      {!draft && !missingField && (
+        <p className="review-summary">{ticket.question}</p>
       )}
       <div className="decision-columns">
         <div className="decision-main">
@@ -128,13 +132,6 @@ export function ReviewBrief({
                     : "The lowest comparison cost among the eligible suppliers."
                   : "The saved request proposes this supplier. A supporting eligibility result is not attached."}
               </p>
-              {!compact && (
-                <p>
-                  Eligibility checks cover the specification, delivery date, and
-                  any configured budget cap. See why each alternative was
-                  included or ruled out below.
-                </p>
-              )}
               <dl className="cost-breakdown">
                 <div>
                   <dt>Supplier quote</dt>
@@ -173,7 +170,7 @@ export function ReviewBrief({
           )}
           {draft && terms && (
             <section className="decision-section delivery-section">
-              <h4>Delivery conditions to check</h4>
+              <h4>Delivery</h4>
               {sameBasis && !compact && (
                 <dl className="delivery-facts">
                   <div>
@@ -185,6 +182,12 @@ export function ReviewBrief({
                     </dt>
                     <dd>{dateLabel(forecast.date)}</dd>
                   </div>
+                  {terms.ship_date && (
+                    <div>
+                      <dt>Supplier ship date</dt>
+                      <dd>{dateLabel(terms.ship_date)}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Required on site</dt>
                     <dd>{dateLabel(facts?.dates?.need_date)}</dd>
@@ -202,10 +205,8 @@ export function ReviewBrief({
               )}
               {facts?.dates && (
                 <p className="decision-footnote">
-                  Forecast assumes an award on{" "}
-                  {dateLabel(facts.dates.planned_award_date)}. Shipping and
-                  arrival on site are different dates. This request was
-                  evaluated as of {dateLabel(facts.dates.as_of)}.
+                  Planned award {dateLabel(facts.dates.planned_award_date)} ·
+                  Evaluated {dateLabel(facts.dates.as_of)}
                 </p>
               )}
               {!!selected?.flags.length && (
@@ -219,13 +220,13 @@ export function ReviewBrief({
           )}
           {packet && (
             <section className="review-impact decision-section">
-              <h4>What your decision does</h4>
+              <h4>Approval scope</h4>
               <p>
-                <b>If you approve:</b> {labels.consequence}
+                <b>Approve:</b> {labels.consequence}
               </p>
               {!compact && (
                 <p>
-                  <b>If you decline:</b> {labels.reject}
+                  <b>Decline:</b> {labels.reject}
                 </p>
               )}
             </section>
@@ -296,9 +297,6 @@ export function ReviewBrief({
             <h4>
               Evidence excerpts <span>{sources.length}</span>
             </h4>
-            <p>
-              Excerpts attached to this request. Open one to check the original.
-            </p>
             <div className="review-sources">
               {sources.map((c) => (
                 <button key={c.citation_id} onClick={() => onOpenCitation(c)}>
@@ -333,10 +331,7 @@ export function ReviewBrief({
               ))}
             </div>
             {!sources.length && (
-              <p className="source-empty">
-                No source excerpts are attached to this request. Check the full
-                job evidence before deciding.
-              </p>
+              <p className="source-empty">No source excerpts attached.</p>
             )}
           </aside>
         )}

@@ -33,7 +33,7 @@ def main():
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(args.url)
         if not args.stale_only:
-            expect(page.get_by_role('heading', name='Needs your attention', exact=True)).to_be_visible()
+            expect(page.get_by_role('heading', name='Review inbox', exact=True)).to_be_visible()
             request = page.locator('.queue-item').first
             expect(request).to_be_visible(timeout=45000)
             request.click()
@@ -41,7 +41,7 @@ def main():
             expect(card.locator('.decision-offer')).to_contain_text('$1,329,000',timeout=15000)
             expect(card.locator('.decision-offer')).to_contain_text('Cobalt Switchgear Co. (SYNTHETIC)',timeout=15000)
             expect(card.get_by_text('The only eligible supplier in the current comparison.',exact=True)).to_be_visible()
-            expect(card.locator('.review-impact')).to_contain_text('It stays unissued and the supplier receives nothing.')
+            expect(card.locator('.review-impact')).to_contain_text('Create an unissued draft. No supplier notification.')
             expect(card.locator('.supplier-comparison')).to_contain_text('Does not meet requirement R-02')
             expect(page.get_by_text('Name used in the review record')).not_to_be_visible()
             page.screenshot(path=str(out/'attention.png'),full_page=True)
@@ -51,7 +51,7 @@ def main():
             expect(evidence.locator('.cite-view')).to_be_visible()
             evidence.get_by_role('button',name='Back to request').click()
             expect(evidence_button).to_be_focused()
-            expect(card.get_by_role('button',name='Approve draft preparation')).to_be_visible()
+            expect(card.get_by_role('button',name='Approve draft')).to_be_visible()
             assert 'request=' in page.url
             saved_url = page.url
             page.reload()

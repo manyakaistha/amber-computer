@@ -156,22 +156,10 @@
 .queue-empty strong {
   color: #35505b;
 }
-.inbox-help {
-  margin: 22px 8px 0;
-  border-top: 1px solid #d9e2e1;
-  padding-top: 13px;
-  font-size: 11px;
-  line-height: 1.65;
-  color: #60777b;
-}
 .inbox-help summary {
   cursor: pointer;
   color: #3b5b66;
   font-weight: 500;
-}
-.inbox-help ol {
-  padding-left: 18px;
-  margin: 10px 0;
 }
 .inbox-detail {
   min-width: 0;
@@ -916,9 +904,6 @@
   }
   .request-queue ul {
     grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
-  }
-  .inbox-help {
-    margin-top: 12px;
   }
   .queue-search {
     margin-bottom: 10px;

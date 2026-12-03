@@ -44,7 +44,7 @@ The Adaption material reference still informs floating navigation, inset search,
 
 ## Verification and honest limits
 
-See [manager-evidence](manager-evidence/) and its capture manifest for exact app SHA, commands, data, and screenshots. `scripts/verify_independent_ui.py` executes the real connected local workflow: queue/search/routing, supplier comparison, source focus return, cancel confirmation, optional read failure/recovery, upload/retrieval/library, PDF highlighting, narrow navigation, Rev B, explicit discrepancy acknowledgement, current approval, persisted draft receipt, and stale nonce refusal. No live providers are used.
+See [current evidence](intrinsic-evidence/) and its capture manifest; [the preceding checkpoint](manager-evidence/) is retained for comparison. The current manifest records the exact app SHA, commands, data, and screenshots. `scripts/verify_independent_ui.py` executes the real connected local workflow: queue/search/routing, supplier comparison, source focus return, cancel confirmation, optional read failure/recovery, upload/retrieval/library, PDF highlighting, narrow navigation, Rev B, explicit discrepancy acknowledgement, current approval, persisted draft receipt, and stale nonce refusal. No live providers are used.
 
 `scripts/verify_manager_requests.py` exercises real composer intake and numeric budget editing with a review note. Its multi-option check is explicitly an inert seeded contract fixture resolved through the real UI/API; it proves option persistence and zero effects on that job, not full email-conflict ingestion.
 
@@ -60,10 +60,16 @@ This is agent walkthrough evidence, not a measured human usability study. The ow
 
 ## Remaining product work
 
-1. **Ownership and scoping:** wire verified current-user/team identities and assignment, then scope Jobs/Attention/Connections consistently by project. Do not infer ownership from a free-text reviewer name. The queue currently states that it is workspace-wide.
+1. **Ownership and scoping:** wire verified current-user/team identities and assignment, then scope Jobs/Attention/Connections consistently by project. Do not infer ownership from a free-text reviewer name. The Review inbox is workspace-wide and must not be represented as personal assignment.
 2. **Other workflow briefs:** procure-package has the richest domain data. Submittal chasing, PO amendments, delivery confirmation, and reconciliation need equally clear domain-specific summaries and outcomes. The generic work history is useful but is not a complete business brief for each workflow.
 3. **Reports and operations:** render verified report bodies rather than only report citations; give uncertain actions a guided reconciliation flow; move circuit-breaker/RBAC/MCP diagnostics into an administrator-oriented destination. Existing diagnostic views are retained.
 4. **Richer intake and revision explanation:** add a server-provided field schema for complex input values, structured revision deltas, and an explicit document-ingestion contract. The current common-field forms do not claim to cover every possible adaptive planner schema. Uploading does not trigger unsupported reprocessing.
 5. **Handoff ownership and accessibility:** replace unassigned issuance handoffs with real owners when the identity contract is ready; perform a human usability session, full contrast/keyboard/screen-reader review, and production browser coverage. Code splitting is still needed for the large initial bundle.
 
 These are concrete follow-ups, not implemented features. Keep both design branches available for comparison; do not merge automatically or stop Claude's continuing work.
+
+## Owner correction: communicate through the interface
+
+The owner rejected instructional copy as a substitute for intuitive UX. The Dec 4 pass removes the workspace walkthrough, review checklist prose, repeated navigation instructions, and empty-state coaching. The default screen is a familiar Review inbox: selected request, explicit pending state, named supplier, comparison, delivery facts, adjacent source controls, and an “Approve draft” action. Source cards keep their document icon, page, excerpt, verification state, hover/focus, and arrow. Superseded requests expose an actual “Open current request” control instead of text explaining where to click.
+
+Financial and operational consequences remain visible facts: an unissued draft, no supplier notification, quoted versus comparison cost, shipping versus forecast arrival, and recorded order state. Removing instructions does not mean hiding terms, risk or action scope. The real task paths are rerun against this version; this is still not a human proficiency measurement.

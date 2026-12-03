@@ -1,6 +1,6 @@
 # Independent workspace revision
 
-Current direction: the manager decision inbox, documented in [MANAGER-AUDIT.md](MANAGER-AUDIT.md) with [current evidence](manager-evidence/) and a [Vishal handoff](VISHAL-MANAGER-HANDOFF.md). It supersedes the earlier visual checkpoints below. The baseline and earlier screenshots remain for comparison.
+Current direction: the manager decision inbox, documented in [MANAGER-AUDIT.md](MANAGER-AUDIT.md) with [current evidence](intrinsic-evidence/) and a [Vishal handoff](VISHAL-MANAGER-HANDOFF.md). The latest pass removes tutorial-style instructions: labels, selected state, visible records, contextual controls, and direct actions carry the workflow. It supersedes the earlier visual checkpoints below. The baseline and earlier screenshots remain for comparison.
 
 The latest revision was critiqued by requested mk-jio Hydrogen and OpenCode agents on the Mac mini and a Luna browser walkthrough. It gives the request a coherent home: a persistent inbox, supplier comparison and rationale, delivery conditions, source excerpts, actual option/information forms, a stored-document library, readable work history, and per-order outcome receipts. The current evidence records its exact app SHA and verification scope. No human proficiency result is claimed.
 

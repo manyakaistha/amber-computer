@@ -150,28 +150,13 @@ export function ManagerInbox({
                   <p>
                     {query
                       ? "Try another job or request name."
-                      : "New decisions will appear here when Amber needs a person."}
+                      : "No pending requests."}
                   </p>
                 </div>
               )}
             </>
           )}
         </Resource>
-        <details className="inbox-help">
-          <summary>How this workspace works</summary>
-          <ol>
-            <li>Amber prepares work and checks the available information.</li>
-            <li>Review the reason, terms, and source documents.</li>
-            <li>
-              Confirm a decision. The resulting action appears in the job
-              record.
-            </li>
-          </ol>
-          <p>
-            This queue is workspace-wide. It does not mean every item is
-            assigned to you.
-          </p>
-        </details>
       </aside>
       <div className="inbox-detail" key={selected?.ref ?? "empty"}>
         {selected && job ? (
@@ -221,8 +206,16 @@ export function ManagerInbox({
             )}
             {selectedTicket?.superseded && (
               <p className="banner banner-stale" role="status">
-                Updated evidence replaced this request. Use “Review next
-                request” below to inspect the current decision.
+                Superseded by updated evidence.
+                {items[0] && (
+                  <button
+                    className="btn small"
+                    onClick={() => choose(items[0])}
+                  >
+                    Open current request
+                    <Icon name="arrow" />
+                  </button>
+                )}
               </p>
             )}
             {data.warnings.length > 0 && (
@@ -272,16 +265,20 @@ export function ManagerInbox({
             <span className="receipt-icon">
               <Icon name="inbox" />
             </span>
-            <h2>Your decisions, with the context you need</h2>
-            <p>
-              Select a request to see what Amber found, check its sources, and
-              decide what happens next.
-            </p>
+            <h2>
+              {requests.error
+                ? "Inbox unavailable"
+                : requests.loading
+                  ? "Loading requests…"
+                  : selected
+                    ? "Loading job…"
+                    : "All caught up"}
+            </h2>
             <button
               className="btn"
               onClick={() => onOpenJob(jobs[0]?.job_id ?? "")}
             >
-              See your jobs
+              View jobs
               <Icon name="arrow" />
             </button>
           </div>

@@ -234,7 +234,7 @@ export function App() {
   const areaTitle = {
     jobs: "Jobs",
     detail: "Jobs",
-    actions: "Needs your attention",
+    actions: "Review inbox",
     connections: "Connections",
     new: "New job",
     setup: "Workspace setup",
@@ -280,7 +280,7 @@ export function App() {
             onClick={() => go("actions")}
           >
             <Icon name="inbox" />
-            Attention
+            Inbox
             {pending > 0 && <span className="nav-count">{pending}</span>}
           </button>
           <button
@@ -657,12 +657,8 @@ export function App() {
               <div className="page-heading">
                 <div>
                   <h1 ref={first} tabIndex={-1}>
-                    Needs your attention
+                    Review inbox
                   </h1>
-                  <p>
-                    Amber prepares the work. Review its requests here, with the
-                    reasons and documents together.
-                  </p>
                 </div>
                 <button className="btn" onClick={() => go("jobs")}>
                   Browse all jobs
@@ -793,7 +789,7 @@ export function App() {
           {(
             [
               ["jobs", "All jobs"],
-              ["actions", "Attention"],
+              ["actions", "Inbox"],
               ["connections", "Connections"],
               ["new", "Create a job"],
             ] as [Area, string][]

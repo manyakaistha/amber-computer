@@ -42,18 +42,13 @@ function Banner({ o, onClose }: { o: Outcome; onClose: () => void }) {
         {ok && (
           <p>
             {o.decision === "reject"
-              ? "This request was declined. Amber has not received permission for the action. Check the job record for its resulting state."
+              ? "Request declined. No action authorized."
               : o.decision === "edit"
-                ? "Your information is saved. Amber will recheck the affected work. This did not approve the previous action."
-                : "Your decision is saved. Amber can now continue according to that choice. The record below updates when the resulting action is confirmed."}
+                ? "Information saved · Rechecking work · Previous action not approved."
+                : "Decision saved. Awaiting the resulting action."}
           </p>
         )}
-        {stale && (
-          <p>
-            New evidence replaced this request. Review the current
-            recommendation.
-          </p>
-        )}
+        {stale && <p>Superseded by updated evidence.</p>}
         <details>
           <summary>Technical proof{code ? ` · ${code}` : ""}</summary>
           <Json value={o.env} />
@@ -232,7 +227,6 @@ export function HitlPanel({
             <h2 id="review-heading" tabIndex={-1}>
               Review requests
             </h2>
-            <p>Amber pauses here when it needs a decision before continuing.</p>
           </div>
           {open.length > 0 && <span>{open.length} waiting</span>}
         </div>
@@ -314,8 +308,7 @@ export function HitlPanel({
         ) : null}
         {proposed?.decision === "reject" && (
           <p>
-            {decisionLabels(proposed.ticket, packetFor(proposed.ticket)).reject}{" "}
-            Review the job’s instructions before starting any follow-up work.
+            {decisionLabels(proposed.ticket, packetFor(proposed.ticket)).reject}
           </p>
         )}
         {proposed && (

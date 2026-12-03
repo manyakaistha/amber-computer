@@ -108,12 +108,10 @@ export function reasonLabel(reason: string): string {
 export function decisionLabels(ticket: Ticket, packet?: ApprovalPacket) {
   if (isDraftRequest(packet))
     return {
-      approve: "Approve draft preparation",
+      approve: "Approve draft",
       decline: "Decline request",
-      consequence:
-        "Amber prepares a purchase order draft. It stays unissued and the supplier receives nothing.",
-      reject:
-        "Stop this award. Amber will not prepare the draft from this request.",
+      consequence: "Create an unissued draft. No supplier notification.",
+      reject: "Stop this award. No draft is created.",
     };
   const approve = ticket.options.find((o) =>
     ["approve", "ack"].includes(o.option_id ?? o.id ?? ""),

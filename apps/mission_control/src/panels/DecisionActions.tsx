@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
-import { decisionLabels } from "./decisionModel";
+import { decisionLabels, isDraftRequest } from "./decisionModel";
 import { Icon } from "../shell/Icon";
 
 export type PendingDecision = {
@@ -155,7 +155,9 @@ export function DecisionActions({
       <div className="row decision-actions">
         <span>
           <Icon name="inbox" />
-          Waiting for a reviewer’s decision
+          {isDraftRequest(packet)
+            ? "Draft only · Supplier not notified"
+            : "Decision pending"}
         </span>
         {!definition && !choices.length && (
           <button

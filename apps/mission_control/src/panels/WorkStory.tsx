@@ -181,8 +181,8 @@ export function WorkResult({
                         <p>{humanize(order.state)}</p>
                         {order.reached === "DRAFTED" && (
                           <small>
-                            Draft only. No purchase order has been issued to the
-                            supplier. A person must arrange the next issue step.
+                            Unissued · Supplier not notified · Issuance handed
+                            off.
                           </small>
                         )}
                       </div>
@@ -197,8 +197,8 @@ export function WorkResult({
                   {job.job_type === "procure_package"
                     ? "No purchase order has been recorded for this job yet."
                     : job.status === "SUCCEEDED"
-                      ? "The workflow has finished. Open the work history to see the actions and their receipts."
-                      : "The workflow is still in progress. Completed actions appear in the work history."}
+                      ? "Workflow complete."
+                      : "Work in progress."}
                 </p>
               )}
               {value.handed_off.length > 0 && (

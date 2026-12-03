@@ -14,11 +14,23 @@ export function AgentStatus({
   onReview: () => void;
 }) {
   const waiting = data.tickets.filter(
-    (t) => t.actionable && t.status === "OPEN" && !(t.node_id === "hitl_award" && data.dag?.nodes.some(n => n.node_type === "procurement.award_approval" && n.status === "STALE")),
+    (t) =>
+      t.actionable &&
+      t.status === "OPEN" &&
+      !(
+        t.node_id === "hitl_award" &&
+        data.dag?.nodes.some(
+          (n) =>
+            n.node_type === "procurement.award_approval" &&
+            n.status === "STALE",
+        )
+      ),
   ).length;
   const running =
     data.dag?.nodes.filter((n) => n.status === "RUNNING").length ?? 0;
-  const lastEffect = data.events.filter(event => event.event_type === "SIDE_EFFECT_COMMITTED").at(-1);
+  const lastEffect = data.events
+    .filter((event) => event.event_type === "SIDE_EFFECT_COMMITTED")
+    .at(-1);
   const unknown = data.ledger.some((e) => e.status === "UNKNOWN_OUTCOME");
   const state = !data.live
     ? "offline"
@@ -40,15 +52,11 @@ export function AgentStatus({
     waiting: "Waiting for the next update.",
   }[state];
   const description = {
-    offline:
-      "The last received state stays visible. Decisions need a fresh connection.",
-    unknown:
-      "Delivery is uncertain. Verify the action history before attempting anything again.",
-    review:
-      "Open the request to see what Amber wants to do and decide whether it should proceed.",
-    working: `${running} ${running === 1 ? "step is" : "steps are"} running. Changes appear here as they are recorded.`,
-    finished:
-      "Check the action history for the business outcome. Workflow completion does not mean delivery.",
+    offline: "Connection unavailable · Showing last recorded state.",
+    unknown: "Action outcome unconfirmed.",
+    review: `${waiting} ${waiting === 1 ? "request" : "requests"} awaiting a decision.`,
+    working: `${running} ${running === 1 ? "step is" : "steps are"} running.`,
+    finished: "Recorded outcomes below.",
     waiting: "Amber will continue when the required response or event arrives.",
   }[state];
   return (
@@ -74,7 +82,25 @@ export function AgentStatus({
           </button>
         )}
       </div>
-      {lastEffect && <div className="last-effect" key={lastEffect.seq}><span className="effect-seal"><Icon name="check" /></span><span>{lastEffect.node_id ? stepLabel(lastEffect.node_id) : "External action"} recorded</span><time dateTime={lastEffect.created_at}>{new Date(lastEffect.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></div>}
+      {lastEffect && (
+        <div className="last-effect" key={lastEffect.seq}>
+          <span className="effect-seal">
+            <Icon name="check" />
+          </span>
+          <span>
+            {lastEffect.node_id
+              ? stepLabel(lastEffect.node_id)
+              : "External action"}{" "}
+            recorded
+          </span>
+          <time dateTime={lastEffect.created_at}>
+            {new Date(lastEffect.created_at).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </time>
+        </div>
+      )}
     </section>
   );
 }

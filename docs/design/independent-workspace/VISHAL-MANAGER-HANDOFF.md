@@ -2,7 +2,7 @@
 
 The owner rejected the previous design. More glass and polished buttons did not solve the central problem: managers could not tell what the information meant, what Amber needed, or what would happen next. The current independent implementation addresses that core path. It still needs owner review and a real manager usability session.
 
-Start with [MANAGER-AUDIT.md](MANAGER-AUDIT.md), the [current evidence](manager-evidence/), and the branch diff in [draft PR #61](https://github.com/manyakaistha/amber-computer/pull/61). The comparison branch is `design/independent-workspace`; the backend base remains `integration/54-followup` at `70b0f33`. Preserve Claude's separate branch and uncommitted work. Nothing is merged or deployed.
+Start with [MANAGER-AUDIT.md](MANAGER-AUDIT.md), the [current evidence](intrinsic-evidence/), and the branch diff in [draft PR #61](https://github.com/manyakaistha/amber-computer/pull/61). The comparison branch is `design/independent-workspace`; the backend base remains `integration/54-followup` at `70b0f33`. Preserve Claude's separate branch and uncommitted work. Nothing is merged or deployed.
 
 Resources are available in this same branch:
 
@@ -14,6 +14,8 @@ Resources are available in this same branch:
 - `scripts/verify_independent_ui.py`, `scripts/verify_manager_requests.py`, and `scripts/record_tactile_approval.py` for real local user paths and reviewable evidence
 
 Use subagents for independent manager walkthroughs, source/contract review, and accessibility. Require observed findings; label screenshot opinions separately from executed behavior. Keep workers read-only or in isolated worktrees/disjoint output paths. A coordinator serializes shared docs and code. Do not replace domain data with invented supplier names, owners, risk scores, savings, completion percentages, or dates.
+
+The owner’s latest direction: do not spoon-feed navigation instructions. Let the object hierarchy, familiar labels, selection, visible status, and direct controls make the next action apparent. Retain essential decision facts and consequences.
 
 Maintain these interaction rules: saved request plus current nonce gates each decision; changed evidence invalidates old approval; changed constraints require a new review; draft is never described as issued; an uncertain action is reconciled rather than resent; pending feedback precedes server-confirmed success; source inspection returns to the same request. Verify actual receipts, not just status badges.
 
