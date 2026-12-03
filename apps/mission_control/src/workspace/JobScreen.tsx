@@ -40,6 +40,8 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
   // "Add document" is offered only when amberd reports the attachments route as live (#54); main's amberd does not.
   const sources = useAsync(() => ws.sources(), [], 0);
   const attachLive = sources.data?.attachments === "live";
+  // With identity configured amberd overwrites resolved_by with the verified actor; unknown or failed sources keep the label input.
+  const verifiedActor = sources.data?.projects === "identity_store";
 
   const [citation, setCitation] = useState<Citation | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
       <JobDocument job={job} data={data} recommendation={rec} schedule={schedule} vendorNames={vendorNames}
         packets={{ data: packets.data, error: packets.error }} offline={offline} onRetry={data.refresh} onDecide={onDecide}
         onOpenCitation={openCitation} selectedCitation={selected} viewHref={viewHref}
-        addDocument={attachLive ? addDocument : undefined} />
+        addDocument={attachLive ? addDocument : undefined} verifiedActor={verifiedActor} />
       <CitationSheet citation={citation} onClose={() => setCitation(null)} />
     </>
   );
