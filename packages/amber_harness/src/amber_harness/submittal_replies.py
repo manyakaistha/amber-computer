@@ -86,9 +86,18 @@ def extract_reply(body: str, *, submittal_ids: list[str], reply_message_id: str)
         else:
             kind, cdate, span = "UNCLEAR", None, (mine[0]["span"] if mine else [0, 0])
         out.append({"submittal_id": i, "kind": kind, "committed_date": cdate,
-                    "citation": {"source": "email", "message_id": reply_message_id, "span": list(span),
-                                 "quote": body[span[0]:span[1]].strip()} if mine else None})
+                    "citation": _citation(body, span, reply_message_id) if mine else None})
     return out
+
+
+def _citation(body: str, span: Any, message_id: str) -> dict[str, Any]:
+    """Round 1 keys (``source``/``span``/``quote``) plus the E2 ``EMAIL_SPAN`` anchor, whose ``char_start``/``char_end``
+    slice ``body`` (the E2 ``body_text``) to exactly ``quoted_text`` (the trimmed segment)."""
+    seg = body[span[0]:span[1]]
+    lo = span[0] + (len(seg) - len(seg.lstrip()))
+    hi = lo + len(seg.strip())
+    return {"source": "email", "message_id": message_id, "span": list(span), "quote": body[span[0]:span[1]].strip(),
+            "anchor_type": "EMAIL_SPAN", "email_id": message_id, "char_start": lo, "char_end": hi, "quoted_text": body[lo:hi]}
 
 
 def outcome(f: dict[str, Any], *, as_of: str) -> str:

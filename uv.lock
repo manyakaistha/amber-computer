@@ -13,7 +13,11 @@ members = [
     "mcp-bid-leveler",
     "mcp-doc-parser",
     "mcp-email",
+    "mcp-enterprise-adapters",
     "mcp-erp",
+    "mcp-gmail",
+    "mcp-notifications",
+    "mcp-outlook",
     "mcp-schedule",
     "mcp-schedule-risk",
     "mcp-spec-compliance",
@@ -126,7 +130,10 @@ dependencies = [
     { name = "amber-connectors-sdk" },
     { name = "amber-harness" },
     { name = "amber-schemas" },
+    { name = "cryptography" },
+    { name = "lxml" },
     { name = "mcp" },
+    { name = "pyjwt" },
     { name = "uvicorn" },
 ]
 
@@ -135,7 +142,10 @@ requires-dist = [
     { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
     { name = "amber-harness", editable = "packages/amber_harness" },
     { name = "amber-schemas", editable = "packages/amber_schemas" },
+    { name = "cryptography", specifier = ">=46" },
+    { name = "lxml", specifier = ">=5" },
     { name = "mcp", specifier = "==2.3.0" },
+    { name = "pyjwt", specifier = ">=2.8" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 
@@ -871,6 +881,21 @@ requires-dist = [
 ]
 
 [[package]]
+name = "mcp-enterprise-adapters"
+version = "0.1.0"
+source = { editable = "servers/mcp_enterprise_adapters" }
+dependencies = [
+    { name = "amber-connectors-sdk" },
+    { name = "mcp" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
+    { name = "mcp", specifier = "==2.3.0" },
+]
+
+[[package]]
 name = "mcp-erp"
 version = "0.1.0"
 source = { editable = "servers/mcp_erp" }
@@ -887,6 +912,57 @@ requires-dist = [
     { name = "amber-schemas", editable = "packages/amber_schemas" },
     { name = "mcp", specifier = "==2.3.0" },
     { name = "uvicorn", specifier = ">=0.30" },
+]
+
+[[package]]
+name = "mcp-gmail"
+version = "0.1.0"
+source = { editable = "servers/mcp_gmail" }
+dependencies = [
+    { name = "amber-connectors-sdk" },
+    { name = "amber-schemas" },
+    { name = "cryptography" },
+    { name = "mcp" },
+    { name = "openpyxl" },
+    { name = "pdfplumber" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
+    { name = "amber-schemas", editable = "packages/amber_schemas" },
+    { name = "cryptography", specifier = ">=50.0.2" },
+    { name = "mcp", specifier = "==2.3.0" },
+    { name = "openpyxl" },
+    { name = "pdfplumber" },
+    { name = "uvicorn", specifier = ">=0.30" },
+]
+
+[[package]]
+name = "mcp-notifications"
+version = "0.1.0"
+source = { editable = "servers/mcp_notifications" }
+dependencies = [
+    { name = "amber-connectors-sdk" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" }]
+
+[[package]]
+name = "mcp-outlook"
+version = "0.1.0"
+source = { editable = "servers/mcp_outlook" }
+dependencies = [
+    { name = "amber-connectors-sdk" },
+    { name = "mcp-gmail" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
+    { name = "mcp-gmail", editable = "servers/mcp_gmail" },
 ]
 
 [[package]]

@@ -1713,6 +1713,474 @@ class LookupProposalOut(AmberBase):
     external_ref: str | None = None
 
 
+class Direction(Enum):
+    INBOUND = 'INBOUND'
+    OUTBOUND = 'OUTBOUND'
+
+
+class Disposition(Enum):
+    CORRELATED = 'CORRELATED'
+    QUARANTINED = 'QUARANTINED'
+    BUFFERED = 'BUFFERED'
+    OUTBOUND = 'OUTBOUND'
+    ASSIGNED = 'ASSIGNED'
+
+
+class GmailMessageSummary(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str
+    provider_message_id: str
+    message_id: str | None = None
+    thread_id: str | None = None
+    direction: Direction
+    from_addr: str
+    subject: str
+    received_at: str
+    disposition: Disposition
+    job_id: str | None = None
+    reason: str | None = None
+    raw_artifact_id: constr(pattern=r'^sha256:[0-9a-f]{64}$')
+    attachment_count: int
+    ingested_seq: int | None = None
+
+
+class GmailSyncStatusIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str | None = None
+    project_id: str | None = None
+
+
+class Status5(Enum):
+    CONNECTED = 'CONNECTED'
+    AUTH_EXPIRED = 'AUTH_EXPIRED'
+    SYNC_ERROR = 'SYNC_ERROR'
+    PAUSED = 'PAUSED'
+
+
+class Source(Enum):
+    MCP = 'MCP'
+    REST = 'REST'
+
+
+class Alert(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    code: str
+    detail: str
+    created_at: str
+
+
+class Mailbox(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str
+    mailbox_address: str
+    project_id: str
+    status: Status5
+    scopes: list[str]
+    source: Source | None = None
+    endpoint: str | None = None
+    toolsets: list[str] | None = None
+    history_id: str | None = None
+    sync_phase: str | None = None
+    last_sync_at: str | None = None
+    last_error: str | None = None
+    message_count: int
+    quarantine_open: int
+    buffered: int
+    pending_events: int
+    alerts: list[Alert]
+
+
+class GmailSyncStatusOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailboxes: list[Mailbox]
+
+
+class GmailListMessagesIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str | None = None
+    mailbox_id: str | None = None
+    job_id: str | None = None
+    thread_id: str | None = None
+    disposition: Disposition | None = None
+    since_cursor: str | None = None
+    limit: int | None = None
+
+
+class GmailListMessagesOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    messages: list[GmailMessageSummary]
+    next_cursor: str | None
+
+
+class Span(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    char_start: conint(ge=0)
+    char_end: conint(ge=0)
+
+
+class GmailGetMessageIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    mailbox_id: str
+    provider_message_id: str
+    span: Span | None = None
+
+
+class Body(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    trust: Literal['UNTRUSTED_EXTERNAL']
+    text: str
+    source: str
+    length: int
+
+
+class Attachment1(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    part_id: str
+    filename: str
+    artifact_id: constr(pattern=r'^sha256:[0-9a-f]{64}$')
+    mime_type: str
+    size: int
+    extract_status: str
+    mime_mismatch: bool | None = None
+
+
+class GmailGetMessageOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    message: GmailMessageSummary
+    to_addrs: list[str] | None = None
+    in_reply_to: str | None = None
+    references: list[str] | None = None
+    body: Body
+    attachments: list[Attachment1]
+    citation_ids: Cids
+
+
+class Status6(Enum):
+    OPEN = 'OPEN'
+    ASSIGNED = 'ASSIGNED'
+    DISMISSED = 'DISMISSED'
+
+
+class GmailListQuarantineIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str | None = None
+    status: Status6 | None = None
+    limit: int | None = None
+
+
+class Item(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    quarantine_id: int
+    mailbox_id: str
+    provider_message_id: str
+    project_id: str
+    reason: str
+    reasons: list[str]
+    candidates: list[str] | None = None
+    status: Status6
+    assigned_job_id: str | None = None
+    from_addr: str
+    subject: str
+    received_at: str
+
+
+class GmailListQuarantineOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[Item]
+
+
+class Action2(Enum):
+    ASSIGN = 'ASSIGN'
+    DISMISS = 'DISMISS'
+
+
+class GmailAssignQuarantineIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    quarantine_id: int
+    action: Action2
+    job_id: str | None = None
+    reviewer: str
+
+
+class Status8(Enum):
+    ASSIGNED = 'ASSIGNED'
+    DISMISSED = 'DISMISSED'
+
+
+class GmailAssignQuarantineOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    quarantine_id: int
+    status: Status8
+    job_id: str | None = None
+
+
+class GmailProjectHistoryIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str
+    job_id: str | None = None
+    since_cursor: str | None = None
+    limit: int | None = None
+
+
+class Message1(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    summary: GmailMessageSummary
+    untrusted_excerpt: str
+
+
+class GmailProjectHistoryOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str
+    messages: list[Message1]
+    quarantined_open: int
+    next_cursor: str | None
+
+
+class IssuePoIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
+        ..., description='sha256(job|node|action|args) from the ledger'
+    )
+    po_number: str
+    version: conint(ge=1)
+    hitl_approval_id: str
+    ordered_qty: conint(ge=1)
+    as_of_date: constr(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    order_by_date: constr(pattern=r'^\d{4}-\d{2}-\d{2}$') | None = None
+    required_on_site: constr(pattern=r'^\d{4}-\d{2}-\d{2}$') | None = None
+    lead_time_days: conint(ge=0) | None = None
+
+
+class IssuePoOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    po_number: str
+    status: Literal['ISSUED']
+    version: int
+    amount_usd: Money
+    ordered_qty: int
+    created: bool
+
+
+class RecordSupplierAckIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
+        ..., description='sha256(job|node|action|args) from the ledger'
+    )
+    po_number: str
+    acked_version: conint(ge=1)
+    acked_amount: str
+    acked_qty: conint(ge=1)
+    acked_delivery_date: constr(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    citation: dict[str, Any] | None = None
+
+
+class Status9(Enum):
+    ACCEPTED = 'ACCEPTED'
+    DISCREPANT = 'DISCREPANT'
+
+
+class RecordSupplierAckOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    po_number: str
+    ack_id: int
+    status: Status9
+    discrepancies: list[dict[str, Any]]
+    version: int
+    created: bool
+
+
+class AmendPoIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
+        ..., description='sha256(job|node|action|args) from the ledger'
+    )
+    po_number: str
+    expected_version: conint(ge=1)
+    reason: str
+    amount_usd: Money | None = None
+    terms: dict[str, Any] | None = None
+
+
+class Status10(Enum):
+    DRAFT = 'DRAFT'
+    PENDING_APPROVAL = 'PENDING_APPROVAL'
+
+
+class AmendPoOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    po_number: str
+    version: int
+    superseded_version: int
+    amount_usd: Money
+    status: Status10
+    approvals_invalidated: bool
+    created: bool
+
+
+class RecordDeliveryIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
+        ..., description='sha256(job|node|action|args) from the ledger'
+    )
+    po_number: str
+    received_qty: conint(ge=1)
+    received_on: constr(pattern=r'^\d{4}-\d{2}-\d{2}$')
+    damaged_qty: conint(ge=0) | None = None
+    note: str | None = None
+    citation: dict[str, Any] | None = None
+
+
+class State(Enum):
+    PARTIALLY_DELIVERED = 'PARTIALLY_DELIVERED'
+    DELIVERED = 'DELIVERED'
+    DELIVERED_WITH_EXCEPTIONS = 'DELIVERED_WITH_EXCEPTIONS'
+
+
+class DeliveryStatus(Enum):
+    PARTIAL = 'PARTIAL'
+    COMPLETE = 'COMPLETE'
+    COMPLETE_WITH_EXCEPTIONS = 'COMPLETE_WITH_EXCEPTIONS'
+
+
+class RecordDeliveryOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    po_number: str
+    delivery_id: int
+    version: int
+    ordered_qty: int
+    received_qty: int
+    damaged_qty: int
+    good_qty: int
+    shortage_qty: int
+    state: State
+    delivery_status: DeliveryStatus
+    open_exceptions: list[dict[str, Any]]
+    created: bool
+
+
+class ResolvePoExceptionIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    idempotency_key: constr(pattern=r'^[0-9a-f]{64}$') = Field(
+        ..., description='sha256(job|node|action|args) from the ledger'
+    )
+    exception_id: conint(ge=1)
+    resolution: str
+
+
+class ResolvePoExceptionOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    po_number: str
+    exception_id: int
+    status: Literal['RESOLVED']
+    state: str
+
+
+class GetPoIn(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    po_number: str
+
+
+class Status11(Enum):
+    DRAFT = 'DRAFT'
+    PENDING_APPROVAL = 'PENDING_APPROVAL'
+    ISSUED = 'ISSUED'
+    VOID = 'VOID'
+
+
+class State1(Enum):
+    DRAFTED = 'DRAFTED'
+    AMENDMENT_PENDING = 'AMENDMENT_PENDING'
+    ISSUED = 'ISSUED'
+    ACCEPTED = 'ACCEPTED'
+    PARTIALLY_DELIVERED = 'PARTIALLY_DELIVERED'
+    DELIVERED = 'DELIVERED'
+    DELIVERED_WITH_EXCEPTIONS = 'DELIVERED_WITH_EXCEPTIONS'
+    VOID = 'VOID'
+
+
+class GetPoOut(AmberBase):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    po_number: str
+    status: Status11
+    amount_usd: Money
+    vendor_id: str
+    budget_code: str
+    state: State1
+    shortage_qty: int | None = None
+    ordered_qty: int | None = None
+    received_qty: int | None = None
+    good_qty: int | None = None
+    issued: dict[str, Any] | None = None
+    versions: list[dict[str, Any]]
+    acks: list[dict[str, Any]]
+    deliveries: list[dict[str, Any]]
+    open_exceptions: list[dict[str, Any]]
+
+
 class GetJobStateOut(AmberBase):
     model_config = ConfigDict(
         extra='forbid',

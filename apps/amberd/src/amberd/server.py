@@ -246,7 +246,12 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         await require_job(a["job_id"])
         r = await engine.cancel_job(a["job_id"], reason=a["reason"], requested_by=a["requested_by"])
         left, local = r.pop("drafts_left_in_place"), r.pop("drafts_discarded_local")
+        comp, standing = r.pop("compensation_status", None), r.pop("standing_effects", None)  # E7 #41, ledger-derived
+        reversed_ = r.pop("reversed_effects", None)
         warnings = []  # the frozen cancel_job_out has no field for this: say what really happened as warnings
+        if comp is not None and comp != "NO_EXTERNAL_EFFECTS":
+            warnings.append({"code": comp, "message": f"Cancel made no provider call; standing effects: "
+                             f"{standing or []}; reversed per ledger: {reversed_ or []}"})
         if left:
             warnings.append({"code": "DRAFTS_LEFT_IN_PLACE", "message": "Provider drafts were NOT voided or retracted "
                              f"(nothing was dispatched on cancel); they remain as drafts: {left}"})

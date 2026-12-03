@@ -140,6 +140,33 @@ class NodeContext:
             await self.engine.store.tx(lambda c: core.reopen_approval(c, self.job_id, e.approval_node_id, self.node_id,
                                                                       reason=e.message))
             raise NodeReopened() from e
+        except ledger.UnknownOutcome as e:
+            await self._reconcile_unknown(e)
+            return await self.side_effect(connector, action, args, mode=mode, compensation=compensation)
+
+    async def _reconcile_unknown(self, e: ledger.UnknownOutcome) -> None:
+        """The send may or may not have happened: open (or read back) the operator reconciliation ticket and park the node
+        on it. Once a human resolved it, apply the decision to the ledger; the caller then re-runs the effect, which is
+        answered from the COMMITTED row (delivered) or re-sent exactly once under the same key (not delivered)."""
+        rnd = await self.engine.store.read(lambda c: ledger.unknown_round(c, self.job_id, e.key))
+        res = await self.ask_human(
+            trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
+            title=f"Reconcile uncertain send: {e.connector}/{e.action}",
+            question=(f"The outcome of {e.connector}/{e.action} (key {e.key[:12]}) is unknown: {e.reason}. Amber will NOT "
+                      "re-send. Check the provider's Sent items. Confirm it was delivered (put the provider message id in "
+                      "the comment) or confirm it was NOT delivered (the same approved packet is then sent once)."),
+            options=[{"option_id": "confirm_delivered", "label": "It was delivered", "effect": "commit_without_resend"},
+                     {"option_id": "confirm_not_delivered", "label": "It was NOT delivered", "effect": "resend_once"}],
+            key=f"reconcile:{e.key}:{rnd}")
+        option = res.get("option_id")
+        if res.get("status") != "APPROVED" or option not in ("confirm_delivered", "confirm_not_delivered"):
+            raise ledger.PermanentRefusal("CONFLICT", f"reconciliation of {e.connector}/{e.action} was not resolved "
+                                                      "(the effect stays UNKNOWN_OUTCOME and is never re-sent)")
+        await ledger.resolve_unknown(
+            self.engine, job_id=self.job_id, node_id=self.node_id, key=e.key,
+            resolution="DELIVERED" if option == "confirm_delivered" else "NOT_DELIVERED",
+            resolved_by=str(res.get("resolved_by") or ""), external_ref=(res.get("comment") or "").strip() or None,
+            note=f"hitl {res.get('hitl_id')}")
 
     # ---- suspension -------------------------------------------------------------------
     async def _generation(self) -> int:

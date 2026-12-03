@@ -26,6 +26,8 @@ import json
 import logging
 import math
 import re
+import time
+import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -48,6 +50,14 @@ MAX_PAGE = 1000
 PDF_COORDINATE_SPACE = "pdf_points_top_left"  # envelope.schema.json: "[x0,y0,x1,y1] in PDF points, top-left origin"
 HTTP_STATUS = {"NOT_FOUND": 404, "STALE_NONCE": 409, "CONFLICT": 409, "INVALID_INPUT": 422,
                "SCHEMA_VALIDATION_FAILED": 422, "UNAVAILABLE": 503}
+MCP_SCHEMA = """
+CREATE TABLE IF NOT EXISTS workspace_mcp_connections(
+  connection_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, preset_id TEXT NOT NULL,
+  url TEXT NOT NULL, secret_id TEXT, created_by TEXT NOT NULL, created_at REAL NOT NULL,
+  state TEXT NOT NULL DEFAULT 'DISCONNECTED', detail TEXT NOT NULL DEFAULT 'not checked yet',
+  tools_json TEXT NOT NULL DEFAULT '[]', checked_at REAL);
+"""
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 SHA_ID = re.compile(r"sha256:[0-9a-f]{64}")  # always fullmatch: "$" would accept a trailing newline
 
 
@@ -131,6 +141,37 @@ def _span_row(r: Any) -> dict[str, Any]:
             "duration_ms": r["duration_ms"], "status": r["status"], "attrs": _json(r["attrs"])}
 
 
+# ----------------------------------------------------------------------------- human-readable timeline
+_TIMELINE = {
+    "JOB_CREATED": "Job created", "PLAN_COMPILED": "Plan prepared", "PLAN_REVISED": "Plan revised",
+    "NODE_STARTED": "Started step", "NODE_SUCCEEDED": "Finished step", "NODE_FAILED": "Step failed",
+    "NODE_RETRY_SCHEDULED": "Step will be retried", "NODE_INVALIDATED": "Step needs a recheck",
+    "NODE_WAITING": "Waiting", "NODE_WOKEN": "Resumed after waiting", "SIDE_EFFECT_PREPARED": "Prepared outside action",
+    "SIDE_EFFECT_COMMITTED": "Outside action completed", "SIDE_EFFECT_COMPENSATED": "Outside action undone",
+    "ARTIFACT_INGESTED": "Received a document", "ARTIFACT_SUPERSEDED": "A document was replaced",
+    "EXTERNAL_EVENT_RECEIVED": "Received an outside update", "HITL_OPENED": "Decision requested",
+    "HITL_RESOLVED": "Decision recorded", "CONSTRAINT_CHANGED": "Instructions changed",
+    "BUDGET_WARNING": "Budget warning", "BUDGET_EXCEEDED": "Budget exceeded", "JOB_SUCCEEDED": "Job finished",
+    "JOB_FAILED": "Job failed", "JOB_CANCELLED": "Job cancelled",
+}
+_TIMELINE_QUIET = {"NODE_READY", "NODE_OUTPUT", "MCP_CALL_STARTED", "MCP_CALL_INTERRUPTED"}  # noise for operators
+
+
+def _timeline_entry(e: dict[str, Any]) -> dict[str, Any] | None:
+    kind = e["event_type"]
+    if kind in _TIMELINE_QUIET:
+        return None
+    text = _TIMELINE.get(kind, kind.replace("_", " ").capitalize())
+    if e["node_id"] and kind.startswith(("NODE_", "SIDE_EFFECT")):
+        text = f"{text}: {e['node_id']}"
+    reason = (e["payload"] or {}).get("reason")
+    category = ("decision" if kind.startswith("HITL") else "delay" if kind in ("NODE_WAITING", "NODE_RETRY_SCHEDULED")
+                else "revision" if kind in ("PLAN_REVISED", "ARTIFACT_SUPERSEDED", "NODE_INVALIDATED", "CONSTRAINT_CHANGED")
+                else "problem" if kind in ("NODE_FAILED", "BUDGET_EXCEEDED", "JOB_FAILED") else "action")
+    return {"seq": e["seq"], "at": e["created_at"], "event_type": kind, "text": text, "category": category,
+            "actor": e["actor"], "node_id": e["node_id"], "reason": reason if isinstance(reason, str) else None}
+
+
 # ----------------------------------------------------------------------------- citations
 def _find_citations(value: Any, out: dict[str, dict[str, Any]]) -> None:
     if isinstance(value, dict):
@@ -154,9 +195,18 @@ def _table_cell_bbox(doc: dict[str, Any] | None, cit: dict[str, Any]) -> list[fl
 
 
 class Api:
-    def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None) -> None:
+    def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None, *,
+                 identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None) -> None:
         self.engine = engine
         self.server = server
+        self.identity_store = identity_store  # amberd.identity.store.IdentityStore when AMBER_IDENTITY_DB is wired
+        self.registry = registry  # amber_connectors_sdk.registry.SpecialistRegistry when a specialist registry is wired
+        self.vault = vault  # amberd.identity.vault.Vault: sealed MCP credentials (None => credentials are refused)
+        self.gmail_server = gmail_server  # mcp_gmail MCPServer (build_server(ingestor)) when a Gmail store is configured
+        self._mcp_memory: dict[str, dict[str, Any]] = {}  # only used when there is no identity store (open local mode)
+        if identity_store is not None:
+            with identity_store.lock:
+                identity_store.conn.executescript(MCP_SCHEMA)
         self.economics_dir = Path(economics_dir) if economics_dir else None
         self._blob_json: dict[str, Any] = {}  # content-addressed => immutable => safe to memoize
 
@@ -456,10 +506,388 @@ class Api:
                                 for c in body["citations"] if c["citation_id"] in known}
         return JSONResponse(body, status_code=resp.status_code)
 
-    # ------------------------------------------------------------------ writes: the registered inbound MCP tools
-    async def _tool(self, name: str, args: dict[str, Any]) -> Response:
+    # ------------------------------------------------------------------ E8 operator workspace (issue #42)
+    # Every route below reads data that already exists (jobs, HITL, ledger, citations, event log, identity store,
+    # specialist registry, capability manifest, proof/cost export). Where the backing system has not landed
+    # (Gmail #36 quarantine, outbound provider evidence #39, remote MCP client #37) the response says so with
+    # ``source: "unavailable" | "stub"`` and never invents a live status.
+    async def ws_sources(self, request: Request) -> Response:
+        """Which workspace panels are backed by real data, so the UI can label stubs honestly."""
+        return JSONResponse({"sources": {
+            "jobs": "live", "next_actions": "live", "plan_review": "live", "approval_packets": "live",
+            "timeline": "live", "evidence_search": "live", "completion": "live", "audit_export": "live",
+            "reconciliation": "live",
+            "projects": "identity_store" if self.identity_store is not None else "jobs_only",
+            "connection_health": "registry" if self.registry is not None else "unavailable",
+            "quarantine": "live" if self.gmail_server is not None else "unavailable",
+            "mcp_connections": "vault" if self.vault is not None else "no_vault", "assignments": "unavailable"}})
+
+    async def ws_next_actions(self, request: Request) -> Response:
+        """Prioritised cross-job queue: open decisions, failed steps and waiting inputs (severity, then age)."""
+        def _r(c: Any) -> list[dict[str, Any]]:
+            items: list[dict[str, Any]] = []
+            for r in c.execute("SELECT h.*, j.goal_text FROM hitl_requests h JOIN jobs j USING(job_id)"
+                               " WHERE h.status='OPEN' ORDER BY h.created_at"):
+                kind = ("missing_info" if r["trigger_type"] == "MISSING_DATA"
+                        else "conflict" if r["trigger_type"] == "EVIDENCE_CONFLICT" else "decision")
+                items.append({"kind": kind, "job_id": r["job_id"], "ref": r["hitl_id"], "node_id": r["node_id"],
+                              "severity": r["severity"], "title": r["title"], "detail": r["question"],
+                              "created_at": r["created_at"]})
+            for r in c.execute("SELECT n.job_id, n.node_id, n.last_error, n.updated_at FROM dag_nodes n"
+                               " JOIN jobs j USING(job_id) WHERE n.status='FAILED' ORDER BY n.updated_at"):
+                items.append({"kind": "failed_step", "job_id": r["job_id"], "ref": r["node_id"], "node_id": r["node_id"],
+                              "severity": "HIGH", "title": f"Step {r['node_id']} failed",
+                              "detail": r["last_error"] or "", "created_at": r["updated_at"]})
+            return items
+        rank = {s: i for i, s in enumerate(("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"))}
+        items = sorted(await self._read(_r), key=lambda i: (rank.get(i["severity"], 9), i["created_at"]))
+        counts: dict[str, int] = defaultdict(int)
+        for i in items:
+            counts[i["kind"]] += 1
+        return JSONResponse({"items": items, "counts": dict(counts), "total": len(items)})
+
+    async def ws_projects(self, request: Request) -> Response:
+        """E1 tenants/projects (identity store when wired) and the role -> permission matrix from policy.yaml."""
+        from amberd.identity.rbac import load_role_permissions
+
+        roles = {r.value: sorted(p.value for p in perms) for r, perms in load_role_permissions().items()}
+        if self.identity_store is not None:
+            def _s() -> dict[str, Any]:
+                with self.identity_store.lock:
+                    conn = self.identity_store.conn
+                    return {"tenants": [{"tenant_id": r["tenant_id"], "name": r["name"]}
+                                        for r in conn.execute("SELECT tenant_id, name FROM tenants ORDER BY name")],
+                            "projects": [{"tenant_id": r["tenant_id"], "project_id": r["project_id"], "name": r["name"]}
+                                         for r in conn.execute("SELECT tenant_id, project_id, name FROM projects ORDER BY name")]}
+            return JSONResponse({"source": "identity_store", **await asyncio.to_thread(_s), "roles": roles})
+        tenants = await self._read(lambda c: [r[0] for r in c.execute("SELECT DISTINCT tenant_id FROM jobs ORDER BY 1")])
+        return JSONResponse({"source": "jobs_only", "tenants": [{"tenant_id": t, "name": t} for t in tenants],
+                             "projects": [], "roles": roles,
+                             "note": "AMBER_IDENTITY_DB is not wired; projects are not managed on this amberd"})
+
+    async def ws_capabilities(self, request: Request) -> Response:
+        from amber_connectors_sdk.registry import contract_capability_manifest
+
+        return JSONResponse({"source": "contract", **await asyncio.to_thread(contract_capability_manifest)})
+
+    async def ws_connection_health(self, request: Request) -> Response:
+        if self.registry is None:
+            return JSONResponse({"source": "unavailable", "specialists": {},
+                                 "reason": "no specialist registry is wired into this amberd"})
+        health = await asyncio.to_thread(self.registry.health)
+        return JSONResponse({"source": "registry", "specialists": health})
+
+    async def ws_reconciliation(self, request: Request) -> Response:
+        """Effects whose outcome is not known: ledger rows that are neither COMMITTED, FAILED nor COMPENSATED."""
+        def _r(c: Any) -> list[dict[str, Any]]:
+            return [{**_ledger_row(r), "provider_evidence": None} for r in c.execute(
+                "SELECT * FROM idempotency_ledger WHERE status NOT IN ('COMMITTED','FAILED','COMPENSATED')"
+                " ORDER BY prepared_at, idem_key")]
+        rows = await self._read(_r)
+        return JSONResponse({"source": "ledger", "items": rows,
+                             "note": "provider evidence needs the outbound adapter (#39); until then it is null"})
+
+    # -- inbound quarantine: the mcp_gmail tools over the durable Gmail store (unavailable when none is configured)
+    async def _gmail(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        result = await self.server_call(self.gmail_server, name, args)
+        return result
+
+    @staticmethod
+    async def server_call(server: Any, name: str, args: dict[str, Any]) -> dict[str, Any]:
         try:
-            result = await self.server.call_tool(name, args)
+            res = await server.call_tool(name, args)
+        except Exception as exc:
+            return {"status": "ERROR", "error": {"code": "INVALID_INPUT", "message": str(exc)[:300]}}
+        return getattr(res, "structured_content", None) or {"status": "ERROR", "error": {"code": "INTERNAL", "message": "no content"}}
+
+    async def ws_quarantine(self, request: Request) -> Response:
+        if self.gmail_server is None:
+            return JSONResponse({"source": "unavailable", "items": [],
+                                 "reason": "no Gmail store is configured on this amberd (mcp_gmail, #36)"})
+        env = await self._gmail("gmail_list_quarantine", {"status": "OPEN", "limit": 200})
+        if env.get("status") == "ERROR":
+            return JSONResponse({"source": "unavailable", "items": [], "reason": (env.get("error") or {}).get("message", "")}, status_code=200)
+        items = [{"quarantine_id": q["quarantine_id"], "project_id": q["project_id"], "reason": q["reason"],
+                  "reasons": q.get("reasons", []), "candidates": q.get("candidates", []), "from": q["from_addr"],
+                  "subject": q["subject"], "received_at": q["received_at"], "status": q["status"]}
+                 for q in env["result"]["items"]]
+        return JSONResponse({"source": "live", "items": items})
+
+    async def ws_quarantine_resolve(self, request: Request) -> Response:
+        if self.gmail_server is None:
+            return JSONResponse({"error": {"code": "UNAVAILABLE", "message": "no Gmail store is configured"}}, status_code=503)
+        body = await _body(request)
+        try:
+            qid = int(request.path_params["quarantine_id"])
+        except ValueError:
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "quarantine_id must be an integer"}}, status_code=422)
+        action = "ASSIGN" if request.url.path.endswith("/assign") else "DISMISS"
+        args: dict[str, Any] = {"quarantine_id": qid, "action": action, "reviewer": str(body.get("reviewer") or "mission-control")}
+        if action == "ASSIGN":
+            args["job_id"] = body.get("job_id")
+        return await self._tool("gmail_assign_quarantine", {k: v for k, v in args.items() if v is not None}, server=self.gmail_server)
+
+    # -- remote MCP onboarding: endpoint + vault-sealed credential reference; discovery via RemoteMCPClient (#37)
+    MCP_PRESETS = (
+        {"preset_id": "gmail", "label": "Gmail MCP", "url": "https://gmailmcp.googleapis.com/mcp/v1", "auth": "oauth"},
+        {"preset_id": "slack", "label": "Slack MCP", "url": None, "auth": "oauth"},
+        {"preset_id": "jira", "label": "Atlassian Jira MCP", "url": "https://mcp.atlassian.com/v2/mcp", "auth": "oauth"},
+        {"preset_id": "linear", "label": "Linear MCP", "url": None, "auth": "oauth"},
+        {"preset_id": "m365", "label": "Microsoft 365 MCP", "url": None, "auth": "oauth"},
+        {"preset_id": "custom", "label": "Custom enterprise MCP", "url": None, "auth": "bearer"},
+    )
+
+    @staticmethod
+    def _valid_mcp_url(url: str) -> str | None:
+        """None when acceptable, else the reason. https only (http only to loopback, for local mocks); no userinfo;
+        no private/link-local IP literals (metadata endpoints). Hostnames are not resolved here."""
+        import ipaddress
+        from urllib.parse import urlsplit
+
+        try:
+            u = urlsplit(url)
+            host = u.hostname or ""
+            u.port  # noqa: B018 (raises on a bad port)
+        except ValueError:
+            return "malformed URL"
+        if u.username or u.password:
+            return "credentials must not be embedded in the URL"
+        if not host:
+            return "an MCP endpoint URL with a host is required"
+        loop = host in LOOPBACK
+        if u.scheme != "https" and not (u.scheme == "http" and loop):
+            return "an https:// MCP endpoint URL is required"
+        try:
+            ip = ipaddress.ip_address(host)
+            if not loop and (ip.is_private or ip.is_link_local or ip.is_loopback or ip.is_reserved or ip.is_unspecified):
+                return "private or link-local addresses are not allowed"
+        except ValueError:
+            pass
+        return None
+
+    @staticmethod
+    def _public_connection(c: dict[str, Any]) -> dict[str, Any]:
+        tools = json.loads(c["tools_json"]) if isinstance(c.get("tools_json"), str) else c.get("tools", [])
+        state = c["state"]
+        return {"connection_id": c["connection_id"], "project_id": c["project_id"], "preset_id": c["preset_id"], "url": c["url"],
+                "credential_present": bool(c.get("secret_id")), "status": "CHECKED" if c.get("checked_at") else "CONFIGURED",
+                "stub": False,
+                "health": {"state": state, "detail": c["detail"], "checked_at": c.get("checked_at")},
+                "toolsets": [{"name": "tools", "tools": tools, "scopes": []}] if tools else []}  # never carries the credential
+
+    def _conn_rows(self) -> list[dict[str, Any]]:
+        if self.identity_store is None:
+            return list(self._mcp_memory.values())
+        with self.identity_store.lock:
+            return [dict(r) for r in self.identity_store.conn.execute(
+                "SELECT * FROM workspace_mcp_connections ORDER BY created_at, connection_id")]
+
+    def _conn_row(self, cid: str) -> dict[str, Any] | None:
+        return next((r for r in self._conn_rows() if r["connection_id"] == cid), None)
+
+    async def ws_mcp_presets(self, request: Request) -> Response:
+        return JSONResponse({"presets": list(self.MCP_PRESETS), "stub": False})
+
+    async def ws_mcp_connections(self, request: Request) -> Response:
+        return JSONResponse({"connections": [self._public_connection(c) for c in self._conn_rows()], "stub": False})
+
+    async def ws_mcp_connect(self, request: Request) -> Response:
+        body = await _body(request)
+        preset = next((p for p in self.MCP_PRESETS if p["preset_id"] == body.get("preset_id")), None)
+        url = str(body.get("url") or (preset or {}).get("url") or "").strip()
+        bad = self._valid_mcp_url(url)
+        if bad:
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": bad}}, status_code=422)
+        credential = body.get("credential")
+        project = request.headers.get("x-amber-project") or ""
+        by = str(body.get("connected_by") or "unknown")
+        tenant: str | None = None
+        if self.identity_store is not None and project:
+            with self.identity_store.lock:
+                row = self.identity_store.conn.execute("SELECT tenant_id FROM projects WHERE project_id=?", (project,)).fetchone()
+            tenant = row[0] if row else None
+            if tenant is None:
+                return JSONResponse({"error": {"code": "NOT_FOUND", "message": "project not found"}}, status_code=404)
+        secret_id = None
+        if credential:
+            if self.vault is None or tenant is None:
+                return JSONResponse({"error": {"code": "UNAVAILABLE", "message":
+                                     "no credential vault: set AMBER_IDENTITY_DB and AMBER_VAULT_KEYS and name a project (X-Amber-Project)"}},
+                                    status_code=503)
+            cid_hint = uuid.uuid4().hex[:12]
+            secret_id = self.vault.put(tenant, project, f"mcp:{cid_hint}", str(credential).encode(), owner_user_id=by, scopes=["mcp"])
+        cid = "mcp_" + uuid.uuid4().hex[:12]
+        row = {"connection_id": cid, "tenant_id": tenant or "", "project_id": project, "preset_id": preset["preset_id"] if preset else "custom",
+               "url": url, "secret_id": secret_id, "created_by": by, "created_at": time.time(), "state": "DISCONNECTED",
+               "detail": "not checked yet", "tools_json": "[]", "checked_at": None}
+        if self.identity_store is not None and tenant is not None:
+            with self.identity_store.lock:
+                self.identity_store.conn.execute(
+                    "INSERT INTO workspace_mcp_connections VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (cid, tenant, project, row["preset_id"], url, secret_id, by, row["created_at"], "DISCONNECTED",
+                     "not checked yet", "[]", None))
+        else:
+            self._mcp_memory[cid] = row
+        return JSONResponse(self._public_connection(row), status_code=201)
+
+    async def ws_mcp_check(self, request: Request) -> Response:
+        """Probe a stored connection with RemoteMCPClient (initialize + tools/list) and record state + discovered tools."""
+        from amber_connectors_sdk.remote_mcp import RemoteMCPClient, RemoteMCPError
+
+        row = self._conn_row(request.path_params["connection_id"])
+        if row is None:
+            return JSONResponse({"error": {"code": "NOT_FOUND", "message": "connection not found"}}, status_code=404)
+
+        async def token() -> str | None:
+            if not row["secret_id"] or self.vault is None:
+                return None
+            return self.vault.get(row["tenant_id"], row["project_id"], row["secret_id"]).decode()
+
+        client = RemoteMCPClient(row["connection_id"], [row["url"]], credentials=token, timeout_s=10.0)
+        tools: list[str] = []
+        try:
+            report = await client.check_health()
+            if report.state == "CONNECTED":
+                tools = sorted(t.name for t in await client.list_tools())
+            state, detail = report.state, report.detail
+        except RemoteMCPError as exc:
+            state, detail = client.state, str(exc)[:300]
+        except Exception as exc:  # vault errors (revoked/tampered) and anything else: reported, never raised to the UI
+            state, detail = "ERROR", f"{type(exc).__name__}: {str(exc)[:200]}"
+        row.update(state=state, detail=detail[:300], tools_json=json.dumps(tools), checked_at=time.time())
+        if self.identity_store is not None:
+            with self.identity_store.lock:
+                self.identity_store.conn.execute(
+                    "UPDATE workspace_mcp_connections SET state=?, detail=?, tools_json=?, checked_at=? WHERE connection_id=?",
+                    (row["state"], row["detail"], row["tools_json"], row["checked_at"], row["connection_id"]))
+        return JSONResponse(self._public_connection(row))
+
+    # -- per-job workspace views
+    async def ws_plan_review(self, request: Request) -> Response:
+        """Proposed steps, missing information and approval gates, from the compiled DAG (before/while executing)."""
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+
+        def _r(c: Any) -> dict[str, Any]:
+            job = _job_row(c.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone())
+            nodes = [_node_row(r) for r in c.execute("SELECT * FROM dag_nodes WHERE job_id=? ORDER BY node_id", (job_id,))]
+            edges = [(r[0], r[1]) for r in c.execute("SELECT from_node, to_node FROM dag_edges WHERE job_id=?", (job_id,))]
+            tickets = [_hitl_row(r) for r in c.execute(
+                "SELECT * FROM hitl_requests WHERE job_id=? AND status='OPEN' ORDER BY created_at", (job_id,))]
+            return {"job": job, "nodes": nodes, "edges": edges, "tickets": tickets}
+        d = await self._read(_r)
+        steps = [{"node_id": n["node_id"], "node_type": n["node_type"], "status": n["status"],
+                  "side_effecting": n["side_effecting"],
+                  "needs_approval": n["node_type"].startswith("hitl") or n["side_effecting"]} for n in d["nodes"]]
+        gates = [{"node_id": s["node_id"], "node_type": s["node_type"], "status": s["status"], "kind":
+                  "approval_node" if s["node_type"].startswith("hitl") else "side_effect"}
+                 for s in steps if s["needs_approval"]]
+        missing = [{"hitl_id": t["hitl_id"], "title": t["title"], "question": t["question"]}
+                   for t in d["tickets"] if t["trigger_type"] == "MISSING_DATA"]
+        spec = d["job"]["goal_spec"]
+        return JSONResponse({"job_id": job_id, "goal_text": d["job"]["goal_text"], "status": d["job"]["status"],
+                             "plan_version": d["job"]["plan_version"], "max_usd": d["job"]["max_usd"],
+                             "deadlines": {k: spec.get(k) for k in ("order_by_date", "required_on_site_date")},
+                             "approvers": (spec.get("approval_policy") or {}).get("approvers") or [],
+                             "steps": steps, "edges": [{"from": a, "to": b} for a, b in d["edges"]],
+                             "approval_gates": gates, "missing_info": missing,
+                             "ready_to_execute": not missing and d["job"]["status"] not in ("FAILED", "CANCELLED")})
+
+    async def ws_approval_packets(self, request: Request) -> Response:
+        """Exact-effect packets: the rendered outbound effects each OPEN ticket would authorise, plus linked evidence."""
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        rows = await self._read(lambda c: [_hitl_row(r) for r in c.execute(
+            "SELECT * FROM hitl_requests WHERE job_id=? ORDER BY created_at, hitl_id", (job_id,))])
+        packets = []
+        for t in rows:
+            diff = t["proposed_diff"] if isinstance(t["proposed_diff"], dict) else {}
+            effects = [e for e in (diff.get("effects") or []) if isinstance(e, dict)]
+            packets.append({"hitl_id": t["hitl_id"], "status": t["status"], "title": t["title"], "question": t["question"],
+                            "trigger_type": t["trigger_type"], "severity": t["severity"], "actionable": t["actionable"],
+                            "decision_nonce": t["decision_nonce"], "citation_ids": t["citation_ids"] or [],
+                            "source": "elicitation" if t["trigger_type"] == "MISSING_DATA" else "approval",
+                            "effects": effects})
+        return JSONResponse({"packets": packets})
+
+    async def ws_timeline(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        rows = await self._read(lambda c: [_event_row(r) for r in c.execute(
+            "SELECT * FROM event_log WHERE job_id=? ORDER BY seq", (job_id,))])
+        return JSONResponse({"entries": [e for e in map(_timeline_entry, rows) if e is not None]})
+
+    async def ws_evidence_search(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        q = (request.query_params.get("q") or "").strip().lower()
+        cits = await self._job_citations(job_id)
+        hits = []
+        for c in cits:
+            hay = " ".join(str(c.get(k) or "") for k in ("quoted_text", "source_label", "citation_id", "anchor_type")).lower()
+            art = c.get("artifact") or {}
+            hay += " " + str(art.get("logical_name") or "").lower()
+            if not q or q in hay:
+                hits.append({"citation_id": c["citation_id"], "anchor_type": c.get("anchor_type"),
+                             "quoted_text": c.get("quoted_text"), "source_label": c.get("source_label"),
+                             "artifact_id": c.get("artifact_id"), "page": c.get("page"), "bbox": c.get("bbox"),
+                             "coordinate_space": c.get("coordinate_space"), "blob_url": c.get("blob_url"),
+                             "node_ids": c.get("node_ids"), "verified": c.get("verified"),
+                             "span": c.get("span") if c.get("anchor_type") == "EMAIL_SPAN" else None})
+        return JSONResponse({"query": q, "total": len(cits), "hits": hits})
+
+    async def ws_completion(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+
+        def _r(c: Any) -> dict[str, Any]:
+            from amber_harness.completion import completion
+            out = completion(c, job_id)
+            ledger = c.execute("SELECT mode, status, COUNT(*) FROM idempotency_ledger WHERE job_id=? GROUP BY mode, status",
+                               (job_id,)).fetchall()
+            return {"outcome": out, "ledger": [(m, s, n) for m, s, n in ledger]}
+        d = await self._read(_r)
+
+        def n(mode: str) -> int:
+            return sum(k for m, s, k in d["ledger"] if m == mode and s == "COMMITTED")
+
+        unavailable = {"count": None, "source": "unavailable", "reason": "needs provider receipts (#39)"}
+        return JSONResponse({"job_id": job_id, "outcome": d["outcome"]["outcome"],
+                             "states": {"drafted": {"count": n("DRAFT"), "source": "ledger"},
+                                        "issued": {"count": n("COMMIT"), "source": "ledger"},
+                                        "accepted": unavailable, "delivered": unavailable,
+                                        "handed_off": {"count": len(d["outcome"]["handed_off"]), "source": "ledger"}},
+                             "met": d["outcome"]["met"], "handed_off": d["outcome"]["handed_off"]})
+
+    async def ws_audit_export(self, request: Request) -> Response:
+        """JSON/Markdown audit export from the proof exporter (E0): timeline, chains, receipts, trace, cost."""
+        from amber_harness.proof_export import build_proof, render_markdown
+
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        fmt = (request.query_params.get("format") or "json").lower()
+        if fmt not in ("json", "markdown", "md"):
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "format must be json or markdown"}}, status_code=422)
+        path = self.engine.store.path
+        if path == ":memory:":
+            return JSONResponse({"error": {"code": "UNAVAILABLE", "message": "in-memory store cannot be exported"}}, status_code=503)
+        proof = await asyncio.to_thread(build_proof, path, job_id)
+        if fmt == "json":
+            return Response(json.dumps(proof, indent=2, sort_keys=True, default=str), media_type="application/json",
+                            headers={"Content-Disposition": f'attachment; filename="audit_{job_id}.json"'})
+        return Response(render_markdown(proof), media_type="text/markdown; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="audit_{job_id}.md"'})
+
+    # -- job composer: the registered create_procurement_job tool is the only write path
+    async def ws_create_job(self, request: Request) -> Response:
+        body = await _body(request)
+        keep = ("goal_text", "client_request_id", "project_ref", "goal_overrides", "max_usd", "dry_run")
+        return await self._tool("create_procurement_job", {k: body[k] for k in keep if k in body})
+
+    # ------------------------------------------------------------------ writes: the registered inbound MCP tools
+    async def _tool(self, name: str, args: dict[str, Any], *, server: Any = None) -> Response:
+        try:
+            result = await (server or self.server).call_tool(name, args)
         except Exception as exc:  # ToolError for argument-shape problems the handler never saw
             log.warning("REST -> %s refused: %s", name, exc)
             return JSONResponse({"error": {"code": "INVALID_INPUT", "message": str(exc)[:400]}}, status_code=422)
@@ -576,8 +1004,10 @@ async def _engine_error(request: Request, exc: Exception) -> Response:
     return JSONResponse({"error": {"code": code, "message": str(exc)}}, status_code=HTTP_STATUS.get(code, 500))
 
 
-def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None) -> Starlette:
-    api = Api(engine, server, economics_dir)
+def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None,
+              identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None) -> Starlette:
+    api = Api(engine, server, economics_dir, identity_store=identity_store, registry=registry, vault=vault,
+              gmail_server=gmail_server)
     routes = [
         Route("/health", api.health),
         Route("/jobs", api.list_jobs),
@@ -598,6 +1028,26 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/artifacts/{artifact_id}/blob", api.artifact_blob),
         Route("/economics", api.economics),
         Route("/economics/report", api.economics_report),
+        Route("/workspace/sources", api.ws_sources),
+        Route("/workspace/next-actions", api.ws_next_actions),
+        Route("/workspace/projects", api.ws_projects),
+        Route("/workspace/capabilities", api.ws_capabilities),
+        Route("/workspace/connections/health", api.ws_connection_health),
+        Route("/workspace/reconciliation", api.ws_reconciliation),
+        Route("/workspace/quarantine", api.ws_quarantine),
+        Route("/workspace/quarantine/{quarantine_id}/assign", api.ws_quarantine_resolve, methods=["POST"]),
+        Route("/workspace/quarantine/{quarantine_id}/dismiss", api.ws_quarantine_resolve, methods=["POST"]),
+        Route("/workspace/mcp/connections/{connection_id}/check", api.ws_mcp_check, methods=["POST"]),
+        Route("/workspace/mcp/presets", api.ws_mcp_presets),
+        Route("/workspace/mcp/connections", api.ws_mcp_connections),
+        Route("/workspace/mcp/connections", api.ws_mcp_connect, methods=["POST"]),
+        Route("/jobs", api.ws_create_job, methods=["POST"]),
+        Route("/jobs/{job_id}/plan-review", api.ws_plan_review),
+        Route("/jobs/{job_id}/approval-packets", api.ws_approval_packets),
+        Route("/jobs/{job_id}/timeline", api.ws_timeline),
+        Route("/jobs/{job_id}/evidence/search", api.ws_evidence_search),
+        Route("/jobs/{job_id}/completion", api.ws_completion),
+        Route("/jobs/{job_id}/audit-export", api.ws_audit_export),
     ]
     return Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
 

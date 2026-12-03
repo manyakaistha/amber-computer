@@ -175,6 +175,10 @@ class StatusReport:
                 "submittal_ids": sorted(i for g in selected["groups"] for i in g["submittal_ids"])}
 
 
+E6_LIFECYCLE = {"issue_po": "po_number", "amend_po": "po_number", "record_supplier_ack": "ack_id",
+                "record_delivery": "delivery_id", "resolve_po_exception": "exception_id"}
+
+
 class McpErpSubmittalConnector(McpErpConnector):
     """``McpErpConnector`` plus the one ERP effect the reply loop needs: ``update_submittal`` (DRAFT or COMMIT).
 
@@ -183,6 +187,12 @@ class McpErpSubmittalConnector(McpErpConnector):
     except a PO DRAFT/void, so an approved log update could never be sent."""
 
     async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+        if action in E6_LIFECYCLE:  # E6: PO lifecycle over MCP (needs the lifecycle tools in the tool contract)
+            if mode != "COMMIT":
+                raise EngineError("INVALID_INPUT", f"{action} has no DRAFT form; it must be dispatched as COMMIT")
+            env = await self.endpoint.call(action, {**args, "idempotency_key": idempotency_key})
+            result = _ok(self.endpoint.server, action, env)
+            return {**result, "external_ref": str(result[E6_LIFECYCLE[action]])}
         if action != "update_submittal":
             return await super().act(action, args, idempotency_key=idempotency_key, mode=mode)
         if mode not in ("DRAFT", "COMMIT"):
@@ -192,6 +202,10 @@ class McpErpSubmittalConnector(McpErpConnector):
         return {**result, "external_ref": result["submittal_id"]}
 
     async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        if action in E6_LIFECYCLE:
+            env = await self.endpoint.call("lookup_effect", {"action": action, "idempotency_key": idempotency_key})
+            result = _ok(self.endpoint.server, "lookup_effect", env)
+            return {"external_ref": result["external_ref"]} if result["found"] else None
         if action != "update_submittal":
             return await super().lookup(action, idempotency_key=idempotency_key)
         env = await self.endpoint.call("lookup_effect", {"action": action, "idempotency_key": idempotency_key})
@@ -214,17 +228,23 @@ class AwaitSubmittalReplies:
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         window = await ctx.upstream(params["window"])
         if not window.get("await_replies"):
-            return {"status": "NOT_REQUESTED", "as_of_date": window["as_of_date"], "findings": [], "rejected": []}
+            return {"status": "NOT_REQUESTED", "as_of_date": window["as_of_date"], "findings": [], "rejected": [], "chased": []}
         chase = await ctx.upstream(params["chase"])
         selected = await ctx.upstream(params["selected"])
         rows = {r["submittal_id"]: r for g in selected["groups"] for r in g["rows"]}
         chasers = {s["message_id"]: s for s in chase["sent"]}
         n = window["reply_quorum"]
-        got = await ctx.wait_for(where={"event_kind": "vendor_email", "kind": "submittal_reply"}, kind="QUORUM" if n > 1 else "EVENT",
+        # E2 (#36) ingested replies carry no ``kind`` (that is a Round 1 test-event field), so the wait matches every
+        # ``vendor_email`` routed to this job; a reply that names another ``kind`` is rejected below, and anything that is
+        # not from a chaser recipient / in a chaser's thread is rejected by ``correlate`` (never applied).
+        got = await ctx.wait_for(where={"event_kind": "vendor_email"}, kind="QUORUM" if n > 1 else "EVENT",
                                  quorum=n if n > 1 else None, distinct="message_id" if n > 1 else None)
         latest: dict[str, dict[str, Any]] = {}
         rejected: list[dict[str, Any]] = []
         for ev in got["events"]:
+            if ev.get("kind") not in (None, "submittal_reply"):
+                rejected.append({"message_id": ev.get("message_id"), "reason": "NOT_A_SUBMITTAL_REPLY"})
+                continue
             chaser, why = correlate(ev, chasers)
             if chaser is None:
                 rejected.append({"message_id": ev.get("message_id"), "reason": why})
@@ -238,7 +258,10 @@ class AwaitSubmittalReplies:
                     "due_date": row.get("due_date"), "spec_section": row.get("spec_section"),
                     "db_ref": row.get("db_ref")}
         return {"status": "RECEIVED", "as_of_date": window["as_of_date"],
-                "findings": [latest[i] for i in sorted(latest)], "rejected": rejected}
+                "findings": [latest[i] for i in sorted(latest)], "rejected": rejected,
+                "chased": [{"submittal_id": r["submittal_id"], "party": g["party"], "due_date": r["due_date"],
+                            "status": r["status"], "spec_section": r["spec_section"]}
+                           for g in selected["groups"] for r in g["rows"]]}
 
 
 class ReplyExposure:
@@ -371,12 +394,31 @@ class ReplyReport:
         items = [{"submittal_id": f["submittal_id"], "party": f["party"], "outcome": outcome(f, as_of=exposure["as_of_date"]),
                   "kind": f["kind"], "committed_date": f["committed_date"], "citation": f["citation"],
                   "exposure": f["exposure"], "log_updated": f["submittal_id"] in applied} for f in exposure["findings"]]
+        resolved = {i["submittal_id"] for i in items if i["kind"] == "SUBMITTED" and i["log_updated"]}
+        by_id = {i["submittal_id"]: i for i in items}
+        # E6/F26: everything the chase covered that this reply loop did NOT close, with why (never silently dropped)
+        open_items = []
+        for c in exposure.get("chased", []):
+            if c["submittal_id"] in resolved:
+                continue
+            it = by_id.get(c["submittal_id"])
+            why = ("NO_REPLY" if it is None else "SUBMITTED_NOT_LOGGED" if it["kind"] == "SUBMITTED" else
+                   "COMMITTED_DATE" if it["kind"] == "COMMITTED_DATE" else "UNCLEAR_REPLY")
+            open_items.append({**c, "reason": why, "committed_date": it and it["committed_date"],
+                               "citation": it and it["citation"], "exposure": it and it["exposure"]})
+        exposed = [i for i in items if (i["exposure"] or {}).get("status") == "EXPOSED"]
+        delta = max([(i["exposure"] or {}).get("project_finish_delta_days", 0) for i in exposed], default=0)
         return {"status": exposure["status"], "items": items, "rejected_replies": exposure["rejected"],
-                "needs_human": sorted(i["submittal_id"] for i in items if i["outcome"] in ("ESCALATED", "STALE"))}
+                "needs_human": sorted(i["submittal_id"] for i in items if i["outcome"] in ("ESCALATED", "STALE")),
+                "resolved": sorted(resolved), "open_items": open_items,
+                "schedule_exposure": {"exposed_submittals": sorted(i["submittal_id"] for i in exposed),
+                                      "max_project_finish_delta_days": delta}}
 
 
 def submittal_handlers(endpoints: dict[str, McpEndpoint]) -> dict[str, Any]:
-    return {h.node_type: h for h in (ReadSubmittalContext(), SelectLateSubmittals(endpoints), ApproveFollowups(),
-                                     SendFollowups(endpoints), StatusReport(), AwaitSubmittalReplies(),
-                                     ReplyExposure(endpoints), ApproveLogUpdates(), UpdateSubmittalLog(endpoints),
-                                     ReplyReport())}
+    from amber_harness.construction import construction_handlers  # local: that module imports outbound too
+
+    return {**{h.node_type: h for h in (ReadSubmittalContext(), SelectLateSubmittals(endpoints), ApproveFollowups(),
+                                        SendFollowups(endpoints), StatusReport(), AwaitSubmittalReplies(),
+                                        ReplyExposure(endpoints), ApproveLogUpdates(), UpdateSubmittalLog(endpoints),
+                                        ReplyReport())}, **construction_handlers(endpoints)}

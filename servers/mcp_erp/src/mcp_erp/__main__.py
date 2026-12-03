@@ -20,7 +20,7 @@ async def _serve(a: argparse.Namespace) -> None:
     seed_database(a.db, a.fixture)
     store = ErpStore(a.db, blob_dir=a.blob_dir)
     try:
-        await build_server(store).run_streamable_http_async(host=a.host, port=a.port)
+        await build_server(store, enable_lifecycle=a.enable_lifecycle).run_streamable_http_async(host=a.host, port=a.port)
     finally:
         store.close()
 
@@ -37,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--blob-dir", default=None)
             s.add_argument("--host", default="127.0.0.1")
             s.add_argument("--port", type=int, default=8722)
+            s.add_argument("--enable-lifecycle", action="store_true",
+                           help="register the E6 PO lifecycle tools (engine-facing endpoint only; needs the tool contract)")
     a = p.parse_args(argv)
     if a.cmd == "seed":
         sys.stderr.write(f"seeded={seed_database(a.db, a.fixture)}\n")

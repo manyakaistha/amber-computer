@@ -11,7 +11,7 @@ from typing import Any
 from amber_connectors_sdk.blobs import BlobStore
 from amber_connectors_sdk.tools import ToolFailure
 
-from . import emlparse, pdfparse, xlsxparse
+from . import emailquote, emlparse, pdfparse, xlsxparse
 from .cache import ParseCache
 
 SERVER = "mcp-doc-parser"
@@ -95,6 +95,11 @@ class Service:
         if touch:   # a degraded (uncached) parse clears the pointer: get_block then re-derives the default parse
             self.cache.set_latest(artifact_id, None if rec["degraded"] else version)
         return Loaded(kind, rec, False)
+
+    async def extract_email_quote(self, artifact_id: str) -> dict[str, Any]:
+        """E6/C-08: a plain-text email quote (no PDF/XLSX needed). Citations are EMAIL_SPAN offsets into the parsed body."""
+        ld = await self.load(artifact_id, "eml")
+        return emailquote.extract_email_quote(ld.record["body"], email_id=ld.record["parsed"]["message_id"] or artifact_id)
 
     async def load_latest(self, artifact_id: str) -> Loaded:
         """Parse most recently returned for this artifact (any hint variant), else the default parse."""

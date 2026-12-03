@@ -4,6 +4,8 @@
 
     create_po_draft -> po_number      create_rfq -> rfq_id      record_quote -> quote_id
     void_po         -> po_number      update_submittal -> submittal_id
+    issue_po / amend_po -> po_number (E6; ``issue_po`` is COMMIT-only)    record_supplier_ack -> ack_id
+    record_delivery -> delivery_id                                      resolve_po_exception -> exception_id
 
 ``void_po`` accepts ``{"po_number", "reason"}`` or ``{"create_idempotency_key", "reason"}`` (the saga form: the
 compensation is recorded before the ERP assigns the PO number).
@@ -22,7 +24,11 @@ from amber_connectors_sdk.tools import ToolFailure
 from mcp_erp.store import ErpStore
 
 REF_FIELD = {"create_po_draft": "po_number", "void_po": "po_number", "create_rfq": "rfq_id", "record_quote": "quote_id",
-             "update_submittal": "submittal_id"}
+             "update_submittal": "submittal_id", "issue_po": "po_number", "amend_po": "po_number",
+             "record_supplier_ack": "ack_id", "record_delivery": "delivery_id", "resolve_po_exception": "exception_id"}
+
+
+E6_ACTIONS = frozenset({"issue_po", "amend_po", "record_supplier_ack", "record_delivery", "resolve_po_exception"})
 
 
 class ErpConnector:
@@ -43,9 +49,13 @@ class ErpConnector:
             out = await s.void_po(idempotency_key=k, **await self._void_args(args))
         elif action == "update_submittal":
             out = await s.update_submittal(idempotency_key=k, mode=mode, **args)
+        elif action in E6_ACTIONS:  # PO lifecycle: every one of these is a COMMIT of a real change to the ERP record
+            if mode != "COMMIT":
+                raise ToolFailure("INVALID_INPUT", f"{action} has no DRAFT form; it must be dispatched as COMMIT")
+            out = await getattr(s, action)(idempotency_key=k, **args)
         else:
             raise ValueError(f"ErpConnector cannot perform {action!r}")
-        return {**out, "external_ref": out[REF_FIELD[action]]}
+        return {**out, "external_ref": str(out[REF_FIELD[action]])}
 
     async def _void_args(self, args: dict[str, Any]) -> dict[str, Any]:
         """Ledger compensation is stored at PREPARE, before the ERP assigns ``po_number``: accept the key of the
@@ -63,7 +73,7 @@ class ErpConnector:
         out = await self.store.lookup_by_key(action, idempotency_key)
         if out is None:
             return None
-        return {**out, "external_ref": out[REF_FIELD[action]]}
+        return {**out, "external_ref": str(out[REF_FIELD[action]])}
 
     def close(self) -> None:
         self.store.close()

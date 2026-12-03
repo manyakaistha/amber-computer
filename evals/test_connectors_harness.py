@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from amber_harness.mcp_pool import OPTIONAL_TOOLS
 from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE, hard_kill, kill_tree, terminate_tree
 from amber_connectors_sdk.tools import contract_input_schema, contract_output_schema
 from amber_schemas.testing import unexpected_nulls
@@ -113,7 +114,8 @@ async def call(c: Client, server: str, tool: str, args: dict[str, Any], *, error
 
 async def assert_contract_schemas(c: Client, server: str) -> None:
     tools = {t.name: t for t in (await c.list_tools()).tools}
-    assert set(tools) == set(registry()[server]), (server, sorted(tools))
+    want = set(registry()[server])  # flag-gated optional tools (mcp_pool.OPTIONAL_TOOLS) may be absent
+    assert want - OPTIONAL_TOOLS.get(server, frozenset()) <= set(tools) <= want, (server, sorted(tools))
     for name, t in tools.items():
         assert t.input_schema == contract_input_schema(server, name), (server, name)
         assert t.output_schema == contract_output_schema(server, name), (server, name)
