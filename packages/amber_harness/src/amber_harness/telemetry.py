@@ -167,6 +167,24 @@ def interrupt_orphan_calls(c: Any) -> list[str]:
     return out
 
 
+def job_spend(c: Any, job_id: str) -> dict[str, Any]:
+    """What a job has spent, rebuilt from persisted rows only (so a restart cannot reset it): harness-side LLM spans
+    (``jobs.spent_usd``) plus the cost specialists reported in their envelopes (``MCP_CALL`` span ``specialist_usage``).
+    ``unpriced`` counts model calls whose cost is UNKNOWN (no price for the model); they are never summed as $0."""
+    j = c.execute("SELECT spent_usd, max_usd FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+    if j is None:
+        return {"spent_usd": 0.0, "llm_usd": 0.0, "specialist_usd": 0.0, "max_usd": 0.0, "unpriced": 0}
+    spec = c.execute("SELECT COALESCE(SUM(json_extract(attrs,'$.specialist_usage.cost_usd')),0) FROM telemetry_spans"
+                     " WHERE trace_id=? AND span_kind='MCP_CALL'", (job_id,)).fetchone()[0]
+    unpriced = c.execute(
+        "SELECT COUNT(*) FROM telemetry_spans WHERE trace_id=? AND ((span_kind='LLM' AND json_extract(attrs,'$.cost_unavailable')=1)"
+        " OR (span_kind='MCP_CALL' AND COALESCE(json_extract(attrs,'$.specialist_usage.llm_calls'),0)>0"
+        " AND (json_extract(attrs,'$.specialist_usage.cost_usd') IS NULL"
+        " OR json_extract(attrs,'$.specialist_usage.cost_unavailable')=1)))", (job_id,)).fetchone()[0]
+    return {"spent_usd": float(j[0] or 0.0) + float(spec or 0.0), "llm_usd": float(j[0] or 0.0), "specialist_usd": float(spec or 0.0),
+            "max_usd": float(j[1]), "unpriced": int(unpriced)}
+
+
 def job_economics(c: Any, job_id: str) -> dict[str, Any]:
     r = c.execute("SELECT llm_calls, input_tokens, output_tokens, cost_usd, node_busy_ms FROM v_job_economics WHERE job_id=?",
                   (job_id,)).fetchone()

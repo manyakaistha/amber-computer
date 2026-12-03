@@ -36,6 +36,8 @@ _HEDGE = re.compile(r"\b(?:approx(?:imate(?:ly)?)?\.?|about|around|roughly|ballp
                     r"to be determined|subject to change|non[- ]binding|indicative|up to)\b", re.I)
 _UNIT = re.compile(r"(?:\bper\s+(?:unit|each|ea|item|lf|foot|piece)\b|/\s*(?:ea|unit|lf|ft)\b|\beach\b|\bunit price\b)", re.I)
 _SEG = re.compile(r"[^\n]+")
+# Any currency other than USD is NEVER read as dollars: the figure stays out of leveling until the vendor states USD.
+_FOREIGN_CCY = re.compile(r"(?:[€£¥₹]|\bC\$|\bCA\$|\bA\$|\b(?:EUR|GBP|CAD|AUD|NZD|CHF|JPY|CNY|RMB|MXN|INR|SEK|NOK|DKK)\b)")
 _VAL_DAYS = re.compile(r"\b(?:valid|good|firm|held|hold|open)\b[^.\n]{0,30}?\b(\d{1,3})\s*(?:calendar\s+|business\s+)?days?\b", re.I)
 _VAL_DAYS2 = re.compile(r"\b(\d{1,3})[- ]days?\s+(?:validity|quote|pricing|price|proposal|offer)\b", re.I)
 _VAL_UNTIL = re.compile(r"\b(?:valid|good|firm|held|expires?|expiring|open)\b[^.\n]{0,30}?\b(?:until|through|thru|till|on|by|to)\b\s*(?P<d>[^.\n]{4,24})", re.I)
@@ -90,6 +92,14 @@ def _cents(s: str) -> int:
     return int((Decimal(s.replace(",", "")) * 100).to_integral_value())
 
 
+def _is_negative(seg: str, start: int, end: int) -> bool:
+    """A leading minus (``-$5,000``) or accounting parentheses (``($5,000)``) makes a figure a credit, never a price."""
+    prev, nxt = seg[start - 1:start] if start else "", seg[end:end + 1]
+    if prev == "(" and nxt == ")":
+        return True
+    return prev in ("-", "−", "–") and (start < 2 or seg[start - 2] in " \t:(;,")
+
+
 def _distinct(cands: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
     seen: dict[Any, dict[str, Any]] = {}
     for c in cands:
@@ -112,6 +122,10 @@ def _price(body: str, email_id: str, segs: list[tuple[int, int]]) -> tuple[list[
                 tail = seg[m.end():m.end() + 24]
                 head = seg[max(0, m.start() - 40):m.start()]
                 cents = _cents(m.group(1))
+                if _is_negative(seg, m.start(), m.end()):
+                    cands.append({"amount_cents": -cents, "amount": f"{Decimal(-cents) / 100:.2f}", "kind": "TOTAL", "hedged": True,
+                                  "negative": True, "citation": _cite(email_id, body, *span)})
+                    continue
                 kind = "UNIT" if _UNIT.search(seg[m.end() - 1:m.end() + 18]) or _UNIT.search(head[-14:]) else "TOTAL"
                 hedged = bool(_HEDGE.search(head) or _HEDGE.search(tail))
                 if re.search(r"\b(?:freight|shipping|tax|deposit|adder|option|alternate|add)\b", head[-30:] + tail[:12], re.I) \
@@ -184,6 +198,23 @@ def _exclusions(body: str, email_id: str, segs: list[tuple[int, int]]) -> list[d
     return cands
 
 
+_QUESTIONS = {"price": "State one firm total price in USD (not an estimate, budgetary figure or unit price).",
+              "currency": "State the currency of every figure (USD is required).",
+              "validity": "State how long the quote is valid (days or an end date).",
+              "lead_time": "State the lead time from order to delivery in weeks or days.",
+              "exclusions": "List what is excluded, or state that there are no exclusions."}
+
+
+def build_clarification(email_id: str, missing: list[str], ambiguous: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The ticket body for whatever is missing or ambiguous (``None`` when the quote is complete)."""
+    needed = list(dict.fromkeys([*missing, *(a["field"] for a in ambiguous)]))
+    if not needed:
+        return None
+    return {"kind": "EMAIL_QUOTE_CLARIFICATION", "email_id": email_id, "fields_needed": needed,
+            "questions": [_QUESTIONS[f] for f in needed],
+            "reasons": {**{f: "MISSING" for f in missing}, **{a["field"]: a["reason"] for a in ambiguous}}}
+
+
 def extract_email_quote(body: str, *, email_id: str) -> dict[str, Any]:
     """Read a plain-text email quote. See the module docstring for the never-guess contract."""
     segs = _lines(body)
@@ -199,6 +230,7 @@ def extract_email_quote(body: str, *, email_id: str) -> dict[str, Any]:
         fields["price"] = {"amount": c["amount"], "amount_cents": c["amount_cents"], "currency": "USD", "citation": c["citation"]}
     elif totals or price_c:
         reason = ("UNSUPPORTED_AMOUNT_FORMAT" if any(c.get("shorthand") for c in totals) else
+                  "NEGATIVE_AMOUNT" if any(c.get("negative") for c in totals) else
                   "NON_BINDING_PRICE" if totals and not firm else
                   "CONFLICTING_PRICES" if len({c["amount_cents"] for c in totals}) > 1 or (firm and len(firm) != len(totals)) else
                   "UNIT_PRICE_ONLY")
@@ -222,16 +254,14 @@ def extract_email_quote(body: str, *, email_id: str) -> dict[str, Any]:
     if "lead_time" in fields and fields["lead_time"]["min_days"] != fields["lead_time"]["max_days"]:
         fields["lead_time"]["range"] = True  # a range is reported as a range; gates use max_days (the conservative end)
 
-    needed = [*missing, *(a["field"] for a in ambiguous)]
-    clarification = None
-    if needed:
-        qs = {"price": "State one firm total price in USD (not an estimate, budgetary figure or unit price).",
-              "validity": "State how long the quote is valid (days or an end date).",
-              "lead_time": "State the lead time from order to delivery in weeks or days.",
-              "exclusions": "List what is excluded, or state that there are no exclusions."}
-        clarification = {"kind": "EMAIL_QUOTE_CLARIFICATION", "email_id": email_id, "fields_needed": needed,
-                         "questions": [qs[f] for f in needed],
-                         "reasons": {**{f: "MISSING" for f in missing}, **{a["field"]: a["reason"] for a in ambiguous}}}
+    foreign = [{"text": m.group(), "citation": _cite(email_id, body, a + m.start(), a + m.end())}
+               for a, b in segs for m in _FOREIGN_CCY.finditer(body[a:b])]
+    if foreign:  # a non-USD currency mention anywhere in the new message: the price is not usable as dollars
+        ambiguous.append({"field": "currency", "reason": "NON_USD_CURRENCY", "candidates": foreign})
+        if "price" in fields:
+            del fields["price"]
+            missing.append("price")
+    clarification = build_clarification(email_id, missing, ambiguous)
     return {"extractor_version": EXTRACTOR_VERSION, "email_id": email_id,
             "status": "NEEDS_CLARIFICATION" if clarification else "COMPLETE",
             "fields": fields, "missing": missing, "ambiguous": ambiguous, "notes": sorted(set(notes)),

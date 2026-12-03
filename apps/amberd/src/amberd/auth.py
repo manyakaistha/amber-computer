@@ -14,10 +14,12 @@ import re
 from collections.abc import Awaitable, Callable, Mapping
 from secrets import compare_digest
 from typing import Any
+from urllib.parse import parse_qs
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from amber_harness.actor_context import STATE_KEY, STATE_KEY_MCP, ActorScope
 from amberd.identity.budgets import Budgets, RateLimited
 from amberd.identity.mandates import Authorizer
 from amberd.identity.models import (
@@ -25,6 +27,7 @@ from amberd.identity.models import (
 )
 from amberd.identity.sso import OidcVerifier, principal_for
 from amberd.identity.store import IdentityStore
+from amberd.workspace_store import MAX_ATTACHMENT_BYTES
 
 
 class BearerAuth:
@@ -68,6 +71,8 @@ def token_from_env(environ: Mapping[str, str]) -> str | None:
 # ================================================================================================ enterprise path
 LEGACY = Principal(actor="legacy_static", tenant_id="legacy", user_id=None, auth_method="legacy_static", legacy=True)
 MAX_BODY = 1_000_000
+ATTACHMENT_BODY = MAX_ATTACHMENT_BYTES + 262_144  # the attachment upload route only: per-file cap plus multipart overhead
+_ATTACHMENT_PATH = re.compile(r"/api/jobs/[^/]+/attachments")
 ScopeResolver = Callable[[str, str], "Awaitable[tuple[str, str] | None] | tuple[str, str] | None"]
 # kind -> (response list key, row field to match, what the allowed set holds)
 _LIST_FILTERS = {"LIST": ("jobs", "job_id", "job"), "LIST_ITEMS_JOB": ("items", "job_id", "job"),
@@ -87,7 +92,10 @@ MCP_TOOLS: dict[str, tuple[Permission, str | None, str | None]] = {
     "cancel_job": (Permission.UPDATE_RECORD, "job", "job_id"),
     "resolve_hitl_approval": (Permission.APPROVE_ACTION, "hitl", "hitl_id"),
 }
-ACTOR_FIELDS = ("resolved_by", "requested_by", "approved_by", "actor", "reviewer", "connected_by")  # client-supplied attribution is overwritten
+ACTOR_FIELDS = ("resolved_by", "requested_by", "approved_by", "actor", "reviewer", "connected_by", "assigned_by")  # client-supplied attribution is overwritten
+
+
+PRINCIPAL_STATE_KEY = "amber_principal"  # ASGI scope["state"]: who this request is, for GET /api/me
 
 
 class _Deny(Exception):
@@ -98,7 +106,7 @@ class _Deny(Exception):
 def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, str | None]:
     """(permission, kind, id) for a /api path; kind 'LIST' = scoped listing, 'GLOBAL' = cross-tenant data (legacy only)."""
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
-    if parts == ["health"]:
+    if parts in (["health"], ["me"]):  # /api/me only describes the caller itself (#56 attribution)
         return None, None, None
     if parts == ["jobs"] and method == "GET":
         return Permission.READ, "LIST", None
@@ -109,7 +117,7 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
         if method == "GET":
             if rest in (["sources"], ["capabilities"], ["mcp", "presets"]):
                 return Permission.READ, "MEMBER", None  # contract/static data, no tenant content
-            if rest in (["next-actions"], ["reconciliation"]):
+            if rest in (["next-actions"], ["reconciliation"], ["notifications"]):
                 return Permission.READ, "LIST_ITEMS_JOB", None
             if rest == ["quarantine"]:
                 return Permission.READ, "LIST_ITEMS_PROJECT", None
@@ -130,8 +138,13 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
     if len(parts) >= 2 and parts[0] == "jobs":
         if method == "GET":
             return Permission.READ, "job", parts[1]
-        if method == "POST" and parts[2:] in (["steer"], ["external-events"]):
+        if method == "POST" and parts[2:] in (["steer"], ["external-events"], ["attachments"]):
             return Permission.UPDATE_RECORD, "job", parts[1]
+        # issue #54: reconciling an UNKNOWN_OUTCOME effect and assigning an owner are approve-level decisions on the job
+        if method == "POST" and len(parts) == 5 and parts[2] == "ledger" and parts[4] == "reconcile":
+            return Permission.APPROVE_ACTION, "job", parts[1]
+        if method == "PUT" and parts[2:] == ["owner"]:
+            return Permission.APPROVE_ACTION, "job", parts[1]
     if len(parts) == 3 and parts[0] == "hitl" and parts[2] == "resolve" and method == "POST":
         return Permission.APPROVE_ACTION, "hitl", parts[1]
     if len(parts) == 3 and parts[0] == "artifacts" and parts[2] == "blob" and method == "GET":
@@ -201,6 +214,12 @@ class IdentityAuth:
         except AuthError:
             await self._reply(scope, receive, send, 401, "UNAUTHORIZED", "Unauthorized", {"WWW-Authenticate": "Bearer"})
             return
+        # #56: tell the UI, per request, whether this caller's attribution is server-verified. The legacy static
+        # token is passed through unscoped and unstamped, so a client-supplied resolved_by is stored as typed.
+        scope["state"] = {**(scope.get("state") or {}), PRINCIPAL_STATE_KEY: {
+            "kind": "legacy_token" if p.legacy else "user", "auth_method": p.auth_method,
+            "actor": p.actor, "tenant_id": None if p.legacy else p.tenant_id,
+            "attribution": "client_label" if p.legacy else "verified"}}
         try:
             if p.legacy:
                 await self.app(scope, receive, send)
@@ -220,8 +239,10 @@ class IdentityAuth:
         method, path = scope["method"], scope["path"]
         body = b""
         if method in ("POST", "PUT", "PATCH", "DELETE"):
-            body = await self._read_body(receive)
+            upload = method == "POST" and bool(_ATTACHMENT_PATH.fullmatch(path))
+            body = await self._read_body(receive, ATTACHMENT_BODY if upload else MAX_BODY)
         wrap_send, new_body, register_project, list_filter = send, body, None, None
+        actor_project: str | None = None
         if path.startswith("/api/") or path == "/api":
             perm, kind, rid = _rest_route(method, path)
             if kind == "GLOBAL":
@@ -232,6 +253,8 @@ class IdentityAuth:
                 projects = self.store.visible_projects(p.tenant_id, p.user_id)
                 allowed = set(self.store.list_resources("job", p.tenant_id, projects)) if by == "job" else set(projects)
                 list_filter = (key, field, allowed)
+                if kind in ("LIST", "LIST_ITEMS_JOB"):
+                    self._authorize_project_param(p, scope)
             elif kind == "LIST_PROJECTS":
                 assert p.user_id
                 list_filter = ("projects", "project_id", set(self.store.visible_projects(p.tenant_id, p.user_id)))
@@ -242,12 +265,17 @@ class IdentityAuth:
             elif kind == "PROJECT_HDR":
                 project = self._header_project(p, scope)
                 self._authorize(p, project, perm)  # type: ignore[arg-type]
-                register_project = project
+                register_project = actor_project = project
             elif kind:
-                self._authorize(p, await self._scope_of(p, kind, rid or ""), perm)  # type: ignore[arg-type]
-            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body:
-                force = (("resolved_by",) if kind == "hitl" else ("reviewer",) if kind == "quarantine"
+                actor_project = await self._scope_of(p, kind, rid or "")
+                self._authorize(p, actor_project, perm)  # type: ignore[arg-type]
+            # #54: who this REST request is, in its own ASGI state (project: X-Amber-Project for creates, else the
+            # resource's project); rest.py binds it around its in-process tool call, and only there
+            scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, actor_project)}
+            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body and not _ATTACHMENT_PATH.fullmatch(path):
+                force = (("resolved_by",) if kind == "hitl" or path.endswith("/reconcile") else ("reviewer",) if kind == "quarantine"
                          else ("connected_by",) if path.endswith("/mcp/connections") else
+                         ("assigned_by",) if path.endswith("/owner") else
                          ("requested_by",) if path.endswith("/steer") else ())
                 new_body = self._stamp(p, body, force)
         else:  # MCP JSON-RPC
@@ -274,6 +302,7 @@ class IdentityAuth:
             raise _Deny(400, "INVALID_INPUT", "JSON-RPC body must be JSON") from None
         batch = msg if isinstance(msg, list) else [msg]
         create_project: str | None = None
+        actors: dict[str, ActorScope] = {}
         for m in batch:
             if not isinstance(m, dict):
                 raise _Deny(400, "INVALID_INPUT", "malformed JSON-RPC message")
@@ -284,17 +313,21 @@ class IdentityAuth:
                 if name not in MCP_TOOLS or not isinstance(args, dict):
                     raise _Deny(403, "TOOL_NOT_ALLOWED", f"tool {name!r} is not available to tenant-scoped principals")
                 perm, kind, arg = MCP_TOOLS[name]
+                call_project: str | None = None
                 if kind == "project":
                     hdr = [v for n, v in scope["headers"] if n.lower() == b"x-amber-project"]
                     project = hdr[0].decode() if len(hdr) == 1 else ""
                     if not self.store.project_in_tenant(p.tenant_id, project):
                         raise _Deny(404, "NOT_FOUND", "project not found")
                     self._authorize(p, project, perm)
-                    create_project = project
+                    create_project = call_project = project
                 elif kind:
-                    self._authorize(p, await self._scope_of(p, kind, str(args.get(arg or "", ""))), perm)
+                    call_project = await self._scope_of(p, kind, str(args.get(arg or "", "")))
+                    self._authorize(p, call_project, perm)
                 else:
                     self._authorize(p, self._any_project(p), perm)
+                if m.get("id") is not None:  # per message, so a batch / shared session cannot cross principals
+                    actors[str(m["id"])] = ActorScope(p.actor, p.tenant_id, call_project)
                 if "resolved_by" in args or name == "resolve_hitl_approval":
                     args["resolved_by"] = p.actor
                 if name == "steer_job":
@@ -307,6 +340,8 @@ class IdentityAuth:
                 self._authorize(p, await self._scope_of(p, "job", mt.group(1)), Permission.READ)
             elif rpc.startswith(("resources/", "prompts/", "completion/", "sampling/", "logging/")):
                 raise _Deny(403, "TOOL_NOT_ALLOWED", f"{rpc} is not available to tenant-scoped principals")
+        if actors:
+            scope["state"] = {**(scope.get("state") or {}), STATE_KEY_MCP: actors}
         return json.dumps(msg).encode(), create_project
 
     def _header_project(self, p: Principal, scope: Scope) -> str:
@@ -316,6 +351,16 @@ class IdentityAuth:
         if not self.store.project_in_tenant(p.tenant_id, project):
             raise _Deny(404, "NOT_FOUND", "project not found")
         return project
+
+    def _authorize_project_param(self, p: Principal, scope: Scope) -> None:
+        """``?project=`` on a listing: the principal must hold READ in that project (403 otherwise, also for projects of
+        another tenant, so the answer is not an existence oracle). The handler then filters in SQL; the response
+        post-filter in ``_filter_list`` remains as a second layer."""
+        wanted = parse_qs(scope.get("query_string", b"").decode("latin-1")).get("project", [])
+        for project in wanted:
+            if not self.store.project_in_tenant(p.tenant_id, project):
+                raise _Deny(403, "PERMISSION_DENIED", "project is not readable by this principal")
+            self._authorize(p, project, Permission.READ)
 
     def _authorize_any(self, p: Principal, perm: Permission) -> None:
         """Pass if the principal holds ``perm`` in at least one visible project (for global, non-tenant resources)."""
@@ -347,7 +392,7 @@ class IdentityAuth:
             return json.dumps(obj).encode()
         return body
 
-    async def _read_body(self, receive: Receive) -> bytes:
+    async def _read_body(self, receive: Receive, limit: int = MAX_BODY) -> bytes:
         chunks, size = [], 0
         while True:
             msg = await receive()
@@ -355,7 +400,7 @@ class IdentityAuth:
                 break
             chunks.append(msg.get("body", b""))
             size += len(chunks[-1])
-            if size > MAX_BODY:
+            if size > limit:
                 raise _Deny(413, "PAYLOAD_TOO_LARGE", "request body too large")
             if not msg.get("more_body"):
                 break
@@ -418,7 +463,8 @@ class IdentityAuth:
 
 
 def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any = None, *,
-                           store: IdentityStore | None = None) -> ASGIApp | None:
+                           store: IdentityStore | None = None,
+                           quarantine_project: Callable[[str], str | None] | None = None) -> ASGIApp | None:
     """Wrap ``app`` in ``IdentityAuth`` when ``AMBER_IDENTITY_DB`` is set, else return None (legacy path unchanged).
 
     The static ``AMBER_TOKEN`` is honoured only with ``AMBER_ALLOW_STATIC_TOKEN=1``. OIDC (optional) needs
@@ -440,7 +486,8 @@ def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any
                             lambda: json.loads(jwks.read_text(encoding="utf-8")))
     return IdentityAuth(app, store=store, budgets=Budgets(store), oidc=oidc, static_token=token_from_env(environ),
                         allow_static_token=environ.get("AMBER_ALLOW_STATIC_TOKEN") == "1",
-                        scope_resolver=engine_scope_resolver(store, engine) if engine is not None else None,
+                        scope_resolver=(engine_scope_resolver(store, engine, quarantine_project=quarantine_project)
+                                        if engine is not None else None),
                         rate_limit_per_minute=int(environ.get("AMBER_RATE_LIMIT_PER_MINUTE", "0")) or None)
 
 

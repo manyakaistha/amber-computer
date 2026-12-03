@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from amber_harness import core, ledger
+from amber_harness.budget_guard import BudgetGuard
 from amber_harness.clock import Clock, SystemClock, iso, parse_iso
 from amber_harness.completion import completion
 from amber_harness.context import ConnectorRateLimited, NodeContext, NodeHandler, NodeRejected, Suspend
@@ -80,6 +81,15 @@ class Engine:
         # E7: the E1 authority gate (planner.authority.AuthorityGate) revisions and deferred plans are checked against;
         # installed by amberd, which owns identity. None = no plan-time authority check (dispatch still gates).
         self.authority: Any = None
+        # #54: one guard in front of every model call and every model-using specialist dispatch (jobs.max_usd always; the
+        # project budget when amberd installs one). Replaced by amberd when identity is configured.
+        self.budget_guard: BudgetGuard = BudgetGuard(self)
+
+    def authority_gate(self, *, job_id: str | None = None, actor: str | None = None, scope: Any = None) -> Any:
+        """The ``AuthorityGate`` for this actor/job: ``self.authority`` is either a plain gate or a resolver (an object with
+        ``for_actor``, e.g. ``IdentityAuthority``) that builds one from the actor's CURRENT roles and project mandates."""
+        a = self.authority
+        return a.for_actor(job_id=job_id, actor=actor, scope=scope) if hasattr(a, "for_actor") else a
 
     # ------------------------------------------------------------------ lifecycle
     def side_effecting_types(self) -> set[str]:
@@ -173,7 +183,7 @@ class Engine:
         from amber_harness.planner.catalog_planner import _read_directory
         from amber_harness.planner.plan_validator import ADAPTIVE_TYPES, MAX_NODES_ADAPTIVE, validate_composed_plan
 
-        gate = gate if gate is not None else self.authority
+        gate = gate if gate is not None else self.authority_gate(job_id=job_id, actor=requested_by)
         job = await self.store.read(lambda c: dict(core.job_row(c, job_id)))
         spec = core._merge_patch(json.loads(job["goal_spec"]), constraint_patch or {})
         catalog = catalog or CapabilityCatalog(None, gate=gate)
@@ -222,7 +232,9 @@ class Engine:
             deferred = await self.store.read(lambda c: _deferred_plan(c, kw.get("hitl_id", "")))
             if deferred is not None:  # E7 MISSING_INFO: the answered ticket carries the plan to validate and start
                 from amber_harness.planner.adaptive import deferred_intake_planner
-                kw["intake_planner"] = deferred_intake_planner(deferred, self.authority)
+                jid = await self.store.read(lambda c: (c.execute("SELECT job_id FROM hitl_requests WHERE hitl_id=?",
+                                                                 (kw["hitl_id"],)).fetchone() or [None])[0])
+                kw["intake_planner"] = deferred_intake_planner(deferred, self.authority_gate(job_id=jid, actor=kw.get("resolved_by")))
         kw.setdefault("intake_planner", self.intake_planner)  # set by the admission layer (amberd) that owns templates
         kw.setdefault("known_types", set(self.handlers))
         kw.setdefault("side_effecting_types", self.side_effecting_types())
@@ -436,6 +448,7 @@ class Engine:
                 ctx = NodeContext(self, job_id=job_id, node_id=node_id, node_type=ntype, params=cl["params"],
                                   attempt=cl["attempt"], span=sp)
                 try:
+                    await self.budget_guard.check_node(job_id, ntype, cl["params"])  # #54: no model-using dispatch once spent
                     out = await handler.run(ctx, cl["params"])
                     if not isinstance(out, dict):
                         raise EngineError("SCHEMA_VALIDATION_FAILED", f"{ntype} returned {type(out).__name__}, not an object")
@@ -475,6 +488,10 @@ class Engine:
                                               attempt=cl["attempt"])
                 await self._tx(_done)
         finally:
+            try:  # #54: specialists' reported usage counts toward spend; BUDGET_WARNING / BUDGET_EXCEEDED events
+                await self.budget_guard.after_node(job_id, node_id)
+            except Exception as e:  # accounting must never fail or strand a node
+                log.warning("budget settle for %s/%s failed: %r", job_id, node_id, e)
             if self._running.get((job_id, node_id)) is asyncio.current_task():
                 del self._running[(job_id, node_id)]
             self._wake.set()

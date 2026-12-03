@@ -92,6 +92,38 @@ class Budgets:
             self.alert(tenant_id, project_id, "BUDGET_WARNING", {"used_usd": str(used_usd), "max_usd": str(cap_usd),
                                                                   "used_tokens": used_tok, "max_tokens": row["max_tokens"]})
 
+    def limit(self, tenant_id: str, project_id: str) -> dict | None:
+        """The project's cap row (None = unbudgeted), as plain values."""
+        row = self.store.conn.execute("SELECT * FROM budget_limits WHERE tenant_id=? AND project_id=?",
+                                      (tenant_id, project_id)).fetchone()
+        return None if row is None else {"max_usd": Decimal(row["max_usd"]), "max_tokens": row["max_tokens"],
+                                         "warning_ratio": row["warning_ratio"]}
+
+    def exhausted(self, tenant_id: str, project_id: str) -> dict | None:
+        """Detail when the project has ALREADY reached its USD or token cap (used >= cap), else None. ``check_model_call``
+        only refuses a call that would go past the cap; once the cap is exactly met nothing further may be called."""
+        lim = self.limit(tenant_id, project_id)
+        if lim is None:
+            return None
+        used_usd, used_tok = self.usage(tenant_id, project_id)
+        if used_usd >= lim["max_usd"] or used_tok >= lim["max_tokens"]:
+            detail = {"used_usd": str(used_usd), "max_usd": str(lim["max_usd"]), "used_tokens": used_tok,
+                      "max_tokens": lim["max_tokens"]}
+            self.alert(tenant_id, project_id, "BUDGET_EXHAUSTED", detail)
+            return detail
+        return None
+
+    def record_usage_once(self, ref: str, tenant_id: str, project_id: str, *, model: str, tokens: int, usd: Decimal | str) -> bool:
+        """``record_usage`` keyed by ``ref`` (e.g. a telemetry span id): a second call with the same ref (a re-settled node, a
+        restart) records nothing. Returns whether a row was written."""
+        marker = f"{model}@{ref}"
+        with self.store.lock:
+            if self.store.conn.execute("SELECT 1 FROM budget_usage WHERE tenant_id=? AND project_id=? AND model=?",
+                                       (tenant_id, project_id, marker)).fetchone():
+                return False
+        self.record_usage(tenant_id, project_id, model=marker, tokens=tokens, usd=usd)
+        return True
+
     def record_usage(self, tenant_id: str, project_id: str, *, model: str, tokens: int, usd: Decimal | str) -> None:
         with self.store.lock:
             self.store.conn.execute("INSERT INTO budget_usage(ts,tenant_id,project_id,model,tokens,usd) VALUES(?,?,?,?,?,?)",

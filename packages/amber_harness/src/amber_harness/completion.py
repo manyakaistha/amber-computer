@@ -46,7 +46,11 @@ def _po_evidence(rows: list[sqlite3.Row]) -> dict[str, dict[str, Any]]:
         if act == "create_po_draft":
             rec["reached"] = "DRAFTED"
         elif act == "amend_po":
-            rec["reached"], rec["detail"] = "AMENDMENT_PENDING", {"version": resp.get("version")}
+            detail = {"version": resp.get("version"), "superseded_version": resp.get("superseded_version"),
+                      "amount_usd": resp.get("amount_usd")}
+            if resp.get("status") == "PENDING_APPROVAL":  # an ISSUED PO was amended: no longer a commitment until re-issued
+                rec["reached"] = "AMENDMENT_PENDING"
+            rec["detail"] = {**rec["detail"], **detail}  # amending a still-unissued draft keeps its DRAFTED label
         elif act == "issue_po":
             rec["reached"], rec["detail"] = "ISSUED", {"version": resp.get("version"), "ordered_qty": resp.get("ordered_qty")}
         elif act == "record_supplier_ack":

@@ -22,10 +22,12 @@ The router is mounted inside the MCP Starlette app, which ``amberd.cli`` wraps i
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
 import re
+import sqlite3
 import time
 import uuid
 from collections import defaultdict
@@ -34,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from amber_connectors_sdk.blobs import BlobIntegrityError
+from amber_harness.actor_context import STATE_KEY, ActorScope, acting_as
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from mcp.server import MCPServer
@@ -42,6 +45,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from amberd.workspace_store import DEFAULT_PROJECT, MAX_ATTACHMENT_BYTES, WorkspaceStore, workspace_db_path
+
 log = logging.getLogger("amberd.rest")
 
 SSE_POLL_SECONDS = 0.4
@@ -49,7 +54,20 @@ SSE_HEARTBEAT_SECONDS = 15.0
 MAX_PAGE = 1000
 PDF_COORDINATE_SPACE = "pdf_points_top_left"  # envelope.schema.json: "[x0,y0,x1,y1] in PDF points, top-left origin"
 HTTP_STATUS = {"NOT_FOUND": 404, "STALE_NONCE": 409, "CONFLICT": 409, "INVALID_INPUT": 422,
-               "SCHEMA_VALIDATION_FAILED": 422, "UNAVAILABLE": 503}
+               "SCHEMA_VALIDATION_FAILED": 422, "UNAVAILABLE": 503, "PAYLOAD_TOO_LARGE": 413, "UNSUPPORTED_MEDIA_TYPE": 415}
+PROJECT_ID = re.compile(r"[A-Za-z0-9_.:\-]{1,128}")
+RECONCILE_SETTLE_SECONDS = 5.0  # how long the reconcile endpoint waits for the woken node to apply the decision
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+# extension -> (canonical content type, artifact kind, magic prefix or None, other content types a client may declare)
+ATTACHMENT_TYPES: dict[str, tuple[str, str, bytes | None, tuple[str, ...]]] = {
+    "pdf": ("application/pdf", "SOURCE_PDF", b"%PDF-", ()),
+    "xlsx": (XLSX_MIME, "SOURCE_XLSX", b"PK\x03\x04", ()),
+    "eml": ("message/rfc822", "SOURCE_EMAIL", None, ()),  # artifacts.kind is a closed CHECK list: non-PDF/XLSX files use SOURCE_EMAIL
+    "txt": ("text/plain", "SOURCE_EMAIL", None, ()),
+    "png": ("image/png", "SOURCE_EMAIL", b"\x89PNG\r\n\x1a\n", ()),
+    "jpg": ("image/jpeg", "SOURCE_EMAIL", b"\xff\xd8\xff", ("image/jpg",)),
+}
+ATTACHMENT_TYPES["jpeg"] = ATTACHMENT_TYPES["jpg"]
 MCP_SCHEMA = """
 CREATE TABLE IF NOT EXISTS workspace_mcp_connections(
   connection_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, preset_id TEXT NOT NULL,
@@ -196,8 +214,12 @@ def _table_cell_bbox(doc: dict[str, Any] | None, cit: dict[str, Any]) -> list[fl
 
 class Api:
     def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None, *,
-                 identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None) -> None:
+                 identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None,
+                 workspace: WorkspaceStore | None = None, notifications: Any = None, gmail_runtime: Any = None) -> None:
         self.engine = engine
+        self.gmail_runtime = gmail_runtime  # amberd.cli.GmailRuntime: the sync loop's own state (liveness, last error, undelivered)
+        self.workspace = workspace or WorkspaceStore(workspace_db_path(engine.store.path))  # job->project, owners, reconcile notes
+        self.notifications = notifications  # path to a NotificationLog sqlite file, or a NotificationLog; None => unavailable
         self.server = server
         self.identity_store = identity_store  # amberd.identity.store.IdentityStore when AMBER_IDENTITY_DB is wired
         self.registry = registry  # amber_connectors_sdk.registry.SpecialistRegistry when a specialist registry is wired
@@ -233,15 +255,56 @@ class Api:
         if not await self._read(lambda c: c.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone()):
             raise EngineError("NOT_FOUND", f"job {job_id} not found")
 
+    # ------------------------------------------------------------------ project scope (issue #54)
+    @staticmethod
+    def _project_param(request: Request) -> str | None:
+        raw = request.query_params.get("project")
+        if raw is None or raw == "":
+            return None
+        if not PROJECT_ID.fullmatch(raw):
+            raise EngineError("INVALID_INPUT", "project must match [A-Za-z0-9_.:-]{1,128}")
+        return raw
+
+    def _scope_sql(self, project: str | None, column: str) -> tuple[str, tuple[Any, ...]]:
+        """SQL fragment (``" AND <column> [NOT] IN (SELECT value FROM json_each(?))"``) restricting rows to one project.
+        The id set comes from the amberd workspace table (+ identity-store job registrations); a job with no recorded
+        scope belongs to ``default``. The restriction is applied by the database, never by post-filtering a response."""
+        if project is None:
+            return "", ()
+        pm = self.workspace.project_map(self.identity_store)
+        if project == DEFAULT_PROJECT:
+            return (f" AND {column} NOT IN (SELECT value FROM json_each(?))",
+                    (json.dumps(sorted(j for j, p in pm.items() if p != DEFAULT_PROJECT)),))
+        return f" AND {column} IN (SELECT value FROM json_each(?))", (json.dumps(sorted(j for j, p in pm.items() if p == project)),)
+
+    def _project_of(self, job_id: str, pm: dict[str, str] | None = None) -> str:
+        return (pm if pm is not None else self.workspace.project_map(self.identity_store)).get(job_id, DEFAULT_PROJECT)
+
     # ------------------------------------------------------------------ reads
+    async def me(self, request: Request) -> Response:
+        """Who this request is, so the UI labels attribution honestly (#56). ``attribution`` is ``verified`` only when
+        the identity layer authenticated a tenant principal and will overwrite client-supplied actor fields; the
+        legacy static token, a plain AMBER_TOKEN bearer and open local mode all store ``resolved_by`` as sent."""
+        principal = (request.scope.get("state") or {}).get("amber_principal")
+        if principal is not None:
+            return JSONResponse({"identity": True, **principal})
+        return JSONResponse({"identity": self.identity_store is not None, "kind": "unverified", "auth_method": None,
+                             "actor": None, "tenant_id": None, "attribution": "client_label"})
+
     async def health(self, request: Request) -> Response:
         return JSONResponse({"ok": True, "owner": self.engine.owner, "started": self.engine.started})
 
     async def list_jobs(self, request: Request) -> Response:
+        project = self._project_param(request)
+        frag, params = self._scope_sql(project, "job_id")
+        pm, owners = self.workspace.project_map(self.identity_store), self.workspace.owners()
+
         def _r(c: Any) -> list[dict[str, Any]]:
             jobs = []
-            for r in c.execute("SELECT * FROM jobs ORDER BY created_at, job_id").fetchall():
+            for r in c.execute(f"SELECT * FROM jobs WHERE 1=1{frag} ORDER BY created_at, job_id", params).fetchall():
                 j = _job_row(r)
+                j["project_id"] = self._project_of(j["job_id"], pm)
+                j["owner_principal_id"] = owners.get(j["job_id"])
                 counts: dict[str, int] = {}
                 for status, n in c.execute("SELECT status, COUNT(*) FROM dag_nodes WHERE job_id=? GROUP BY status",
                                            (j["job_id"],)):
@@ -251,14 +314,16 @@ class Api:
                                            (j["job_id"],)).fetchone()[0]
                 jobs.append(j)
             return jobs
-        return JSONResponse({"jobs": await self._read(_r)})
+        return JSONResponse({"project": project, "jobs": await self._read(_r)})
 
     async def job_detail(self, request: Request) -> Response:
         job_id = request.path_params["job_id"]
         await self._require_job(job_id)
         state = await self.engine.job_state(job_id)
         row = await self._read(lambda c: _job_row(c.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone()))
-        return JSONResponse({**row, "state": state})
+        owner = self.workspace.owner(job_id)
+        return JSONResponse({**row, "state": state, "project_id": self._project_of(job_id),
+                             "owner_principal_id": owner["owner_principal_id"] if owner else None, "owner": owner})
 
     async def dag(self, request: Request) -> Response:
         job_id = request.path_params["job_id"]
@@ -336,7 +401,9 @@ class Api:
         job_id = request.path_params["job_id"]
         await self._require_job(job_id)
         rows = await self._read(lambda c: [_artifact_row(r) for r in c.execute(
-            "SELECT * FROM artifacts WHERE job_id=? OR job_id IS NULL ORDER BY created_at, artifact_id", (job_id,))])
+            "SELECT * FROM artifacts WHERE job_id=? OR (job_id IS NULL AND artifact_id IN"  # shared rows: only if THIS job read them
+            " (SELECT version_ref FROM node_reads WHERE job_id=? AND read_kind='ARTIFACT'))"
+            " ORDER BY created_at, artifact_id", (job_id, job_id))])
         return JSONResponse({"artifacts": rows})
 
     async def _job_citations(self, job_id: str) -> list[dict[str, Any]]:
@@ -519,22 +586,29 @@ class Api:
             "reconciliation": "live",
             "projects": "identity_store" if self.identity_store is not None else "jobs_only",
             "connection_health": "registry" if self.registry is not None else "unavailable",
+            "gmail_sync": ("unavailable" if self.gmail_server is None else
+                           "live" if (await self._gmail_health())["status"] == "ok" else "error"),
             "quarantine": "live" if self.gmail_server is not None else "unavailable",
-            "mcp_connections": "vault" if self.vault is not None else "no_vault", "assignments": "unavailable"}})
+            "mcp_connections": "vault" if self.vault is not None else "no_vault", "assignments": "live",
+            "project_scope": "live", "attachments": "live", "reconcile_action": "live",
+            "notifications": "live" if self.notifications is not None else "unavailable"}})
 
     async def ws_next_actions(self, request: Request) -> Response:
         """Prioritised cross-job queue: open decisions, failed steps and waiting inputs (severity, then age)."""
+        project = self._project_param(request)
+        frag, params = self._scope_sql(project, "j.job_id")
+
         def _r(c: Any) -> list[dict[str, Any]]:
             items: list[dict[str, Any]] = []
             for r in c.execute("SELECT h.*, j.goal_text FROM hitl_requests h JOIN jobs j USING(job_id)"
-                               " WHERE h.status='OPEN' ORDER BY h.created_at"):
+                               f" WHERE h.status='OPEN'{frag} ORDER BY h.created_at", params):
                 kind = ("missing_info" if r["trigger_type"] == "MISSING_DATA"
                         else "conflict" if r["trigger_type"] == "EVIDENCE_CONFLICT" else "decision")
                 items.append({"kind": kind, "job_id": r["job_id"], "ref": r["hitl_id"], "node_id": r["node_id"],
                               "severity": r["severity"], "title": r["title"], "detail": r["question"],
                               "created_at": r["created_at"]})
             for r in c.execute("SELECT n.job_id, n.node_id, n.last_error, n.updated_at FROM dag_nodes n"
-                               " JOIN jobs j USING(job_id) WHERE n.status='FAILED' ORDER BY n.updated_at"):
+                               f" JOIN jobs j USING(job_id) WHERE n.status='FAILED'{frag} ORDER BY n.updated_at", params):
                 items.append({"kind": "failed_step", "job_id": r["job_id"], "ref": r["node_id"], "node_id": r["node_id"],
                               "severity": "HIGH", "title": f"Step {r['node_id']} failed",
                               "detail": r["last_error"] or "", "created_at": r["updated_at"]})
@@ -544,7 +618,7 @@ class Api:
         counts: dict[str, int] = defaultdict(int)
         for i in items:
             counts[i["kind"]] += 1
-        return JSONResponse({"items": items, "counts": dict(counts), "total": len(items)})
+        return JSONResponse({"project": project, "items": items, "counts": dict(counts), "total": len(items)})
 
     async def ws_projects(self, request: Request) -> Response:
         """E1 tenants/projects (identity store when wired) and the role -> permission matrix from policy.yaml."""
@@ -570,22 +644,157 @@ class Api:
 
         return JSONResponse({"source": "contract", **await asyncio.to_thread(contract_capability_manifest)})
 
+    async def _gmail_health(self) -> dict[str, Any]:
+        """Truthful Gmail sync health: the store's per-mailbox status/last_error/alerts (``gmail_sync_status``) plus the sync
+        loop's own state. ``status`` is ``ok`` only when every mailbox is CONNECTED with no error, the loop is running with no
+        error and nothing is undeliverable; a tool failure is ``error``, never ``unavailable``."""
+        env = await self._gmail("gmail_sync_status", {})
+        runtime = self.gmail_runtime.state() if self.gmail_runtime is not None else None
+        if env.get("status") == "ERROR":
+            return {"status": "error", "mailboxes": [], "runtime": runtime,
+                    "errors": [f"gmail_sync_status failed: {(env.get('error') or {}).get('message', '')}"]}
+        errors: list[str] = []
+        boxes = []
+        for m in env["result"]["mailboxes"]:
+            state = ("paused" if m["status"] == "PAUSED" else "ok" if m["status"] == "CONNECTED" and not m.get("last_error") else "error")
+            if state == "error":
+                errors.append(f"{m['mailbox_address']}: {m['status']}" + (f" ({m['last_error']})" if m.get("last_error") else ""))
+            boxes.append({"mailbox_id": m["mailbox_id"], "mailbox_address": m["mailbox_address"], "project_id": m["project_id"],
+                          "status": m["status"], "health": state, "last_sync_at": m.get("last_sync_at"),
+                          "last_error": m.get("last_error"), "alerts": m.get("alerts", []), "message_count": m["message_count"],
+                          "quarantine_open": m["quarantine_open"], "pending_events": m["pending_events"]})
+        if runtime is not None:
+            if not runtime["running"]:
+                errors.append("the Gmail sync loop is not running")
+            if runtime["last_error"]:
+                errors.append(runtime["last_error"])
+        return {"status": "error" if errors else "ok", "mailboxes": boxes, "runtime": runtime, "errors": errors}
+
     async def ws_connection_health(self, request: Request) -> Response:
-        if self.registry is None:
+        if self.registry is None and self.gmail_server is None:
             return JSONResponse({"source": "unavailable", "specialists": {},
                                  "reason": "no specialist registry is wired into this amberd"})
-        health = await asyncio.to_thread(self.registry.health)
-        return JSONResponse({"source": "registry", "specialists": health})
+        # ``source`` keeps its meaning (the registry); a bare Gmail store without one still reports its own ``gmail`` block
+        out: dict[str, Any] = {"source": "registry" if self.registry is not None else "unavailable", "specialists": {}}
+        if self.registry is not None:
+            out["specialists"] = await self.registry.check_health()  # probes are loop-safe; never answer from a stale cache
+        if self.gmail_server is not None:
+            out["gmail"] = await self._gmail_health()
+        bad = [n for n, h in out["specialists"].items() if not h["routable"]]
+        out["status"] = "error" if bad or out.get("gmail", {}).get("status") == "error" else "ok"
+        if bad:
+            out["unhealthy_specialists"] = bad
+        return JSONResponse(out)
+
+    @staticmethod
+    def _evidence(r: Any) -> dict[str, Any] | None:
+        """What the ledger itself holds about the provider outcome (receipt/response); None when it holds nothing."""
+        response = _json(r["response_json"])
+        if not r["external_ref"] and not response:
+            return None
+        return {"source": "ledger", "external_ref": r["external_ref"], "response": response, "committed_at": r["committed_at"]}
+
+    @staticmethod
+    def _reconcile_ticket(c: Any, r: Any) -> sqlite3.Row | None:
+        """The IRREVERSIBLE_ACTION reconcile ticket the engine opened for this ledger row (newest first), if any."""
+        return c.execute(
+            "SELECT * FROM hitl_requests WHERE job_id=? AND node_id=? AND trigger_type='IRREVERSIBLE_ACTION'"
+            " AND options LIKE '%confirm_delivered%' AND question LIKE ? ORDER BY created_at DESC, hitl_id LIMIT 1",
+            (r["job_id"], r["node_id"], f"%key {r['idem_key'][:12]})%")).fetchone()
+
+    def _reconcile_row(self, c: Any, r: Any, pm: dict[str, str]) -> dict[str, Any]:
+        row = {**_ledger_row(r), "provider_evidence": self._evidence(r), "project_id": self._project_of(r["job_id"], pm),
+               "interruption": None, "reconcile": None}
+        ev = c.execute("SELECT payload, created_at FROM event_log WHERE job_id=? AND event_type='MCP_CALL_INTERRUPTED'"
+                       " AND dedupe_key LIKE ? ORDER BY seq DESC LIMIT 1", (r["job_id"], f"unknown:{r['idem_key']}:%")).fetchone()
+        if ev is not None:
+            reason = json.loads(ev["payload"]).get("reason")
+            row["interruption"] = {"reason": reason, "at": ev["created_at"]}
+        if r["status"] == "UNKNOWN_OUTCOME":
+            t = self._reconcile_ticket(c, r)
+            row["reconcile"] = None if t is None else {"hitl_id": t["hitl_id"], "status": t["status"],
+                                                       "decision_nonce": t["decision_nonce"] if t["status"] == "OPEN" else None}
+        return row
 
     async def ws_reconciliation(self, request: Request) -> Response:
         """Effects whose outcome is not known: ledger rows that are neither COMMITTED, FAILED nor COMPENSATED."""
+        project = self._project_param(request)
+        frag, params = self._scope_sql(project, "job_id")
+        pm = self.workspace.project_map(self.identity_store)
+
         def _r(c: Any) -> list[dict[str, Any]]:
-            return [{**_ledger_row(r), "provider_evidence": None} for r in c.execute(
+            return [self._reconcile_row(c, r, pm) for r in c.execute(
                 "SELECT * FROM idempotency_ledger WHERE status NOT IN ('COMMITTED','FAILED','COMPENSATED')"
-                " ORDER BY prepared_at, idem_key")]
+                f"{frag} ORDER BY prepared_at, idem_key", params)]
         rows = await self._read(_r)
-        return JSONResponse({"source": "ledger", "items": rows,
-                             "note": "provider evidence needs the outbound adapter (#39); until then it is null"})
+        return JSONResponse({"source": "ledger", "project": project, "items": rows,
+                             "note": "provider_evidence is what the ledger holds (external_ref/response); null when it holds none"})
+
+    async def ledger_reconcile(self, request: Request) -> Response:
+        """Operator resolution of an UNKNOWN_OUTCOME effect. NEVER sends anything itself.
+
+        With an OPEN reconcile ticket the decision goes through the registered ``resolve_hitl_approval`` tool (the path
+        ``POST /api/hitl/{id}/resolve`` uses) and the woken node applies it with ``ledger.resolve_unknown`` exactly once.
+        Without an OPEN ticket the same ``ledger.resolve_unknown`` is applied here. ``not_delivered`` returns the row to
+        PREPARED: any re-send is the engine's own single dispatch under the same key, not this endpoint."""
+        from amber_harness import ledger as harness_ledger
+
+        job_id, key = request.path_params["job_id"], request.path_params["idempotency_key"]
+        await self._require_job(job_id)
+        body = await _body(request)
+        outcome = body.get("outcome")
+        if outcome not in ("delivered", "not_delivered"):
+            raise EngineError("INVALID_INPUT", "outcome must be 'delivered' or 'not_delivered'")
+        external_ref = body.get("external_ref")
+        if external_ref is not None and (not isinstance(external_ref, str) or len(external_ref) > 500):
+            raise EngineError("INVALID_INPUT", "external_ref must be a string of at most 500 characters")
+        external_ref = (external_ref or "").strip() or None
+        if outcome == "delivered" and not external_ref:
+            raise EngineError("INVALID_INPUT", "delivered needs external_ref: the provider message reference the operator verified")
+        comment = body.get("comment")
+        if comment is not None and (not isinstance(comment, str) or len(comment) > 2000):
+            raise EngineError("INVALID_INPUT", "comment must be a string of at most 2000 characters")
+        resolved_by = str(body.get("resolved_by") or "mission-control").strip() or "mission-control"
+
+        def _find(c: Any) -> tuple[Any, Any]:
+            r = c.execute("SELECT * FROM idempotency_ledger WHERE idem_key=? AND job_id=?", (key, job_id)).fetchone()
+            return r, (self._reconcile_ticket(c, r) if r is not None else None)
+        row, ticket = await self._read(_find)
+        if row is None:
+            raise EngineError("NOT_FOUND", f"no ledger entry {key[:12]} in job {job_id}")
+        if row["status"] != "UNKNOWN_OUTCOME":
+            raise EngineError("CONFLICT", f"ledger entry {key[:12]} is {row['status']}, not UNKNOWN_OUTCOME")
+        if ticket is not None and ticket["status"] == "APPROVED":
+            raise EngineError("CONFLICT", "a resolution was already recorded for this effect and is being applied")
+        hitl_id = ticket["hitl_id"] if ticket is not None else None
+        if ticket is not None and ticket["status"] == "OPEN":
+            path = "hitl"
+            option = "confirm_delivered" if outcome == "delivered" else "confirm_not_delivered"
+            resp = await self._tool("resolve_hitl_approval", {
+                "hitl_id": ticket["hitl_id"], "decision_nonce": ticket["decision_nonce"], "decision": "approve",
+                "option_id": option, "resolved_by": resolved_by,
+                **({"comment": external_ref} if outcome == "delivered" else {})})  # the node reads comment as the provider ref
+            if resp.status_code >= 400:
+                return resp
+        else:
+            path = "ledger"
+            await harness_ledger.resolve_unknown(
+                self.engine, job_id=job_id, node_id=row["node_id"], key=key, resolved_by=resolved_by,
+                resolution="DELIVERED" if outcome == "delivered" else "NOT_DELIVERED", external_ref=external_ref,
+                note=comment or "")
+        self.workspace.note_reconcile(job_id=job_id, idem_key=key, outcome=outcome, external_ref=external_ref, comment=comment,
+                                      resolved_by=resolved_by, hitl_id=hitl_id, path=path)
+        pm = self.workspace.project_map(self.identity_store)
+        deadline = time.monotonic() + RECONCILE_SETTLE_SECONDS
+        while True:  # the node applies a ticket decision when it next runs: wait (bounded) for the row to move
+            cur, tk = await self._read(_find)
+            if cur["status"] != "UNKNOWN_OUTCOME" or time.monotonic() >= deadline:
+                break
+            await asyncio.sleep(0.05)
+        out_row = await self._read(lambda c: self._reconcile_row(c, cur, pm))
+        hitl = None if tk is None else {"hitl_id": tk["hitl_id"], "status": tk["status"]}
+        return JSONResponse({"row": out_row, "outcome": outcome, "path": path, "hitl": hitl,
+                             "settled": cur["status"] != "UNKNOWN_OUTCOME", "resolved_by": resolved_by})
 
     # -- inbound quarantine: the mcp_gmail tools over the durable Gmail store (unavailable when none is configured)
     async def _gmail(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -851,13 +1060,159 @@ class Api:
         def n(mode: str) -> int:
             return sum(k for m, s, k in d["ledger"] if m == mode and s == "COMMITTED")
 
-        unavailable = {"count": None, "source": "unavailable", "reason": "needs provider receipts (#39)"}
+        pos = d["outcome"]["domain"]["purchase_orders"]
+        accepted_states = {"ACCEPTED", "PARTIALLY_DELIVERED", "DELIVERED_WITH_EXCEPTIONS", "DELIVERED"}
+        if pos:  # per-PO state derived by amber_harness.completion from COMMITTED ERP ledger rows
+            accepted = {"count": sum(p["reached"] in accepted_states for p in pos), "source": "ledger", "of": len(pos)}
+            delivered = {"count": sum(p["reached"] == "DELIVERED" for p in pos), "source": "ledger", "of": len(pos)}
+        else:
+            unavailable = {"count": None, "source": "unavailable", "reason": "this job has no purchase-order ledger evidence"}
+            accepted, delivered = dict(unavailable), dict(unavailable)
         return JSONResponse({"job_id": job_id, "outcome": d["outcome"]["outcome"],
                              "states": {"drafted": {"count": n("DRAFT"), "source": "ledger"},
                                         "issued": {"count": n("COMMIT"), "source": "ledger"},
-                                        "accepted": unavailable, "delivered": unavailable,
+                                        "accepted": accepted, "delivered": delivered,
                                         "handed_off": {"count": len(d["outcome"]["handed_off"]), "source": "ledger"}},
+                             "purchase_orders": [{"po_number": p["po_number"], "state": p["state"], "reached": p["reached"],
+                                                  "detail": p["detail"]} for p in pos],
                              "met": d["outcome"]["met"], "handed_off": d["outcome"]["handed_off"]})
+
+    # ------------------------------------------------------------------ owner assignments (issue #54)
+    async def job_owner(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        if request.method == "PUT":
+            body = await _body(request)
+            owner = body.get("owner_principal_id")
+            if owner is not None and (not isinstance(owner, str) or not owner.strip() or len(owner) > 200):
+                raise EngineError("INVALID_INPUT", "owner_principal_id must be a non-empty string, or null to clear the owner")
+            owner = owner.strip().removeprefix("user:") if isinstance(owner, str) else None
+            if owner is not None and self.identity_store is not None:
+                with self.identity_store.lock:
+                    u = self.identity_store.conn.execute("SELECT tenant_id, active FROM users WHERE user_id=?", (owner,)).fetchone()
+                    scope = self.identity_store.resource_scope("job", job_id)
+                if u is None or not u["active"] or (scope is not None and scope["tenant_id"] != u["tenant_id"]):
+                    raise EngineError("INVALID_INPUT", f"owner_principal_id {owner!r} is not an active principal of this job's tenant")
+            by = str(body.get("assigned_by") or "mission-control").strip() or "mission-control"
+            self.workspace.set_owner(job_id, owner, by)
+        cur = self.workspace.owner(job_id)
+        return JSONResponse({"job_id": job_id, "source": "assignments", "project_id": self._project_of(job_id),
+                             "owner_principal_id": cur["owner_principal_id"] if cur else None,
+                             "assigned_by": cur["assigned_by"] if cur else None,
+                             "assigned_at": cur["assigned_at"] if cur else None})
+
+    # ------------------------------------------------------------------ attachment upload (issue #54)
+    @staticmethod
+    def _safe_filename(raw: str) -> str:
+        name = re.split(r"[\\/]", raw or "")[-1]
+        name = re.sub(r"[^A-Za-z0-9._ \-()]", "_", name).strip(" .")[:120]
+        return name or "attachment"
+
+    async def job_attachment(self, request: Request) -> Response:
+        """Multipart upload (field ``file``) stored as an artifact of exactly this job through the same registered
+        ``submit_external_event`` tool the external-event route uses, so specialists see it like any ingested document."""
+        import base64
+        import hashlib
+
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > MAX_ATTACHMENT_BYTES + 262_144:
+            return JSONResponse({"error": {"code": "PAYLOAD_TOO_LARGE", "message":
+                                           f"attachments are limited to {MAX_ATTACHMENT_BYTES} bytes per file"}}, status_code=413)
+        if not request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
+            raise EngineError("INVALID_INPUT", "send multipart/form-data with the file in the 'file' field")
+        try:
+            form = await request.form(max_files=2, max_fields=10)
+        except Exception as exc:  # malformed multipart
+            raise EngineError("INVALID_INPUT", f"malformed multipart body: {str(exc)[:200]}") from None
+        files = [v for _, v in form.multi_items() if hasattr(v, "filename")]
+        if len(files) != 1:
+            raise EngineError("INVALID_INPUT", "exactly one file is required, in the 'file' field")
+        up = files[0]
+        filename = self._safe_filename(up.filename or "")
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        spec = ATTACHMENT_TYPES.get(ext)
+        ctype = (up.content_type or "").split(";")[0].strip().lower()
+        if spec is None:
+            return JSONResponse({"error": {"code": "UNSUPPORTED_MEDIA_TYPE", "message":
+                                           "allowed attachment types: pdf, xlsx, eml, txt, png, jpg"}}, status_code=415)
+        canonical, kind, magic, aliases = spec
+        if ctype and ctype not in (canonical, "application/octet-stream", *aliases):
+            return JSONResponse({"error": {"code": "UNSUPPORTED_MEDIA_TYPE", "message":
+                                           f"content type {ctype} does not match a .{ext} file"}}, status_code=415)
+        data = await up.read(MAX_ATTACHMENT_BYTES + 1)
+        if len(data) > MAX_ATTACHMENT_BYTES:
+            return JSONResponse({"error": {"code": "PAYLOAD_TOO_LARGE", "message":
+                                           f"attachments are limited to {MAX_ATTACHMENT_BYTES} bytes per file"}}, status_code=413)
+        if not data:
+            raise EngineError("INVALID_INPUT", "the file is empty")
+        if magic is not None and not data.startswith(magic):
+            return JSONResponse({"error": {"code": "UNSUPPORTED_MEDIA_TYPE", "message":
+                                           f"file content is not a valid .{ext}"}}, status_code=415)
+        if ext in ("txt", "eml"):
+            try:
+                data.decode("utf-8")
+            except UnicodeDecodeError:
+                return JSONResponse({"error": {"code": "UNSUPPORTED_MEDIA_TYPE", "message":
+                                               f".{ext} attachments must be UTF-8 text"}}, status_code=415)
+        sha = hashlib.sha256(data).hexdigest()
+        resp = await self._tool("submit_external_event", {
+            "job_id": job_id, "event_kind": "document_uploaded", "dedupe_key": f"attachment:{sha}:{filename}",
+            "payload": {"kind": "attachment", "filename": filename, "sha256": sha, "artifacts": [{
+                "logical_name": f"attachment:{filename}", "kind": kind, "mime_type": canonical, "revision": sha[:8],
+                "content_b64": base64.b64encode(data).decode(), "meta": {"filename": filename, "sha256": sha, "uploaded_via": "api"}}]}})
+        if resp.status_code >= 400:
+            return resp
+        result = json.loads(resp.body).get("result") or {}
+        return JSONResponse({"artifact_id": f"sha256:{sha}", "sha256": sha, "filename": filename, "content_type": canonical,
+                             "bytes": len(data), "job_id": job_id, "kind": kind, "duplicate": bool(result.get("duplicate")),
+                             "blob_url": f"/api/artifacts/sha256:{sha}/blob"}, status_code=201)
+
+    # ------------------------------------------------------------------ notifications (issue #54)
+    def _notif_rows(self, ids: list[str] | None, limit: int) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM notifications"
+        params: list[Any] = []
+        if ids is not None:
+            sql += " WHERE substr(transition_key,1,instr(transition_key||':',':')-1) IN (SELECT value FROM json_each(?))"
+            params.append(json.dumps(ids))
+        sql += " ORDER BY updated_at DESC, transition_key LIMIT ?"
+        params.append(limit)
+        n = self.notifications
+        try:
+            if hasattr(n, "_c"):  # a live NotificationLog
+                with n._lock:
+                    rows = [dict(r) for r in n._c.execute(sql, params)]
+            else:
+                uri = "file:" + str(Path(n).resolve()).replace("\\", "/") + "?mode=ro"
+                conn = sqlite3.connect(uri, uri=True, timeout=10)
+                conn.row_factory = sqlite3.Row
+                try:
+                    rows = [dict(r) for r in conn.execute(sql, params)]
+                finally:
+                    conn.close()
+        except sqlite3.OperationalError:  # no log file / table yet: nothing has been recorded
+            return []
+        out = []
+        for r in rows:
+            parts = r["transition_key"].split(":")
+            out.append({"transition_key": r["transition_key"], "job_id": parts[0] if len(parts) > 1 else None,
+                        "event": parts[1] if len(parts) > 1 else None, "channel": r["channel"], "state": r["state"],
+                        "ref": r["ref"], "detail": r["detail"], "updated_at": r["updated_at"]})
+        return out
+
+    async def ws_notifications(self, request: Request) -> Response:
+        project = self._project_param(request)
+        if self.notifications is None:
+            return JSONResponse({"source": "unavailable", "project": project, "items": [],
+                                 "reason": "no notification log is wired into this amberd (mcp_notifications)"})
+        limit = min(_int_param(request, "limit", 100), MAX_PAGE)
+        ids: list[str] | None = None
+        if project is not None:
+            frag, params = self._scope_sql(project, "job_id")
+            ids = await self._read(lambda c: [r[0] for r in c.execute(f"SELECT job_id FROM jobs WHERE 1=1{frag}", params)])
+        items = await asyncio.to_thread(self._notif_rows, ids, limit)
+        return JSONResponse({"source": "live", "project": project, "items": items, "total": len(items)})
 
     async def ws_audit_export(self, request: Request) -> Response:
         """JSON/Markdown audit export from the proof exporter (E0): timeline, chains, receipts, trace, cost."""
@@ -882,12 +1237,24 @@ class Api:
     async def ws_create_job(self, request: Request) -> Response:
         body = await _body(request)
         keep = ("goal_text", "client_request_id", "project_ref", "goal_overrides", "max_usd", "dry_run")
-        return await self._tool("create_procurement_job", {k: body[k] for k in keep if k in body})
+        # the X-Amber-Project header is the authorised scope under IdentityAuth; project_ref is the unauthenticated fallback
+        project = (request.headers.get("x-amber-project") or "").strip() or str(body.get("project_ref") or "").strip() or DEFAULT_PROJECT
+        if not PROJECT_ID.fullmatch(project):
+            raise EngineError("INVALID_INPUT", "project must match [A-Za-z0-9_.:-]{1,128}")
+        resp = await self._tool("create_procurement_job", {k: body[k] for k in keep if k in body}, request=request)
+        if resp.status_code == 200:
+            job_id = (json.loads(resp.body).get("result") or {}).get("job_id")
+            if job_id and await self._read(lambda c: c.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone()):
+                self.workspace.set_project(job_id, project)  # first write wins: a replayed create cannot re-home the job
+        return resp
 
     # ------------------------------------------------------------------ writes: the registered inbound MCP tools
-    async def _tool(self, name: str, args: dict[str, Any], *, server: Any = None) -> Response:
+    async def _tool(self, name: str, args: dict[str, Any], *, server: Any = None, request: Request | None = None) -> Response:
+        # #54: the actor IdentityAuth resolved for THIS request (ASGI state), bound only around this in-process call
+        scope = (request.scope.get("state") or {}).get(STATE_KEY) if request is not None else None
         try:
-            result = await (server or self.server).call_tool(name, args)
+            with acting_as(scope if isinstance(scope, ActorScope) else None) if request is not None else contextlib.nullcontext():
+                result = await (server or self.server).call_tool(name, args)
         except Exception as exc:  # ToolError for argument-shape problems the handler never saw
             log.warning("REST -> %s refused: %s", name, exc)
             return JSONResponse({"error": {"code": "INVALID_INPUT", "message": str(exc)[:400]}}, status_code=422)
@@ -907,7 +1274,8 @@ class Api:
     async def steer(self, request: Request) -> Response:
         body = await _body(request)
         keep = ("instruction", "confirm", "requested_by")
-        return await self._tool("steer_job", {"job_id": request.path_params["job_id"], **{k: body[k] for k in keep if k in body}})
+        return await self._tool("steer_job", {"job_id": request.path_params["job_id"], **{k: body[k] for k in keep if k in body}},
+                                request=request)
 
     async def submit_event(self, request: Request) -> Response:
         body = await _body(request)
@@ -1005,11 +1373,16 @@ async def _engine_error(request: Request, exc: Exception) -> Response:
 
 
 def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None,
-              identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None) -> Starlette:
+              identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None,
+              workspace_db: str | Path | None = None, notifications: Any = None, gmail_runtime: Any = None) -> Starlette:
+    """``workspace_db``: amberd-side SQLite for project scope/owners (default: ``amberd_workspace.db`` beside the harness DB).
+    ``notifications``: path to a ``NotificationLog`` sqlite file (or the log itself); None => ``source: "unavailable"``."""
     api = Api(engine, server, economics_dir, identity_store=identity_store, registry=registry, vault=vault,
-              gmail_server=gmail_server)
+              gmail_server=gmail_server, notifications=notifications, gmail_runtime=gmail_runtime,
+              workspace=WorkspaceStore(workspace_db) if workspace_db else None)
     routes = [
         Route("/health", api.health),
+        Route("/me", api.me),
         Route("/jobs", api.list_jobs),
         Route("/jobs/{job_id}", api.job_detail),
         Route("/jobs/{job_id}/dag", api.dag),
@@ -1017,6 +1390,9 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/jobs/{job_id}/events", api.events),
         Route("/jobs/{job_id}/hitl", api.hitl),
         Route("/jobs/{job_id}/ledger", api.ledger),
+        Route("/jobs/{job_id}/ledger/{idempotency_key}/reconcile", api.ledger_reconcile, methods=["POST"]),
+        Route("/jobs/{job_id}/owner", api.job_owner, methods=["GET", "PUT"]),
+        Route("/jobs/{job_id}/attachments", api.job_attachment, methods=["POST"]),
         Route("/jobs/{job_id}/artifacts", api.artifacts),
         Route("/jobs/{job_id}/citations", api.citations),
         Route("/jobs/{job_id}/telemetry", api.telemetry),
@@ -1034,6 +1410,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/workspace/capabilities", api.ws_capabilities),
         Route("/workspace/connections/health", api.ws_connection_health),
         Route("/workspace/reconciliation", api.ws_reconciliation),
+        Route("/workspace/notifications", api.ws_notifications),
         Route("/workspace/quarantine", api.ws_quarantine),
         Route("/workspace/quarantine/{quarantine_id}/assign", api.ws_quarantine_resolve, methods=["POST"]),
         Route("/workspace/quarantine/{quarantine_id}/dismiss", api.ws_quarantine_resolve, methods=["POST"]),

@@ -18,6 +18,7 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Annotated, Any
@@ -29,6 +30,7 @@ from amber_schemas.validate import (
     ContractViolation, _ref_closure, envelope_schema, tool_def_names, tools_schema, validate_tool_input,
 )
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, create_model
 
@@ -112,7 +114,10 @@ def _error_code(e: BaseException) -> tuple[str, str, bool]:
 
 
 def register_tool(server: MCPServer, *, server_name: str, tool: str, fn: ToolFn, description: str,
-                  tool_version: str = "0.1.0", annotations: ToolAnnotations | None = None) -> None:
+                  tool_version: str = "0.1.0", annotations: ToolAnnotations | None = None,
+                  bind_request: Callable[[Any, Any], AbstractContextManager[Any]] | None = None) -> None:
+    """``bind_request(http_request_or_None, jsonrpc_id)`` (optional, additive) returns a context manager entered around
+    ``fn(args)`` only; the request is the per-message HTTP request of the MCP transport. Not part of the advertised schema."""
     if not inspect.iscoroutinefunction(fn):
         raise TypeError(f"{server_name}/{tool}: MCP tool handlers must be async (E-46)")
     in_schema = contract_input_schema(server_name, tool)
@@ -121,9 +126,11 @@ def register_tool(server: MCPServer, *, server_name: str, tool: str, fn: ToolFn,
     params = [inspect.Parameter(n, inspect.Parameter.KEYWORD_ONLY,
                                 default=None, annotation=Any)
               for n in in_schema.get("properties", {})]
+    if bind_request is not None:  # the injected Context is excluded from the advertised schema (parameters are overridden)
+        params.append(inspect.Parameter("amber_ctx", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=Context))
     env_model = typed_envelope_model(server_name, tool)
 
-    async def _handler(**kwargs: Any) -> Annotated[CallToolResult, env_model]:  # type: ignore[valid-type]
+    async def _handler(amber_ctx: Any = None, **kwargs: Any) -> Annotated[CallToolResult, env_model]:  # type: ignore[valid-type]
         t0 = time.perf_counter()
         args = {k: v for k, v in kwargs.items() if v is not None}
 
@@ -134,7 +141,17 @@ def register_tool(server: MCPServer, *, server_name: str, tool: str, fn: ToolFn,
                 validate_tool_input(server_name, tool, args)
             except ContractViolation as bad:
                 raise ToolFailure("INVALID_INPUT", str(bad)) from bad
-            out = await fn(args)
+            if bind_request is None:
+                out = await fn(args)
+            else:
+                req, rid = None, None
+                try:  # no request context (in-process call_tool) -> None: the caller's own binding stays in force
+                    rc = amber_ctx.request_context if amber_ctx is not None else None
+                    req, rid = (getattr(rc, "request", None), rc.request_id) if rc is not None else (None, None)
+                except (ValueError, AttributeError):
+                    pass
+                with bind_request(req, rid):
+                    out = await fn(args)
             env = build_envelope(server=server_name, tool=tool, tool_version=tool_version, input_obj=args,
                                  result=out.result, status=out.status, hitl=out.hitl, citations=out.citations,
                                  warnings=out.warnings, confidence=out.confidence, job_id=out.job_id,
@@ -150,7 +167,7 @@ def register_tool(server: MCPServer, *, server_name: str, tool: str, fn: ToolFn,
                               is_error=env["status"] == "ERROR")
 
     _handler.__signature__ = inspect.Signature(params, return_annotation=Annotated[CallToolResult, env_model])  # type: ignore[attr-defined]
-    _handler.__annotations__ = {"return": Annotated[CallToolResult, env_model], **{p.name: Any for p in params}}
+    _handler.__annotations__ = {"return": Annotated[CallToolResult, env_model], **{p.name: (Context if p.name == "amber_ctx" else Any) for p in params}}
     _handler.__name__ = tool
     server.add_tool(_handler, name=tool, description=description, annotations=annotations, structured_output=True)
     registered = server._tool_manager.get_tool(tool)  # noqa: SLF001 - advertise the exact contract schemas
