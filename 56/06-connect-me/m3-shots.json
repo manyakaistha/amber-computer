@@ -1,0 +1,54 @@
+{
+  "report": [
+    {
+      "name": "m3-legacy-token-03-result",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-me\\m3-legacy-token-03-result.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YNBVZT24QTSACDF2F6BTSR/summary",
+      "notes": [
+        "approve button: Approve",
+        "pointer Approve @572,440",
+        {
+          "probe": "dialogField",
+          "value": {
+            "field": "Recorded as (a label, not a verified identity)",
+            "inputs": 1,
+            "saysVerified": false
+          }
+        },
+        "snap m3-legacy-token-01-dialog",
+        "pointer Recorded as @720,569",
+        "key 2+ax1",
+        "typed",
+        {
+          "probe": "typed",
+          "value": "pm-legacy-label-56"
+        },
+        "snap m3-legacy-token-02-dialog-typed",
+        "pointer Confirm approval @867,637",
+        {
+          "probe": "resultLine",
+          "value": "Approval recorded\nApprove V-C Rev A · Amber returned OK.\nAmber's response · OK\nDismiss"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": [
+            "{\"decision_nonce\":\"e0365de694b2bcb17e5a93bdb40a942a\",\"decision\":\"approve\",\"resolved_by\":\"pm-legacy-label-56\"}"
+          ]
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}

@@ -1,0 +1,46 @@
+{
+  "report": [
+    {
+      "name": "m2-verified-03-result",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-me\\m2-verified-03-result.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YN62CYRPCPGS9ZHA4NVQ02/summary",
+      "notes": [
+        "approve button: Approve",
+        "pointer Approve @572,440",
+        {
+          "probe": "dialogField",
+          "value": {
+            "field": "Recorded as user:u_819f59f2e88d (verified by Amber)",
+            "inputs": 0,
+            "saysVerified": true
+          }
+        },
+        "snap m2-verified-01-dialog",
+        "pointer Confirm approval @867,620",
+        {
+          "probe": "resultLine",
+          "value": "Approval recorded\nApprove V-C Rev A · Amber returned OK. Recorded as user:u_819f59f2e88d (verified).\nAmber's response · OK\nDismiss"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": [
+            "{\"decision_nonce\":\"d2c2a4da9b31f9d901e6dc4727f4f4fc\",\"decision\":\"approve\",\"resolved_by\":\"mission-control\"}"
+          ]
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}
