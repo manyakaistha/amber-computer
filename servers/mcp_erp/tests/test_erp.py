@@ -82,7 +82,7 @@ def test_seed_content_matches_the_fixture(erp):
 async def test_vendors_budget_and_submittal_log(erp):
     store, db, _ = erp
     async with Client(build_server(store)) as c:
-        assert {t.name for t in (await c.list_tools()).tools} == set(registry()[SERVER])
+        assert {t.name for t in (await c.list_tools()).tools} == set(registry()[SERVER]) - {"issue_po", "record_supplier_ack", "amend_po", "record_delivery", "resolve_po_exception", "get_po"}  # lifecycle tools need --enable-lifecycle
         v = (await call(c, "list_vendors", {"spec_section": "26 23 00"}))["vendors"]
         assert [x["vendor_id"] for x in v] == ["V-A", "V-B", "V-C", "V-D"]
         assert all(x["rfq_email"] and x["prequalified"] for x in v)
@@ -157,10 +157,15 @@ async def test_po_draft_is_idempotent_draft_only_and_needs_approval(erp):
         assert rows(db, "SELECT COUNT(*) FROM purchase_orders") == [(2,)]
 
 
-def test_no_tool_or_code_path_issues_a_po():
-    needle = "issue" + "_po"
-    src = Path(__file__).resolve().parents[1] / "src"
-    assert not [p for p in src.rglob("*.py") if needle in p.read_text()]
+async def test_default_server_exposes_no_tool_that_issues_a_po(erp):
+    """E6: ``issue_po`` exists engine-side (ErpStore / ErpConnector behind the dispatch gate), but a default ``build_server``
+    never exposes it, and ``create_po_draft`` only ever inserts a DRAFT row."""
+    from mcp_erp.server import LIFECYCLE_TOOLS
+    store, _, _ = erp
+    async with Client(build_server(store)) as c:
+        assert not {t.name for t in (await c.list_tools()).tools} & set(LIFECYCLE_TOOLS)
+    src = (Path(__file__).resolve().parents[1] / "src" / "mcp_erp" / "store.py").read_text()
+    assert "status, terms, created_at) VALUES (?,?,?,?,?,?,'DRAFT',?,?)" in src
 
 
 async def test_rfq_quote_flow_and_unsolicited_vendor(erp):
