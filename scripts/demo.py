@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """One-command Amber Computer demo (blueprint section 14.1), same on Windows and POSIX.
 
-    uv run --all-packages python scripts/demo.py [--fresh] [--finish] [--manual-rev-b] [--live] [--ui dev|preview|none]
+    uv run --all-packages python scripts/demo.py [--fresh] [--finish] [--manual-rev-b] [--live] [--enable-lifecycle] [--ui dev|preview|none]
     make demo
 
 Starts the nine MCP servers that exist for config/servers.yaml (doc-parser, bid-leveler, spec-compliance, schedule-risk,
@@ -49,6 +49,18 @@ from seed_alpha import SeedWorld, inject_rev_b, seed_job1, seed_job2  # noqa: E4
 from test_wave2_procurement_e2e import receive  # noqa: E402
 
 UI_DIR = ROOT / "apps/mission_control"
+
+
+class DemoWorld(SeedWorld):
+    """``SeedWorld`` that can start the sandbox mcp-erp with ``--enable-lifecycle`` (the PO issue/amend tools the
+    ``amend_po`` job type needs). Off by default: the demo's tool surface is unchanged unless ``--enable-lifecycle`` is given."""
+
+    enable_lifecycle = False
+
+    def start(self, proc):
+        if self.enable_lifecycle and proc.module == "mcp_erp" and "--enable-lifecycle" not in proc.args:
+            proc.args = [*proc.args, "--enable-lifecycle"]
+        return super().start(proc)
 
 
 def amberd_client(url: str, token: str) -> Client:
@@ -263,6 +275,8 @@ def main() -> int:
     ap.add_argument("--amberd-port", type=int, default=8700)
     ap.add_argument("--demo-port", type=int, default=8710)
     ap.add_argument("--ui-port", type=int, default=5173)
+    ap.add_argument("--enable-lifecycle", action="store_true",
+                    help="start the sandbox mcp-erp with --enable-lifecycle (PO issue/amend tools; needed by the amend_po job type)")
     ap.add_argument("--no-hold", action="store_true", help="tear down right after the scripted run")
     args = ap.parse_args()
 
@@ -290,7 +304,8 @@ def main() -> int:
     say(f"data dir: {data}\nmode: {'LIVE LLM' if args.live else 'deterministic replay'}   token: {mask(token)}")
     with ExitStack() as cleanup:
         try:
-            world = SeedWorld(data, cleanup, token, amberd_port=args.amberd_port, economics_dir=data / "economics")
+            world = DemoWorld(data, cleanup, token, amberd_port=args.amberd_port, economics_dir=data / "economics")
+            world.enable_lifecycle = args.enable_lifecycle
             world.clock_file = data / "clock.json"  # amberd's engine clock: real time + the offset /demo/advance writes
             world.clock_file.write_text('{"offset_seconds": 0}')
             world.start_specialists()

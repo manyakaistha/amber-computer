@@ -19,6 +19,7 @@ from typing import Any
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_connectors_sdk.tools import ToolFailure
+from amber_harness.budget_guard import guard_model_endpoints
 from amber_harness.clock import FileClock
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
@@ -83,6 +84,177 @@ def install_identity(engine: Engine, environ: Mapping[str, str] | None = None) -
     return gate
 
 
+# ---------------------------------------------------------------------------------------------------- Gmail (E2 #36, #54)
+class _EngineSink:
+    """``mcp_gmail.sync.EventSink`` over the engine: a correlated reply becomes a ``vendor_email`` external event."""
+
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+
+    async def submit(self, **ev: Any) -> Any:
+        return await self.engine.submit_external_event(**ev)
+
+
+class GmailRuntime:
+    """The durable Gmail store, its MCP tools, the specialist-registry probe and the background sync, all one lifecycle.
+
+    Enabled by ``AMBER_GMAIL_DB`` (the sqlite file ``python -m mcp_gmail`` uses). ``AMBER_GMAIL_TOKEN_KEY`` (Fernet key) is
+    needed for sync; ``AMBER_GMAIL_MCP_ENDPOINTS`` (comma list, default Google's remote Gmail MCP), ``AMBER_GMAIL_CORRELATION_SECRET``
+    and ``AMBER_GMAIL_SYNC_SECONDS`` (default 30) tune it. No Google call happens unless a mailbox is connected.
+
+    Threads: ``GmailStore`` is a plain sqlite connection, so the LOOP thread owns ``self.store`` (MCP tools, event dispatch,
+    quarantine lookup) and every sync pass runs in a worker thread on its OWN store + ingestor, closed in that thread.
+    """
+
+    def __init__(self, db: str, engine: Engine | None, environ: Mapping[str, str], *, interval: float | None = None) -> None:
+        from mcp_gmail.store import GmailStore
+        from mcp_gmail.sync import MailboxIngestor
+
+        self.db, self.engine, self.env = db, engine, environ
+        self.interval = interval if interval is not None else float(environ.get("AMBER_GMAIL_SYNC_SECONDS", "30"))
+        self.store = GmailStore(db)
+        self.config_error: str | None = None
+        try:
+            self.ing = self._ingestor(self.store)
+        except KeyError as e:
+            self.config_error = f"{e.args[0]} is not set: the Gmail store is readable but no mailbox can be synced"
+            self.ing = MailboxIngestor(self.store, None, None)  # type: ignore[arg-type]
+        from mcp_gmail.server import build_server
+
+        self.server = build_server(self.ing)
+        self.running = False
+        self.last_error: str | None = None
+        self.last_pass_at: str | None = None
+        self.last_dispatch: dict[str, Any] = {"delivered": 0, "failed": []}
+        self.passes = 0
+        self._task: asyncio.Task | None = None
+        self._stop: asyncio.Event | None = None
+
+    def _ingestor(self, store: Any) -> Any:
+        from mcp_gmail.__main__ import _ingestor
+        from mcp_gmail.transport import UrllibTransport
+
+        return _ingestor(store, UrllibTransport())
+
+    # ---- lookups used by IdentityAuth (loop thread)
+    def quarantine_project(self, quarantine_id: str) -> str | None:
+        try:
+            qid = int(quarantine_id)
+        except (TypeError, ValueError):
+            return None
+        row = self.store.c.execute("SELECT project_id FROM quarantine WHERE quarantine_id=?", (qid,)).fetchone()
+        return None if row is None else row[0]
+
+    # ---- one pass
+    def _sync_pass(self) -> list[dict[str, Any]]:
+        from mcp_gmail.oauth import iso, utcnow
+        from mcp_gmail.store import GmailStore
+
+        store = GmailStore(self.db)
+        try:
+            ing = self._ingestor(store)
+            out = []
+            for c in store.connections():
+                mid = c["mailbox_id"]
+                try:
+                    rep = ing.sync_mailbox(mid)
+                    out.append({"mailbox_id": mid, "ingested": rep.ingested, "skipped": rep.skipped, "error": rep.error})
+                except Exception as e:  # noqa: BLE001 - one broken mailbox must not stop the others, and must show as an error
+                    msg = f"{type(e).__name__}: {e}"[:300]
+                    store.set_status(mid, "SYNC_ERROR", now=iso(utcnow()), error=msg, alert=("SYNC_ERROR", msg))
+                    out.append({"mailbox_id": mid, "ingested": 0, "skipped": None, "error": msg})
+            return out
+        finally:
+            store.close()
+
+    async def once(self) -> None:
+        from mcp_gmail.oauth import iso, utcnow
+
+        try:
+            if self.config_error is None:
+                await asyncio.to_thread(self._sync_pass)
+            if self.engine is not None:
+                self.last_dispatch = await self.ing.dispatch_pending(_EngineSink(self.engine))
+            self.last_error = self.config_error
+        except Exception as e:  # noqa: BLE001 - the loop survives; the health endpoint reports it
+            self.last_error = f"{type(e).__name__}: {e}"[:300]
+            log.warning("gmail sync pass failed: %s", self.last_error)
+        self.passes += 1
+        self.last_pass_at = iso(utcnow())
+
+    async def run(self, stop: asyncio.Event) -> None:
+        self.running = True
+        try:
+            while not stop.is_set():
+                await self.once()
+                try:
+                    await asyncio.wait_for(stop.wait(), self.interval)
+                except TimeoutError:
+                    pass
+        finally:
+            self.running = False
+
+    def start(self) -> None:
+        self._stop = asyncio.Event()
+        self._task = asyncio.create_task(self.run(self._stop), name="gmail-sync")
+
+    async def close(self) -> None:
+        """Stop the loop, wait (bounded) for the in-flight pass, then close the store. No orphaned task."""
+        if self._stop is not None:
+            self._stop.set()
+        if self._task is not None:
+            try:
+                await asyncio.wait_for(asyncio.shield(self._task), 30)
+            except TimeoutError:
+                self._task.cancel()
+                await asyncio.gather(self._task, return_exceptions=True)
+        self.store.close()
+
+    def state(self) -> dict[str, Any]:
+        """What the health endpoint reports about the runtime itself (the store reports the mailboxes)."""
+        failed = list(self.last_dispatch.get("failed", []))
+        err = self.last_error or (f"{len(failed)} event(s) could not be delivered to the engine: {failed[0]['error']}" if failed else None)
+        return {"running": self.running, "interval_seconds": self.interval, "passes": self.passes, "last_pass_at": self.last_pass_at,
+                "last_error": err, "undeliverable_events": failed}
+
+
+async def build_registry(endpoints: Mapping[str, Any] | None, gmail: GmailRuntime | None) -> Any:
+    """``SpecialistRegistry`` of what this amberd depends on, manifests from the frozen contract (health only: amberd does not
+    route through it). Probes: an outbound endpoint is live when its pinned session is up and its breaker closed, ready when it
+    has had no failure; ``mcp-gmail`` is live while the sync loop runs and ready while it has no error."""
+    from amber_connectors_sdk.registry import (
+        CAPABILITY_CATALOG, InteropError, SpecialistManifest, SpecialistRegistry, SpecialistTool,
+    )
+    from amber_connectors_sdk.tools import contract_input_schema, contract_output_schema
+
+    registry = SpecialistRegistry()
+
+    async def refuse(tool: str, args: dict[str, Any], trace: Any) -> dict[str, Any]:
+        raise InteropError("SPECIALIST_ERROR", "amberd registers specialists for health only; it does not route through the registry")
+
+    def manifest(server: str) -> SpecialistManifest:
+        tools = tuple(SpecialistTool(c.tool, contract_input_schema(server, c.tool), contract_output_schema(server, c.tool),
+                                     c.side_effect, c.idempotency, c.reconcile_tool)
+                      for (srv, _), c in sorted(CAPABILITY_CATALOG.items()) if srv == server)
+        return SpecialistManifest(server, "1", tools)
+
+    def probe(fn: Any) -> Any:
+        async def p() -> bool:
+            return bool(fn())
+        return p
+
+    wanted: list[tuple[str, Any, Any]] = [(n, probe(lambda ep=ep: ep.pinned and not ep.breaker_open), probe(lambda ep=ep: ep.healthy))
+                                         for n, ep in (endpoints or {}).items()]
+    if gmail is not None:
+        wanted.append(("mcp-gmail", probe(lambda: gmail.running), probe(lambda: gmail.state()["last_error"] is None)))
+    for name, live, ready in wanted:
+        try:
+            await registry.register(manifest(name), refuse, liveness=live, readiness=ready)
+        except Exception as e:  # noqa: BLE001 - a server the contract has no manifest for is simply not listed
+            log.warning("specialist %s not registered for health: %s", name, e)
+    return registry
+
+
 async def serve(a: argparse.Namespace) -> None:
     cfg = Path(a.config)
     servers = load_servers_cfg(cfg / "servers.yaml")
@@ -92,6 +264,9 @@ async def serve(a: argparse.Namespace) -> None:
         try:
             hashes = await endpoint.pin()
             log.info("Pinned %s (%d tools)", endpoint.server, len(hashes))
+            if endpoint.server == "mcp-erp" and "amend_po" not in hashes:
+                log.info("mcp-erp has no PO lifecycle tools: start it with --enable-lifecycle to run the amend_po job type "
+                         "(without it po.amend_approval fails closed)")
         except (ConnectorUnavailable, ContractMismatch) as exc:
             log.warning("Outbound MCP %s unavailable: %s", endpoint.server, exc)
 
@@ -106,6 +281,8 @@ async def serve(a: argparse.Namespace) -> None:
     clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
                     clock=clock, pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
+    guarded = guard_model_endpoints(engine, endpoints)  # dispatch-layer budget refusal, keyed on the target server (#54)
+    log.info("budget guard on model-using specialists: %s", sorted(guarded))
     if install_identity(engine) is not None:
         log.warning("amberd identity wired: per-actor plan authority, mandate gate at dispatch, project model budgets")
     boot = await engine.start()
@@ -122,7 +299,7 @@ async def serve(a: argparse.Namespace) -> None:
         if a.transport == "stdio":
             await server.run_stdio_async()
         else:
-            await _serve_http(server, a.host, a.port, engine=engine, economics_dir=a.economics_dir)
+            await _serve_http(server, a.host, a.port, engine=engine, economics_dir=a.economics_dir, endpoints=endpoints)
     finally:
         stop.set()
         await asyncio.wait([runner], timeout=5)
@@ -133,8 +310,12 @@ async def serve(a: argparse.Namespace) -> None:
 
 
 async def _serve_http(server, host: str, port: int, *, engine: Engine | None = None,
-                      economics_dir: str | None = None) -> None:
-    """Serve Streamable HTTP (+ the Mission Control ``/api`` read API), behind static bearer auth when AMBER_TOKEN is set."""
+                      economics_dir: str | None = None, endpoints: Mapping[str, Any] | None = None) -> None:
+    """Serve Streamable HTTP (+ the Mission Control ``/api`` read API), behind static bearer auth when AMBER_TOKEN is set.
+
+    Opt-in wiring read from the environment (nothing configured => nothing constructed): ``AMBER_IDENTITY_DB`` (E1/E8),
+    ``AMBER_GMAIL_DB`` (Gmail store, MCP tools, registry probe and background sync; see ``GmailRuntime``) and
+    ``AMBER_NOTIFICATIONS_DB`` (the ``NotificationLog`` sqlite file ``/api/workspace/notifications`` reads)."""
     import uvicorn
 
     from amberd.auth import BearerAuth, token_from_env
@@ -152,19 +333,38 @@ async def _serve_http(server, host: str, port: int, *, engine: Engine | None = N
         id_store = IdentityStore(os.environ["AMBER_IDENTITY_DB"])
         if os.environ.get("AMBER_VAULT_KEYS"):
             vault = Vault(id_store, Keyring.from_env(os.environ))
-    if engine is not None:
-        app = mount_api(app, build_api(engine, server, economics_dir=economics_dir, identity_store=id_store, vault=vault))
+    gmail = GmailRuntime(os.environ["AMBER_GMAIL_DB"], engine, os.environ) if os.environ.get("AMBER_GMAIL_DB") else None
+    notifications = os.environ.get("AMBER_NOTIFICATIONS_DB") or None
+    if notifications:  # create the log (and its table) so the read-only API reads an empty log, not a missing file
+        from mcp_notifications.notifier import NotificationLog
 
-    identity_app = identity_auth_from_env(app, os.environ, engine, store=id_store)
-    if identity_app is not None:
-        app = identity_app
-        log.warning("amberd HTTP auth enabled: tenant/project identity + RBAC")
-    elif token is None:
-        log.warning("amberd HTTP auth disabled: AMBER_TOKEN is unset (local open mode)")
-    else:
-        app = BearerAuth(app, token)
-        log.warning("amberd HTTP auth enabled: static bearer token required")
-    await uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning")).serve()
+        NotificationLog(notifications).close()
+    registry = None
+    try:
+        if engine is not None:
+            if endpoints or gmail is not None:
+                registry = await build_registry(endpoints, gmail)
+            app = mount_api(app, build_api(engine, server, economics_dir=economics_dir, identity_store=id_store, vault=vault,
+                                           gmail_server=gmail.server if gmail else None, registry=registry,
+                                           notifications=notifications, gmail_runtime=gmail))
+        identity_app = identity_auth_from_env(app, os.environ, engine, store=id_store,
+                                              quarantine_project=gmail.quarantine_project if gmail else None)
+        if identity_app is not None:
+            app = identity_app
+            log.warning("amberd HTTP auth enabled: tenant/project identity + RBAC")
+        elif token is None:
+            log.warning("amberd HTTP auth disabled: AMBER_TOKEN is unset (local open mode)")
+        else:
+            app = BearerAuth(app, token)
+            log.warning("amberd HTTP auth enabled: static bearer token required")
+        if gmail is not None:
+            gmail.start()
+            log.warning("amberd Gmail runtime: db=%s sync every %ss%s", gmail.db, gmail.interval,
+                        f" (SYNC DISABLED: {gmail.config_error})" if gmail.config_error else "")
+        await uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="warning")).serve()
+    finally:
+        if gmail is not None:
+            await gmail.close()
 
 
 def main(argv: list[str] | None = None) -> int:

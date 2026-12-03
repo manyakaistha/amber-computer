@@ -16,11 +16,21 @@ What is checked
     is refused before the call; usage that comes back unpriced is flagged (``cost_unavailable`` span) and refuses everything
     after it (reason ``PRICE_UNKNOWN``).
 
+  * DISPATCH layer (``guard_model_endpoints``): every ``McpEndpoint.call`` to a server in ``MODEL_SERVERS`` runs the same
+    check first, keyed on the TARGET SERVER, so a node type nobody listed in ``MODEL_NODE_TYPES`` cannot reach
+    mcp-bid-leveler / mcp-spec-compliance once the budget is spent. The job is the one ``check_node`` bound for the running
+    node (``CURRENT_JOB``, a contextvar set in the same task that runs the handler); with no bound job the call is refused
+    (fail closed). COVERED model-using servers: mcp-bid-leveler (extract_quote, level_bids, diff_revisions) and
+    mcp-spec-compliance (check_compliance, extract_requirements): the only ``servers/*`` that import
+    ``amber_specialist_common.llm`` / ``cli_providers``. mcp-doc-parser, mcp-schedule-risk, mcp-erp, mcp-email,
+    mcp-schedule, mcp-vault, mcp-vendor-intel, mcp-gmail and the ``submittals.*`` / email-quote nodes make no model call.
+
 Stated limit: the pre-call check cannot know a call's size, so the cap can be overshot by at most the one call that was in
 flight when it was crossed; after that nothing more is called (``BUDGET_EXCEEDED`` is then an event on the job).
 """
 from __future__ import annotations
 
+import contextvars
 import logging
 from collections.abc import Callable
 from decimal import Decimal
@@ -36,6 +46,8 @@ log = logging.getLogger("amber.budget")
 MODEL_NODE_TYPES = frozenset({"procurement.quote"})
 MODEL_SERVERS = frozenset({"mcp-bid-leveler", "mcp-spec-compliance"})
 WARN_RATIO = Decimal("0.8")
+# The job whose node is running in THIS task (set by ``check_node`` before the handler runs, in the same task).
+CURRENT_JOB: contextvars.ContextVar[str | None] = contextvars.ContextVar("amber_budget_current_job", default=None)
 
 
 class BudgetExceeded(NodeRejected):
@@ -214,6 +226,7 @@ class BudgetGuard:
 
     async def check_node(self, job_id: str, node_type: str, params: dict[str, Any]) -> None:
         """Refuse to dispatch a model-using specialist node when the budget is already spent (or a price is unknown)."""
+        CURRENT_JOB.set(job_id)  # the dispatch-layer check (guard_model_endpoints) reads it, whatever the node type is
         if not self.node_uses_model(node_type, params):
             return
         await CallBudget(self, job_id=job_id, cap_usd=None, scope=None).before([])
@@ -231,3 +244,31 @@ class BudgetGuard:
                 self.project.record_usage_once(span_id, *scope, model=f"specialist{models or ''}", tokens=int(tin or 0) + int(tout or 0),
                                                usd=_usd(cost) if cost is not None else Decimal(0))
         await self.settle(job_id)
+
+
+    async def check_dispatch(self, server: str) -> None:
+        """Dispatch-layer refusal keyed on the target server: no model-using specialist call once the budget is spent."""
+        if server not in MODEL_SERVERS:
+            return
+        job_id = CURRENT_JOB.get()
+        if job_id is None:
+            raise BudgetExceeded("JOB_BUDGET", {"note": f"{server} is model-using and no job is bound to this call; refused (fail closed)"})
+        await CallBudget(self, job_id=job_id, cap_usd=None, scope=None).before([])
+
+
+def guard_model_endpoints(engine: Any, endpoints: dict[str, Any]) -> list[str]:
+    """Wrap ``call`` of every endpoint whose server is model-using so the budget is checked before the request leaves.
+    ``engine.budget_guard`` is read at call time (``install_identity`` replaces it). Idempotent. Returns the guarded servers."""
+    guarded = []
+    for server, endpoint in endpoints.items():
+        if server not in MODEL_SERVERS or getattr(endpoint, "_budget_guarded", False):
+            continue
+        inner = endpoint.call
+
+        async def call(tool: str, args: dict[str, Any], *, _inner: Any = inner, _server: str = server, **kw: Any) -> dict[str, Any]:
+            await engine.budget_guard.check_dispatch(_server)
+            return await _inner(tool, args, **kw)
+        endpoint.call = call
+        endpoint._budget_guarded = True
+        guarded.append(server)
+    return guarded

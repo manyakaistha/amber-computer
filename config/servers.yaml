@@ -1,5 +1,16 @@
 # amberd pins each enabled endpoint on startup. Enable the four specialists, email, ERP,
 # and schedule together to run the procure_package template with the shared blob directory.
+#
+# mcp-erp PO lifecycle (issue_po, amend_po, ...) is OFF unless the mcp-erp process itself is started with
+#   python -m mcp_erp serve --enable-lifecycle ...        (scripts/demo.py: --enable-lifecycle)
+# The amend_po job type needs it; amberd then pins the optional tools. Without it po.amend_approval fails closed.
+#
+# Optional amberd wiring, read from the environment (nothing is constructed when unset):
+#   AMBER_GMAIL_DB            durable Gmail store: mcp-gmail tools, quarantine, background sync -> vendor_email events
+#   AMBER_GMAIL_TOKEN_KEY     Fernet key for sealed mailbox credentials (needed for sync)
+#   AMBER_GMAIL_MCP_ENDPOINTS comma list of remote Gmail MCP endpoints (default: Google's)
+#   AMBER_GMAIL_SYNC_SECONDS  sync interval (default 30)
+#   AMBER_NOTIFICATIONS_DB    NotificationLog sqlite file read by /api/workspace/notifications
 servers:
   - {server: mcp-doc-parser,      kind: specialist, enabled: false, url: "http://127.0.0.1:8711/mcp"}
   - {server: mcp-bid-leveler,     kind: specialist, enabled: false, url: "http://127.0.0.1:8712/mcp"}

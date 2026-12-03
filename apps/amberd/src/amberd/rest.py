@@ -215,8 +215,9 @@ def _table_cell_bbox(doc: dict[str, Any] | None, cit: dict[str, Any]) -> list[fl
 class Api:
     def __init__(self, engine: Engine, server: MCPServer, economics_dir: str | Path | None = None, *,
                  identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None,
-                 workspace: WorkspaceStore | None = None, notifications: Any = None) -> None:
+                 workspace: WorkspaceStore | None = None, notifications: Any = None, gmail_runtime: Any = None) -> None:
         self.engine = engine
+        self.gmail_runtime = gmail_runtime  # amberd.cli.GmailRuntime: the sync loop's own state (liveness, last error, undelivered)
         self.workspace = workspace or WorkspaceStore(workspace_db_path(engine.store.path))  # job->project, owners, reconcile notes
         self.notifications = notifications  # path to a NotificationLog sqlite file, or a NotificationLog; None => unavailable
         self.server = server
@@ -575,6 +576,8 @@ class Api:
             "reconciliation": "live",
             "projects": "identity_store" if self.identity_store is not None else "jobs_only",
             "connection_health": "registry" if self.registry is not None else "unavailable",
+            "gmail_sync": ("unavailable" if self.gmail_server is None else
+                           "live" if (await self._gmail_health())["status"] == "ok" else "error"),
             "quarantine": "live" if self.gmail_server is not None else "unavailable",
             "mcp_connections": "vault" if self.vault is not None else "no_vault", "assignments": "live",
             "project_scope": "live", "attachments": "live", "reconcile_action": "live",
@@ -631,12 +634,47 @@ class Api:
 
         return JSONResponse({"source": "contract", **await asyncio.to_thread(contract_capability_manifest)})
 
+    async def _gmail_health(self) -> dict[str, Any]:
+        """Truthful Gmail sync health: the store's per-mailbox status/last_error/alerts (``gmail_sync_status``) plus the sync
+        loop's own state. ``status`` is ``ok`` only when every mailbox is CONNECTED with no error, the loop is running with no
+        error and nothing is undeliverable; a tool failure is ``error``, never ``unavailable``."""
+        env = await self._gmail("gmail_sync_status", {})
+        runtime = self.gmail_runtime.state() if self.gmail_runtime is not None else None
+        if env.get("status") == "ERROR":
+            return {"status": "error", "mailboxes": [], "runtime": runtime,
+                    "errors": [f"gmail_sync_status failed: {(env.get('error') or {}).get('message', '')}"]}
+        errors: list[str] = []
+        boxes = []
+        for m in env["result"]["mailboxes"]:
+            state = ("paused" if m["status"] == "PAUSED" else "ok" if m["status"] == "CONNECTED" and not m.get("last_error") else "error")
+            if state == "error":
+                errors.append(f"{m['mailbox_address']}: {m['status']}" + (f" ({m['last_error']})" if m.get("last_error") else ""))
+            boxes.append({"mailbox_id": m["mailbox_id"], "mailbox_address": m["mailbox_address"], "project_id": m["project_id"],
+                          "status": m["status"], "health": state, "last_sync_at": m.get("last_sync_at"),
+                          "last_error": m.get("last_error"), "alerts": m.get("alerts", []), "message_count": m["message_count"],
+                          "quarantine_open": m["quarantine_open"], "pending_events": m["pending_events"]})
+        if runtime is not None:
+            if not runtime["running"]:
+                errors.append("the Gmail sync loop is not running")
+            if runtime["last_error"]:
+                errors.append(runtime["last_error"])
+        return {"status": "error" if errors else "ok", "mailboxes": boxes, "runtime": runtime, "errors": errors}
+
     async def ws_connection_health(self, request: Request) -> Response:
-        if self.registry is None:
+        if self.registry is None and self.gmail_server is None:
             return JSONResponse({"source": "unavailable", "specialists": {},
                                  "reason": "no specialist registry is wired into this amberd"})
-        health = await asyncio.to_thread(self.registry.health)
-        return JSONResponse({"source": "registry", "specialists": health})
+        # ``source`` keeps its meaning (the registry); a bare Gmail store without one still reports its own ``gmail`` block
+        out: dict[str, Any] = {"source": "registry" if self.registry is not None else "unavailable", "specialists": {}}
+        if self.registry is not None:
+            out["specialists"] = await self.registry.check_health()  # probes are loop-safe; never answer from a stale cache
+        if self.gmail_server is not None:
+            out["gmail"] = await self._gmail_health()
+        bad = [n for n, h in out["specialists"].items() if not h["routable"]]
+        out["status"] = "error" if bad or out.get("gmail", {}).get("status") == "error" else "ok"
+        if bad:
+            out["unhealthy_specialists"] = bad
+        return JSONResponse(out)
 
     @staticmethod
     def _evidence(r: Any) -> dict[str, Any] | None:
@@ -1326,11 +1364,11 @@ async def _engine_error(request: Request, exc: Exception) -> Response:
 
 def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | None = None,
               identity_store: Any = None, registry: Any = None, vault: Any = None, gmail_server: Any = None,
-              workspace_db: str | Path | None = None, notifications: Any = None) -> Starlette:
+              workspace_db: str | Path | None = None, notifications: Any = None, gmail_runtime: Any = None) -> Starlette:
     """``workspace_db``: amberd-side SQLite for project scope/owners (default: ``amberd_workspace.db`` beside the harness DB).
     ``notifications``: path to a ``NotificationLog`` sqlite file (or the log itself); None => ``source: "unavailable"``."""
     api = Api(engine, server, economics_dir, identity_store=identity_store, registry=registry, vault=vault,
-              gmail_server=gmail_server, notifications=notifications,
+              gmail_server=gmail_server, notifications=notifications, gmail_runtime=gmail_runtime,
               workspace=WorkspaceStore(workspace_db) if workspace_db else None)
     routes = [
         Route("/health", api.health),
