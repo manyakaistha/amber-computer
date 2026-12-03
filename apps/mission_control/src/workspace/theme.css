@@ -370,3 +370,4 @@ body { min-height: 100%; }
 .w-section-head .w-btn-quiet { margin-right: -8px; }
 .w-more.w-btn-quiet { margin-left: -8px; }
 .w-title + .w-props { margin-top: 16px; }
+@media (max-width: 760px) { .w-section, .w-section :is(h2, [tabindex="-1"]) { scroll-margin-top: 96px; } }
