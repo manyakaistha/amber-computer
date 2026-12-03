@@ -141,6 +141,11 @@ def extract_constraints(text: str) -> dict[str, Any]:
     return out
 
 
+# Job types a model may never pick from free text: they act on an existing record (a PO amendment changes an issued
+# commitment), so they start only from an explicit goal_overrides.job_type, never from classification (#54).
+EXPLICIT_ONLY_JOB_TYPES = frozenset({"amend_po"})
+
+
 async def parse_goal(text: str, overrides: dict, templates: dict, router=None) -> tuple[dict, Any | None]:
     goal = {"job_type": "generic", "objective": text[:2000]}
     # Conservative local intent detection still permits an offline setup.
@@ -157,7 +162,7 @@ async def parse_goal(text: str, overrides: dict, templates: dict, router=None) -
                 typed["items"] = {"type": "string"}
             fields[name] = typed
         schema = {"type": "object", "properties": {
-            "job_type": {"type": "string", "enum": sorted(set(templates) | {"generic"})}, **fields,
+            "job_type": {"type": "string", "enum": sorted((set(templates) - EXPLICIT_ONLY_JOB_TYPES) | {"generic"})}, **fields,
         }, "required": ["job_type", *fields], "additionalProperties": False}
         started = perf_counter()
         try:

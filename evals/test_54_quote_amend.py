@@ -349,3 +349,27 @@ async def test_contradictory_or_unresolved_quote_evidence_opens_a_ticket_and_is_
             assert {v["vendor_id"]: v["reasons"] for v in rec["verdicts"] if v["vendor_id"] != "V-A"} == {
                 "V-B": ["excluded:INCOMPLETE"], "V-C": ["excluded:INCOMPLETE"]}
             assert state["status"] != "FAILED"
+
+
+async def test_model_classification_never_offers_amend_po_and_an_explicit_override_still_selects_it():
+    """amend_po acts on an issued PO, so free text never routes to it: the model's job_type enum excludes it, and a
+    model that answers it anyway fails schema validation (local classification is kept). Only an explicit
+    goal_overrides.job_type selects it."""
+    from types import SimpleNamespace
+
+    from amber_harness.planner.goals import parse_goal
+
+    seen: list[dict] = []
+
+    class Router:
+        async def complete(self, *, system, messages, schema):
+            seen.append(schema)
+            data = {k: None for k in schema["properties"]} | {"job_type": "amend_po"}
+            return SimpleNamespace(data=data, usage={"input_tokens": 1, "output_tokens": 1})
+
+    templates = {"amend_po": {}, "rfq_round": {}, "chase_late_submittals": {}}
+    gs, _ = await parse_goal("please sort out the switchgear order for us", {}, templates, Router())
+    assert "amend_po" not in seen[0]["properties"]["job_type"]["enum"]
+    assert gs["job_type"] != "amend_po"
+    gs, _ = await parse_goal("amend PO-1001", {"job_type": "amend_po"}, templates, Router())
+    assert gs["job_type"] == "amend_po" and len(seen) == 1  # explicit override: no model classification call
