@@ -55,6 +55,9 @@ class TableExtractor:
         lines: list[LineDraft] = []
         total: tuple[int, Ref] | None = None
         for di, d in enumerate(src.docs):
+            # XLSX tables mirror sheet cells; use the cell representation and its anchors.
+            if d.get("sheets"):
+                continue
             for t in d.get("tables", []):
                 cols = t["columns"]
                 dc, ac, lc = _desc_col(cols), _amount_col(cols), _line_col(cols)

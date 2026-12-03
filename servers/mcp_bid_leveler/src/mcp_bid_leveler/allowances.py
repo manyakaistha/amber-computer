@@ -43,7 +43,8 @@ def load_allowances(store: BlobStore, ref: str, scope_items: list[str]) -> tuple
                 continue
             ac = amt_cols[-1]
             rows.append((cols[ac].uid, cols[ac].text, [cols[c].text for c in sorted(cols) if c != ac]))
-    for t in doc.get("tables", []):
+    # Spreadsheet tables duplicate the sheet cells already visited above.
+    for t in ([] if sheets else doc.get("tables", [])):
         for r in t["rows"]:
             u = src.by_uid[f"d0/{t['table_id']}.r{r['row_index']}"]
             amts = [c for c, v in u.cells.items() if _PLAIN_AMOUNT.match(v)]
