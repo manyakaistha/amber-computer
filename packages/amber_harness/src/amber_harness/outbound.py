@@ -314,6 +314,78 @@ _CARRIES_PRIOR_TERMS = re.compile(
     r"\ball other terms of Rev(?:ision)?\.?\s*[A-Z]\s+(?:remain|are) unchanged\b", re.I)
 
 
+# ============================================================================== plain-text email quotes (#54)
+def _email_quote_libs() -> tuple[Any, Any, Any, Any]:
+    try:
+        from mcp_doc_parser.emailquote import build_clarification, extract_email_quote
+        from mcp_gmail.mime_parser import email_span_citation, parse_rfc822
+    except ImportError as e:  # pragma: no cover - the workspace installs both
+        raise EngineError("UPSTREAM_ERROR", f"email quote extraction needs mcp-doc-parser and mcp-gmail: {e}") from e
+    return extract_email_quote, build_clarification, email_span_citation, parse_rfc822
+
+
+def _move_price_to_ambiguous(q: dict[str, Any], reason: str, build_clarification: Any) -> None:
+    price = q["fields"].pop("price")
+    q["ambiguous"].append({"field": "price", "reason": reason, "candidates": [
+        {"amount": price["amount"], "kind": "TOTAL", "hedged": False, "citation": price["citation"]}]})
+    q["clarification"] = build_clarification(q["email_id"], q["missing"], q["ambiguous"])
+    q["status"] = "NEEDS_CLARIFICATION"
+
+
+def _recheck_money(q: dict[str, Any], build_clarification: Any) -> None:
+    """The shared signed ``parse_amount`` re-reads the cited price text: the extractor's integer cents must equal it and
+    be positive, or the price is held out (a credit, a zero, or a figure the two readers disagree on is never a price)."""
+    from amber_specialist_common.money import parse_amount
+
+    price = q["fields"].get("price")
+    if price is None:
+        return
+    amount = parse_amount(price["citation"]["quoted_text"])
+    if amount is None or int(amount * 100) != int(price["amount_cents"]):
+        _move_price_to_ambiguous(q, "AMOUNT_MISMATCH", build_clarification)
+    elif amount <= 0:
+        _move_price_to_ambiguous(q, "NON_POSITIVE_AMOUNT", build_clarification)
+
+
+async def checked_email_quote(ctx: NodeContext, artifact: Any, vendor_id: str) -> dict[str, Any]:
+    """Read a plain-text vendor quote from the PRESERVED raw message, with every EMAIL_SPAN re-verified against it. A quote
+    that is missing or contradicts price / currency / lead time / validity / exclusions opens a clarification ticket and
+    is excluded from leveling (``excluded_from_leveling``); nothing is guessed. Shared by ``procurement.email_quote`` and
+    ``procurement.quote`` (the no-attachment branch)."""
+    from mcp_gmail.mime_parser import verify_span
+
+    extract, build_clarification, _, parse_rfc822 = _email_quote_libs()
+    parsed = parse_rfc822(artifact.data)
+    mid = parsed.message_id or artifact.artifact_id
+    q = extract(parsed.body_text, email_id=mid)
+    _recheck_money(q, build_clarification)
+    cites = [f["citation"] for f in q["fields"].values()]
+    cites += [x["citation"] for a in q["ambiguous"] for x in a["candidates"]]
+    for c in cites:
+        if not verify_span(artifact.data, c["char_start"], c["char_end"], c["quoted_text"]):
+            raise EngineError("INTERNAL", f"EMAIL_SPAN {c['char_start']}-{c['char_end']} does not re-verify against the raw message")
+    base = {"vendor_id": vendor_id, "message_id": mid, "source": "EMAIL_TEXT", "fields": q["fields"],
+            "missing": q["missing"], "ambiguous": q["ambiguous"], "citations": cites}
+    if q["status"] == "COMPLETE":
+        return {"extraction": q, "parsed": parsed, "base": base, "excluded": False}
+    cl = q["clarification"]
+    res = await ctx.ask_human(
+        trigger_type="MISSING_DATA", severity="MEDIUM",
+        title=f"Clarify {vendor_id} email quote ({', '.join(cl['fields_needed'])})",
+        question=("The email quote is incomplete or ambiguous and is NOT used: " + "; ".join(
+            f"{f}: {cl['reasons'][f]}" for f in cl["fields_needed"]) + ". Questions for the vendor: " + " ".join(cl["questions"])),
+        options=[{"option_id": "hold", "label": "Hold vendor", "effect": "Keep this quote out of leveling until clarified"},
+                 {"option_id": "discard", "label": "Discard", "effect": "Drop this quote"}],
+        proposed_diff={"clarification": cl, "extracted": q["fields"], "ambiguous": q["ambiguous"], "citations": cites})
+    out = {**base, "status": "CLARIFICATION_OPEN" if res.get("option_id") != "discard" else "DISCARDED",
+           "excluded_from_leveling": True, "clarification": cl, "hitl_id": res["hitl_id"]}
+    return {"extraction": q, "parsed": parsed, "base": base, "excluded": True, "output": out}
+
+
+def _whole_usd(cents: int) -> int:
+    return (cents * 2 + 100) // 200  # half away from zero for the positive totals this is called with
+
+
 class EvaluateQuote:
     """Read the submitted EML and its attachments, then call the specialists."""
 
@@ -336,32 +408,62 @@ class EvaluateQuote:
                 docs.append(env["result"])
         return mail, docs
 
-    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
-        vendor = params["vendor_id"]
-        artifact = await ctx.read_artifact(f"quote:{vendor}")
-        mail, docs = await self._parse_email(ctx, artifact.artifact_id)
-        if artifact.meta.get("disposition") == "NO_BID" and not mail["attachments"]:
-            ref = _put(ctx, {"vendor_id": vendor, "disposition": "NO_BID"})
-            return {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"]}
-        if not docs:
-            raise EngineError("INVALID_INPUT", f"{vendor} quote has no PDF or XLSX attachment")
-        evidence = [*mail["body_blocks"], *(block for doc in docs for block in doc["blocks"])]
-        if any(_CARRIES_PRIOR_TERMS.search(block["text"]) for block in evidence):
-            if previous := await ctx.predecessor_id(artifact):
-                _, older_docs = await self._parse_email(ctx, previous)
-                docs.extend(older_docs)
+    @staticmethod
+    def _excluded(ctx: NodeContext, vendor: str, mail: dict[str, Any], detail: dict[str, Any]) -> dict[str, Any]:
+        """A held quote: the tagged ``INCOMPLETE`` record is what ``level_bids`` lists under ``excluded`` (and ``Recommend``
+        shows as ``excluded:INCOMPLETE``); it is never leveled until a new ``quote:<vendor>`` revision re-runs this node."""
+        ref = _put(ctx, {"vendor_id": vendor, "disposition": "INCOMPLETE"})
+        return {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"], "disposition": "INCOMPLETE",
+                "excluded_from_leveling": True, **detail}
+
+    async def _attachment_conflict(self, ctx: NodeContext, artifact: Any, vendor: str, q: dict[str, Any]) -> dict[str, Any] | None:
+        """A price or lead time the email TEXT states that differs from the attachment's extracted figure is an evidence
+        conflict: a person decides (hold / use the attachment / discard); until then the vendor is not leveled."""
+        from mcp_gmail.mime_parser import verify_span
+
+        extract, _, _, parse_rfc822 = _email_quote_libs()
+        parsed = parse_rfc822(artifact.data)
+        mid = parsed.message_id or artifact.artifact_id
+        fields = extract(parsed.body_text, email_id=mid)["fields"]
+        result, diffs = q["result"], []
+        total = result["printed_total"]
+        if (p := fields.get("price")) and p["amount_cents"] > 0 and _whole_usd(p["amount_cents"]) != total["amount"]:
+            diffs.append({"field": "price", "email_text": {"amount": p["amount"], "usd": _whole_usd(p["amount_cents"]),
+                                                          "citation": p["citation"]},
+                          "attachment": {"amount_usd": total["amount"], "citation_id": total["citation_id"]}})
+        lead = result["lead_time"]
+        if (t := fields.get("lead_time")) and lead.get("basis") != "UNSTATED" and lead.get("hi_weeks") is not None \
+                and round(lead["hi_weeks"] * 7) != t["max_days"]:
+            diffs.append({"field": "lead_time", "email_text": {"max_days": t["max_days"], "citation": t["citation"]},
+                          "attachment": {"max_days": round(lead["hi_weeks"] * 7), "citation_id": lead["citation_id"]}})
+        if not diffs:
+            return None
+        for d in diffs:
+            c = d["email_text"]["citation"]
+            if not verify_span(artifact.data, c["char_start"], c["char_end"], c["quoted_text"]):
+                raise EngineError("INTERNAL", f"EMAIL_SPAN {c['char_start']}-{c['char_end']} does not re-verify against the raw message")
+        names = ", ".join(d["field"] for d in diffs)
+        res = await ctx.ask_human(
+            trigger_type="EVIDENCE_CONFLICT", severity="HIGH", title=f"{vendor} email text and attachment disagree ({names})",
+            question="; ".join(f"{d['field']}: email text {d['email_text'].get('amount') or d['email_text'].get('max_days')}"
+                               f" vs attachment {d['attachment'].get('amount_usd') or d['attachment'].get('max_days')}" for d in diffs)
+                     + ". Neither is used silently: the vendor stays out of leveling until you decide.",
+            options=[{"option_id": "hold", "label": "Hold vendor", "effect": "Keep this vendor out of leveling until clarified"},
+                     {"option_id": "use_attachment", "label": "Use the attachment", "effect": "Level on the attachment's figures"},
+                     {"option_id": "discard", "label": "Discard", "effect": "Drop this quote"}],
+            citation_ids=[d["attachment"]["citation_id"] for d in diffs],
+            proposed_diff={"conflicts": diffs}, key="text-vs-attachment")
+        decision = res.get("option_id")
+        return {"conflicts": diffs, "decision": decision, "hitl_id": res["hitl_id"], "excluded": decision != "use_attachment"}
+
+    async def _evaluate(self, ctx: NodeContext, params: dict[str, Any], vendor: str, q: dict[str, Any], ref: str,
+                        result: dict[str, Any]) -> dict[str, Any]:
+        """Compliance, validity, HITL reasons and the delivery forecast for one stored quote (attachment or email text)."""
         inputs = await bind(ctx, params["input"])
-        parsed_refs = [_put(ctx, d) for d in (mail, *docs)]
-        q = await _call(ctx, self.endpoints, "mcp-bid-leveler", "extract_quote", {
-            "vendor_id": vendor, "rev": artifact.revision, "package_id": inputs["package_id"],
-            "parsed_doc_refs": parsed_refs, "scope_items": inputs["scope_items"],
-        })
-        ref = _put(ctx, q)
         compliance = await _call(ctx, self.endpoints, "mcp-spec-compliance", "check_compliance", {
             "spec_ref": inputs["spec_ref"], "quote_ref": ref,
         })
-        result = {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"],
-                  "parsed_doc_refs": parsed_refs, "compliance": compliance["result"], "compliance_citations": compliance["citations"]}
+        result = {**result, "compliance": compliance["result"], "compliance_citations": compliance["citations"]}
         if validity := quote_validity(q):
             result["quote_validity"] = validity
         if reasons := [*hitl_reasons(f"mcp-bid-leveler/extract_quote:{vendor}", q),
@@ -375,6 +477,79 @@ class EvaluateQuote:
             if reasons := hitl_reasons(f"mcp-schedule-risk/forecast_delivery:{vendor}", env):
                 result["hitl"] = [*result.get("hitl", []), *reasons]
         return result
+
+    async def _text_quote(self, ctx: NodeContext, params: dict[str, Any], artifact: Any, mail: dict[str, Any],
+                          vendor: str) -> dict[str, Any]:
+        """No PDF/XLSX: the vendor answered in plain text. The deterministic email-quote reading becomes the same stored
+        quote an attachment would, cited to the exact message spans, unless a commercial field is unresolved."""
+        from mcp_bid_leveler.email_quote import EmailQuoteError, email_quote_envelope
+
+        _, build_clarification, email_span_citation, _ = _email_quote_libs()
+        chk = await checked_email_quote(ctx, artifact, vendor)
+        if chk["excluded"]:
+            return self._excluded(ctx, vendor, mail, {k: v for k, v in chk["output"].items() if k not in ("vendor_id", "message_id")})
+        parsed, q = chk["parsed"], chk["extraction"]
+        inputs = await bind(ctx, params["input"])
+
+        def cite(span: dict[str, Any]) -> dict[str, Any]:
+            return email_span_citation(raw=artifact.data, message_id=chk["base"]["message_id"], start=span["char_start"],
+                                       end=span["char_end"], logical_name=f"quote:{vendor} rev {artifact.revision}")
+
+        sent = parsed.sent_at
+        quote_date = sent.date() if hasattr(sent, "date") else as_date(str(sent)[:10]) if sent else None
+        try:
+            env, meta = email_quote_envelope(extraction=q, cite=cite, vendor_id=vendor, rev=artifact.revision,
+                                             package_id=inputs["package_id"], scope_items=list(inputs["scope_items"]),
+                                             quote_date=quote_date)
+        except EmailQuoteError as e:  # a figure the reader and the shared parser disagree on: held, with a ticket
+            q["ambiguous"].append({"field": e.field, "reason": e.reason, "candidates": []})
+            q["fields"].pop(e.field, None)
+            cl = build_clarification(q["email_id"], q["missing"], q["ambiguous"])
+            res = await ctx.ask_human(
+                trigger_type="MISSING_DATA", severity="MEDIUM", title=f"Clarify {vendor} email quote ({e.field})",
+                question=f"The email quote cannot be leveled: {e}. It is NOT used.",
+                options=[{"option_id": "hold", "label": "Hold vendor", "effect": "Keep this quote out of leveling until clarified"},
+                         {"option_id": "discard", "label": "Discard", "effect": "Drop this quote"}],
+                proposed_diff={"clarification": cl}, key="email-quote-unleveled")
+            return self._excluded(ctx, vendor, mail, {"source": "EMAIL_TEXT", "status": "CLARIFICATION_OPEN", "clarification": cl,
+                                                      "hitl_id": res["hitl_id"]})
+        ref = _put(ctx, env)
+        return await self._evaluate(ctx, params, vendor, env, ref, {
+            "vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"], "parsed_doc_refs": [],
+            "source": "EMAIL_TEXT", "price_cents": meta["price_cents"], "citation_ids": meta["citation_ids"],
+            "excluded_from_leveling": False})
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        vendor = params["vendor_id"]
+        artifact = await ctx.read_artifact(f"quote:{vendor}")
+        mail, docs = await self._parse_email(ctx, artifact.artifact_id)
+        if artifact.meta.get("disposition") == "NO_BID" and not mail["attachments"]:
+            ref = _put(ctx, {"vendor_id": vendor, "disposition": "NO_BID"})
+            return {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"]}
+        if not docs:
+            return await self._text_quote(ctx, params, artifact, mail, vendor)
+        evidence = [*mail["body_blocks"], *(block for doc in docs for block in doc["blocks"])]
+        if any(_CARRIES_PRIOR_TERMS.search(block["text"]) for block in evidence):
+            if previous := await ctx.predecessor_id(artifact):
+                _, older_docs = await self._parse_email(ctx, previous)
+                docs.extend(older_docs)
+        inputs = await bind(ctx, params["input"])
+        parsed_refs = [_put(ctx, d) for d in (mail, *docs)]
+        q = await _call(ctx, self.endpoints, "mcp-bid-leveler", "extract_quote", {
+            "vendor_id": vendor, "rev": artifact.revision, "package_id": inputs["package_id"],
+            "parsed_doc_refs": parsed_refs, "scope_items": inputs["scope_items"],
+        })
+        ref = _put(ctx, q)
+        conflict = await self._attachment_conflict(ctx, artifact, vendor, q)
+        if conflict is not None and conflict["excluded"]:
+            return self._excluded(ctx, vendor, mail, {"source": "ATTACHMENT_TEXT_CONFLICT", "status": "CONFLICT_OPEN",
+                                                      "conflicts": conflict["conflicts"], "hitl_id": conflict["hitl_id"],
+                                                      "decision": conflict["decision"]})
+        result = {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"], "parsed_doc_refs": parsed_refs}
+        if conflict is not None:
+            result["text_attachment_conflict"] = {"decision": conflict["decision"], "hitl_id": conflict["hitl_id"],
+                                                  "conflicts": conflict["conflicts"]}
+        return await self._evaluate(ctx, params, vendor, q, ref, result)
 
 
 async def _forecast(ctx, endpoints, quote, award_date, need_date):
@@ -413,8 +588,8 @@ class ForecastQuote:
 
     async def run(self, ctx, params):
         quote_output = await ctx.upstream(params["quote"])
-        if "compliance" not in quote_output:
-            return {"vendor_id": quote_output["vendor_id"], "disposition": "NO_BID"}
+        if "compliance" not in quote_output:  # NO_BID, or a held email quote (``INCOMPLETE``): nothing to forecast
+            return {"vendor_id": quote_output["vendor_id"], "disposition": quote_output.get("disposition", "NO_BID")}
         quote = json.loads(ctx.engine.store.blobs.get(quote_output["result_ref"]))["result"]
         inputs = await bind(ctx, params["input"])
         need_date = await ctx.constraint("required_on_site_date") or inputs["need_date"]

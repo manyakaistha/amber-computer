@@ -20,7 +20,7 @@ from amber_harness.context import NodeContext, NodeRejected
 from amber_harness.core import EngineError
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.nodes import email_effect
-from amber_harness.outbound import IdentityMandateGate, MandateDenied, McpEndpoint, _park_on_outage
+from amber_harness.outbound import IdentityMandateGate, MandateDenied, McpEndpoint, _park_on_outage, checked_email_quote
 from amber_harness.receipts import effect_record
 from amber_harness.submittal_replies import correlate
 
@@ -158,7 +158,7 @@ async def _outage(ctx: NodeContext, endpoints: dict[str, McpEndpoint], server: s
         yield
 
 
-ISSUE_ACTIONS = frozenset({"issue_po"})
+ISSUE_ACTIONS = frozenset({"issue_po", "amend_po"})  # an amendment can raise the committed amount: same mandate ceiling
 
 
 class ApprovedErpConnector:
@@ -180,10 +180,11 @@ class ApprovedErpConnector:
             po = await self.inner.store.get_po(args["po_number"])
             vendor = next(v for v in (await self.inner.store.list_vendors())["vendors"] if v["vendor_id"] == po["vendor_id"])
             try:
-                check_issue_order(self.gate, job_id=info["job_id"], approver=info["approver"], amount_usd=po["amount_usd"],
+                amount = args["amount_usd"] if action == "amend_po" and args.get("amount_usd") is not None else po["amount_usd"]
+                check_issue_order(self.gate, job_id=info["job_id"], approver=info["approver"], amount_usd=amount,
                                   recipients=(vendor["rfq_email"],))
             except MandateDenied as e:
-                raise EngineError("CONFLICT", f"mandate refused the PO issue: {e}") from e
+                raise EngineError("CONFLICT", f"mandate refused the PO issue/amendment: {e}") from e
         return await self.inner.act(action, args, idempotency_key=idempotency_key, mode=mode)
 
     async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
@@ -261,36 +262,12 @@ class EmailQuote:
     side_effecting = False
 
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
-        try:
-            from mcp_doc_parser.emailquote import extract_email_quote
-            from mcp_gmail.mime_parser import parse_rfc822, verify_span
-        except ImportError as e:  # pragma: no cover - the workspace installs both
-            raise EngineError("UPSTREAM_ERROR", f"email quote extraction needs mcp-doc-parser and mcp-gmail: {e}") from e
         art = await ctx.read_artifact(params["logical_name"])
-        parsed = parse_rfc822(art.data)
-        mid = parsed.message_id or art.artifact_id
-        q = extract_email_quote(parsed.body_text, email_id=mid)
-        cites = [f["citation"] for f in q["fields"].values()]
-        cites += [x["citation"] for a in q["ambiguous"] for x in a["candidates"]]
-        for c in cites:
-            if not verify_span(art.data, c["char_start"], c["char_end"], c["quoted_text"]):
-                raise EngineError("INTERNAL", f"EMAIL_SPAN {c['char_start']}-{c['char_end']} does not re-verify against the raw message")
-        base = {"vendor_id": params["vendor_id"], "message_id": mid, "source": "EMAIL_TEXT", "fields": q["fields"],
-                "missing": q["missing"], "ambiguous": q["ambiguous"], "citations": cites}
-        if q["status"] == "COMPLETE":
-            return {**base, "status": "EXTRACTED", "excluded_from_leveling": False,
-                    "price_cents": q["fields"]["price"]["amount_cents"]}
-        cl = q["clarification"]
-        res = await ctx.ask_human(
-            trigger_type="MISSING_DATA", severity="MEDIUM",
-            title=f"Clarify {params['vendor_id']} email quote ({', '.join(cl['fields_needed'])})",
-            question=("The email quote is incomplete or ambiguous and is NOT used: " + "; ".join(
-                f"{f}: {cl['reasons'][f]}" for f in cl["fields_needed"]) + ". Questions for the vendor: " + " ".join(cl["questions"])),
-            options=[{"option_id": "hold", "label": "Hold vendor", "effect": "Keep this quote out of leveling until clarified"},
-                     {"option_id": "discard", "label": "Discard", "effect": "Drop this quote"}],
-            proposed_diff={"clarification": cl, "extracted": q["fields"], "ambiguous": q["ambiguous"], "citations": cites})
-        return {**base, "status": "CLARIFICATION_OPEN" if res.get("option_id") != "discard" else "DISCARDED",
-                "excluded_from_leveling": True, "clarification": cl, "hitl_id": res["hitl_id"]}
+        chk = await checked_email_quote(ctx, art, params["vendor_id"])
+        if chk["excluded"]:
+            return chk["output"]
+        return {**chk["base"], "status": "EXTRACTED", "excluded_from_leveling": False,
+                "price_cents": chk["extraction"]["fields"]["price"]["amount_cents"]}
 
 
 class DisagreementResolution:
@@ -568,7 +545,145 @@ class RecordPoEvidence:
         return {"kind": ev["kind"], "recorded": recorded, "approval_hitl_id": approval["hitl_id"]}
 
 
+# ===================================================================================================== PO amendment (#54)
+async def require_lifecycle(ctx: NodeContext, endpoints: dict[str, McpEndpoint], tool: str) -> None:
+    """Fail closed with a clear capability error BEFORE a ticket is opened: amending a PO needs the mcp-erp lifecycle tools
+    (``--enable-lifecycle``). The pool already refuses an unadvertised optional tool, but only at dispatch, i.e. after a
+    person approved an effect that could never run."""
+    endpoint = endpoints.get("mcp-erp")
+    if endpoint is not None:
+        async with _park_on_outage(ctx, endpoint):
+            pinned = await endpoint.pin()
+        if tool not in pinned:
+            raise EngineError("INVALID_INPUT", f"CAPABILITY_UNAVAILABLE: mcp-erp does not advertise {tool}; start it with "
+                                                "--enable-lifecycle. The PO amendment is refused (fail closed); nothing was proposed.")
+    elif ctx.engine.connectors.get("erp") is None:
+        raise EngineError("INVALID_INPUT", f"CAPABILITY_UNAVAILABLE: no erp connector is configured for {tool}; "
+                                            "the PO amendment is refused (fail closed).")
+
+
+def _positive_int(v: Any, what: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or v <= 0:
+        raise EngineError("INVALID_INPUT", f"{what} must be a positive integer, got {v!r}")
+    return v
+
+
+async def _amend_facts(ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+    """The versioned amendment packet. The evidence is a revisioned JSON artifact (``po_number``, ``po_version`` it amends,
+    ``reason`` and the changed ``amount_usd`` and/or ``terms``); reading it records the read, so a NEW revision of it makes
+    this node (and every receipt minted under its approval) stale. An upstream ``issue`` node, when given, supplies the PO
+    number and the version that was issued, and the evidence must agree with it."""
+    art = await ctx.read_artifact(params["evidence"])
+    try:
+        doc = json.loads(art.data)
+    except (ValueError, UnicodeError) as e:
+        raise EngineError("INVALID_INPUT", "amendment evidence must be a JSON document") from e
+    if not isinstance(doc, dict):
+        raise EngineError("INVALID_INPUT", "amendment evidence must be a JSON object")
+    po, version = doc.get("po_number"), doc.get("po_version")
+    if params.get("issue"):
+        issue = await ctx.upstream(params["issue"])
+        if issue.get("skipped") or "version" not in issue:
+            raise EngineError("CONFLICT", "the PO was not issued by this job; there is no issued version to amend")
+        if po is not None and po != issue["po_number"] or version is not None and version != issue["version"]:
+            raise EngineError("CONFLICT", f"amendment evidence names {po} v{version} but this job issued "
+                                          f"{issue['po_number']} v{issue['version']}")
+        po, version = issue["po_number"], issue["version"]
+    if not isinstance(po, str) or not po:
+        raise EngineError("INVALID_INPUT", "amendment evidence must name the po_number")
+    version = _positive_int(version, "po_version")
+    reason = doc.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        raise EngineError("INVALID_INPUT", "amendment evidence must state a reason")
+    facts: dict[str, Any] = {"po_number": po, "expected_version": version, "new_version": version + 1, "reason": reason.strip(),
+                             "evidence": {"logical_name": params["evidence"], "artifact_id": art.artifact_id.split("@")[0],
+                                          "revision": art.revision, "sha256": sha256_hex(art.data)}}
+    if doc.get("amount_usd") is not None:
+        facts["amount_usd"] = _positive_int(doc["amount_usd"], "amount_usd")
+    if doc.get("terms") is not None:
+        if not isinstance(doc["terms"], dict):
+            raise EngineError("INVALID_INPUT", "terms must be a JSON object")
+        facts["terms"] = doc["terms"]
+    if "amount_usd" not in facts and "terms" not in facts:
+        raise EngineError("INVALID_INPUT", "amendment evidence changes neither amount_usd nor terms")
+    return facts
+
+
+def amend_effects(facts: dict[str, Any]) -> list[dict[str, Any]]:
+    """The one ERP effect of an amendment. The evidence it rests on is bound INTO the hashed ``reason`` (the contract has no
+    other free field), so the receipt authorises this exact change for exactly this revision of the evidence."""
+    ev = facts["evidence"]
+    args: dict[str, Any] = {"po_number": facts["po_number"], "expected_version": facts["expected_version"],
+                            "reason": f"{facts['reason']} [evidence {ev['logical_name']} rev {ev['revision']} sha256:{ev['sha256'][:16]}]"}
+    for k in ("amount_usd", "terms"):
+        if k in facts:
+            args[k] = facts[k]
+    return [effect_record("erp", "amend_po", args, "COMMIT", po_number=facts["po_number"], new_version=facts["new_version"],
+                          evidence=ev)]
+
+
+class PoAmendApproval:
+    """The AMEND approval: a ticket of its own, bound to the exact amend packet (PO version + evidence digest). The award
+    and issue approvals never authorise it, and a changed evidence revision invalidates this ticket and its receipt."""
+
+    node_type = "po.amend_approval"
+    version = "0.1.0"
+    side_effecting = False
+    approval = True
+
+    def __init__(self, endpoints: dict[str, McpEndpoint] | None = None) -> None:
+        self.endpoints = endpoints or {}
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        await require_lifecycle(ctx, self.endpoints, "amend_po")
+        facts = await _amend_facts(ctx, params)
+
+        async def packet(hitl_id: str) -> dict[str, Any]:
+            return {**facts, "effects": await ctx.gated_effects(pending={"hitl_id": hitl_id, **facts})}
+
+        res = await ctx.ask_human(
+            trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
+            title=f"Approve AMENDMENT of {facts['po_number']} v{facts['expected_version']} to v{facts['new_version']}",
+            question=(f"AMEND purchase order {facts['po_number']} (currently v{facts['expected_version']}): {facts['reason']}. "
+                      + (f"New amount USD {facts['amount_usd']:,}. " if "amount_usd" in facts else "")
+                      + f"Evidence: {facts['evidence']['logical_name']} rev {facts['evidence']['revision']}. This is separate "
+                        "from the issue approval; it does not authorise this, and the amended version needs its own issue approval."),
+            options=[{"option_id": "approve", "label": "Approve amendment", "effect": "Create the new PO version and invalidate the old approvals"},
+                     {"option_id": "reject", "label": "Reject", "effect": "Leave the PO at its current version"}],
+            proposed_diff=packet)
+        if res["status"] != "APPROVED":
+            raise NodeRejected("PO amendment was not approved")
+        return {"hitl_id": res["hitl_id"], "digest": _digest(amend_effects(facts)), **facts}
+
+
+class PoAmend:
+    node_type = "po.amend"
+    version = "0.1.0"
+    side_effecting = True
+
+    def __init__(self, endpoints: dict[str, McpEndpoint] | None = None) -> None:
+        self.endpoints = endpoints or {}
+
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        if pending is None or ctx.node_id != params["approval"]:
+            return []  # only the AMEND approval can render (and so authorise) this effect; the issue approval never does
+        return amend_effects(pending)
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        await require_lifecycle(ctx, self.endpoints, "amend_po")
+        approval = await ctx.upstream(params["approval"])
+        effects = amend_effects(approval)
+        if _digest(effects) != approval["digest"]:
+            raise EngineError("CONFLICT", "amendment differs from the approved packet; refusing to amend")
+        e = effects[0]
+        async with _outage(ctx, self.endpoints, "mcp-erp"):
+            r = await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"])
+        return {"po_number": r["po_number"], "version": r["version"], "superseded_version": r.get("superseded_version"),
+                "status": r["status"], "amount_usd": r.get("amount_usd"), "approval_hitl_id": approval["hitl_id"],
+                "evidence": approval["evidence"]}
+
+
 def construction_handlers(endpoints: dict[str, McpEndpoint] | None = None) -> dict[str, Any]:
     return {h.node_type: h for h in (RfqPacketNode(), RfqSend(endpoints), EmailQuote(), DisagreementResolution(), AwardGuard(),
                                      PoIssueApproval(), PoIssue(endpoints), AwaitPoEvidence(), ApproveRecord(),
-                                     RecordPoEvidence())}
+                                     RecordPoEvidence(), PoAmendApproval(endpoints), PoAmend(endpoints))}
