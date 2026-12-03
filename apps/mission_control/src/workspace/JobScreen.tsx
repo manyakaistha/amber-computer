@@ -10,6 +10,8 @@ import { resolveTicket, type Decision } from "./decide";
 import { Icon } from "./icons";
 import { citationSource, citationWhere, JobDocument } from "./JobDocument";
 import { Modal } from "./Modal";
+import type { ReconcileProps } from "./Reconcile";
+import type { ReconcileRequest, ReconciliationItem } from "../workspaceTypes";
 
 /** Output of one SUCCEEDED node, refetched only when its output_ref changes (same guard as panels/Overview.tsx). */
 function useNodeOutput<T>(jobId: string, dag: Dag | null, match: (n: Dag["nodes"][number]) => boolean): T | null {
@@ -45,6 +47,16 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
   const me = useAsync(() => ws.me(), [], 0);
   const verifiedActor = me.data?.attribution === "verified" && typeof me.data.actor === "string" && me.data.actor.trim() ? me.data.actor : null;
 
+  // "Needs reconciliation" (#54 reconcile endpoint) only when amberd reports it live; otherwise nothing new is shown.
+  const reconcileLive = sources.data?.reconcile_action === "live";
+  const recon = useAsync(() => (reconcileLive ? ws.reconciliation() : Promise.resolve(null)), [reconcileLive], reconcileLive ? 8000 : 0);
+  const reloadRecon = recon.reload;
+  const reconRows = (recon.data?.items ?? []).filter((r) => r.job_id === jobId && r.status === "UNKNOWN_OUTCOME");
+  const onReconcile = useCallback(async (row: ReconciliationItem, body: ReconcileRequest) => {
+    try { return await ws.reconcile(jobId, row.idem_key, body); } finally { reloadRecon(); data.refresh(); onJobsChanged(); }
+  }, [jobId, reloadRecon, data, onJobsChanged]);
+  const reconcile: ReconcileProps | undefined = reconcileLive ? { rows: reconRows, onReconcile } : undefined;
+
   const [citation, setCitation] = useState<Citation | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const openCitation = useCallback((c: Citation) => { setSelected(c.citation_id); setCitation(c); }, []);
@@ -65,7 +77,7 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
       <JobDocument job={job} data={data} recommendation={rec} schedule={schedule} vendorNames={vendorNames}
         packets={{ data: packets.data, error: packets.error }} offline={offline} onRetry={data.refresh} onDecide={onDecide}
         onOpenCitation={openCitation} selectedCitation={selected} viewHref={viewHref}
-        addDocument={attachLive ? addDocument : undefined} verifiedActor={verifiedActor} />
+        addDocument={attachLive ? addDocument : undefined} verifiedActor={verifiedActor} reconcile={reconcile} />
       <CitationSheet citation={citation} onClose={() => setCitation(null)} />
     </>
   );

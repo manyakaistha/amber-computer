@@ -3,7 +3,8 @@ import type {
 } from "./types";
 import type {
   ApprovalPacket, CapabilityManifest, Completion, ConnectionHealth, EvidenceSearch, JobCreateRequest, JobCreateResponse,
-  AttachmentResult, McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, TimelineEntry,
+  AttachmentResult, McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, ReconcileRequest,
+  ReconcileResult, TimelineEntry,
   Me, WorkspaceProjects, WorkspaceSources,
 } from "./workspaceTypes";
 
@@ -77,6 +78,9 @@ export const ws = {
   capabilities: () => request<CapabilityManifest>("/api/workspace/capabilities"),
   health: () => request<ConnectionHealth>("/api/workspace/connections/health"),
   reconciliation: () => request<Reconciliation>("/api/workspace/reconciliation"),
+  // Operator resolution of one UNKNOWN_OUTCOME ledger row (#54). amberd never calls a provider here; see Reconcile.tsx.
+  reconcile: (jobId: string, key: string, body: ReconcileRequest) =>
+    request<ReconcileResult>(`/api/jobs/${encodeURIComponent(jobId)}/ledger/${encodeURIComponent(key)}/reconcile`, jsonPost(body)),
   quarantine: () => request<Quarantine>("/api/workspace/quarantine"),
   mcpPresets: () => request<{ presets: McpPreset[]; stub: boolean }>("/api/workspace/mcp/presets"),
   mcpConnections: () => request<{ connections: McpConnection[]; stub: boolean }>("/api/workspace/mcp/connections").then((r) => r.connections),

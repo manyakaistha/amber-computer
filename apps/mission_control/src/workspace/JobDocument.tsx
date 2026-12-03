@@ -18,6 +18,7 @@ import {
 } from "./derive";
 import { Icon } from "./icons";
 import { Modal } from "./Modal";
+import { isReconcileTicket, ReconcileSection, type ReconcileProps } from "./Reconcile";
 import { consequence, effectParts, fullTitle, isEscalation, shortTitle, type Consequence } from "./ticketText";
 
 
@@ -43,6 +44,9 @@ export interface JobDocumentProps {
   /** The `actor` from GET /api/me, present only when it reports `attribution: "verified"`: amberd stamps resolved_by with
    *  it, so the confirm dialog shows it read-only instead of the editable label and the result states the persisted resolved_by. */
   verifiedActor?: string | null;
+  /** Present only when amberd reports `reconcile_action: "live"` (#54): this job's UNKNOWN_OUTCOME rows and the reconcile call.
+   *  The engine's reconcile ticket is then answered only there, never through the generic Approve / Reject. */
+  reconcile?: ReconcileProps;
   /** Fixture-only overrides. */
   initialOutcome?: Outcome | null;
   forceSubmitting?: boolean;
@@ -58,7 +62,8 @@ export function JobDocument(p: JobDocumentProps) {
 
 function Loaded(p: JobDocumentProps) {
   const { job, data, recommendation: rec } = p;
-  const ds = decisionState(data.dag, data.tickets);
+  const ds0 = decisionState(data.dag, data.tickets);
+  const ds = p.reconcile ? { ...ds0, open: ds0.open.filter((t) => !isReconcileTicket(t)) } : ds0;
   const revision = revisionInfo(data.events, data.tickets, data.dag, rec);
   const recNode = data.dag?.nodes.find((n) => n.node_type === "decide.recommend");
   const replanning = Boolean(revision && !rec && recNode && ["READY", "RUNNING", "STALE"].includes(recNode.status));
@@ -106,6 +111,8 @@ function Loaded(p: JobDocumentProps) {
         </p>
       )}
 
+      {p.reconcile && <ReconcileSection rec={p.reconcile} ledger={data.ledger} dag={data.dag} verifiedActor={p.verifiedActor ?? null}
+        offline={p.offline} now={p.now} />}
       <DecisionSection {...p} ds={ds} flow={flow} />
       <EvidenceSection {...p} />
       <ActivitySection {...p} revision={revision} />
