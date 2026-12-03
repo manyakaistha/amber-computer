@@ -1,0 +1,50 @@
+{
+  "report": [
+    {
+      "name": "03-jobsonly-result",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-identity\\03-jobsonly-result.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YKR6GFTYNSDWX7ZP1NNKCE/summary",
+      "notes": [
+        "approve button: Approve",
+        "pointer Approve @572,440",
+        {
+          "probe": "dialogField",
+          "value": {
+            "field": "Recorded as (a label, not a verified identity)",
+            "inputs": 1
+          }
+        },
+        "snap 01-jobsonly-dialog",
+        "focused input value=mission-control",
+        "typed",
+        {
+          "probe": "typed",
+          "value": "pm-label-jobsonly"
+        },
+        "snap 02-jobsonly-dialog-typed",
+        "pointer Confirm approval @867,637",
+        {
+          "probe": "resultLine",
+          "value": "Approval recorded\nApprove V-C Rev A · Amber returned OK.\nAmber's response · OK\nDismiss"
+        },
+        {
+          "probe": "activeElement",
+          "value": "DIV.w-outcome w-outcome-recorded"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}

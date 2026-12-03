@@ -1,0 +1,49 @@
+{
+  "report": [
+    {
+      "name": "03-identity-result",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\connect-identity\\03-identity-result.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8YM9E4VVQKKF5W7EZ5TWXS0/summary",
+      "notes": [
+        "approve button: Approve",
+        "pointer Approve @572,440",
+        {
+          "probe": "dialogField",
+          "value": {
+            "field": "Recorded as: your signed-in account (verified by Amber)",
+            "inputs": 0
+          }
+        },
+        "snap 01-identity-dialog",
+        "pointer Confirm approval @867,619",
+        {
+          "probe": "resultLine",
+          "value": "Approval recorded\nApprove V-C Rev A · Amber returned OK. Recorded as user:u_c77b10db12ec (verified).\nAmber's response · OK\nDismiss"
+        },
+        {
+          "probe": "activeElement",
+          "value": "DIV.w-outcome w-outcome-recorded"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": [
+            "{\"decision_nonce\":\"c0b15c91cb083ff28d11da5b134afe4d\",\"decision\":\"approve\",\"resolved_by\":\"mission-control\"}"
+          ]
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}
