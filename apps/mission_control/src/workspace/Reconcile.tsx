@@ -183,7 +183,7 @@ function ConfirmReconcile({ row, outcome, to, extRef, setExtRef, who, setWho, ve
     <form method="dialog" className="w-dialog-body" onSubmit={(e) => { e.preventDefault(); onConfirm(); }}>
       <h2 className="w-dialog-title">{delivered ? "Mark delivered?" : "Not delivered — re-send once?"}</h2>
       <p className="w-muted">{heading(row, to)} · <span className="w-mono">{row.connector}/{row.action}</span></p>
-      <p className="w-consequence"><strong>{delivered ? "Records delivered · no send" : `Sends once more · mock ${row.connector}`}</strong></p>
+      <p className="w-consequence"><strong>{delivered ? "Records delivered · no send" : `Sends once more · ${row.connector}`}</strong></p>
       {delivered && (
         <label className="w-field">
           <span className="w-label">Message ID from Sent items <span className="w-muted">(required)</span></span>
