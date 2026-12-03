@@ -1,6 +1,6 @@
 // Pure derivations for the job document (issue #56). Shared by the live screen and the #/dev/states fixture so both
 // render the stale / replaced / Rev B states through the same code. Field paths follow panels/Overview.tsx.
-import type { Dag, EventRow, Job, Ticket } from "../types";
+import type { Dag, EventRow, Job, LedgerEntry, Ticket } from "../types";
 import type { RecommendOutput } from "../truth/delivery";
 import { humanize, stepLabel } from "../ui";
 
@@ -71,11 +71,15 @@ export function sourceTitle(logical: string): string {
 
 export type JobPlainStatus = { text: string; tone: "attention" | "ok" | "neutral" | "bad" };
 
-export function plainStatus(job: Job, decisions: DecisionState, replanning: boolean): JobPlainStatus {
+export function plainStatus(job: Job, decisions: DecisionState, replanning: boolean, ledger: LedgerEntry[] = []): JobPlainStatus {
   if (replanning || decisions.rechecking) return { text: "Re-checking with new evidence", tone: "attention" };
   if (decisions.open.length) return { text: decisions.open.length === 1 ? "Waiting for your decision" : `${decisions.open.length} decisions waiting for you`, tone: "attention" };
   switch (job.status) {
-    case "SUCCEEDED": return { text: "Complete", tone: "ok" };
+    case "SUCCEEDED": {
+      // Workflow completion is not business completion: name the persisted effect, never "issued/accepted/delivered".
+      const poDraft = ledger.some((e) => e.action === "create_po_draft" && e.status === "COMMITTED");
+      return { text: poDraft ? "Workflow complete · PO draft created (not issued)" : "Workflow complete", tone: "ok" };
+    }
     case "FAILED": return { text: "Failed", tone: "bad" };
     case "BUDGET_EXCEEDED": return { text: "Over budget", tone: "bad" };
     case "CANCELLED": return { text: "Cancelled", tone: "neutral" };

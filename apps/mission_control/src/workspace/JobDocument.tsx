@@ -55,7 +55,7 @@ function Loaded(p: JobDocumentProps) {
   const revision = revisionInfo(data.events, data.tickets, data.dag, rec);
   const recNode = data.dag?.nodes.find((n) => n.node_type === "decide.recommend");
   const replanning = Boolean(revision && !rec && recNode && ["READY", "RUNNING", "STALE"].includes(recNode.status));
-  const status = plainStatus(job, ds, replanning);
+  const status = plainStatus(job, ds, replanning, data.ledger);
   const failedParts = Object.keys(data.resourceErrors ?? {}).filter((k) => k !== "dag" && k !== "tickets");
   const procurement = job.job_type === "procure_package";
 
@@ -218,7 +218,14 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
       setSubmitting(false);
       returnTo.current = null;
       setConfirm(null);
-      requestAnimationFrame(() => resultRef.current?.focus());
+      // The dialog's async "close" event restores focus to its opener; move focus to the authoritative result after it,
+      // and bring the result into view (a refusal or success must never land off-screen above the trigger).
+      window.setTimeout(() => {
+        const r = resultRef.current;
+        if (!r) return;
+        r.focus({ preventScroll: true });
+        r.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }, 80);
     }
   };
 

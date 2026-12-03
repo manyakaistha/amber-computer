@@ -20,7 +20,7 @@ export function jobLabels(jobs: Job[]): Map<string, string> {
 
 const STATUS_TEXT: Record<string, string> = {
   CREATED: "Planning", PLANNING: "Planning", RUNNING: "Running", WAITING_HUMAN: "Needs decision",
-  WAITING_EXTERNAL: "Waiting for replies", SUCCEEDED: "Complete", FAILED: "Failed", CANCELLED: "Cancelled",
+  WAITING_EXTERNAL: "Waiting for replies", SUCCEEDED: "Workflow complete", FAILED: "Failed", CANCELLED: "Cancelled",
   BUDGET_EXCEEDED: "Over budget",
 };
 
