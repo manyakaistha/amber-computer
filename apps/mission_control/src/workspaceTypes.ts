@@ -34,7 +34,8 @@ export interface ReconciliationItem extends LedgerEntry { job_id: string; provid
 export interface Reconciliation { source: "ledger"; items: ReconciliationItem[]; note: string }
 
 export interface QuarantineItem {
-  message_id: string; received_at: string; from: string; subject: string; reason: string;
+  quarantine_id: number; project_id?: string; received_at: string; from: string; subject: string; reason: string;
+  reasons?: string[]; candidates?: string[]; status?: string;
 }
 export interface Quarantine { source: "unavailable" | "live"; items: QuarantineItem[]; reason?: string }
 
@@ -42,8 +43,11 @@ export interface Quarantine { source: "unavailable" | "live"; items: QuarantineI
 export interface McpPreset { preset_id: string; label: string; url: string | null; auth: "oauth" | "bearer" }
 export interface McpToolset { name: string; tools: string[]; scopes: string[] }
 export interface McpConnection {
-  connection_id: string; preset_id: string; url: string; credential_present: boolean; status: string; stub: boolean;
-  health: { state: "unknown" | "healthy" | "degraded" | "down"; detail: string }; toolsets: McpToolset[];
+  connection_id: string; project_id?: string; preset_id: string; url: string; credential_present: boolean; status: string;
+  stub: boolean;
+  // RemoteMCPClient health states (amber_connectors_sdk.remote_mcp); DISCONNECTED = configured but never checked.
+  health: { state: "DISCONNECTED" | "CONNECTED" | "AUTH_EXPIRED" | "SYNC_ERROR" | "ERROR" | "PAUSED"; detail: string; checked_at?: number | null };
+  toolsets: McpToolset[];
 }
 export interface McpConnectRequest { preset_id?: string; url?: string; credential?: string }
 

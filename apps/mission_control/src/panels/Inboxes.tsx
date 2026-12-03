@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ws } from "../api";
+// (quarantine assign/dismiss go through amberd -> mcp_gmail tools; the reviewer is the verified actor server-side)
 import { QUARANTINE_FIXTURE } from "../fixtures";
 import { EmptyState, Resource, SourceBadge, useAsync } from "../resilience";
 import { Json, Panel, shortTime } from "../ui";
@@ -34,7 +35,14 @@ export function ConnectionsPanel() {
   const health = useAsync(() => ws.health(), []);
   const recon = useAsync(() => ws.reconciliation(), []);
   const quarantine = useAsync(() => ws.quarantine(), []);
-  const [dismissed, setDismissed] = useState<string[]>([]);
+  const [dismissed] = useState<number[]>([]);
+  const [jobFor, setJobFor] = useState<Record<number, string>>({});
+  const [actionErr, setActionErr] = useState<string | null>(null);
+  const act = async (id: number, action: "assign" | "dismiss") => {
+    setActionErr(null);
+    try { await ws.resolveQuarantine(id, action, { job_id: jobFor[id]?.trim() || undefined }); quarantine.reload(); }
+    catch (e) { setActionErr(e instanceof Error ? e.message : String(e)); }
+  };
   return (
     <div className="stack">
       <Panel title="Connection health" aside={health.data && <SourceBadge kind={health.data.source === "registry" ? "live" : "unavailable"} note={health.data.reason} />}>
@@ -57,19 +65,24 @@ export function ConnectionsPanel() {
         )}</Resource>
       </Panel>
 
-      <Panel title="Quarantined inbound messages" aside={<SourceBadge kind={quarantine.data?.source === "live" ? "live" : "fixture"} note="Gmail adapter (#36) has not landed; rows below are fixtures" />}>
+      <Panel title="Quarantined inbound messages" aside={<SourceBadge kind={quarantine.data?.source === "live" ? "live" : "fixture"} note="Live when a Gmail store is configured on this amberd; otherwise sample fixtures" />}>
         <Resource res={quarantine} rows={2}>{(q) => {
-          const rows = q.source === "live" ? q.items : QUARANTINE_FIXTURE;
-          const shown = rows.filter((r) => !dismissed.includes(r.message_id));
+          const live = q.source === "live";
+          const rows = live ? q.items : QUARANTINE_FIXTURE;
+          const shown = rows.filter((r) => !dismissed.includes(r.quarantine_id));
           return (
             <>
-              {q.source !== "live" && <div className="banner banner-stale" role="note"><div>Sample fixtures, not live mail. {q.reason}</div></div>}
-              {shown.length === 0 ? <EmptyState title="Quarantine is empty" /> : (
+              {!live && <div className="banner banner-stale" role="note"><div>Sample fixtures, not live mail. {q.reason}</div></div>}
+              {actionErr && <p className="error" role="alert">{actionErr}</p>}
+              {shown.length === 0 ? <EmptyState title="Quarantine is empty" hint="Messages that cannot be matched to exactly one job wait here for a person." /> : (
                 <ul className="tickets">{shown.map((m) => (
-                  <li key={m.message_id} className="ticket"><header><h3>{m.subject}</h3><span className="pill st-STALE">{m.reason}</span></header>
-                    <p className="mono">{m.from} · {shortTime(m.received_at)}</p>
-                    <div className="row"><button className="btn small" disabled title="Assign needs the live quarantine API (#36)">Assign to job</button>
-                      <button className="btn small" onClick={() => setDismissed((d) => [...d, m.message_id])}>Dismiss (this view only)</button></div></li>))}</ul>)}
+                  <li key={m.quarantine_id} className="ticket"><header><h3>{m.subject}</h3><span className="pill st-STALE">{m.reason}</span></header>
+                    <p className="mono">{m.from} · {shortTime(m.received_at)}{m.project_id ? ` · ${m.project_id}` : ""}</p>
+                    {live && <div className="row wrap">
+                      <input className="glass-field" placeholder="Job id to assign" aria-label={`Job for message ${m.quarantine_id}`} value={jobFor[m.quarantine_id] ?? ""}
+                        onChange={(e) => setJobFor((j) => ({ ...j, [m.quarantine_id]: e.target.value }))} />
+                      <button className="btn small" disabled={!jobFor[m.quarantine_id]?.trim()} onClick={() => void act(m.quarantine_id, "assign")}>Assign to job</button>
+                      <button className="btn small" onClick={() => void act(m.quarantine_id, "dismiss")}>Dismiss</button></div>}</li>))}</ul>)}
             </>);
         }}</Resource>
       </Panel>

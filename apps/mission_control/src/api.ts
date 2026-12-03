@@ -65,7 +65,10 @@ export const api = {
 };
 
 // ---- E8 operator workspace. Credentials are write-only: connectMcp sends one and the response never contains it.
-const jsonPost = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+// `project` is sent as X-Amber-Project; under tenant auth amberd scopes create/connect to that project (404 if not yours).
+const jsonPost = (body: unknown, project?: string): RequestInit => ({
+  method: "POST", headers: { "Content-Type": "application/json", ...(project ? { "X-Amber-Project": project } : {}) }, body: JSON.stringify(body),
+});
 export const ws = {
   sources: () => request<WorkspaceSources>("/api/workspace/sources").then((r) => r.sources),
   nextActions: () => request<NextActions>("/api/workspace/next-actions"),
@@ -76,8 +79,11 @@ export const ws = {
   quarantine: () => request<Quarantine>("/api/workspace/quarantine"),
   mcpPresets: () => request<{ presets: McpPreset[]; stub: boolean }>("/api/workspace/mcp/presets"),
   mcpConnections: () => request<{ connections: McpConnection[]; stub: boolean }>("/api/workspace/mcp/connections").then((r) => r.connections),
-  connectMcp: (body: McpConnectRequest) => request<McpConnection>("/api/workspace/mcp/connections", jsonPost(body)),
-  createJob: (body: JobCreateRequest) => request<JobCreateResponse>("/api/jobs", jsonPost(body)),
+  connectMcp: (body: McpConnectRequest, project?: string) => request<McpConnection>("/api/workspace/mcp/connections", jsonPost(body, project)),
+  checkMcp: (id: string) => request<McpConnection>(`/api/workspace/mcp/connections/${encodeURIComponent(id)}/check`, { method: "POST" }),
+  resolveQuarantine: (id: number, action: "assign" | "dismiss", body: { job_id?: string; reviewer?: string }) =>
+    request<Envelope>(`/api/workspace/quarantine/${id}/${action}`, jsonPost(body)),
+  createJob: (body: JobCreateRequest, project?: string) => request<JobCreateResponse>("/api/jobs", jsonPost(body, project)),
   planReview: (id: string) => request<PlanReview>(`/api/jobs/${id}/plan-review`),
   packets: (id: string) => request<{ packets: ApprovalPacket[] }>(`/api/jobs/${id}/approval-packets`).then((r) => r.packets),
   timeline: (id: string) => request<{ entries: TimelineEntry[] }>(`/api/jobs/${id}/timeline`).then((r) => r.entries),

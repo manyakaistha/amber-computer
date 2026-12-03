@@ -41,6 +41,7 @@ export function App() {
   const [section, setSection] = useState<Section>("jobs");
   const [wsTab, setWsTab] = useState<WsTab>("actions");
   const [waiting, setWaiting] = useState(0);
+  const [project, setProject] = useState("");  // sent as X-Amber-Project on create/connect (tenant-scoped amberd)
   const [citation, setCitation] = useState<Citation | null>(null);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -103,8 +104,8 @@ export function App() {
               {wsTabs.map(([id, label]) => <button key={id} aria-pressed={wsTab === id} className={`tab${wsTab === id ? " on" : ""}`} onClick={() => setWsTab(id)}>{label}</button>)}
             </nav>
             {wsTab === "actions" && <NextActionsPanel onOpenJob={openJob} onCounts={setWaiting} />}
-            {wsTab === "onboarding" && <Onboarding onJobCreated={openJob} />}
-            {wsTab === "new" && <Composer onCreated={() => loadJobs()} />}
+            {wsTab === "onboarding" && <Onboarding onJobCreated={openJob} project={project} setProject={setProject} />}
+            {wsTab === "new" && <Composer onCreated={() => loadJobs()} project={project} />}
             {wsTab === "connections" && <ConnectionsPanel />}
           </div>
         ) : !jobId ? <p className="empty big">{listError ? "Jobs will appear when Amber reconnects." : "No jobs to show yet."}</p> : (

@@ -34,7 +34,7 @@ export function PlanReviewView({ jobId }: { jobId: string }) {
   );
 }
 
-export function Composer({ onCreated }: { onCreated: (jobId: string) => void }) {
+export function Composer({ onCreated, project }: { onCreated: (jobId: string) => void; project: string }) {
   const [goal, setGoal] = useState("");
   const [deadline, setDeadline] = useState("");
   const [budget, setBudget] = useState("");
@@ -54,7 +54,7 @@ export function Composer({ onCreated }: { onCreated: (jobId: string) => void }) 
       const env = await ws.createJob({
         goal_text: goal.trim(), client_request_id: `composer-${crypto.randomUUID()}`,
         ...(budget ? { max_usd: Number(budget) } : {}), ...(Object.keys(overrides).length ? { goal_overrides: overrides } : {}),
-      });
+      }, project || undefined);
       if (env.result) { setCreated(env.result.job_id); onCreated(env.result.job_id); }
       else setErr(env.error?.message ?? "The job was not created.");
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
