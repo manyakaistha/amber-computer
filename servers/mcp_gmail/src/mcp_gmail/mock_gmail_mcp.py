@@ -161,4 +161,3 @@ class MockGmailMcp:
             s.add_tool(get_thread, name="get_thread", description="Retrieve a thread.")
             s.add_tool(send_message, name="send_message", description="Send an email (never used by mcp-gmail).")
         return s
-

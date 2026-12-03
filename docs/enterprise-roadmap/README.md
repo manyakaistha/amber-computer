@@ -3,6 +3,8 @@
 Base revision: `196d7218e8d25e7df70e9cbf6f4e337e56cbe2bd` (`origin/main`).
 Coordinator issue: `#32`.
 
+Read [the delivery and integration status](INTEGRATION_STATUS.md) before interpreting this checklist. Delivered modules, verified user paths, and live-provider acceptance are separate states. Remaining server and UI wiring is tracked in [#54](https://github.com/manyakaistha/amber-computer/issues/54).
+
 This roadmap turns Amber Computer from a verified sandbox workflow engine into enterprise construction operations software that runs inside a company's existing tools (Gmail, Slack, ERP, Procore/ACC, P6, Jira/Linear) and integrates cleanly with Kaya's agent ecosystem.
 
 ## Verified foundations (already on `main`)
