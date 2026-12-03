@@ -3,7 +3,7 @@
 // and the upstream `schedule_risk:<vendor>` output (ForecastQuote.run, lines ~413-436). Never infers schedule
 // compliance from the mere presence of a recommendation.
 
-export type DeliveryState = "pending" | "unavailable" | "on_time" | "late";
+export type DeliveryState = "pending" | "unavailable" | "on_time" | "late" | "check_passed_no_date";
 
 export interface DeliveryFact {
   state: DeliveryState;
@@ -66,7 +66,8 @@ export function deliveryFact(output: RecommendOutput | null | undefined, schedul
     if (m) return { state: "late", p80: m[1], need: m[2], basis, note: null, orderBy };
   }
   if (verdict?.eligible === true && verdict.reasons?.length === 0) {
-    return { state: "on_time", p80: null, need, basis, note: "Award check passed; P80 date not recorded in this output.", orderBy };
+    // Not an on-time claim (D01): the award rule saw a schedule and raised no p80_late reason, but no date is recorded.
+    return { state: "check_passed_no_date", p80: null, need, basis, note: "The award rule recorded no late-delivery reason; the forecast date itself is not in this output.", orderBy };
   }
   return { state: "unavailable", p80, need, basis, note: "No P80 forecast recorded for this vendor.", orderBy };
 }

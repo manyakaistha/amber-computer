@@ -99,6 +99,7 @@ export function Overview({ job, data, offline, onReview }: {
           <strong className={delivery.state === "late" ? "warn" : delivery.state === "on_time" ? "ok" : "muted"}>
             {delivery.state === "pending" && "Pending: recommendation not computed yet"}
             {delivery.state === "unavailable" && "Unavailable: no P80 forecast recorded"}
+            {delivery.state === "check_passed_no_date" && "Passed the award schedule check · P80 date not recorded"}
             {(delivery.state === "on_time" || delivery.state === "late") && <>
               {delivery.p80 ? `P80 ${delivery.p80}` : "P80 not recorded"}{delivery.need ? ` vs need ${delivery.need}` : ""}
               {" · "}{delivery.state === "late" ? "LATE" : "On time"}
