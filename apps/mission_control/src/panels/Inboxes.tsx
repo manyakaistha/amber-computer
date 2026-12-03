@@ -4,32 +4,6 @@ import { ws } from "../api";
 import { QUARANTINE_FIXTURE } from "../fixtures";
 import { EmptyState, Resource, SourceBadge, useAsync } from "../resilience";
 import { Json, Panel, shortTime } from "../ui";
-import type { NextAction } from "../workspaceTypes";
-
-const KIND_LABEL: Record<NextAction["kind"], string> = {
-  decision: "Decision", missing_info: "Missing information", conflict: "Conflicting evidence", failed_step: "Failed step",
-};
-
-export function NextActionsPanel({ onOpenJob, onCounts }: { onOpenJob: (jobId: string) => void; onCounts?: (n: number) => void }) {
-  const res = useAsync(async () => { const d = await ws.nextActions(); onCounts?.(d.total); return d; }, [], 5000);
-  return (
-    <Panel title="Next actions" aside={res.data && <span className="muted">{res.data.total} waiting</span>}>
-      <Resource res={res} rows={4}>{(d) => (
-        d.total === 0 ? <EmptyState title="Nothing needs you right now" hint="Decisions, missing information, conflicts and failed steps appear here, most urgent first." /> : (
-          <>
-            <div className="row wrap">{Object.entries(d.counts).map(([k, n]) => <span key={k} className="badge amber">{KIND_LABEL[k as NextAction["kind"]] ?? k}: {n}</span>)}</div>
-            <ul className="tickets">{d.items.map((i) => (
-              <li key={`${i.kind}-${i.ref}`} className="ticket">
-                <header><h3>{i.title}</h3><span className="pill st-STALE">{KIND_LABEL[i.kind]} · {i.severity}</span></header>
-                <p>{i.detail}</p>
-                <div className="row"><button className="btn small" onClick={() => onOpenJob(i.job_id)}>Open job</button>
-                  <span className="muted small-text">{shortTime(i.created_at)}</span></div>
-              </li>))}</ul>
-          </>))}
-      </Resource>
-    </Panel>
-  );
-}
 
 export function ConnectionsPanel() {
   const health = useAsync(() => ws.health(), []);

@@ -1,0 +1,17 @@
+{
+  "app_commit": "987be1e",
+  "source": "Connected sandbox, deterministic replay, mock providers",
+  "sandbox": "var/tactile-ui-20261203-v2",
+  "desktop": [
+    1440,
+    1000
+  ],
+  "narrow": [
+    390,
+    844
+  ],
+  "device_scale_factor": 1,
+  "motion_note": "Short clip is a separate initial V-C local replay with 1800ms response delivery delay. Full V-B scenario used 2400ms delay. Neither measures performance.",
+  "clip": "approval-feedback.webm",
+  "gif": "approval-feedback.gif"
+}

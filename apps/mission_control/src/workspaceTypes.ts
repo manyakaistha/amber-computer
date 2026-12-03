@@ -86,6 +86,7 @@ export interface Completion {
   job_id: string; outcome: string | null;
   states: Record<"drafted" | "issued" | "accepted" | "delivered" | "handed_off", CompletionState>;
   met: string[]; handed_off: string[];
+  purchase_orders?: { po_number: string; state: string; reached: string; detail: Record<string, unknown> }[];
 }
 
 export interface JobCreateRequest {

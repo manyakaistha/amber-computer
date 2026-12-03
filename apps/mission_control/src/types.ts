@@ -16,7 +16,10 @@ export interface Job {
   updated_at: string;
   node_counts: Record<string, number>;
   open_hitl: number;
+  goal_spec?: { package_id?: string; objective?: string; budget_cap_usd?: number; [key: string]: unknown };
 }
+
+export interface JobFile { artifact_id: string; logical_name: string; revision: string; supersedes: string | null; mime_type: string; byte_size: number; blob_url: string; created_at: string }
 
 export interface DagNode {
   node_id: string;
@@ -72,7 +75,7 @@ export interface LedgerEntry {
   connector: string;
   action: string;
   mode: string;
-  status: "PREPARED" | "COMMITTED" | "FAILED" | "COMPENSATED";
+  status: "PREPARED" | "COMMITTED" | "FAILED" | "COMPENSATED" | "UNKNOWN_OUTCOME";
   external_ref: string | null;
   prepared_at: string;
   committed_at: string | null;
