@@ -16,6 +16,8 @@ members = [
     "mcp-enterprise-adapters",
     "mcp-erp",
     "mcp-gmail",
+    "mcp-notifications",
+    "mcp-outlook",
     "mcp-schedule",
     "mcp-schedule-risk",
     "mcp-spec-compliance",
@@ -935,6 +937,32 @@ requires-dist = [
     { name = "openpyxl" },
     { name = "pdfplumber" },
     { name = "uvicorn", specifier = ">=0.30" },
+]
+
+[[package]]
+name = "mcp-notifications"
+version = "0.1.0"
+source = { editable = "servers/mcp_notifications" }
+dependencies = [
+    { name = "amber-connectors-sdk" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" }]
+
+[[package]]
+name = "mcp-outlook"
+version = "0.1.0"
+source = { editable = "servers/mcp_outlook" }
+dependencies = [
+    { name = "amber-connectors-sdk" },
+    { name = "mcp-gmail" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "amber-connectors-sdk", editable = "packages/amber_connectors_sdk" },
+    { name = "mcp-gmail", editable = "servers/mcp_gmail" },
 ]
 
 [[package]]
