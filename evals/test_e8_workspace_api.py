@@ -238,7 +238,7 @@ async def test_remote_mcp_connect_seals_the_credential_and_check_discovers_tools
         chk = await world.api("POST", f"/api/workspace/mcp/connections/{conn['connection_id']}/check")
         assert chk.status_code == 200 and secret not in chk.text, chk.text
         body = chk.json()
-        assert body["health"]["state"] == "CONNECTED" and body["toolsets"][0]["tools"] == ["delete_it", "echo"]
+        assert body["health"]["state"] == "CONNECTED" and {"delete_it", "echo"} <= set(body["toolsets"][0]["tools"])  # mock tool set grows with E3 tests
         assert any(h.get("authorization") == f"Bearer {secret}" for h in mock.seen)  # the vault credential reached the mock
         listed = (await get(world, "/workspace/mcp/connections")).json()["connections"]
         assert [c["health"]["state"] for c in listed] == ["CONNECTED"] and secret not in json.dumps(listed)
