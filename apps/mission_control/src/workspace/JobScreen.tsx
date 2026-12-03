@@ -40,8 +40,10 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
   // "Add document" is offered only when amberd reports the attachments route as live (#54); main's amberd does not.
   const sources = useAsync(() => ws.sources(), [], 0);
   const attachLive = sources.data?.attachments === "live";
-  // With identity configured amberd overwrites resolved_by with the verified actor; unknown or failed sources keep the label input.
-  const verifiedActor = sources.data?.projects === "identity_store";
+  // Per-request attribution (#56): only a verified principal is stamped by amberd. client_label, 404 (main's amberd), errors,
+  // loading or a malformed body all keep the editable label input.
+  const me = useAsync(() => ws.me(), [], 0);
+  const verifiedActor = me.data?.attribution === "verified" && typeof me.data.actor === "string" && me.data.actor.trim() ? me.data.actor : null;
 
   const [citation, setCitation] = useState<Citation | null>(null);
   const [selected, setSelected] = useState<string | null>(null);

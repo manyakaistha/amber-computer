@@ -5,6 +5,17 @@ import type { DagEdge, Envelope, LedgerEntry, NodeStatus } from "./types";
 
 export interface WorkspaceSources { sources: Record<string, string> }
 
+/** GET /api/me (issue #54 endpoint doc, "GET /api/me"): who this request is. Only `attribution: "verified"` means amberd
+ *  stamps resolved_by with `actor`; main's amberd has no route (404). */
+export interface Me {
+  identity: boolean;
+  kind: "user" | "legacy_token" | "unverified";
+  auth_method: string | null;
+  actor: string | null;
+  tenant_id: string | null;
+  attribution: "verified" | "client_label";
+}
+
 /** 201 body of POST /api/jobs/{id}/attachments (issue #54 endpoint doc, "Attachments"). */
 export interface AttachmentResult {
   artifact_id: string; sha256: string; filename: string; content_type: string; bytes: number; job_id: string; kind: string;

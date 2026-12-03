@@ -40,9 +40,9 @@ export interface JobDocumentProps {
   viewHref: (view: string) => string;
   /** Present only when amberd reports `attachments: "live"`; otherwise Evidence keeps the "Not connected yet" line. */
   addDocument?: (file: File) => Promise<AttachmentResult>;
-  /** True only when amberd reports `projects: "identity_store"`: the server stamps resolved_by with the verified actor, so
-   *  the confirm dialog shows no editable label and the result states the persisted resolved_by. */
-  verifiedActor?: boolean;
+  /** The `actor` from GET /api/me, present only when it reports `attribution: "verified"`: amberd stamps resolved_by with
+   *  it, so the confirm dialog shows it read-only instead of the editable label and the result states the persisted resolved_by. */
+  verifiedActor?: string | null;
   /** Fixture-only overrides. */
   initialOutcome?: Outcome | null;
   forceSubmitting?: boolean;
@@ -249,7 +249,7 @@ function useDecisionFlow(p: JobDocumentProps) {
       initialFocus={cancelRef} returnFocus={returnTo}>
       {confirm && (
         <ConfirmBody pending={confirm} packet={packetFor(confirm.ticket)} award={isAwardTicket(p.data.dag, confirm.ticket)}
-          c={consequenceFor(confirm.ticket)} vendorNames={p.vendorNames} who={who} setWho={setWho} verified={Boolean(p.verifiedActor)} busy={busy} cancelRef={cancelRef}
+          c={consequenceFor(confirm.ticket)} vendorNames={p.vendorNames} who={who} setWho={setWho} verifiedActor={p.verifiedActor ?? null} busy={busy} cancelRef={cancelRef}
           onCancel={() => setConfirm(null)} onConfirm={() => void submit()} />
       )}
     </Modal>
@@ -268,6 +268,7 @@ function NextAction({ p, flow, open, rechecking }: { p: JobDocumentProps; flow: 
         {open.length ? <>Next action{open.length > 1 && <span className="w-count"> · {open.length} waiting</span>}</> : "Latest"}
       </h2>
       {flow.outcome && <OutcomeNote o={flow.outcome} focusRef={flow.resultRef} onDismiss={() => flow.setOutcome(null)}
+        verifiedActor={p.verifiedActor ?? null}
         recordedBy={p.verifiedActor ? p.data.tickets.find((t) => t.hitl_id === flow.outcome?.ticketId && t.status !== "OPEN")?.resolved_by ?? null : null} />}
       {rechecking && (
         <p className="w-callout" role="status">
@@ -429,9 +430,9 @@ function DecisionSection(p: JobDocumentProps & { ds: ReturnType<typeof decisionS
   );
 }
 
-function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, verified, busy, cancelRef, onCancel, onConfirm }: {
+function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, verifiedActor, busy, cancelRef, onCancel, onConfirm }: {
   pending: Pending; packet: ApprovalPacket | undefined; award: boolean; c: Consequence; vendorNames: Record<string, string>; who: string;
-  setWho: (s: string) => void; verified: boolean; busy: boolean; cancelRef: RefObject<HTMLButtonElement | null>; onCancel: () => void; onConfirm: () => void;
+  setWho: (s: string) => void; verifiedActor: string | null; busy: boolean; cancelRef: RefObject<HTMLButtonElement | null>; onCancel: () => void; onConfirm: () => void;
 }) {
   const { ticket, decision, replayed } = pending;
   const effects = packet?.effects ?? [];
@@ -452,8 +453,8 @@ function ConfirmBody({ pending, packet, award, c, vendorNames, who, setWho, veri
         </dl>
       )}
       <p className="w-consequence">{approve ? c.approveText : c.rejectText}</p>
-      {verified ? (
-        <p className="w-field"><span className="w-label">Recorded as: your signed-in account <span className="w-muted">(verified by Amber)</span></span></p>
+      {verifiedActor ? (
+        <p className="w-field"><span className="w-label">Recorded as <span className="w-mono">{verifiedActor}</span> <span className="w-muted">(verified by Amber)</span></span></p>
       ) : (
         <label className="w-field">
           <span className="w-label">Recorded as <span className="w-muted">(a label, not a verified identity)</span></span>
@@ -494,8 +495,10 @@ function EffectSummary({ e, vendorNames }: { e: EffectPacket; vendorNames: Recor
   );
 }
 
-const OutcomeNote = ({ o, focusRef, onDismiss, recordedBy = null }: {
+const OutcomeNote = ({ o, focusRef, onDismiss, verifiedActor = null, recordedBy = null }: {
   o: Outcome; focusRef: RefObject<HTMLDivElement | null>; onDismiss: () => void;
+  /** Actor from GET /api/me when it reported `attribution: "verified"`. */
+  verifiedActor?: string | null;
   /** Persisted resolved_by read from the refreshed ticket (identity mode only); never the value the client sent. */
   recordedBy?: string | null;
 }) => {
@@ -508,7 +511,7 @@ const OutcomeNote = ({ o, focusRef, onDismiss, recordedBy = null }: {
           : kind === "recorded" ? `${verb} recorded` : `${verb} could not be recorded`}</strong>
         <span className="w-muted">
           {kind === "stale_refused" ? "Nothing was approved or sent."
-            : kind === "recorded" ? `${o.title} · Amber returned ${o.env.status}.${recordedBy ? ` Recorded as ${recordedBy}${recordedBy === "mission-control" ? "" : " (verified)"}.` : ""}` : `${o.env.error?.code ?? "ERROR"}: ${o.env.error?.message ?? "no message"}`}
+            : kind === "recorded" ? `${o.title} · Amber returned ${o.env.status}.${recordedBy ? ` Recorded as ${recordedBy}${recordedBy === verifiedActor ? " (verified)" : ""}.` : ""}` : `${o.env.error?.code ?? "ERROR"}: ${o.env.error?.message ?? "no message"}`}
         </span>
         <details className="w-details"><summary>Amber's response{kind === "stale_refused" ? "" : o.env.error?.code ? ` · ${o.env.error.code}` : ` · ${o.env.status}`}</summary>
           <pre className="w-code">{JSON.stringify(o.env, null, 2)}</pre></details>

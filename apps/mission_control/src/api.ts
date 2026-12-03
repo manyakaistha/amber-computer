@@ -4,7 +4,7 @@ import type {
 import type {
   ApprovalPacket, CapabilityManifest, Completion, ConnectionHealth, EvidenceSearch, JobCreateRequest, JobCreateResponse,
   AttachmentResult, McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, TimelineEntry,
-  WorkspaceProjects, WorkspaceSources,
+  Me, WorkspaceProjects, WorkspaceSources,
 } from "./workspaceTypes";
 
 // Same-origin requests; vite proxies /api and /demo (see vite.config.ts and README).
@@ -71,6 +71,7 @@ const jsonPost = (body: unknown, project?: string): RequestInit => ({
 });
 export const ws = {
   sources: () => request<WorkspaceSources>("/api/workspace/sources").then((r) => r.sources),
+  me: () => request<Me>("/api/me"),
   nextActions: () => request<NextActions>("/api/workspace/next-actions"),
   projects: () => request<WorkspaceProjects>("/api/workspace/projects"),
   capabilities: () => request<CapabilityManifest>("/api/workspace/capabilities"),
