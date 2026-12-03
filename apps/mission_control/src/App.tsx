@@ -24,6 +24,7 @@ import { ManagerInbox } from "./panels/ManagerInbox";
 import { WorkActivity, WorkMilestones, WorkResult } from "./panels/WorkStory";
 import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
+import { ActivityDock } from "./shell/ActivityDock";
 
 type Tab =
   | "summary"
@@ -88,7 +89,6 @@ export function App() {
   const [project, setProject] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [mobile, setMobile] = useState(false);
   const [command, setCommand] = useState("");
   const palette = useRef<HTMLDialogElement>(null);
   const more = useRef<HTMLDetailsElement>(null);
@@ -109,7 +109,6 @@ export function App() {
       }
       window.history.pushState(null, "", `${window.location.pathname}?${q}`);
       setRoute(next);
-      setMobile(false);
       setCitation(null);
       if (more.current) more.current.open = false;
       if (palette.current?.open) palette.current.close();
@@ -198,11 +197,6 @@ export function App() {
       ),
     [jobs, query, filter],
   );
-  const mobileToggle = useRef<HTMLButtonElement>(null);
-  const closeNavigation = () => {
-    setMobile(false);
-    mobileToggle.current?.focus();
-  };
   const showPalette = useCallback(() => {
     setCommand("");
     palette.current?.showModal();
@@ -213,8 +207,6 @@ export function App() {
         e.preventDefault();
         showPalette();
       }
-      if (e.key === "Escape" && mobile && !palette.current?.open)
-        closeNavigation();
       if (e.key === "Escape" && more.current?.open) {
         more.current.open = false;
         more.current.querySelector("summary")?.focus();
@@ -230,15 +222,7 @@ export function App() {
       document.removeEventListener("keydown", key);
       document.removeEventListener("pointerdown", outside);
     };
-  }, [showPalette, mobile]);
-  const areaTitle = {
-    jobs: "Jobs",
-    detail: "Jobs",
-    actions: "Review inbox",
-    connections: "Connections",
-    new: "New job",
-    setup: "Workspace setup",
-  }[route.area];
+  }, [showPalette]);
   const extra: [Tab, string][] = [
     ["plan", "Execution plan"],
     ["timeline", "Activity timeline"],
@@ -252,116 +236,70 @@ export function App() {
       <a className="skip" href="#workspace-main">
         Skip to content
       </a>
-      <aside
-        id="workspace-navigation"
-        className={`sidebar${mobile ? " mobile-open" : ""}`}
-      >
-        <div className="workspace-brand">
-          <span className="workspace-mark">a</span>
-          <div>
-            Amber<span>Operations workspace</span>
-          </div>
+      <div className="workspace-stage">
+        <header className="topbar">
           <button
-            className="mobile-close btn ghost"
-            onClick={closeNavigation}
-            aria-label="Close navigation"
-          >
-            ×
-          </button>
-        </div>
-        <button className="workspace-search" onClick={showPalette}>
-          <Icon name="search" />
-          Search anything<kbd>⌘ K</kbd>
-        </button>
-        <nav aria-label="Workspace" className="sidebar-nav">
-          <p>Workspace</p>
-          <button
-            className={route.area === "actions" ? "selected" : ""}
+            className="topbar-brand"
+            aria-label="Amber home"
             onClick={() => go("actions")}
           >
-            <Icon name="inbox" />
-            Inbox
-            {pending > 0 && <span className="nav-count">{pending}</span>}
+            <span className="workspace-mark">a</span>
+            <strong>Amber</strong>
           </button>
-          <button
-            className={
-              ["jobs", "detail"].includes(route.area) ? "selected" : ""
-            }
-            onClick={() => go("jobs")}
-          >
-            <Icon name="jobs" />
-            Jobs<span className="nav-count">{jobs.length}</span>
-          </button>
-          <button
-            className={route.area === "connections" ? "selected" : ""}
-            onClick={() => go("connections")}
-          >
-            <Icon name="connect" />
-            Connections
-          </button>
-          <div className="sidebar-divider" />
-          <p>Recent jobs</p>
-          {jobs.slice(0, 5).map((j) => (
+          <nav aria-label="Workspace" className="topbar-nav">
             <button
-              key={j.job_id}
-              className={`recent-job${route.area === "detail" && jobId === j.job_id ? " current" : ""}`}
-              onClick={() => openJob(j.job_id)}
+              aria-current={route.area === "actions" ? "page" : undefined}
+              onClick={() => go("actions")}
             >
-              <span className={`tiny-dot st-${j.status}`} />
-              <span>{jobTitle(j)}</span>
+              <Icon name="inbox" />
+              Inbox{pending > 0 && <span className="nav-count">{pending}</span>}
             </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <button onClick={() => go("setup")}>
-            <Icon name="settings" />
-            Workspace setup
-          </button>
-          <div className="workspace-note">
-            <span
-              className={`connection-dot${data.live ? " connected" : ""}`}
-            />
-            <span>
-              {(route.area === "detail" ? data.live : loaded && !listError)
-                ? "Connected to Amber"
-                : listError
-                  ? "Server unavailable"
-                  : "Connecting to Amber"}
+            <button
+              aria-current={
+                ["jobs", "detail"].includes(route.area) ? "page" : undefined
+              }
+              onClick={() => go("jobs")}
+            >
+              <Icon name="jobs" />
+              Jobs
+            </button>
+            <button
+              aria-current={route.area === "connections" ? "page" : undefined}
+              onClick={() => go("connections")}
+            >
+              <Icon name="connect" />
+              Connections
+            </button>
+          </nav>
+          <div className="topbar-tools">
+            <button
+              className="topbar-search"
+              onClick={showPalette}
+              aria-label="Search jobs and navigate"
+            >
+              <Icon name="search" />
+              <span>Search jobs</span>
+              <kbd>⌘ K</kbd>
+            </button>
+            <span className="topbar-demo">
+              <DemoControls onActed={changed} />
             </span>
+            <button
+              className="topbar-settings"
+              onClick={() => go("setup")}
+              aria-label="Workspace setup"
+              aria-current={route.area === "setup" ? "page" : undefined}
+            >
+              <Icon name="settings" />
+            </button>
+            <button
+              className="btn primary topbar-new"
+              onClick={() => go("new")}
+            >
+              <Icon name="plus" />
+              New job
+            </button>
           </div>
-        </div>
-      </aside>
-      <div className="workspace-stage">
-        <header className="workspace-bar">
-          <button
-            ref={mobileToggle}
-            className="btn ghost mobile-toggle"
-            aria-label="Open navigation"
-            aria-expanded={mobile}
-            aria-controls="workspace-navigation"
-            onClick={() => setMobile(!mobile)}
-          >
-            <Icon name="menu" />
-          </button>
-          <button
-            className="breadcrumb"
-            onClick={() => go(route.area === "detail" ? "jobs" : route.area)}
-          >
-            <Icon name="jobs" />
-            {areaTitle}
-          </button>
-          {route.area === "detail" && job && (
-            <>
-              <span className="crumb-separator">/</span>
-              <span className="crumb-current">{kind(job)}</span>
-            </>
-          )}
-          <div className="grow" />
-          <DemoControls onActed={changed} />
-          <button className="btn primary" onClick={() => go("new")}>
-            <Icon name="plus" />
-            New job
-          </button>
         </header>
         <main
           id="workspace-main"
@@ -764,6 +702,16 @@ export function App() {
           )}
         </main>
       </div>
+      <ActivityDock
+        jobs={jobs}
+        onOpenJob={openJob}
+        onOpenInbox={() => go("actions")}
+        onOpenRequest={(item) =>
+          item.kind === "failed_step"
+            ? go("detail", item.job_id, "dag")
+            : go("actions", item.job_id, "summary", item.ref)
+        }
+      />
       <dialog
         ref={palette}
         className="command-palette"

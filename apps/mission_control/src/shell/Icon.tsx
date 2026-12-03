@@ -11,6 +11,7 @@ const paths: Record<string, string> = {
   check: "M5 12l4 4L19 6",
   settings: "M4 7h16 M4 17h16 M8 4v6 M16 14v6",
   menu: "M4 6h16 M4 12h16 M4 18h16",
+  close: "M6 6l12 12 M18 6L6 18",
 };
 export function Icon({ name }: { name: string }) {
   return (

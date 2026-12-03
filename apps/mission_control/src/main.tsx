@@ -5,6 +5,7 @@ import "./styles.css";
 import "./workspace.css";
 import "./materials.css";
 import "./manager.css";
+import "./navigation.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

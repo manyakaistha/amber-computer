@@ -44,7 +44,7 @@ The Adaption material reference still informs floating navigation, inset search,
 
 ## Verification and honest limits
 
-See [current evidence](intrinsic-evidence/) and its capture manifest; [the preceding checkpoint](manager-evidence/) is retained for comparison. The current manifest records the exact app SHA, commands, data, and screenshots. `scripts/verify_independent_ui.py` executes the real connected local workflow: queue/search/routing, supplier comparison, source focus return, cancel confirmation, optional read failure/recovery, upload/retrieval/library, PDF highlighting, narrow navigation, Rev B, explicit discrepancy acknowledgement, current approval, persisted draft receipt, and stale nonce refusal. No live providers are used.
+See [current evidence](navigation-evidence/) and its capture manifest; [the preceding checkpoint](manager-evidence/) is retained for comparison. The current manifest records the exact app SHA, commands, data, and screenshots. `scripts/verify_independent_ui.py` executes the real connected local workflow: queue/search/routing, supplier comparison, source focus return, cancel confirmation, optional read failure/recovery, upload/retrieval/library, PDF highlighting, narrow navigation, Rev B, explicit discrepancy acknowledgement, current approval, persisted draft receipt, and stale nonce refusal. No live providers are used.
 
 `scripts/verify_manager_requests.py` exercises real composer intake and numeric budget editing with a review note. Its multi-option check is explicitly an inert seeded contract fixture resolved through the real UI/API; it proves option persistence and zero effects on that job, not full email-conflict ingestion.
 
@@ -73,3 +73,11 @@ These are concrete follow-ups, not implemented features. Keep both design branch
 The owner rejected instructional copy as a substitute for intuitive UX. The Dec 4 pass removes the workspace walkthrough, review checklist prose, repeated navigation instructions, and empty-state coaching. The default screen is a familiar Review inbox: selected request, explicit pending state, named supplier, comparison, delivery facts, adjacent source controls, and an “Approve draft” action. Source cards keep their document icon, page, excerpt, verification state, hover/focus, and arrow. Superseded requests expose an actual “Open current request” control instead of text explaining where to click.
 
 Financial and operational consequences remain visible facts: an unissued draft, no supplier notification, quoted versus comparison cost, shipping versus forecast arrival, and recorded order state. Removing instructions does not mean hiding terms, risk or action scope. The real task paths are rerun against this version; this is still not a human proficiency measurement.
+
+## Owner correction: top menu and floating activity
+
+The full-height sidebar is removed. Inbox, Jobs, Connections, job search, setup and new-job creation are available from a compact top bar. Review content occupies the released horizontal space. A small fixed Activity control opens a glass panel above the content; it does not reserve a rail or move the review when expanded. It shows actual pending requests and recently finished workflows, not fabricated unread notifications.
+
+Hover opens the panel on a fine pointer, with a short leave delay to bridge the gap into the panel. Clicking keeps it open; outside click and Escape dismiss it. Keyboard focus opens it, Tab reaches its controls, and Escape restores trigger focus. Closed content is inert. Touch has an explicit tap/close path. Reduced motion removes transition movement. At narrow widths the top navigation becomes a second row rather than an inaccessible hover-only menu.
+
+The new read-only `scripts/verify_navigation.py` exercises real top-menu search and routing, pending/finished activity links, hover and pinned behavior, outside dismissal, keyboard order/Escape, touch input, responsive widths, reduced motion, and absence of review reflow when the overlay opens. The connected procurement replay is rerun as well.
