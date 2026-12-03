@@ -1,12 +1,11 @@
 """E6 PO lifecycle MCP tools over a real MCP client; every envelope passes ``validate_boundary``.
 
-Skipped until the six tools are in the frozen tool contract (coordinator merge of ``mcp_erp.lifecycle_contract``). To exercise
-the proposal before that merge: ``AMBER_E6_APPLY_PROPOSAL=1`` patches the schema view in this process only.
+The six tools are in the promoted tools.schema.json (coordinator merge, #40); the server exposes them only with
+``--enable-lifecycle``.
 """
 from __future__ import annotations
 
 import hashlib
-import os
 from pathlib import Path
 
 import pytest
@@ -14,7 +13,6 @@ from amber_schemas.testing import unexpected_nulls
 from amber_schemas.validate import validate_boundary
 from mcp import Client
 
-from mcp_erp import lifecycle_contract as LC
 from mcp_erp.seed import seed_database
 from mcp_erp.server import LIFECYCLE_TOOLS, SERVER, build_server, contract_defines
 from mcp_erp.store import ErpStore
@@ -26,14 +24,8 @@ ITEM, BUDGET = "EQ-26-2300-002", "26-2300-002"
 
 @pytest.fixture(autouse=True)
 def contract():
-    undo = None
-    if not all(contract_defines(t) for t in LIFECYCLE_TOOLS):
-        if os.environ.get("AMBER_E6_APPLY_PROPOSAL") != "1":
-            pytest.skip("PO lifecycle tools are not in the tool contract yet")
-        undo = LC.install()
+    assert all(contract_defines(t) for t in LIFECYCLE_TOOLS)  # promoted into tools.schema.json (#40)
     yield
-    if undo:
-        undo()
 
 
 @pytest.fixture

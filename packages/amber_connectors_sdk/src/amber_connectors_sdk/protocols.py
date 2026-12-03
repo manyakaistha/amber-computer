@@ -136,7 +136,12 @@ CAPABILITY_CATALOG: dict[tuple[str, str], ToolCapability] = {
         "record_quote": ("draft", "key_required", "lookup_effect"),
         "create_po_draft": ("draft", "key_required", "lookup_effect"),
         "void_po": ("commit", "key_required", "lookup_effect"),
-        "update_submittal": ("commit", "key_required", "lookup_effect")}),
+        "update_submittal": ("commit", "key_required", "lookup_effect"),
+        # E6 (#40) PO lifecycle, exposed only with --enable-lifecycle: issuing/amending a PO commits an order;
+        # recording an ack/delivery/exception resolution changes ERP records only.
+        "issue_po": ("commit", "key_required", "lookup_effect"), "amend_po": ("commit", "key_required", "lookup_effect"),
+        "record_supplier_ack": ("draft", "key_required"), "record_delivery": ("draft", "key_required"),
+        "resolve_po_exception": ("draft", "key_required"), "get_po": _RO}),
     **_caps("mcp-vault", {"vault_put": ("draft", "key_required"), "vault_get": _RO, "vault_versions": _RO,
                           "vault_supersede": ("commit", "key_required")}),
     **_caps("mcp-schedule", {"get_task": _RO, "need_date": _RO, "get_schedule": _RO, "lookup_proposal": _RO,

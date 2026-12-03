@@ -53,10 +53,10 @@ def test_ddl_builds_and_enforces_invariants():
         c.execute("INSERT INTO event_log(job_id,event_type,payload,dedupe_key,plan_version) VALUES ('j1','X','{}','d',0)")
 
 
-def test_registry_is_55_tools_on_12_servers_and_every_ref_resolves():
+def test_registry_is_61_tools_on_12_servers_and_every_ref_resolves():
     reg = V.registry()
     assert len(reg) == 12  # + mcp-gmail (E2, #36)
-    assert sum(len(t) for t in reg.values()) == 55  # 48 frozen + mcp-erp list_project_parties (Wave 3, #11) + 6 mcp-gmail tools (E2, #36)
+    assert sum(len(t) for t in reg.values()) == 61  # 48 frozen + mcp-erp list_project_parties (Wave 3, #11) + 6 mcp-gmail tools (E2, #36) + 6 mcp-erp PO lifecycle tools (E6, #40)
     defs = V.tools_schema()["$defs"]
     for server, tools in reg.items():
         for tool in tools:
