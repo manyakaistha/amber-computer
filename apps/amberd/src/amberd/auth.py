@@ -14,6 +14,7 @@ import re
 from collections.abc import Awaitable, Callable, Mapping
 from secrets import compare_digest
 from typing import Any
+from urllib.parse import parse_qs
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -25,6 +26,7 @@ from amberd.identity.models import (
 )
 from amberd.identity.sso import OidcVerifier, principal_for
 from amberd.identity.store import IdentityStore
+from amberd.workspace_store import MAX_ATTACHMENT_BYTES
 
 
 class BearerAuth:
@@ -68,6 +70,8 @@ def token_from_env(environ: Mapping[str, str]) -> str | None:
 # ================================================================================================ enterprise path
 LEGACY = Principal(actor="legacy_static", tenant_id="legacy", user_id=None, auth_method="legacy_static", legacy=True)
 MAX_BODY = 1_000_000
+ATTACHMENT_BODY = MAX_ATTACHMENT_BYTES + 262_144  # the attachment upload route only: per-file cap plus multipart overhead
+_ATTACHMENT_PATH = re.compile(r"/api/jobs/[^/]+/attachments")
 ScopeResolver = Callable[[str, str], "Awaitable[tuple[str, str] | None] | tuple[str, str] | None"]
 # kind -> (response list key, row field to match, what the allowed set holds)
 _LIST_FILTERS = {"LIST": ("jobs", "job_id", "job"), "LIST_ITEMS_JOB": ("items", "job_id", "job"),
@@ -87,7 +91,7 @@ MCP_TOOLS: dict[str, tuple[Permission, str | None, str | None]] = {
     "cancel_job": (Permission.UPDATE_RECORD, "job", "job_id"),
     "resolve_hitl_approval": (Permission.APPROVE_ACTION, "hitl", "hitl_id"),
 }
-ACTOR_FIELDS = ("resolved_by", "requested_by", "approved_by", "actor", "reviewer", "connected_by")  # client-supplied attribution is overwritten
+ACTOR_FIELDS = ("resolved_by", "requested_by", "approved_by", "actor", "reviewer", "connected_by", "assigned_by")  # client-supplied attribution is overwritten
 
 
 class _Deny(Exception):
@@ -109,7 +113,7 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
         if method == "GET":
             if rest in (["sources"], ["capabilities"], ["mcp", "presets"]):
                 return Permission.READ, "MEMBER", None  # contract/static data, no tenant content
-            if rest in (["next-actions"], ["reconciliation"]):
+            if rest in (["next-actions"], ["reconciliation"], ["notifications"]):
                 return Permission.READ, "LIST_ITEMS_JOB", None
             if rest == ["quarantine"]:
                 return Permission.READ, "LIST_ITEMS_PROJECT", None
@@ -130,8 +134,13 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
     if len(parts) >= 2 and parts[0] == "jobs":
         if method == "GET":
             return Permission.READ, "job", parts[1]
-        if method == "POST" and parts[2:] in (["steer"], ["external-events"]):
+        if method == "POST" and parts[2:] in (["steer"], ["external-events"], ["attachments"]):
             return Permission.UPDATE_RECORD, "job", parts[1]
+        # issue #54: reconciling an UNKNOWN_OUTCOME effect and assigning an owner are approve-level decisions on the job
+        if method == "POST" and len(parts) == 5 and parts[2] == "ledger" and parts[4] == "reconcile":
+            return Permission.APPROVE_ACTION, "job", parts[1]
+        if method == "PUT" and parts[2:] == ["owner"]:
+            return Permission.APPROVE_ACTION, "job", parts[1]
     if len(parts) == 3 and parts[0] == "hitl" and parts[2] == "resolve" and method == "POST":
         return Permission.APPROVE_ACTION, "hitl", parts[1]
     if len(parts) == 3 and parts[0] == "artifacts" and parts[2] == "blob" and method == "GET":
@@ -220,7 +229,8 @@ class IdentityAuth:
         method, path = scope["method"], scope["path"]
         body = b""
         if method in ("POST", "PUT", "PATCH", "DELETE"):
-            body = await self._read_body(receive)
+            upload = method == "POST" and bool(_ATTACHMENT_PATH.fullmatch(path))
+            body = await self._read_body(receive, ATTACHMENT_BODY if upload else MAX_BODY)
         wrap_send, new_body, register_project, list_filter = send, body, None, None
         if path.startswith("/api/") or path == "/api":
             perm, kind, rid = _rest_route(method, path)
@@ -232,6 +242,8 @@ class IdentityAuth:
                 projects = self.store.visible_projects(p.tenant_id, p.user_id)
                 allowed = set(self.store.list_resources("job", p.tenant_id, projects)) if by == "job" else set(projects)
                 list_filter = (key, field, allowed)
+                if kind in ("LIST", "LIST_ITEMS_JOB"):
+                    self._authorize_project_param(p, scope)
             elif kind == "LIST_PROJECTS":
                 assert p.user_id
                 list_filter = ("projects", "project_id", set(self.store.visible_projects(p.tenant_id, p.user_id)))
@@ -245,9 +257,10 @@ class IdentityAuth:
                 register_project = project
             elif kind:
                 self._authorize(p, await self._scope_of(p, kind, rid or ""), perm)  # type: ignore[arg-type]
-            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body:
-                force = (("resolved_by",) if kind == "hitl" else ("reviewer",) if kind == "quarantine"
+            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body and not _ATTACHMENT_PATH.fullmatch(path):
+                force = (("resolved_by",) if kind == "hitl" or path.endswith("/reconcile") else ("reviewer",) if kind == "quarantine"
                          else ("connected_by",) if path.endswith("/mcp/connections") else
+                         ("assigned_by",) if path.endswith("/owner") else
                          ("requested_by",) if path.endswith("/steer") else ())
                 new_body = self._stamp(p, body, force)
         else:  # MCP JSON-RPC
@@ -317,6 +330,16 @@ class IdentityAuth:
             raise _Deny(404, "NOT_FOUND", "project not found")
         return project
 
+    def _authorize_project_param(self, p: Principal, scope: Scope) -> None:
+        """``?project=`` on a listing: the principal must hold READ in that project (403 otherwise, also for projects of
+        another tenant, so the answer is not an existence oracle). The handler then filters in SQL; the response
+        post-filter in ``_filter_list`` remains as a second layer."""
+        wanted = parse_qs(scope.get("query_string", b"").decode("latin-1")).get("project", [])
+        for project in wanted:
+            if not self.store.project_in_tenant(p.tenant_id, project):
+                raise _Deny(403, "PERMISSION_DENIED", "project is not readable by this principal")
+            self._authorize(p, project, Permission.READ)
+
     def _authorize_any(self, p: Principal, perm: Permission) -> None:
         """Pass if the principal holds ``perm`` in at least one visible project (for global, non-tenant resources)."""
         last: _Deny | None = None
@@ -347,7 +370,7 @@ class IdentityAuth:
             return json.dumps(obj).encode()
         return body
 
-    async def _read_body(self, receive: Receive) -> bytes:
+    async def _read_body(self, receive: Receive, limit: int = MAX_BODY) -> bytes:
         chunks, size = [], 0
         while True:
             msg = await receive()
@@ -355,7 +378,7 @@ class IdentityAuth:
                 break
             chunks.append(msg.get("body", b""))
             size += len(chunks[-1])
-            if size > MAX_BODY:
+            if size > limit:
                 raise _Deny(413, "PAYLOAD_TOO_LARGE", "request body too large")
             if not msg.get("more_body"):
                 break
@@ -418,7 +441,8 @@ class IdentityAuth:
 
 
 def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any = None, *,
-                           store: IdentityStore | None = None) -> ASGIApp | None:
+                           store: IdentityStore | None = None,
+                           quarantine_project: Callable[[str], str | None] | None = None) -> ASGIApp | None:
     """Wrap ``app`` in ``IdentityAuth`` when ``AMBER_IDENTITY_DB`` is set, else return None (legacy path unchanged).
 
     The static ``AMBER_TOKEN`` is honoured only with ``AMBER_ALLOW_STATIC_TOKEN=1``. OIDC (optional) needs
@@ -440,7 +464,8 @@ def identity_auth_from_env(app: ASGIApp, environ: Mapping[str, str], engine: Any
                             lambda: json.loads(jwks.read_text(encoding="utf-8")))
     return IdentityAuth(app, store=store, budgets=Budgets(store), oidc=oidc, static_token=token_from_env(environ),
                         allow_static_token=environ.get("AMBER_ALLOW_STATIC_TOKEN") == "1",
-                        scope_resolver=engine_scope_resolver(store, engine) if engine is not None else None,
+                        scope_resolver=(engine_scope_resolver(store, engine, quarantine_project=quarantine_project)
+                                        if engine is not None else None),
                         rate_limit_per_minute=int(environ.get("AMBER_RATE_LIMIT_PER_MINUTE", "0")) or None)
 
 
