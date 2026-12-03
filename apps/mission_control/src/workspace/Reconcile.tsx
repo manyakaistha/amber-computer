@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import type { RefObject } from "react";
 import { ApiError } from "../api";
 import { relativeTime } from "../shell/jobs";
-import type { Dag, LedgerEntry } from "../types";
+import type { Dag, EventRow, LedgerEntry, Ticket } from "../types";
 import { humanize } from "../ui";
 import type { ApprovalPacket, ReconcileRequest, ReconcileResult, ReconciliationItem } from "../workspaceTypes";
 import { Modal } from "./Modal";
@@ -20,6 +20,9 @@ export type ReconcileOutcome = ReconcileRequest["outcome"];
 export interface ReconcileProps {
   /** This job's UNKNOWN_OUTCOME rows from the latest reconciliation read. */
   rows: ReconciliationItem[];
+  /** The reconciliation read failed (latest error) or has not answered yet: an open reconcile ticket is then still announced. */
+  error: string | null;
+  loading: boolean;
   onReconcile: (row: ReconciliationItem, body: ReconcileRequest) => Promise<ReconcileResult>;
   /** Fixture-only: pretend a submission is in flight. */
   forceSubmitting?: boolean;
@@ -54,8 +57,9 @@ function errorText(e: unknown): string {
   }
 }
 
-export function ReconcileSection({ rec, ledger, dag, packets, verifiedActor, offline, now }: {
-  rec: ReconcileProps; ledger: LedgerEntry[]; dag: Dag | null; packets: ApprovalPacket[] | null; verifiedActor: string | null; offline: boolean; now?: number;
+export function ReconcileSection({ rec, ledger, events, tickets, dag, packets, verifiedActor, offline, now }: {
+  rec: ReconcileProps; ledger: LedgerEntry[]; events: EventRow[]; tickets: Ticket[]; dag: Dag | null; packets: ApprovalPacket[] | null;
+  verifiedActor: string | null; offline: boolean; now?: number;
 }) {
   const [done, setDone] = useState<Record<string, Done>>({});
   const [confirm, setConfirm] = useState<{ row: ReconciliationItem; outcome: ReconcileOutcome } | null>(null);
@@ -72,7 +76,11 @@ export function ReconcileSection({ rec, ledger, dag, packets, verifiedActor, off
   // Rows answered here stay listed (with their persisted outcome) after they leave the UNKNOWN_OUTCOME list.
   const keys = new Set(rec.rows.map((r) => r.idem_key));
   const rows = [...rec.rows, ...Object.values(done).filter((d) => !keys.has(d.row.idem_key)).map((d) => d.row)];
-  if (rows.length === 0) return null;
+  // Open reconcile tickets of this job that no listed row carries (list failed, still loading, or not caught up): the
+  // generic decision flow hides them, so they are announced here rather than disappearing.
+  const listed = new Set(rec.rows.map((r) => r.reconcile?.hitl_id).filter(Boolean));
+  const unlisted = tickets.filter((t) => t.status === "OPEN" && isReconcileTicket(t) && !listed.has(t.hitl_id)).length;
+  if (rows.length === 0 && unlisted === 0) return null;
 
   const ask = (row: ReconciliationItem, outcome: ReconcileOutcome) => {
     returnTo.current = triggers.current.get(`${row.idem_key}:${outcome}`) ?? null;
@@ -118,6 +126,11 @@ export function ReconcileSection({ rec, ledger, dag, packets, verifiedActor, off
       </header>
       {open > 0 && <p className="w-muted">Amber sent these actions but never got an answer, so it does not know whether they arrived. It will not send them again on its own. Check the provider's Sent items, then say what happened.</p>}
       {open > 0 && offline && <p className="w-note" role="status">Reconnecting. Reconciliation is paused until Amber is reachable again.</p>}
+      {unlisted > 0 && (
+        <p className="w-note" role="status">{unlisted === 1 ? "A send whose outcome is unknown is" : `${unlisted} sends whose outcome is unknown are`} waiting for you, but {rec.error
+          ? `the list of unknown outcomes could not be loaded (${rec.error}). Amber retries automatically.`
+          : rec.loading ? "the list of unknown outcomes is still loading." : "the list of unknown outcomes does not show it yet. It refreshes automatically."}</p>
+      )}
       {rows.map((r) => {
         const to = target(r, dag, packets);
         const d = done[r.idem_key];
@@ -133,6 +146,7 @@ export function ReconcileSection({ rec, ledger, dag, packets, verifiedActor, off
               <dt>Why unknown</dt><dd>{r.interruption?.reason ? r.interruption.reason.replace(/^UNKNOWN_OUTCOME:\s*/, "") : <span className="w-muted">No reason was recorded</span>}</dd>
             </dl>
             {d && <ResultNote d={d} entry={ledger.find((e) => e.idem_key === r.idem_key) ?? null} verifiedActor={verifiedActor}
+              via={commitVia(events, r.idem_key)}
               focusRef={(el) => { resultRefs.current.set(r.idem_key, el); }} />}
             {pending && (
               <div className="w-actions w-decide-actions">
@@ -196,9 +210,16 @@ function ConfirmReconcile({ row, outcome, to, extRef, setExtRef, who, setWho, ve
   );
 }
 
-/** The persisted outcome: the job ledger row (refreshed after the POST), not the client's intent. */
-function ResultNote({ d, entry, verifiedActor, focusRef }: {
-  d: Done; entry: LedgerEntry | null; verifiedActor: string | null; focusRef: (el: HTMLDivElement | null) => void;
+/** How the ledger row was committed, from its SIDE_EFFECT_COMMITTED event: "act" (the connector sent it), "reconcile" (the
+ *  provider already had it, nothing sent), "operator" (recorded by a person). Null when the event is not loaded. */
+function commitVia(events: EventRow[], key: string): string | null {
+  const e = events.filter((x) => x.event_type === "SIDE_EFFECT_COMMITTED" && x.payload.key === key).at(-1);
+  return typeof e?.payload.via === "string" ? e.payload.via : null;
+}
+
+/** The persisted outcome: the job ledger row (refreshed after the POST) and its commit event, not the client's intent. */
+function ResultNote({ d, entry, via, verifiedActor, focusRef }: {
+  d: Done; entry: LedgerEntry | null; via: string | null; verifiedActor: string | null; focusRef: (el: HTMLDivElement | null) => void;
 }) {
   const status = entry?.status ?? d.result?.row.status ?? null;
   const extRef = entry ? entry.external_ref : d.result?.row.external_ref ?? null;
@@ -207,11 +228,18 @@ function ResultNote({ d, entry, verifiedActor, focusRef }: {
   if (d.error || !d.result) {
     head = d.outcome === "delivered" ? "Not recorded as delivered" : "Re-send not recorded";
     text = d.error ?? "No answer from Amber.";
+  } else if (status === "COMMITTED" && d.outcome === "delivered") {
+    head = "Recorded as delivered";
+    text = `Ledger: COMMITTED · message ID ${extRef ?? "not recorded"}. Nothing was sent again.`;
+  } else if (status === "COMMITTED" && via === "act") {
+    head = "Re-sent once";
+    text = `Ledger: COMMITTED · new message ID ${extRef ?? "not recorded"}.`;
+  } else if (status === "COMMITTED" && via === "reconcile") {
+    head = "Not re-sent: the provider already had it";
+    text = `Ledger: COMMITTED · message ID ${extRef ?? "not recorded"}, found by the provider lookup before any re-send. Nothing was sent again.`;
   } else if (status === "COMMITTED") {
-    head = d.outcome === "delivered" ? "Recorded as delivered" : "Re-sent once";
-    text = d.outcome === "delivered"
-      ? `Ledger: COMMITTED · message ID ${extRef ?? "not recorded"}. Nothing was sent again.`
-      : `Ledger: COMMITTED · new message ID ${extRef ?? "not recorded"}.`;
+    head = "Committed";
+    text = `Ledger: COMMITTED · message ID ${extRef ?? "not recorded"}. How it was committed is not loaded yet.`;
   } else if (status === "PREPARED") {
     head = "Released for one re-send";
     text = "Ledger: PREPARED. Amber sends this exact action once when the step runs; this note updates when it is committed.";

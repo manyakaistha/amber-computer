@@ -55,7 +55,7 @@ export function JobScreen({ job, onJobsChanged, viewHref }: { job: Job; onJobsCh
   const onReconcile = useCallback(async (row: ReconciliationItem, body: ReconcileRequest) => {
     try { return await ws.reconcile(jobId, row.idem_key, body); } finally { reloadRecon(); data.refresh(); onJobsChanged(); }
   }, [jobId, reloadRecon, data, onJobsChanged]);
-  const reconcile: ReconcileProps | undefined = reconcileLive ? { rows: reconRows, onReconcile } : undefined;
+  const reconcile: ReconcileProps | undefined = reconcileLive ? { rows: reconRows, error: recon.error, loading: recon.loading, onReconcile } : undefined;
 
   const [citation, setCitation] = useState<Citation | null>(null);
   const [selected, setSelected] = useState<string | null>(null);

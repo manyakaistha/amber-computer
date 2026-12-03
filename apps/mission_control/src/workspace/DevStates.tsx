@@ -134,8 +134,15 @@ const STATES: Record<string, { title: string; note: string; props: Fx }> = {
   complete: { title: "Complete (neutral)", note: "Job SUCCEEDED with a committed PO draft in the ledger: neutral status, not green.",
     props: { job: { ...JOB, status: "SUCCEEDED", open_hitl: 0, node_counts: { SUCCEEDED: 12 } }, data: { dag: dag("SUCCEEDED", "SUCCEEDED", "SUCCEEDED"), tickets: [APPROVED_A, RESOLVED], ledger: LEDGER } } },
   reconcile: { title: "Needs reconciliation", note: "Two sends with UNKNOWN_OUTCOME (reconcile_action live). Their reconcile ticket is answered only here. Confirm is simulated: nothing calls Amber.",
-    props: { recommendation: null, schedule: null, reconcile: { rows: UNKNOWN_ROWS, onReconcile: fakeReconcile },
+    props: { recommendation: null, schedule: null, reconcile: { rows: UNKNOWN_ROWS, error: null, loading: false, onReconcile: fakeReconcile },
       data: { dag: RECONCILE_DAG, tickets: [RECONCILE_TICKET, RESOLVED], ledger: UNKNOWN_ROWS } } },
+  "reconcile-found": { title: "Reconcile: provider already had it", note: "Not delivered was confirmed, but the re-dispatch lookup found the message: COMMITTED via reconcile, so the note says nothing was re-sent. Simulated.",
+    props: { recommendation: null, schedule: null, reconcile: { rows: UNKNOWN_ROWS.slice(0, 1), error: null, loading: false, onReconcile: async (row, body) => ({ ...(await fakeReconcile(row, body)), row: { ...row, status: "COMMITTED", external_ref: "<found-by-lookup@fixture>" } }) },
+      data: { dag: RECONCILE_DAG, tickets: [RECONCILE_TICKET, RESOLVED], events: [...EVENTS, ev(50, "SIDE_EFFECT_COMMITTED", { key: "fixture-key-vb", external_ref: "<found-by-lookup@fixture>", via: "reconcile" }, "system", "rfq_send:V-B", 1)],
+        ledger: [{ ...UNKNOWN_ROWS[0], status: "COMMITTED", external_ref: "<found-by-lookup@fixture>" }] } } },
+  "reconcile-list-error": { title: "Reconcile: list failed", note: "An open reconcile ticket exists but GET /api/workspace/reconciliation failed: the block still announces it (the generic flow hides that ticket).",
+    props: { recommendation: null, schedule: null, reconcile: { rows: [], error: "HTTP_502: Bad Gateway", loading: false, onReconcile: fakeReconcile },
+      data: { dag: RECONCILE_DAG, tickets: [RECONCILE_TICKET, RESOLVED] } } },
   delivery: { title: "Delivery: five states", note: "deliveryFact() from truth/delivery.ts with five inputs.", props: {} },
 };
 

@@ -111,7 +111,7 @@ function Loaded(p: JobDocumentProps) {
         </p>
       )}
 
-      {p.reconcile && <ReconcileSection rec={p.reconcile} ledger={data.ledger} dag={data.dag} packets={p.packets.data} verifiedActor={p.verifiedActor ?? null}
+      {p.reconcile && <ReconcileSection rec={p.reconcile} ledger={data.ledger} events={data.events} tickets={data.tickets} dag={data.dag} packets={p.packets.data} verifiedActor={p.verifiedActor ?? null}
         offline={p.offline} now={p.now} />}
       <DecisionSection {...p} ds={ds} flow={flow} />
       <EvidenceSection {...p} />
