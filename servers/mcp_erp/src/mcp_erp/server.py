@@ -29,6 +29,15 @@ IDEMPOTENT = ToolAnnotations(readOnlyHint=False, idempotentHint=True, destructiv
 LIFECYCLE_TOOLS = ("issue_po", "record_supplier_ack", "amend_po", "record_delivery", "resolve_po_exception", "get_po")
 
 
+def _drop_nulls(v: Any) -> Any:
+    """Envelopes carry no nulls: an absent value is an omitted key."""
+    if isinstance(v, dict):
+        return {k: _drop_nulls(x) for k, x in v.items() if x is not None}
+    if isinstance(v, list):
+        return [_drop_nulls(x) for x in v]
+    return v
+
+
 def contract_defines(tool: str) -> bool:
     try:
         tool_def_names(SERVER, tool)
@@ -97,11 +106,11 @@ def build_server(store: ErpStore, *, enable_lifecycle: bool = False) -> MCPServe
         register_tool(s, server_name=SERVER, tool=name, fn=fn, description=desc, tool_version=VERSION, annotations=ann)
     if enable_lifecycle:
         async def get_po(a: dict[str, Any]) -> ToolOutcome:
-            return ToolOutcome(result=await store.get_po(a["po_number"]))
+            return ToolOutcome(result=_drop_nulls(await store.get_po(a["po_number"])))
 
         def _lifecycle(name: str):
             async def handler(a: dict[str, Any]) -> ToolOutcome:
-                return ToolOutcome(result=await getattr(store, name)(**a))
+                return ToolOutcome(result=_drop_nulls(await getattr(store, name)(**a)))
             return handler
         for name in LIFECYCLE_TOOLS:
             if not contract_defines(name):

@@ -82,7 +82,7 @@ def test_seed_content_matches_the_fixture(erp):
 async def test_vendors_budget_and_submittal_log(erp):
     store, db, _ = erp
     async with Client(build_server(store)) as c:
-        assert {t.name for t in (await c.list_tools()).tools} == set(registry()[SERVER])
+        assert {t.name for t in (await c.list_tools()).tools} == set(registry()[SERVER]) - {"issue_po", "record_supplier_ack", "amend_po", "record_delivery", "resolve_po_exception", "get_po"}  # lifecycle tools need --enable-lifecycle
         v = (await call(c, "list_vendors", {"spec_section": "26 23 00"}))["vendors"]
         assert [x["vendor_id"] for x in v] == ["V-A", "V-B", "V-C", "V-D"]
         assert all(x["rfq_email"] and x["prequalified"] for x in v)
