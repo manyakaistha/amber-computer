@@ -1,0 +1,272 @@
+{
+  "report": [
+    {
+      "name": "01-top",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\merge-641f01d\\01-top.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8Z2EHGB208SKHRWSB56SK3D/summary",
+      "notes": [
+        "found Create PO draft after 0ms",
+        "top",
+        {
+          "probe": "createPoButton",
+          "value": {
+            "bottom": 458,
+            "top": 422,
+            "innerHeight": 900,
+            "underFold": true
+          }
+        },
+        {
+          "probe": "has: Draft only · not sent to vendor",
+          "value": {
+            "has": true
+          }
+        },
+        {
+          "probe": "has: Create PO draft",
+          "value": {
+            "has": true
+          }
+        },
+        {
+          "probe": "bannedText",
+          "value": {
+            "found": [],
+            "checked": 8,
+            "dialogOpen": false
+          }
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02-mobile",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\merge-641f01d\\02-mobile.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8Z2EHGB208SKHRWSB56SK3D/summary",
+      "notes": [
+        "found Create PO draft after 0ms",
+        {
+          "probe": "has: Draft only · not sent to vendor",
+          "value": {
+            "has": true
+          }
+        },
+        {
+          "probe": "mobileButton",
+          "value": {
+            "bottom": 598.25,
+            "scrollWidth": 390,
+            "innerWidth": 390
+          }
+        },
+        {
+          "probe": "bannedText",
+          "value": {
+            "found": [],
+            "checked": 8,
+            "dialogOpen": false
+          }
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03-confirm-dialog",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\merge-641f01d\\03-confirm-dialog.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8Z2EHGB208SKHRWSB56SK3D/summary",
+      "notes": [
+        "found Create PO draft after 0ms",
+        "pointer Create PO draft @594,440",
+        {
+          "probe": "has: Recorded as",
+          "value": {
+            "has": true
+          }
+        },
+        {
+          "probe": "has: Unverified label",
+          "value": {
+            "has": true
+          }
+        },
+        {
+          "probe": "dialog",
+          "value": {
+            "open": true,
+            "input": true,
+            "text": "Create PO draft?\n\nApprove V-C Rev A\n\nAction\nCreate a purchase order draft · erp/create_po_draft Draft only · not sent to vendor\nVendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nAmount\n$1,329,000\nDelivery terms\nShip 10/15/2027 provided approved submittals returned by 03/05/2027; day-for-day thereafter\nRecorded as Unverified label\nCancel\nCreate PO draft"
+          }
+        },
+        {
+          "probe": "bannedText",
+          "value": {
+            "found": [],
+            "checked": 8,
+            "dialogOpen": true
+          }
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04-approve",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\merge-641f01d\\04-approve.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8Z2EHGB208SKHRWSB56SK3D/summary",
+      "notes": [
+        "found Create PO draft after 0ms",
+        "pointer Create PO draft @594,440",
+        "pointer Create PO draft @873,622",
+        "snap 04a-in-flight",
+        {
+          "probe": "resultLine",
+          "value": "Approval recorded\nApprove V-C Rev A · Amber returned OK\nAmber's response · OK\nDismiss"
+        },
+        {
+          "probe": "status",
+          "value": {
+            "has": true,
+            "snippet": "Workflow complete · PO draft created (not issued)\nRecommended vendor\nC",
+            "expected": true
+          }
+        },
+        "scrolled",
+        {
+          "probe": "bannedText",
+          "value": {
+            "found": [],
+            "checked": 8,
+            "dialogOpen": false
+          }
+        },
+        {
+          "probe": "delayedRequests",
+          "value": 1
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05-upload",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\merge-641f01d\\05-upload.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8Z2EHGB208SKHRWSB56SK3D/summary",
+      "notes": [
+        "found Add document after 0ms",
+        {
+          "probe": "has: Add document",
+          "value": {
+            "has": true
+          }
+        },
+        "scrolled",
+        "pointer Add document @560,450",
+        "file chooser opened (selectSingle) -> synthetic-56-merge-check.pdf",
+        {
+          "probe": "resultLine",
+          "value": "Document added\nsynthetic-56-merge-check.pdf · SOURCE_PDF · 599 bytes · sha256 36b7a3a43cbf\nDismiss"
+        },
+        "scrolled",
+        {
+          "probe": "bannedText",
+          "value": {
+            "found": [],
+            "checked": 8,
+            "dialogOpen": false
+          }
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": [
+            200,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06-fallback",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-connect\\var\\ux-proof\\merge-641f01d\\06-fallback.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/#/jobs/job_01M8Z2EHGB208SKHRWSB56SK3D/summary",
+      "notes": [
+        "Add documents Unavailable",
+        {
+          "probe": "fallback",
+          "value": {
+            "text": "Add documents Unavailable",
+            "hasUnavailableBadge": true,
+            "addDocumentButton": false
+          }
+        },
+        {
+          "probe": "bannedText",
+          "value": {
+            "found": [],
+            "checked": 8,
+            "dialogOpen": false
+          }
+        },
+        {
+          "probe": "blockedRequests",
+          "value": [
+            "http://127.0.0.1:15173/api/workspace/sources (inspector)",
+            "http://127.0.0.1:15173/api/workspace/sources (inspector)"
+          ]
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}

@@ -1,0 +1,534 @@
+{
+  "report": [
+    {
+      "name": "20-fx-recheck-escalation",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\20-fx-recheck-escalation.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=301#/dev/states/recheck-escalation",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "{\"label\":\"Continue to the award recommendation\",\"top\":437,\"bottom\":473,\"vh\":900,\"scrollY\":0}"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nUpdated 16:59:00 · 1 min ago\n\nNext action\nRe-checking · award request replaced\nEscalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT…\n\nEvidence conflict · high severity\nBlocks re-check\n\nNo external action\nFull finding\nContinue to the award recommendation\nStop the award\nStatus\nRe-checking with new evidence\nRecommended vendor\nNot computed yet\nDelivery (P80 vs need)\nPending: no recommendation computed yet\nVendor quoted price\nNot available\nLeveled total\nNot available\nOwner adders\nNot available\n\nV-B quote Rev B received → re-checking\n\nDecisions\n1 open\nAll decisions and instructions\nReplaced by newer evidence\nReplaced\nApprove V-C Rev A\n20 min ago\nDemo controls\nEarlier decisions (1)\nEvidence\n4\nSearch evidence\nSupports the decision 2\nAll citations 4\nSpecification Rev A\np. 9\n“2.2.C Main bus ampacity: not less than 5000 A.”\nSupports Review vendor quote · V-B, Review vendor quote · V-C\nV-B quote\nEmail\n“fully per plans and specs”\nSupports Review vendor quote · V-B · Unverified\n\nAdd documents Unavailable\n\nActivity\nShow every event (9)\nJob created\nYou\n40 min ago\nPlan prepared · 12 steps\nAmber\n40 min ago\nApproved: Approve RFQs for the 480V switchgear package\nalpha-reviewer\n35 min ago\nVendor email received\nVendor email\n30 min ago\nRead V-C quote Rev A\nAmber\n30 min ago\nRecommendation ready"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "25-fx-stale-refusal",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\25-fx-stale-refusal.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=302#/dev/states/stale-refusal",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "{\"label\":\"Create PO draft\",\"top\":571,\"bottom\":607,\"vh\":900,\"scrollY\":0}"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nUpdated 16:59:00 · 1 min ago\n\nNext action\nRefused: replaced request\nApprove V-C Rev A\nNothing approved · nothing sent\nAmber's response\nDismiss\nApprove V-B Rev B\n\nCreate a purchase order draft for V-B at USD 1,241,750 (vendor quote).\n\nCreate PO draft\nMeridian Power Systems (SYNTHETIC) · V-B\n$1,241,750\nDraft only · not sent to vendor\nRequest\nCreate PO draft\nReject\nStatus\nWaiting for your decision\nRecommended vendor\nMeridian Power Systems (SYNTHETIC) · V-B\nDelivery (P80 vs need)\nPassed the award schedule check · P80 date not recorded\nThe award rule recorded no late-delivery reason; the forecast date itself is not in this output.\nVendor quoted price\n$1,241,750\nLeveled total\n$1,265,750 Comparison basis · not PO amount\nOwner adders\n$24,000\n\nV-B quote Rev B received → recommendation changed: V-C → V-B\n\nDecisions\n1 open\nAll decisions and instructions\nReplaced by newer evidence\nReplaced\nApprove V-C Rev A\n20 min ago\nDemo controls\nEarlier decisions (1)\nEvidence\n4\nSearch evidence\nSupports the decision 2\nAll citations 4\nV-C quote\np. 2\n“1 Main Switchgear 2A, complete per spec, delivered & set $1,329,000”\nSupports Review vendor quote · V-C\nV-C quote\np. 2\n“Ship 10/15/2027 provided approved submittals returned by 03/05/2027”\nSupports Review vendor quote · V-C\n\nAdd documents Unavailable\n\nActivity\nShow every event (11)\nShow 1 e"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "28-fx-partial",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\28-fx-partial.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=303#/dev/states/partial",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "{\"label\":\"Create PO draft\",\"top\":482,\"bottom\":518,\"vh\":900,\"scrollY\":0}"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nUpdated 16:59:00 · 1 min ago\n\nNot refreshed · evidence, costs\n\nRetry\nNext action\nApprove V-C Rev A\n\nCreate a purchase order draft for V-C at USD 1,329,000 (vendor quote).\n\nCreate PO draft\nCobalt Switchgear Co. (SYNTHETIC) · V-C\n$1,329,000\nDraft only · not sent to vendor\nRequest\nCreate PO draft\nReject\nStatus\nWaiting for your decision\nRecommended vendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nDelivery (P80 vs need)\nP80 2027-11-12 · need 2027-12-01 On time, 19 days early\nforecast at planned award 2027-01-11\nVendor quoted price\n$1,329,000\nLeveled total\n$1,329,000 Comparison basis · not PO amount\nOwner adders\n$0\nDecisions\n1 open\nAll decisions and instructions\nEarlier decisions (1)\nEvidence\n4\nSearch evidence\nSupports the decision 2\nAll citations 4\nV-C quote\np. 2\n“1 Main Switchgear 2A, complete per spec, delivered & set $1,329,000”\nSupports Review vendor quote · V-C\nV-C quote\np. 2\n“Ship 10/15/2027 provided approved submittals returned by 03/05/2027”\nSupports Review vendor quote · V-C\n\nAdd documents Unavailable\n\nActivity\nShow every event (7)\nJob created\nYou\n40 min ago\nPlan prepared · 12 steps\nAmber\n40 min ago\nApproved: Approve RFQs for the 480V switchgear package\nalpha-reviewer\n35 min ago\nVendor email received\nVendor email\n30 min ago\nRead V-C quote Rev A\nAmber\n30 min ago\nRecommendation ready\nAmber\n21 min ago\nAsked fo"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "45-fx-packets-error",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\45-fx-packets-error.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=304#/dev/states/packets-error",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "{\"label\":\"Approve\",\"top\":412,\"bottom\":448,\"vh\":900,\"scrollY\":0}"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nUpdated 16:59:00 · 1 min ago\n\nNext action\nApprove V-C Rev A\n\nCreate a purchase order draft for V-C at USD 1,329,000 (vendor quote).\n\nEffect unavailable\nRequest\nApprove\nReject\nStatus\nWaiting for your decision\nRecommended vendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nDelivery (P80 vs need)\nP80 2027-11-12 · need 2027-12-01 On time, 19 days early\nforecast at planned award 2027-01-11\nVendor quoted price\n$1,329,000\nLeveled total\n$1,329,000 Comparison basis · not PO amount\nOwner adders\n$0\nDecisions\n1 open\nAll decisions and instructions\nEarlier decisions (1)\nEvidence\n4\nSearch evidence\nSupports the decision 2\nAll citations 4\nV-C quote\np. 2\n“1 Main Switchgear 2A, complete per spec, delivered & set $1,329,000”\nSupports Review vendor quote · V-C\nV-C quote\np. 2\n“Ship 10/15/2027 provided approved submittals returned by 03/05/2027”\nSupports Review vendor quote · V-C\n\nAdd documents Unavailable\n\nActivity\nShow every event (7)\nJob created\nYou\n40 min ago\nPlan prepared · 12 steps\nAmber\n40 min ago\nApproved: Approve RFQs for the 480V switchgear package\nalpha-reviewer\n35 min ago\nVendor email received\nVendor email\n30 min ago\nRead V-C quote Rev A\nAmber\n30 min ago\nRecommendation ready\nAmber\n21 min ago\nAsked for a decision: Approve V-C Rev A\nAmber\n20 min ago\nOpen the full timeline\nWorkflow\nGather project inputs\nDone\n3/3\nRequest quotes\n"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "24-fx-complete",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\24-fx-complete.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=305#/dev/states/complete",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "NO BUTTON"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nUpdated 16:59:00 · 1 min ago\n\nStatus\nWorkflow complete · PO draft created (not issued)\nRecommended vendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nDelivery (P80 vs need)\nP80 2027-11-12 · need 2027-12-01 On time, 19 days early\nforecast at planned award 2027-01-11\nVendor quoted price\n$1,329,000\nLeveled total\n$1,329,000 Comparison basis · not PO amount\nOwner adders\n$0\nDecisions\nAll decisions and instructions\n\nNo decision is waiting for you.\n\nEarlier decisions (2)\nEvidence\n4\nSearch evidence\nV-C quote\np. 2\n“1 Main Switchgear 2A, complete per spec, delivered & set $1,329,000”\nSupports Review vendor quote · V-C\nV-C quote\np. 2\n“Ship 10/15/2027 provided approved submittals returned by 03/05/2027”\nSupports Review vendor quote · V-C\nSpecification Rev A\np. 9\n“2.2.C Main bus ampacity: not less than 5000 A.”\nSupports Review vendor quote · V-B, Review vendor quote · V-C\nV-B quote\nEmail\n“fully per plans and specs”\nSupports Review vendor quote · V-B · Unverified\n\nAdd documents Unavailable\n\nActivity\nShow every event (7)\nJob created\nYou\n40 min ago\nPlan prepared · 12 steps\nAmber\n40 min ago\nApproved: Approve RFQs for the 480V switchgear package\nalpha-reviewer\n35 min ago\nVendor email received\nVendor email\n30 min ago\nRead V-C quote Rev A\nAmber\n30 min ago\nRecommendation ready\nAmber\n21 min ago\nAsked for a decision: Approve V-C Rev A\nA"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "47-fx-offline",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\47-fx-offline.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=306#/dev/states/offline",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "{\"label\":\"Create PO draft\",\"top\":434,\"bottom\":470,\"vh\":900,\"scrollY\":0}"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nReconnecting · showing data from 16:59:00\n\nNext action\nApprove V-C Rev A\n\nCreate a purchase order draft for V-C at USD 1,329,000 (vendor quote).\n\nCreate PO draft\nCobalt Switchgear Co. (SYNTHETIC) · V-C\n$1,329,000\nDraft only · not sent to vendor\nRequest\nCreate PO draft\nReject\nPaused · reconnecting\nStatus\nWaiting for your decision\nRecommended vendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nDelivery (P80 vs need)\nP80 2027-11-12 · need 2027-12-01 On time, 19 days early\nforecast at planned award 2027-01-11\nVendor quoted price\n$1,329,000\nLeveled total\n$1,329,000 Comparison basis · not PO amount\nOwner adders\n$0\nDecisions\n1 open\nAll decisions and instructions\nEarlier decisions (1)\nEvidence\n4\nSearch evidence\nSupports the decision 2\nAll citations 4\nV-C quote\np. 2\n“1 Main Switchgear 2A, complete per spec, delivered & set $1,329,000”\nSupports Review vendor quote · V-C\nV-C quote\np. 2\n“Ship 10/15/2027 provided approved submittals returned by 03/05/2027”\nSupports Review vendor quote · V-C\n\nAdd documents Unavailable\n\nActivity\nShow every event (7)\nJob created\nYou\n40 min ago\nPlan prepared · 12 steps\nAmber\n40 min ago\nApproved: Approve RFQs for the 480V switchgear package\nalpha-reviewer\n35 min ago\nVendor email received\nVendor email\n30 min ago\nRead V-C quote Rev A\nAmber\n30 min ago\nRecommendation ready\nAmber\n21 min ago\nAsked for a "
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "49-fx-stale-replaced",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\49-fx-stale-replaced.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=307#/dev/states/stale-replaced",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "NO BUTTON"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nUpdated 16:59:00 · 1 min ago\n\nLatest\nRe-checking · award request pending\nStatus\nRe-checking with new evidence\nRecommended vendor\nBeing re-checked\nDelivery (P80 vs need)\nPending: no recommendation computed yet\nVendor quoted price\nNot available\nLeveled total\nNot available\nOwner adders\nNot available\n\nV-B quote Rev B received → re-checking\n\nDecisions\nAll decisions and instructions\n\nRe-checking · award request pending\n\nReplaced by newer evidence\nReplaced\nApprove V-C Rev A\n20 min ago\nDemo controls\nEarlier decisions (1)\nEvidence\n4\nSearch evidence\nV-C quote\np. 2\n“1 Main Switchgear 2A, complete per spec, delivered & set $1,329,000”\nSupports Review vendor quote · V-C\nV-C quote\np. 2\n“Ship 10/15/2027 provided approved submittals returned by 03/05/2027”\nSupports Review vendor quote · V-C\nSpecification Rev A\np. 9\n“2.2.C Main bus ampacity: not less than 5000 A.”\nSupports Review vendor quote · V-B, Review vendor quote · V-C\nV-B quote\nEmail\n“fully per plans and specs”\nSupports Review vendor quote · V-B · Unverified\n\nAdd documents Unavailable\n\nActivity\nShow every event (9)\nJob created\nYou\n40 min ago\nPlan prepared · 12 steps\nAmber\n40 min ago\nApproved: Approve RFQs for the 480V switchgear package\nalpha-reviewer\n35 min ago\nVendor email received\nVendor email\n30 min ago\nRead V-C quote Rev A\nAmber\n30 min ago\nRecommendation ready\nAmb"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "48-fx-submitting",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\48-fx-submitting.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=308#/dev/states/submitting",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "{\"label\":\"Submitting…\",\"top\":434,\"bottom\":470,\"vh\":900,\"scrollY\":0}"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\n\nProcurement · 480V, 5000A main service switchgear lineup · package SWG-480V-DC02 · spec 26 23 00 · budget cap $1,450,000\n\nUpdated 16:59:00 · 1 min ago\n\nNext action\nApprove V-C Rev A\n\nCreate a purchase order draft for V-C at USD 1,329,000 (vendor quote).\n\nCreate PO draft\nCobalt Switchgear Co. (SYNTHETIC) · V-C\n$1,329,000\nDraft only · not sent to vendor\nRequest\nSubmitting…\nReject\nSubmitting decision…\nStatus\nWaiting for your decision\nRecommended vendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nDelivery (P80 vs need)\nP80 2027-11-12 · need 2027-12-01 On time, 19 days early\nforecast at planned award 2027-01-11\nVendor quoted price\n$1,329,000\nLeveled total\n$1,329,000 Comparison basis · not PO amount\nOwner adders\n$0\nDecisions\n1 open\nAll decisions and instructions\nEarlier decisions (1)\nEvidence\n4\nSearch evidence\nSupports the decision 2\nAll citations 4\nV-C quote\np. 2\n“1 Main Switchgear 2A, complete per spec, delivered & set $1,329,000”\nSupports Review vendor quote · V-C\nV-C quote\np. 2\n“Ship 10/15/2027 provided approved submittals returned by 03/05/2027”\nSupports Review vendor quote · V-C\n\nAdd documents Unavailable\n\nActivity\nShow every event (7)\nJob created\nYou\n40 min ago\nPlan prepared · 12 steps\nAmber\n40 min ago\nApproved: Approve RFQs for the 480V switchgear package\nalpha-reviewer\n35 min ago\nVendor email received\nVendor email\n30 min ago\nRead V-C quote Rev A\nAmber\n30 min ago\nRecommendation ready\nAmber\n21 min ago\nAsked for a decision: Approve "
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "51-fx-core-error",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\51-fx-core-error.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=309#/dev/states/core-error",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "NO BUTTON"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Procure the Alpha 480V main switchgear package\nJob not loaded\nDecisions unavailable\nRetry\nError details"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "52-fx-delivery",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\52-fx-delivery.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=310#/dev/states/delivery",
+      "notes": [
+        {
+          "probe": "rect",
+          "value": "NO BUTTON"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "text",
+          "value": "Delivery: P80 vs need date\nOn time\nP80 2027-11-12 · need 2027-12-01 On time, 19 days early\nforecast at planned award 2027-01-11\nLate\nP80 2027-12-13 · need 2027-12-01 Late by 12 days\nforecast at planned award 2027-01-11\nIf awarded at order-by 2027-03-01: P80 2027-12-20, late\nPending\nPending: no recommendation computed yet\nUnavailable\nUnavailable: no P80 forecast recorded\nNo P80 forecast recorded for this vendor.\nCheck passed, no date\nPassed the award schedule check · P80 date not recorded\nThe award rule recorded no late-delivery reason; the forecast date itself is not in this output."
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "21-fx-recheck-escalation-390",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\21-fx-recheck-escalation-390.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=311#/dev/states/recheck-escalation",
+      "notes": [
+        {
+          "probe": "overflowX",
+          "value": "390 vs 390"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "22-fx-recheck-escalation-dialog",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\22-fx-recheck-escalation-dialog.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=312#/dev/states/recheck-escalation",
+      "notes": [
+        "pointer Continue to @552,450",
+        {
+          "probe": "dialog",
+          "value": "Continue to the award recommendation?\n\nEscalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65]…\n\nNo external action\n\nRecorded as Unverified label\nCancel\nContinue to the award recommendation"
+        },
+        {
+          "probe": "banned",
+          "value": "[]"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "23-fx-recheck-escalation-stop-dialog",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\23-fx-recheck-escalation-stop-dialog.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=313#/dev/states/recheck-escalation",
+      "notes": [
+        "pointer Stop @769,450",
+        {
+          "probe": "dialog",
+          "value": "Stop the award?\n\nEscalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65]…\n\nRecorded as Unverified label\nCancel\nStop the award"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "26-fx-stale-refusal-390",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\26-fx-stale-refusal-390.png",
+      "viewport": "390x844@1",
+      "url": "http://127.0.0.1:15173/?v=314#/dev/states/stale-refusal",
+      "notes": [
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "27-fx-replay-refusal",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\27-fx-replay-refusal.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=315#/dev/states/stale-refusal",
+      "notes": [
+        "pointer Dismiss @1004,279",
+        "pointer Demo controls @438,450",
+        "pointer Test previous approval @468,450",
+        {
+          "probe": "dialog",
+          "value": "Send the replaced approval?\n\nApprove V-C Rev A\n\nReplaced request · expect refusal\n\nRecorded as Unverified label\nCancel\nSend old approval"
+        },
+        "pointer Send old approval @864,548",
+        {
+          "probe": "focused-result",
+          "value": "DIV|Refused: replaced requestApprove V-C Rev ANothing approved ·"
+        },
+        {
+          "probe": "outcome",
+          "value": "Refused: replaced request\nApprove V-C Rev A\nNothing approved · nothing sent\nAmber's response\nDismiss"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "29-fx-partial-retry",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\29-fx-partial-retry.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=316#/dev/states/partial",
+      "notes": [
+        "pointer Retry @607,237",
+        {
+          "probe": "note",
+          "value": "Not refreshed · evidence, costs\n\nRetry"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "46-fx-packets-error-dialog",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\46-fx-packets-error-dialog.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=317#/dev/states/packets-error",
+      "notes": [
+        "pointer Approve @452,430",
+        {
+          "probe": "dialog",
+          "value": "Approve this award?\n\nApprove V-C Rev A\n\nEffect unavailable\n\nRecorded as Unverified label\nCancel\nConfirm approval"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    },
+    {
+      "name": "53-fx-request-disclosure",
+      "file": "C:\\Users\\vishalpj\\Documents\\GitHub\\amber-computer\\.claude\\worktrees\\design-56-workspace\\var\\ux-proof\\clarity-v3\\53-fx-request-disclosure.png",
+      "viewport": "1440x900@1",
+      "url": "http://127.0.0.1:15173/?v=318#/dev/states/partial",
+      "notes": [
+        "pointer Request @436,450",
+        {
+          "probe": "text",
+          "value": "Approve V-C Rev A\n\nCreate a purchase order draft for V-C at USD 1,329,000 (vendor quote).\n\nCreate PO draft\nCobalt Switchgear Co. (SYNTHETIC) · V-C\n$1,329,000\nDraft only · not sent to vendor\nRequest\n\nCreate a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000.\n\nAction\nCreate a purchase order draft · erp/create_po_draft Draft only · not sent to vendor\nVendor\nCobalt Switchgear Co. (SYNTHETIC) · V-C\nAmount\n$1,329,000\nExact effect record: terms and request hash\nCreate PO draft\nReject"
+        },
+        {
+          "probe": "blockedRequests",
+          "value": []
+        },
+        {
+          "probe": "sourcesResponses",
+          "value": []
+        },
+        {
+          "probe": "resolveRequestBodies",
+          "value": []
+        }
+      ]
+    }
+  ],
+  "consoleErrors": []
+}
