@@ -13,9 +13,19 @@ export interface JobData {
   live: boolean;
   error: string | null;
   refresh: () => void;
+  /** Per-resource failure message from the latest refresh; absent key = last attempt succeeded. */
+  resourceErrors?: Partial<Record<JobResource, string>>;
+  /** ISO timestamp of the last refresh in which every resource loaded. */
+  lastUpdated?: string | null;
+  /** True until the first load attempt for this job has settled. */
+  initialLoading?: boolean;
 }
 
-const EMPTY: Omit<JobData, "live" | "error" | "refresh"> = {
+export type JobResource = "dag" | "tickets" | "ledger" | "citations" | "events" | "telemetry";
+const CORE: JobResource[] = ["dag", "tickets"];
+
+type Loaded = Pick<JobData, "dag" | "tickets" | "ledger" | "citations" | "events" | "spans" | "economics">;
+const EMPTY: Loaded = {
   dag: null, tickets: [], ledger: [], citations: [], events: [], spans: [], economics: null,
 };
 
@@ -26,22 +36,38 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
   const latestLoad = useRef(0);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resourceErrors, setResourceErrors] = useState<Partial<Record<JobResource, string>>>({});
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const current = useRef<string | null>(null);
 
   const load = useCallback(async (id: string) => {
     const generation = ++latestLoad.current;
-    try {
-      const [dag, tickets, ledger, citations, events, tel] = await Promise.all([
-        api.dag(id), api.hitl(id), api.ledger(id), api.citations(id), api.events(id), api.telemetry(id),
-      ]);
-      if (current.current !== id || generation !== latestLoad.current) return;
-      setData({ dag, tickets, ledger, citations, events, spans: tel.spans, economics: tel.economics });
-      setLoadedJob(id);
-      setError(null);
-    } catch (e) {
-      if (current.current === id && generation === latestLoad.current) setError(e instanceof Error ? e.message : String(e));
-    }
+    const keys: JobResource[] = ["dag", "tickets", "ledger", "citations", "events", "telemetry"];
+    const results = await Promise.allSettled([
+      api.dag(id), api.hitl(id), api.ledger(id), api.citations(id), api.events(id), api.telemetry(id),
+    ]);
+    if (current.current !== id || generation !== latestLoad.current) return;
+    const errs: Partial<Record<JobResource, string>> = {};
+    const [dag, tickets, ledger, citations, events, tel] = results;
+    results.forEach((r, i) => {
+      if (r.status === "rejected") errs[keys[i]] = r.reason instanceof Error ? r.reason.message : String(r.reason);
+    });
+    // Keep the last good data per resource: only fulfilled results overwrite.
+    setData((d) => ({
+      dag: dag.status === "fulfilled" ? dag.value : d.dag,
+      tickets: tickets.status === "fulfilled" ? tickets.value : d.tickets,
+      ledger: ledger.status === "fulfilled" ? ledger.value : d.ledger,
+      citations: citations.status === "fulfilled" ? citations.value : d.citations,
+      events: events.status === "fulfilled" ? events.value : d.events,
+      spans: tel.status === "fulfilled" ? tel.value.spans : d.spans,
+      economics: tel.status === "fulfilled" ? tel.value.economics : d.economics,
+    }));
+    setResourceErrors(errs);
+    setLoadedJob(id);
+    const coreFailed = CORE.find((k) => errs[k]);
+    setError(coreFailed ? errs[coreFailed]! : null);
+    if (Object.keys(errs).length === 0) setLastUpdated(new Date().toISOString());
   }, []);
 
   const refresh = useCallback(() => {
@@ -54,6 +80,8 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
     setData(EMPTY);
     setLoadedJob(null);
     setError(null);
+    setResourceErrors({});
+    setLastUpdated(null);
     setLive(false);
     if (!jobId) return;
     void load(jobId);
@@ -77,5 +105,7 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
   }, [jobId, load, refresh, onJobChange]);
 
   const matching = loadedJob === jobId;
-  return { ...(matching ? data : EMPTY), live: matching && live, error: current.current === jobId ? error : null, refresh };
+  return { ...(matching ? data : EMPTY), live: matching && live, error: current.current === jobId ? error : null, refresh,
+    resourceErrors: matching ? resourceErrors : {}, lastUpdated: matching ? lastUpdated : null,
+    initialLoading: Boolean(jobId) && !matching };
 }
