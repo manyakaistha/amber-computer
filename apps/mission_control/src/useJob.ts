@@ -15,7 +15,7 @@ export interface JobData {
   refresh: () => void;
   /** Per-resource failure message from the latest refresh; absent key = last attempt succeeded. */
   resourceErrors?: Partial<Record<JobResource, string>>;
-  /** ISO timestamp of the last refresh in which every resource loaded. */
+  /** ISO timestamp of the last refresh in which the core resources (dag, tickets) loaded. */
   lastUpdated?: string | null;
   /** True until the first load attempt for this job has settled. */
   initialLoading?: boolean;
@@ -67,7 +67,8 @@ export function useJob(jobId: string | null, onJobChange: () => void): JobData {
     setLoadedJob(id);
     const coreFailed = CORE.find((k) => errs[k]);
     setError(coreFailed ? errs[coreFailed]! : null);
-    if (Object.keys(errs).length === 0) setLastUpdated(new Date().toISOString());
+    // Freshness tracks the decision-critical core (dag, tickets); optional resource failures are reported separately.
+    if (!coreFailed) setLastUpdated(new Date().toISOString());
   }, []);
 
   const refresh = useCallback(() => {
