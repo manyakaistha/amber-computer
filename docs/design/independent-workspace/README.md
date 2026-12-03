@@ -1,5 +1,7 @@
 # Independent workspace revision
 
+Current visual target: the [tactile review workspace](#current-direction-tactile-review-workspace) below. The initial flat screenshots are preserved for comparison.
+
 This is the owner's requested alternative to Vishal's ongoing design, on `design/independent-workspace`. [Draft PR #61](https://github.com/manyakaistha/amber-computer/pull/61) targets `integration/54-followup` so the comparison diff contains the UI and evidence, not the already-published backend slices. Nothing is merged or deployed. Claude is free to continue on its separate branch.
 
 ## Baseline and comparison
@@ -68,3 +70,45 @@ The images are committed to the private repository and embedded in #56. Their re
 ## Remaining boundaries
 
 Selected-project filtering and provider/connection lifecycle behavior still need a dedicated frontend integration pass against the evolving #54 contracts. This revision does not claim to implement all #54 UI checkboxes. Native keyboard, focus, pointer and narrow layout paths were exercised, but this is not a full accessibility certification, browser matrix, or production deployment review. Code splitting remains follow-up work. Keep the baseline and app SHA explicit when comparing Claude's revision; do not auto-merge either design.
+
+## Current direction: tactile review workspace
+
+The owner supplied the Adaption reference again and requested neo-skeuomorphic depth, personality, and motion that explains completed actions. This direction supersedes the flat appearance in the initial screenshot set above. It stays on the same independent branch; Claude's work was not stopped or overwritten.
+
+The material layer is `src/materials.css`. It defines molded navigation, recessed search/segmented controls, raised buttons, and distinct action/review surfaces. `AgentStatus` projects actual workflow, approval, and ledger state without artificial progress percentages. Completed action events appear with a timestamp and finite acknowledgement motion. Working motion runs only for real running steps.
+
+`ReviewBrief` places the proposed change, supplier or recipient, amount, consequences, and deduplicated supporting sources together. Draft-only effects explicitly say they do not issue or send the PO. Technical details remain inspectable. The confirmation uses a packet matched to the request's current nonce and refuses a request that has changed. A pending request shows a spinner and a waiting message; success animates a check seal only after an OK response. Reduced motion shows the same information without movement.
+
+The latest connected captures and result are under [tactile-evidence](tactile-evidence/). The original flat checkpoint is `d67b25c`; the tactile app capture commit is `987be1e`. Compare these exact revisions rather than mixing their CSS.
+
+Reproduce the tactile run with a fresh unique sandbox directory:
+
+```bash
+uv run --all-packages python scripts/demo.py --manual-rev-b --ui dev --dir var/tactile-ui-20261203-v2 --amberd-port 8800 --demo-port 8810 --ui-port 5273
+uv run --no-project --with playwright python scripts/verify_independent_ui.py --out docs/design/independent-workspace/tactile-evidence --record-motion
+```
+
+Motion capture deliberately delays delivery of the actual local approval response by 2400 ms so the pending state can be observed and recorded. It does not fabricate a response, report completion early, or measure production latency. The mock backend still records the decision and effects. Raw recording is ignored; selected evidence is committed. The first tactile run passed, then a second fresh run captured settled frames after small readability refinements. A preliminary screenshot locator matched hidden history as well as the current request; it was narrowed to the open request before capture. No product assertion was weakened.
+
+New evidence:
+
+- [Raised overview and agent-to-human handoff](tactile-evidence/detail-desktop.png)
+- [Human review brief](tactile-evidence/review-desktop.png)
+- [Narrow review brief](tactile-evidence/review-mobile.png)
+- [Request pending](tactile-evidence/approval-pending.png)
+- [Decision recorded](tactile-evidence/approval-recorded.png)
+- [Verification record](tactile-evidence/verification.json)
+
+The same no-live-provider, no-real-communication, no-production-write, no-merge, and no-deploy limits remain in effect. The design is for owner comparison, not an approval claim.
+
+The long exploratory video recording was truncated before completion, so it is not published as motion proof. `scripts/record_tactile_approval.py` captures a bounded actual approval on a separate fresh local replay (`var/tactile-ui-20261203-motion`). That clip shows the initial V-C draft, while the full interaction report and main screenshots show the revised V-B path. The short clip uses an explicitly injected 1800 ms response-delivery delay to make pending feedback visible. Both raw and encoded short recordings are decoded before publication.
+
+- [Approval feedback clip](tactile-evidence/approval-feedback.webm)
+- [Animated feedback preview](tactile-evidence/approval-feedback.gif)
+- [Bounded recording proof](tactile-evidence/short-motion-verification.json)
+
+Record the short clip with:
+
+```bash
+uv run --no-project --with playwright python scripts/record_tactile_approval.py
+```

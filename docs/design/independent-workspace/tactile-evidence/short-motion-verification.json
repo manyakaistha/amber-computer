@@ -1,0 +1,13 @@
+{
+  "source": "Fresh scripts/demo.py local replay, initial V-C draft approval",
+  "response_delivery_delay_ms": 1800,
+  "pending_observed": true,
+  "recorded_observed": true,
+  "approved_ticket_persisted": true,
+  "video": "/home/manya/amber-computer/docs/design/independent-workspace/tactile-evidence/motion-raw/page@5df9264a2f78451ce7244d41a33a415f.webm",
+  "raw_decode_verified": true,
+  "encoded_decode_verified": true,
+  "app_commit": "987be1e",
+  "webm": "approval-feedback.webm",
+  "gif": "approval-feedback.gif"
+}
