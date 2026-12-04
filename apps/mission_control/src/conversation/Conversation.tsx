@@ -442,8 +442,8 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         turns: s.turns.map((t) => t.id === turn.id ? { ...t, answer } : t),
       }));
       if (voiceVisible.current === key) {
-        const spoken = workspaceCopy(chatCopy(summaryOf(answer)), suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic");
-        setAnnouncement([spoken, `${PRODUCT_NAME}’s reply is complete.`].filter(Boolean).join(" "));
+        const summary = chatCopy(summaryOf(answer));
+        setAnnouncement([summary, `${PRODUCT_NAME}’s reply is complete.`].filter(Boolean).join(" "));
       }
       for (const receipt of answer.executed ?? []) {
         if (typeof receipt.action_id === "string") {
@@ -555,7 +555,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           cancelVoice();
         }
       }}>
-      <div className="sr" aria-live="polite" aria-atomic="true" data-answer-announcement>{announcement}</div>
+      <div className="sr" aria-live="polite" aria-atomic="true" data-answer-announcement><WorkspaceText text={announcement} suppliers={suppliers} /></div>
       {drawer && (
         <header className="context-chat-heading">
           <div><strong>{job || `Ask ${PRODUCT_NAME}`}</strong><p><WorkspaceText text={[{ hitl: "Requests", summary: "Job overview", citations: "Evidence", dag: "Workflow", actions: "Inbox" }[context.view] ?? context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")} suppliers={suppliers} /></p></div>
@@ -667,7 +667,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                           setActions((old) => ({ ...old, [actionKey]: value }));
                           setRevision((old) => old + 1);
                           if (value.state === "done" || value.receipt) {
-                            if (value.outcome?.text) setAnnouncement(workspaceCopy(value.outcome.text, suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic"));
+                            if (value.outcome?.text) setAnnouncement(value.outcome.text);
                             onWorkspaceChanged?.();
                           }
                         }} onOpen={openReview} onReopen={onReopen} />;
