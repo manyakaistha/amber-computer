@@ -42,8 +42,12 @@
   --s-7: 28px;
   --s-8: 32px;
   --radius-8: 8px;
-  --radius-12: 12px;
-  --radius-20: 20px;
+  --radius-control: 14px;
+  --radius-field: 16px;
+  --radius-segment: 20px;
+  --radius-card: 24px;
+  --radius-dialog: 28px;
+  --radius-sheet: 36px;
   --radius-pill: 999px;
   --focus-ring: 2px solid var(--focus);
   /* Light falls from the upper left across the canvas and into the wells. */
@@ -76,6 +80,9 @@
     box-shadow 150ms ease, translate 120ms ease;
   --scrim: #162d3040;
   --ease-open: cubic-bezier(.2,.8,.2,1);
+}
+@supports (corner-shape: squircle) {
+  :root { --continuous-corner: squircle; }
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
@@ -118,7 +125,8 @@ button:disabled { opacity: .52; cursor: not-allowed; }
   min-height: 40px;
   padding: var(--s-2) var(--s-3);
   border: 1px solid var(--button-border);
-  border-radius: var(--radius-8);
+  border-radius: var(--radius-control);
+  corner-shape: var(--continuous-corner);
   background: var(--button-fill);
   color: var(--button-ink);
   box-shadow: var(--button-depth);
@@ -166,7 +174,8 @@ button:disabled { opacity: .52; cursor: not-allowed; }
   max-width: 100%;
   padding: var(--s-2) var(--s-3);
   border: 1px solid var(--well-edge);
-  border-radius: var(--radius-8);
+  border-radius: var(--radius-field);
+  corner-shape: var(--continuous-corner);
   background: var(--well-fill);
   box-shadow: var(--well-depth);
 }
@@ -175,13 +184,16 @@ button:disabled { opacity: .52; cursor: not-allowed; }
 .glass-surface:not(dialog) {
   background: var(--bg-surface);
   border: 1px solid var(--edge);
-  border-radius: var(--radius-12);
+  border-radius: var(--radius-card);
+  corner-shape: var(--continuous-corner);
   box-shadow: var(--surface-depth);
 }
 .glass-capsule, .seg { display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; }
 .tab { --button-fill: transparent; --button-border: transparent; --button-depth: none; }
 .tab.on { --button-fill: var(--raised-selected); --button-depth: var(--raised-compact); }
 dialog {
+  border-radius: var(--radius-dialog);
+  corner-shape: var(--continuous-corner);
   color: var(--text);
   background: var(--glass);
   backdrop-filter: var(--glass-filter);
