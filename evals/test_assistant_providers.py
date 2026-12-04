@@ -136,3 +136,16 @@ def test_remote_success(monkeypatch):
         "text": "Hello.",
         "provider": "groq",
     }
+
+
+def test_system_prompt_requires_display_names_full_dates_and_revision_naming():
+    for phrase in (
+        "display names",
+        "supplier_names",
+        "month, day, and year",
+        "Revision A",
+        "need date",
+        "budget cap",
+        "grounded in the snapshot",
+    ):
+        assert phrase in p.SYSTEM

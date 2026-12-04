@@ -3,6 +3,7 @@
 import json
 import re
 from contextvars import ContextVar
+from datetime import date
 
 from amber_harness import core, receipts
 from amber_harness.clock import iso
@@ -173,13 +174,212 @@ def plain_summary(text):
     return " ".join(state.short(sentence, 140) for sentence in sentences[:2]).strip()
 
 
-def review(ticket, action):
-    facts = list(dict.fromkeys(value for value in (ticket["title"], ticket["question"]) if value))
-    packet = json.loads(ticket["proposed_diff"] or "null")
-    effects = packet.get("effects", []) if isinstance(packet, dict) else []
+_REV = re.compile(r"\b[Rr]ev\.?\s+([A-Z]|\d+)\b")
+
+
+def format_usd(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not value.is_integer():
+        return f"${value:,.2f}"
+    return f"${int(value):,}"
+
+
+def format_date(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    try:
+        parsed = date.fromisoformat(raw[:10])
+    except ValueError:
+        return raw
+    return f"{parsed:%b} {parsed.day}, {parsed:%Y}"
+
+
+def humanize_text(text, names=None):
+    if not isinstance(text, str) or not text:
+        return text
+    out = _REV.sub(r"Revision \1", text)
+    for code, display in sorted((names or {}).items(), key=lambda kv: len(kv[0]), reverse=True):
+        if code and display:
+            out = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(code)}(?![A-Za-z0-9_-])", display, out)
+    return out
+
+
+def _packet(ticket):
+    raw = ticket.get("proposed_diff") if hasattr(ticket, "get") else ticket["proposed_diff"]
+    if isinstance(raw, dict):
+        return raw
+    return json.loads(raw or "null")
+
+
+def _effects(packet):
+    if not isinstance(packet, dict):
+        return []
+    return [effect for effect in (packet.get("effects") or []) if isinstance(effect, dict)]
+
+
+def money_consequence(ticket):
+    effects = _effects(_packet(ticket))
+    if not effects:
+        return "Approve this request and release the steps listed in the review."
+    actions = {(e.get("connector"), e.get("action"), e.get("mode")) for e in effects}
+    has_mail = any(e.get("connector") in ("email", "gmail", "outlook") for e in effects)
+    if actions == {("erp", "create_po_draft", "DRAFT")}:
+        return "Approval creates an unissued draft. No supplier notification."
+    if any(e.get("connector") == "erp" and e.get("action") == "issue_po" for e in effects):
+        return (
+            "Approval issues the purchase order and notifies the supplier."
+            if has_mail
+            else "Approval issues the purchase order."
+        )
+    if any(e.get("connector") == "erp" and e.get("action") == "amend_po" for e in effects):
+        return "Approval amends the purchase order. No supplier notification."
+    if has_mail and all(e.get("connector") in ("email", "gmail", "outlook") for e in effects):
+        return "Approval sends the supplier emails listed in the review."
+    return "Approve this request and release the steps listed in the review."
+
+
+def open_review_consequence(ticket, names=None):
+    packet = _packet(ticket)
+    if not isinstance(packet, dict):
+        return ""
+    vendor = packet.get("recommended_vendor")
+    price_text = format_usd(packet.get("recommended_price_usd"))
+    if vendor and names and vendor in names and price_text:
+        return f"Decide whether to approve {names[vendor]}'s {price_text} quote."
+    return ""
+
+
+def _append_budget_and_need(facts, details, *, budget_cap_usd, need_date, total=None):
+    if isinstance(budget_cap_usd, int) and not isinstance(budget_cap_usd, bool) and budget_cap_usd > 0:
+        cap_text = format_usd(budget_cap_usd)
+        if isinstance(total, (int, float)) and not isinstance(total, bool):
+            diff = budget_cap_usd - total
+            if diff >= 0:
+                facts.append(f"Budget cap: {cap_text} ({format_usd(diff)} under cap).")
+            else:
+                facts.append(f"Budget cap: {cap_text} ({format_usd(-diff)} over cap).")
+        else:
+            facts.append(f"Budget cap: {cap_text}.")
+        details.append(f"Budget cap: USD {budget_cap_usd:,}")
+    if need_text := format_date(need_date):
+        facts.append(f"Need date: {need_text}.")
+        details.append(f"Need date: {need_date}")
+
+
+def review(ticket, action, *, context=None):
+    ctx = context or {}
+    names = ctx.get("names") or {}
+    budget_cap_usd = ctx.get("budget_cap_usd")
+    packet = _packet(ticket)
+    effects = _effects(packet)
+    dates = packet.get("dates") if isinstance(packet, dict) and isinstance(packet.get("dates"), dict) else {}
+    need_date = ctx.get("need_date") or dates.get("need_date")
+    facts, details = [], []
+
+    if isinstance(packet, dict) and packet.get("recommended_vendor"):
+        vendor_id = packet["recommended_vendor"]
+        rev = packet.get("recommended_rev") or (packet.get("recommended_terms") or {}).get("quote_rev")
+        price = packet.get("recommended_price_usd")
+        adders = packet.get("owner_adders_usd")
+        total = packet.get("recommended_total_usd")
+        vendor_label = names.get(vendor_id)
+        rev_text = f" (Revision {rev})" if rev else ""
+        price_text = format_usd(price)
+        total_text = format_usd(total)
+        subject = f"Purchase order draft for {vendor_label}{rev_text}" if vendor_label else f"Purchase order draft{rev_text}"
+        if price_text and adders and total_text and total != price:
+            facts.append(f"{subject} at {price_text} ({total_text} comparison total with scope adjustments).")
+        elif price_text:
+            facts.append(f"{subject} at {price_text}.")
+        else:
+            facts.append(f"{subject}.")
+
+        _append_budget_and_need(
+            facts, details, budget_cap_usd=budget_cap_usd, need_date=need_date,
+            total=total if isinstance(total, (int, float)) else price,
+        )
+        award_text = format_date(dates.get("planned_award_date"))
+        order_by_text = format_date(dates.get("order_by_date"))
+        if award_text and order_by_text:
+            facts.append(f"Planned award date: {award_text}; order-by deadline: {order_by_text}.")
+        elif award_text:
+            facts.append(f"Planned award date: {award_text}.")
+        elif order_by_text:
+            facts.append(f"Order-by deadline: {order_by_text}.")
+
+        details.insert(
+            0,
+            f"Vendor code: {vendor_id}"
+            + (f" ({vendor_label})" if vendor_label else "")
+            + (f", Revision {rev}" if rev else ""),
+        )
+        if price is not None:
+            details.append(f"Vendor quote: USD {price:,}" if isinstance(price, (int, float)) else f"Vendor quote: {price}")
+        if adders is not None:
+            details.append(f"Owner adders: USD {adders:,}" if isinstance(adders, (int, float)) else f"Owner adders: {adders}")
+        if total is not None:
+            details.append(f"Leveled comparison total: USD {total:,}" if isinstance(total, (int, float)) else f"Leveled comparison total: {total}")
+        if dates.get("planned_award_date"):
+            details.append(f"Planned award date: {dates['planned_award_date']}")
+        if "order_by_date" in dates:
+            details.append(f"Order-by date: {dates['order_by_date'] or 'not set'}")
+        if dates.get("as_of"):
+            clock = dates.get("as_of_clock") or "engine clock"
+            details.append(f"As of: {dates['as_of']} ({clock})")
+        for flag in packet.get("flags") or []:
+            details.append(f"Flag: {flag}")
+    elif po_draft := next((e for e in effects if e.get("action") == "create_po_draft"), None):
+        args = po_draft.get("args") if isinstance(po_draft.get("args"), dict) else {}
+        vendor_id = po_draft.get("vendor_id") or args.get("vendor_id")
+        amount = po_draft.get("amount_usd") if po_draft.get("amount_usd") is not None else args.get("amount_usd")
+        vendor_label = names.get(vendor_id) if vendor_id else None
+        amount_text = format_usd(amount)
+        if vendor_label and amount_text:
+            facts.append(f"Purchase order draft for {vendor_label} at {amount_text}.")
+        elif amount_text:
+            facts.append(f"Purchase order draft at {amount_text}.")
+        elif vendor_label:
+            facts.append(f"Purchase order draft for {vendor_label}.")
+        else:
+            facts.append("Create a purchase order draft.")
+        _append_budget_and_need(facts, details, budget_cap_usd=budget_cap_usd, need_date=need_date, total=amount)
+        if vendor_id:
+            details.append(f"Vendor code: {vendor_id}" + (f" ({vendor_label})" if vendor_label else ""))
+        if amount is not None:
+            details.append(f"Amount: USD {amount:,}" if isinstance(amount, (int, float)) else f"Amount: {amount}")
+        if ticket["question"]:
+            details.append(ticket["question"])
+    elif isinstance(packet, dict) and packet.get("po_number") and any(e.get("action") == "issue_po" for e in effects):
+        po_number = packet["po_number"]
+        amount = packet.get("amount_usd")
+        vendor_id = packet.get("vendor_id")
+        vendor_label = names.get(vendor_id) if vendor_id else None
+        amt_text = format_usd(amount)
+        facts.append(
+            f"Issue purchase order {po_number}"
+            + (f" for {vendor_label}" if vendor_label else "")
+            + (f" at {amt_text}" if amt_text else "")
+            + "."
+        )
+        _append_budget_and_need(facts, details, budget_cap_usd=budget_cap_usd, need_date=need_date, total=amount)
+        for raw in (ticket["title"], ticket["question"]):
+            if raw:
+                details.append(raw)
+    else:
+        for raw in (ticket["title"], ticket["question"]):
+            if raw:
+                cleaned = humanize_text(raw, names)
+                if not names:
+                    cleaned = re.sub(r"\bV-[A-Z]\b", "the supplier", cleaned)
+                facts.append(cleaned)
+                details.append(raw)
+        _append_budget_and_need(facts, details, budget_cap_usd=budget_cap_usd, need_date=need_date)
+
     for effect in effects:
-        if isinstance(effect, dict) and effect.get("action") == "create_po_draft":
-            facts.append("The approval releases a purchase order draft.")
-            break
+        details.append(f"Effect: {effect.get('connector')}.{effect.get('action')} ({effect.get('mode')})")
+
+    consequence = money_consequence(ticket) if action.get("kind") == "approve" else action["consequence"]
     citations = json.loads(ticket["citation_ids"] or "[]")
-    return {"facts": facts, "consequence": action["consequence"], "citation_ids": citations}
+    return {"facts": facts, "details": details, "consequence": consequence, "citation_ids": citations}
