@@ -20,6 +20,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from amber_harness.actor_context import STATE_KEY, STATE_KEY_MCP, ActorScope
+from amber_harness.core import EngineError
 from amberd.identity.budgets import Budgets, RateLimited
 from amberd.identity.mandates import Authorizer
 from amberd.identity.models import (
@@ -104,8 +105,21 @@ class _Deny(Exception):
 def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, str | None]:
     """(permission, kind, id) for a /api path; kind 'LIST' = scoped listing, 'GLOBAL' = cross-tenant data (legacy only)."""
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
-    if (method, parts) in (("GET", ["assistant", "brief"]), ("POST", ["assistant", "chat"]), ("POST", ["assistant", "transcribe"])):
-        return Permission.READ, "MEMBER", None  # assistant scopes facts before generation
+    if parts[:1] == ["assistant"]:
+        rest = parts[1:]
+        if (
+            (method == "GET" and rest in (["brief"], ["threads"], ["routines"]))
+            or (method in ("GET", "DELETE") and len(rest) == 2 and rest[0] == "threads")
+            or (method == "POST" and (
+                rest in (["chat"], ["transcribe"], ["routines", "detect"])
+                or (len(rest) == 3 and (
+                    (rest[0] == "actions" and rest[2] in {"stage", "execute"})
+                    or (rest[0] == "routines" and rest[2] == "run")
+                ))
+            ))
+        ):
+            return Permission.READ, "MEMBER", None
+        raise _Deny(403, "ROUTE_NOT_ALLOWED", "assistant route is not available")
     if parts == ["health"]:
         return None, None, None
     if parts == ["jobs"] and method == "GET":
@@ -273,6 +287,27 @@ class IdentityAuth:
                 with self.store.lock:
                     projects = self.store.visible_projects(p.tenant_id, p.user_id)
                     scope["state"]["amber_assistant_jobs"] = set(self.store.list_resources("job", p.tenant_id, projects))
+
+                async def authorize_assistant_write(kind: str, resource_id: str | None = None) -> ActorScope:
+                    try:
+                        if kind == "create":
+                            project = self._header_project(p, scope)
+                            self._authorize(p, project, Permission.UPDATE_RECORD)
+                        else:
+                            project = await self._scope_of(p, kind, resource_id or "")
+                            self._authorize(p, project, Permission.APPROVE_ACTION)
+                    except _Deny as exc:
+                        self.store.audit(p.actor, "http.denied", str(exc.status), tenant_id=p.tenant_id,
+                                         detail={"path": path, "method": method, "code": exc.code})
+                        code = "NOT_FOUND" if exc.status == 404 else "PERMISSION_DENIED"
+                        raise EngineError(code, exc.message) from None
+                    return ActorScope(p.actor, p.tenant_id, project)
+
+                def register_assistant_job(job_id: str, project: str) -> None:
+                    self.store.register_resource("job", job_id, p.tenant_id, project)
+
+                scope["state"]["amber_assistant_authorize"] = authorize_assistant_write
+                scope["state"]["amber_assistant_register_job"] = register_assistant_job
             if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body and not _ATTACHMENT_PATH.fullmatch(path):
                 force = (("resolved_by",) if kind == "hitl" or path.endswith("/reconcile") else ("reviewer",) if kind == "quarantine"
                          else ("connected_by",) if path.endswith("/mcp/connections") else
