@@ -1,0 +1,78 @@
+{
+  "method": "GET",
+  "path": "/api/assistant/threads/e51e790273f4422c99a872c218c16eaf",
+  "status": 200,
+  "restart": {
+    "stopped": 1739270,
+    "started": 1741509
+  },
+  "thread_unchanged": true,
+  "thread": {
+    "id": "e51e790273f4422c99a872c218c16eaf",
+    "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+    "messages": [
+      {
+        "id": "492387d74ed945ab8120dbdce28c00fb",
+        "role": "user",
+        "content": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+        "input_mode": "text",
+        "executed": null
+      },
+      {
+        "id": "0842a3a54764418cb69fbf81021c0f77",
+        "role": "assistant",
+        "content": "The Cobalt Switchgear approval is ready for your review. Confirming would approve creation of a $1,329,000 purchase order draft; the draft has not yet been created.",
+        "input_mode": null,
+        "executed": null
+      },
+      {
+        "id": "416bc65740c04505a439a16ec08b3aec",
+        "role": "user",
+        "content": "confirm",
+        "input_mode": "voice",
+        "executed": null
+      },
+      {
+        "id": "1d8236acf9b74ffcbb7541a603b71e51",
+        "role": "assistant",
+        "content": "Confirm the review using its card, or type confirm when exactly one review is staged.",
+        "input_mode": null,
+        "executed": null
+      },
+      {
+        "id": "a4c672b88d4742fe9bae2b3da34b71f3",
+        "role": "user",
+        "content": "confirm",
+        "input_mode": "text",
+        "executed": null
+      },
+      {
+        "id": "62de63dbd45144c28819c0a5529f1d5f",
+        "role": "assistant",
+        "content": "Approval recorded. You can review the receipt below.",
+        "input_mode": null,
+        "executed": [
+          {
+            "hitl_id": "hitl_6DP7349508VG2XFRCRYQYRE2V2",
+            "status": "APPROVED",
+            "job_status": "RUNNING",
+            "resumed_nodes": [
+              "hitl_award"
+            ],
+            "invalidated_nodes": [],
+            "job_id": "job_01M8ZS54SRVR8CH95HSXWCXA3R",
+            "action_id": "2907581ad4724213ae5cc84106dfbac3",
+            "kind": "approve",
+            "dispatch_receipts": [
+              {
+                "receipt_id": "rcpt_2470fa3bb0d679575a2f48ce",
+                "effect_node_id": "po_draft",
+                "request_hash": "db0bac18bdb9b9077d13feee59929ae5504dc31e5e88e3f9872431f554422faa"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

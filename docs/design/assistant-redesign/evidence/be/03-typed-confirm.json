@@ -1,0 +1,56 @@
+{
+  "method": "POST",
+  "path": "/api/assistant/chat",
+  "status": 200,
+  "request": {
+    "thread_id": "e51e790273f4422c99a872c218c16eaf",
+    "input_mode": "text",
+    "message": "confirm"
+  },
+  "response": {
+    "text": "Approval recorded. You can review the receipt below.",
+    "sections": [],
+    "spoken_summary": "Approval recorded. You can review the receipt below.",
+    "thread_id": "e51e790273f4422c99a872c218c16eaf",
+    "message_id": "62de63dbd45144c28819c0a5529f1d5f",
+    "actions": [],
+    "as_of": "2026-12-04T05:42:49.151599+00:00",
+    "page_context": {
+      "job_id": "job_01M8ZS54SRVR8CH95HSXWCXA3R",
+      "view": "chat",
+      "request_id": ""
+    },
+    "summary": "Approval recorded. You can review the receipt below.",
+    "suggestions": [
+      {
+        "label": "Review open requests",
+        "prompt": "What decisions are waiting for review?"
+      },
+      {
+        "label": "Explain the evidence",
+        "prompt": "What evidence supports the current requests?"
+      }
+    ],
+    "executed": [
+      {
+        "hitl_id": "hitl_6DP7349508VG2XFRCRYQYRE2V2",
+        "status": "APPROVED",
+        "job_status": "RUNNING",
+        "resumed_nodes": [
+          "hitl_award"
+        ],
+        "invalidated_nodes": [],
+        "job_id": "job_01M8ZS54SRVR8CH95HSXWCXA3R",
+        "action_id": "2907581ad4724213ae5cc84106dfbac3",
+        "kind": "approve",
+        "dispatch_receipts": [
+          {
+            "receipt_id": "rcpt_2470fa3bb0d679575a2f48ce",
+            "effect_node_id": "po_draft",
+            "request_hash": "db0bac18bdb9b9077d13feee59929ae5504dc31e5e88e3f9872431f554422faa"
+          }
+        ]
+      }
+    ]
+  }
+}

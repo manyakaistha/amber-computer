@@ -53,7 +53,7 @@ SSE_POLL_SECONDS = 0.4
 SSE_HEARTBEAT_SECONDS = 15.0
 MAX_PAGE = 1000
 PDF_COORDINATE_SPACE = "pdf_points_top_left"  # envelope.schema.json: "[x0,y0,x1,y1] in PDF points, top-left origin"
-HTTP_STATUS = {"NOT_FOUND": 404, "STALE_NONCE": 409, "CONFLICT": 409, "INVALID_INPUT": 422,
+HTTP_STATUS = {"NOT_FOUND": 404, "STALE_NONCE": 409, "STALE": 409, "PERMISSION_DENIED": 403, "CONFLICT": 409, "INVALID_INPUT": 422,
                "SCHEMA_VALIDATION_FAILED": 422, "UNAVAILABLE": 503, "PAYLOAD_TOO_LARGE": 413, "UNSUPPORTED_MEDIA_TYPE": 415}
 PROJECT_ID = re.compile(r"[A-Za-z0-9_.:\-]{1,128}")
 RECONCILE_SETTLE_SECONDS = 5.0  # how long the reconcile endpoint waits for the woken node to apply the decision
@@ -1187,7 +1187,9 @@ class Api:
 
     # -- job composer: the registered create_procurement_job tool is the only write path
     async def ws_create_job(self, request: Request) -> Response:
-        body = await _body(request)
+        return await self.create_job(await _body(request), request)
+
+    async def create_job(self, body: dict, request: Request) -> Response:
         keep = ("goal_text", "client_request_id", "project_ref", "goal_overrides", "max_usd", "dry_run")
         # the X-Amber-Project header is the authorised scope under IdentityAuth; project_ref is the unauthenticated fallback
         project = (request.headers.get("x-amber-project") or "").strip() or str(body.get("project_ref") or "").strip() or DEFAULT_PROJECT
@@ -1218,10 +1220,12 @@ class Api:
         return JSONResponse(env, status_code=status)
 
     async def resolve(self, request: Request) -> Response:
-        body = await _body(request)
+        return await self.resolve_request(request.path_params["hitl_id"], await _body(request), request)
+
+    async def resolve_request(self, hitl_id: str, body: dict, request: Request) -> Response:
         keep = ("decision_nonce", "decision", "resolved_by", "option_id", "comment", "constraint_patch")
         return await self._tool("resolve_hitl_approval",
-                                {"hitl_id": request.path_params["hitl_id"], **{k: body[k] for k in keep if k in body}})
+                                {"hitl_id": hitl_id, **{k: body[k] for k in keep if k in body}}, request=request)
 
     async def steer(self, request: Request) -> Response:
         body = await _body(request)
@@ -1337,6 +1341,13 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
     routes = [
         Route("/assistant/brief", assistant.brief),
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
+        Route("/assistant/threads", assistant.threads),
+        Route("/assistant/threads/{thread_id}", assistant.thread_detail, methods=["GET", "DELETE"]),
+        Route("/assistant/actions/{action_id}/stage", assistant.stage, methods=["POST"]),
+        Route("/assistant/actions/{action_id}/execute", assistant.execute, methods=["POST"]),
+        Route("/assistant/routines", assistant.routines),
+        Route("/assistant/routines/detect", assistant.detect, methods=["POST"]),
+        Route("/assistant/routines/{routine_id}/run", assistant.run_routine, methods=["POST"]),
         Route("/assistant/transcribe", assistant.transcribe, methods=["POST"]),
         Route("/health", api.health),
         Route("/jobs", api.list_jobs),
@@ -1382,12 +1393,22 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/jobs/{job_id}/completion", api.ws_completion),
         Route("/jobs/{job_id}/audit-export", api.ws_audit_export),
     ]
-    return Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
+    app = Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
+    app.state.assistant = assistant
+    return app
 
 
 def mount_api(mcp_app: Starlette, api: Starlette) -> Starlette:
     """Serve ``api`` at ``/api`` from the MCP app itself: one process, one port, one auth wrapper, one lifespan."""
     from starlette.routing import Mount
 
+    lifespan = mcp_app.router.lifespan_context
+
+    @contextlib.asynccontextmanager
+    async def with_assistant(app):
+        async with lifespan(app) as state, api.state.assistant.lifespan():
+            yield state
+
+    mcp_app.router.lifespan_context = with_assistant
     mcp_app.router.routes.insert(0, Mount("/api", app=api))
     return mcp_app

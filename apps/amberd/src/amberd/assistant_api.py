@@ -1,18 +1,22 @@
-"""Read-only conversational projection. Models can select links, never execute effects."""
+"""Scoped conversational projection and server-owned assistant workflows."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import json
+import logging
+import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from amber_harness.actor_context import ActorScope, STATE_KEY
 from amber_harness.core import EngineError
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
+
+from amberd import assistant_actions as workflow, assistant_store as db
 from amberd.assistant_providers import (
     AssistantUnavailable,
     MAX_AUDIO,
@@ -20,6 +24,9 @@ from amberd.assistant_providers import (
     generate_reply,
     transcribe_audio,
 )
+
+
+log = logging.getLogger(__name__)
 
 
 def safe_ticket(ticket: dict) -> dict:
@@ -77,6 +84,72 @@ async def until_disconnect(request: Request, work):
 class AssistantApi:
     def __init__(self, api: Any):
         self.api = api
+        self.store = api.engine.store
+        self.initialized = False
+        self.job_creates = asyncio.Lock()
+
+    async def initialize(self):
+        if not self.initialized:
+            await self.store.tx(db.install)
+            self.initialized = True
+
+    @contextlib.asynccontextmanager
+    async def lifespan(self):
+        await self.initialize()
+        if os.getenv("AMBER_ASSISTANT_ROUTINE_SCHEDULER", "1") == "0":
+            yield
+            return
+        task = asyncio.create_task(self.maintenance())
+        try:
+            yield
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    async def maintenance(self):
+        while True:
+            try:
+                await self.store.tx(self.run_due_maintenance)
+            except Exception:
+                log.exception("Assistant routine maintenance failed")
+            await asyncio.sleep(3600)
+
+    @staticmethod
+    def run_due_maintenance(c):
+        clock = datetime.now(timezone.utc)
+
+        def due(task, days):
+            row = c.execute("SELECT ran_at FROM assistant_maintenance WHERE task=?", (task,)).fetchone()
+            if row and clock - datetime.fromisoformat(row["ran_at"]) < timedelta(days=days):
+                return False
+            c.execute("INSERT OR REPLACE INTO assistant_maintenance VALUES (?, ?)", (task, clock.isoformat()))
+            return True
+
+        if due("detect", 2):
+            for tenant, actor in c.execute("SELECT DISTINCT tenant, actor FROM assistant_threads").fetchall():
+                db.detect(c, (tenant, actor))
+        if due("audit", 7):
+            count, uses = c.execute("SELECT count(*), coalesce(sum(uses), 0) FROM assistant_routines").fetchone()
+            log.warning("Assistant routine audit: %d routines with %d observed requests and runs", count, uses)
+
+    def owner(self, request):
+        actor = request.scope.get("state", {}).get(STATE_KEY)
+        if isinstance(actor, ActorScope):
+            return actor.tenant_id, actor.actor
+        if self.api.identity_store is not None:
+            raise EngineError("NOT_FOUND", "Workspace not available")
+        return "legacy", "legacy_static"
+
+    async def write_request(self, request, kind, resource_id=None):
+        state = request.scope.get("state", {})
+        authorize = state.get("amber_assistant_authorize")
+        if authorize:
+            actor = await authorize(kind, resource_id)
+        else:
+            tenant, identity = self.owner(request)
+            actor = ActorScope(identity, tenant, None)
+        return Request({**request.scope, "state": {**state, STATE_KEY: actor}})
 
     def _visible(self, request: Request) -> set[str] | None:
         """Filter before model input, rather than relying on the response-list middleware."""
@@ -99,12 +172,13 @@ class AssistantApi:
             )
             return set(store.list_resources("job", actor.tenant_id, projects))
 
-    async def snapshot(self, request: Request, page: dict, question: str = "") -> dict:
+    async def snapshot(self, request: Request, page: dict, question: str = "", *, bindings=None) -> dict:
         from amberd.rest import _job_row, _hitl_row, _ledger_row
         from amber_harness.completion import completion
 
         visible = self._visible(request)
         job_id = page.get("job_id")
+        focus = page.get("request_id")
         if job_id is not None and (not isinstance(job_id, str) or len(job_id) > 200):
             raise EngineError("INVALID_INPUT", "Invalid job context")
         if job_id and visible is not None and job_id not in visible:
@@ -179,7 +253,7 @@ class AssistantApi:
                 )
                 requests.extend(tickets if not job_id or j["job_id"] == job_id else [])
             rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
-            requests.sort(key=lambda t: (rank.get(t["severity"], 5), t["created_at"]))
+            requests.sort(key=lambda t: (t["hitl_id"] != focus, rank.get(t["severity"], 5), t["created_at"]))
             chosen = (
                 [job_id]
                 if job_id
@@ -256,6 +330,12 @@ class AssistantApi:
                         )
                     ],
                 }
+            if bindings is not None:
+                for ticket in requests[:12]:
+                    row = c.execute("SELECT * FROM hitl_requests WHERE hitl_id=?", (ticket["hitl_id"],)).fetchone()
+                    bound = workflow.ticket_binding(c, row)
+                    if bound:
+                        bindings[ticket["hitl_id"]] = bound
             return {
                 "jobs": jobs,
                 "requests": requests[:12],
@@ -313,43 +393,42 @@ class AssistantApi:
             vendor_names(detail["current_outputs"])
         snap["supplier_names"] = names
         actions = []
-        for t in snap["requests"]:
-            proposal = t.get("proposed_diff") or {}
-            vendor = (
-                proposal.get("recommended_vendor")
-                if isinstance(proposal, dict)
-                else None
+        for ticket in snap["requests"]:
+            proposal = ticket.get("proposed_diff") or {}
+            vendor = proposal.get("recommended_vendor") if isinstance(proposal, dict) else None
+            ticket["display_title"] = (
+                "Review " + names[vendor] + " quote" if vendor in names else ticket["title"]
             )
-            t["display_title"] = (
-                (
-                    "Review " + names[vendor] + " quote"
-                    if vendor in names
-                    else "Review supplier selection"
-                )
-                if vendor
-                else t["title"]
-            )
-            if not job_id or t["job_id"] == job_id:
-                actions.append(
-                    {
-                        "id": "review:" + t["hitl_id"],
-                        "kind": "review_request",
-                        "label": "Review request",
-                        "title": t.get("display_title", t["title"]),
-                        "job_id": t["job_id"],
-                        "request_id": t["hitl_id"],
-                    }
-                )
-        for j in snap["jobs"][:30]:
-            actions.append(
-                {
-                    "id": "job:" + j["job_id"],
-                    "kind": "open_job",
-                    "label": "Open job",
-                    "title": j["goal_text"],
-                    "job_id": j["job_id"],
-                }
-            )
+            request_id = ticket["hitl_id"]
+            destination = {"job_id": ticket["job_id"], "request_id": request_id}
+            actions.append({
+                "id": "review:" + request_id, "kind": "review_request", "label": "Review request",
+                "title": ticket["display_title"], **destination,
+            })
+            if bindings is None or request_id not in bindings:
+                continue
+            if ticket["trigger_type"] == "IRREVERSIBLE_ACTION":
+                # Conservatively require confirmation for all irreversible approvals.
+                actions.append({
+                    "id": "approve:" + request_id, "kind": "approve", "label": ticket["title"],
+                    "consequence": "Approve this request and release the steps listed in the review.",
+                    "money": True, **destination,
+                })
+            if ticket["trigger_type"] == "MISSING_DATA" and ticket["node_id"].startswith("intake:"):
+                field = ticket["node_id"].split(":", 1)[1]
+                patch = workflow.answer_patch(question, field)
+                if patch:
+                    bindings[request_id]["patch"] = patch
+                    actions.append({
+                        "id": "answer:" + request_id, "kind": "answer_request", "label": "Submit " + field,
+                        "consequence": "Provide the requested information so the job can continue.",
+                        "money": False, **destination,
+                    })
+        for job in snap["jobs"][:30]:
+            actions.append({
+                "id": "job:" + job["job_id"], "kind": "open_job", "label": "Open job",
+                "title": job["goal_text"], "job_id": job["job_id"],
+            })
         snap.update(
             {
                 "page_context": {
@@ -389,65 +468,390 @@ class AssistantApi:
             | {"status": assistant_status()}
         )
 
-    async def chat(self, request: Request):
+    async def threads(self, request):
+        await self.initialize()
         try:
-            chunks, size = [], 0
-            async for chunk in request.stream():
-                size += len(chunk)
-                if size > 150000:
-                    return JSONResponse(
-                        {"error": {"message": "Conversation too large"}},
-                        status_code=413,
-                    )
-                chunks.append(chunk)
-            raw = b"".join(chunks)
-            body = json.loads(raw)
-            if not isinstance(body, dict) or not isinstance(
-                body.get("page_context", {}), dict
-            ):
-                raise ValueError("Invalid conversation")
-            if (
-                not isinstance(body.get("message"), str)
-                or not body["message"].strip()
-                or len(body["message"]) > 8000
-                or not isinstance(body.get("history", []), list)
-            ):
-                raise ValueError("Invalid message")
-            snap = await self.snapshot(
-                request, body.get("page_context", {}), body["message"]
-            )
-            reply = await until_disconnect(
-                request,
-                asyncio.wait_for(
-                    generate_reply(body.get("message"), body.get("history", []), snap),
-                    95,
-                ),
-            )
-            # Re-read: an approval might have resolved or been superseded during generation.
-            fresh = await self.snapshot(
-                request, body.get("page_context", {}), body["message"]
-            )
-            allowed = {a["id"]: a for a in fresh["actions"]}
-            reply["actions"] = [
-                allowed[a] for a in reply.pop("action_ids") if a in allowed
+            limit = max(1, min(4, int(request.query_params.get("limit", "4"))))
+        except ValueError:
+            raise EngineError("INVALID_INPUT", "Invalid thread limit") from None
+        owner, visible = self.owner(request), self._visible(request)
+        return JSONResponse(await self.store.read(lambda c: db.threads(c, owner, visible, limit)))
+
+    async def thread_detail(self, request):
+        await self.initialize()
+        owner, visible = self.owner(request), self._visible(request)
+        thread_id = request.path_params["thread_id"]
+
+        def detail(c):
+            row = db.thread(c, owner, thread_id)
+            if request.method == "DELETE":
+                c.execute("DELETE FROM assistant_threads WHERE id=?", (thread_id,))
+                return None
+            if row["job_id"] and visible is not None and row["job_id"] not in visible:
+                raise EngineError("NOT_FOUND", "Conversation not available")
+            return {"id": thread_id, "title": row["title"], "messages": db.messages(c, owner, thread_id, visible)}
+
+        if request.method == "DELETE":
+            await self.store.tx(detail)
+            return Response(status_code=204)
+        return JSONResponse(await self.store.read(detail))
+
+    async def action_body(self, request, *, require_thread=True):
+        body = await self.read_body(request, workflow.ACTION_BODY_LIMIT)
+        thread_id = body.get("thread_id")
+        if thread_id is None and not require_thread:
+            return body
+        if not isinstance(thread_id, str) or not thread_id or len(thread_id) > 200:
+            raise EngineError("INVALID_INPUT", "A thread_id is required")
+        return body
+
+    async def action_for(self, request, thread_id, action_id):
+        owner, visible = self.owner(request), self._visible(request)
+        row = await self.store.read(lambda c: db.action_row(c, owner, thread_id, action_id))
+        action = json.loads(row["action"])
+        if visible is not None and action.get("job_id") and action["job_id"] not in visible:
+            raise EngineError("NOT_FOUND", "Action not available")
+        return row, action, json.loads(row["binding"])
+
+    async def stage(self, request):
+        await self.initialize()
+        body = await self.action_body(request, require_thread=False)
+        action_id = request.path_params["action_id"]
+        thread_id = body.get("thread_id")
+        if thread_id is None:
+            owner = self.owner(request)
+            row = await self.store.read(lambda c: db.action_thread(c, owner, action_id))
+            if row is None:
+                raise EngineError("NOT_FOUND", "Action not available")
+            thread_id = row["thread_id"]
+        result = await self.stage_action(request, thread_id, action_id)
+        return JSONResponse(result)
+
+    async def stage_action(self, request, thread_id, action_id):
+        owner = self.owner(request)
+        _, action, binding = await self.action_for(request, thread_id, action_id)
+        if not action["money"]:
+            raise EngineError("INVALID_INPUT", "This action does not require a confirmation")
+        await self.write_request(request, "hitl", binding["request_id"])
+
+        def stage(c):
+            row = db.action_row(c, owner, thread_id, action_id)
+            if row["state"] not in ("available", "staged"):
+                raise workflow.stale()
+            ticket = workflow.checked_ticket(c, binding)
+            review = workflow.review(ticket, action)
+            c.execute("UPDATE assistant_actions SET state='staged', review=? WHERE id=?",
+                      (json.dumps(review), action_id))
+            return {"action": action | {"state": "staged"}, "review": review}
+
+        try:
+            return await self.store.tx(stage)
+        except EngineError as exc:
+            if exc.code == "STALE":
+                await self.mark_stale(action_id, binding)
+            raise
+
+    async def mark_stale(self, action_id, binding):
+        def update(c):
+            try:
+                workflow.checked_ticket(c, binding)
+            except EngineError as exc:
+                if exc.code != "STALE":
+                    raise
+                c.execute("UPDATE assistant_actions SET state='stale' WHERE id=? AND state!='done'", (action_id,))
+
+        await self.store.tx(update)
+
+    async def execute(self, request):
+        await self.initialize()
+        body = await self.action_body(request)
+        mode = body.get("input_mode")
+        if mode not in ("text", "voice"):
+            raise EngineError("INVALID_INPUT", "Invalid input_mode")
+        result = await self.execute_action(
+            request, body["thread_id"], request.path_params["action_id"],
+            confirmed=mode == "text" and body.get("confirm") is True,
+        )
+        return result if isinstance(result, Response) else JSONResponse({"receipt": result})
+
+    async def execute_action(self, request, thread_id, action_id, *, confirmed=False, typed=False):
+        owner = self.owner(request)
+        row, action, binding = await self.action_for(request, thread_id, action_id)
+        if action["money"] and not confirmed:
+            raise EngineError("PERMISSION_DENIED", "Confirm this action by typing or tapping the card")
+        if row["state"] == "done":
+            if action["money"]:
+                raise workflow.stale()
+            return json.loads(row["receipt"])
+        kind = action["kind"]
+        if kind in ("approve", "answer_request"):
+            scoped = await self.write_request(request, "hitl", binding["request_id"])
+            guard = workflow.RESOLUTION_GUARD.set((owner, thread_id, action_id, binding, typed))
+            try:
+                response = await self.api.resolve_request(binding["request_id"], {
+                    "decision": "approve" if kind == "approve" else "edit",
+                    "decision_nonce": binding["nonce"],
+                    "resolved_by": scoped.scope["state"][STATE_KEY].actor,
+                    **({"constraint_patch": binding["patch"]} if kind == "answer_request" else {}),
+                }, scoped)
+            finally:
+                workflow.RESOLUTION_GUARD.reset(guard)
+            if response.status_code != 200:
+                if response.status_code == 409:
+                    await self.mark_stale(action_id, binding)
+                    raise workflow.stale()
+                return response
+            return await self.store.read(lambda c: json.loads(db.action_row(c, owner, thread_id, action_id)["receipt"]))
+
+        def finish(c, receipt):
+            db.action_row(c, owner, thread_id, action_id)
+            c.execute("UPDATE assistant_actions SET state='done', receipt=? WHERE id=?",
+                      (json.dumps(receipt), action_id))
+            return receipt
+
+        receipt = {"action_id": action_id, "kind": kind}
+        if kind == "open_review":
+            receipt.update({key: action[key] for key in ("job_id", "request_id") if key in action})
+            return await self.store.tx(lambda c: finish(c, receipt))
+        if kind != "start_job":
+            raise EngineError("INVALID_INPUT", "Unsupported action")
+        scoped = await self.write_request(request, "create")
+        project = scoped.scope["state"][STATE_KEY].project_id
+        if project != binding["project"]:
+            raise EngineError("PERMISSION_DENIED", "Use the original project to start this job")
+        async with self.job_creates:
+            row, _, _ = await self.action_for(request, thread_id, action_id)
+            if row["state"] == "done":
+                return json.loads(row["receipt"])
+            response = await self.api.create_job({
+                "goal_text": binding["goal"], "client_request_id": action_id,
+                **({"goal_overrides": binding["goal_overrides"]} if binding["goal_overrides"] else {}),
+            }, scoped)
+            if response.status_code != 200:
+                return response
+            receipt.update(json.loads(response.body)["result"])
+            register = scoped.scope["state"].get("amber_assistant_register_job")
+            if register:
+                register(receipt["job_id"], project)
+            return await self.store.tx(lambda c: finish(c, receipt))
+
+    @staticmethod
+    async def read_body(request, limit):
+        chunks, size = [], 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > limit:
+                raise EngineError("PAYLOAD_TOO_LARGE", "Conversation too large")
+            chunks.append(chunk)
+        try:
+            body = json.loads(b"".join(chunks) or b"{}")
+        except ValueError:
+            raise EngineError("INVALID_INPUT", "Request body must be JSON") from None
+        if not isinstance(body, dict):
+            raise EngineError("INVALID_INPUT", "Request body must be a JSON object")
+        return body
+
+    async def chat(self, request):
+        body = await self.read_body(request, 150_000)
+        return await self.turn(request, body)
+
+    async def turn(self, request, body, *, routine_id=None):
+        await self.initialize()
+        owner, visible = self.owner(request), self._visible(request)
+        message, page = body.get("message"), body.get("page_context", {})
+        thread_id, mode = body.get("thread_id"), body.get("input_mode", "text")
+        history = body.get("history", [])
+        if (not isinstance(message, str) or not message.strip() or len(message) > 8000
+                or not isinstance(page, dict) or not isinstance(history, list)
+                or mode not in ("text", "voice")
+                or (thread_id is not None and (not isinstance(thread_id, str) or not 0 < len(thread_id) <= 200))):
+            raise EngineError("INVALID_INPUT", "Invalid conversation or input_mode")
+        new_thread = thread_id is None
+        if new_thread:
+            thread_id = db.identifier()
+        else:
+            row = await self.store.read(lambda c: db.thread(c, owner, thread_id))
+            if row["job_id"] and visible is not None and row["job_id"] not in visible:
+                raise EngineError("NOT_FOUND", "Conversation not available")
+            if "job_id" not in page and row["job_id"]:
+                page = {**page, "job_id": row["job_id"]}
+            history = await self.store.read(lambda c: db.messages(c, owner, thread_id, visible, history=True))
+
+        bindings = {}
+        snap = await self.snapshot(request, page, message, bindings=bindings)
+        page = snap["page_context"]
+        jobs = {job["job_id"] for job in snap["jobs"]}
+        executed = []
+        actions = []
+        review = None
+
+        if workflow.CONFIRM.fullmatch(message.strip()):
+            pending = [] if new_thread else await self.store.read(lambda c: db.pending_money(c, owner, thread_id))
+            if body.get("input_mode") == "text" and len(pending) == 1 and routine_id is None:
+                result = await self.execute_action(request, thread_id, pending[0]["id"], confirmed=True, typed=True)
+                if isinstance(result, Response):
+                    return result
+                executed.append(result)
+                summary = "Approval recorded. You can review the receipt below."
+            elif pending:
+                summary = "Confirm the review using its card, or type confirm when exactly one review is staged."
+            else:
+                summary = "There is no pending approval in this conversation."
+            reply = {"text": summary, "sections": [], "spoken_summary": summary}
+        else:
+            try:
+                reply = await until_disconnect(
+                    request, asyncio.wait_for(generate_reply(message, history, snap), 95),
+                )
+            except ClientDisconnected:
+                return JSONResponse({}, status_code=499)
+            except asyncio.TimeoutError:
+                return JSONResponse({"error": {"message": "Amber took too long to respond. Try again."}}, status_code=503)
+            except AssistantUnavailable as exc:
+                return JSONResponse({"error": {"message": str(exc)}}, status_code=503)
+
+            fresh_bindings = {}
+            fresh = await self.snapshot(request, page, message, bindings=fresh_bindings)
+            allowed = {action["id"]: action for action in fresh["actions"]}
+            selected = []
+            for candidate in dict.fromkeys(reply.pop("action_ids", [])):
+                action = allowed.get(candidate)
+                if action is None:
+                    continue
+                request_id = action.get("request_id")
+                binding = bindings.get(request_id)
+                if request_id and (binding is None or binding != fresh_bindings.get(request_id)):
+                    continue
+                kind = action["kind"]
+                if kind in ("review_request", "open_job"):
+                    action = {**action, "kind": "open_review", "money": False,
+                              "consequence": "Open the current review or job details."}
+                selected.append((action, binding or {"job_id": action["job_id"]}))
+            for intent in reply.pop("intents", [])[:1]:
+                if intent["kind"] != "start_job":
+                    continue
+                # Accept a literal user goal, not a model-generated rewording or a bare delegation.
+                goal = intent["goal"].strip()
+                if not 10 <= len(goal) <= 4000 or goal.casefold() not in message.casefold():
+                    continue
+                if workflow.DELEGATE.fullmatch(goal.rstrip(".!")):
+                    continue
+                constraints = {item["field"]: patch[item["field"]]
+                               for item in intent["constraints"]
+                               if (patch := workflow.answer_patch(message, item["field"]))}
+                # The existing tool accepts a complete GoalSpec when supplying overrides.
+                overrides = {}
+                if constraints:
+                    from amber_harness.planner.goals import goal_validator, parse_goal
+
+                    overrides, _ = await parse_goal(goal, constraints, {})
+                    if not goal_validator().is_valid(overrides):
+                        continue
+                try:
+                    scoped = await self.write_request(request, "create")
+                except EngineError:
+                    continue
+                project = scoped.scope["state"][STATE_KEY].project_id
+                selected.append((
+                    {"kind": "start_job", "label": "Start job", "money": False,
+                     "consequence": "Start a job with the goal you supplied."},
+                    {"goal": goal, "goal_overrides": overrides, "project": project},
+                ))
+
+            def issue(c):
+                if new_thread:
+                    db.create_thread(c, owner, thread_id, message, page)
+                else:
+                    db.thread(c, owner, thread_id)
+                return [db.issue_action(c, thread_id, action, binding) for action, binding in selected]
+
+            if selected:
+                actions = await self.store.tx(issue)
+                new_thread = False
+            approvals = [action for action in actions if action["money"]]
+            if len(approvals) == 1 and routine_id is None and workflow.APPROVE.match(message.strip()):
+                try:
+                    staged = await self.stage_action(request, thread_id, approvals[0]["id"])
+                except EngineError as exc:
+                    if exc.code not in ("PERMISSION_DENIED", "NOT_FOUND", "STALE"):
+                        raise
+                    if exc.code == "STALE":
+                        approvals[0]["state"] = "stale"
+                else:
+                    review = staged["review"]
+                    approvals[0].update(staged["action"])
+
+            if routine_id is None and workflow.DELEGATE.match(message.strip()):
+                for action in actions:
+                    if action["kind"] not in ("start_job", "answer_request"):
+                        continue
+                    result = await self.execute_action(request, thread_id, action["id"])
+                    if isinstance(result, Response):
+                        return result
+                    executed.append(result)
+                    action["state"] = "done"
+            if executed:
+                summary = "Job started." if executed[0]["kind"] == "start_job" else "Information submitted."
+                reply.update(text=summary, spoken_summary=summary)
+
+        reply.update(thread_id=thread_id, message_id=db.identifier(), actions=actions, as_of=snap["as_of"],
+                     page_context=page, summary=reply["text"])
+        for section in reply["sections"]:
+            section["title"] = section["heading"]
+        reply["spoken_summary"] = workflow.plain_summary(reply.get("spoken_summary") or reply["summary"])
+        reply.setdefault("suggestions", self.default_suggestions(snap))
+        if executed:
+            reply["executed"] = executed
+            jobs.update(receipt["job_id"] for receipt in executed if receipt.get("job_id"))
+        if review is not None:
+            reply["review"] = review
+        if routine_id is None and (match := await self.store.read(lambda c: db.match_routine(c, owner, message, page))):
+            reply["routine_id"] = match
+
+        def save(c):
+            if new_thread:
+                db.create_thread(c, owner, thread_id, message, page)
+            db.save_turn(c, owner, thread_id, message, mode, reply, jobs, routine_id)
+
+        await self.store.tx(save)
+        return JSONResponse(reply)
+
+    @staticmethod
+    def default_suggestions(snap):
+        if snap["requests"]:
+            return [
+                {"label": "Review open requests", "prompt": "What decisions are waiting for review?"},
+                {"label": "Explain the evidence", "prompt": "What evidence supports the current requests?"},
             ]
-            reply["as_of"] = snap["as_of"]
-            reply["page_context"] = snap["page_context"]
-            return JSONResponse(reply)
-        except ClientDisconnected:
-            return JSONResponse({}, status_code=499)
-        except (ValueError, TypeError):
-            return JSONResponse(
-                {"error": {"message": "Enter a message of up to 8,000 characters."}},
-                status_code=422,
-            )
-        except asyncio.TimeoutError:
-            return JSONResponse(
-                {"error": {"message": "Amber took too long to respond. Try again."}},
-                status_code=503,
-            )
-        except AssistantUnavailable as exc:
-            return JSONResponse({"error": {"message": str(exc)}}, status_code=503)
+        return [
+            {"label": "Get a work update", "prompt": "Summarize the jobs I can see."},
+            {"label": "Check for blockers", "prompt": "Which jobs need more information?"},
+        ]
+
+    async def routines(self, request):
+        await self.initialize()
+        owner, visible = self.owner(request), self._visible(request)
+        rows = await self.store.read(lambda c: db.routines(c, owner))
+        return JSONResponse([db.routine_view(row) for row in rows if db.routine_visible(row, visible)])
+
+    async def detect(self, request):
+        await self.initialize()
+        owner, visible = self.owner(request), self._visible(request)
+        return JSONResponse({"created": await self.store.tx(lambda c: db.detect(c, owner, visible))})
+
+    async def run_routine(self, request):
+        await self.initialize()
+        owner, visible = self.owner(request), self._visible(request)
+        routine_id = request.path_params["routine_id"]
+        body = await self.read_body(request, workflow.ACTION_BODY_LIMIT)
+        rows = await self.store.read(lambda c: db.routines(c, owner))
+        row = next((row for row in rows if row["id"] == routine_id and db.routine_visible(row, visible)), None)
+        if row is None:
+            raise EngineError("NOT_FOUND", "Routine not available")
+        return await self.turn(request, {
+            "thread_id": body.get("thread_id"), "message": row["prompt"],
+            "page_context": json.loads(row["page"]), "input_mode": "text",
+        }, routine_id=routine_id)
 
     async def transcribe(self, request: Request):
         try:

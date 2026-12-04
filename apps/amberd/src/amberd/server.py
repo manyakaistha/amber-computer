@@ -258,9 +258,13 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
 
     # ------------------------------------------------------------------ resolve_hitl_approval
     async def resolve_hitl_approval(a: dict[str, Any]) -> ToolOutcome:
-        r = await engine.resolve_hitl(hitl_id=a["hitl_id"], decision_nonce=a["decision_nonce"], decision=a["decision"],
-                                      resolved_by=a["resolved_by"], option_id=a.get("option_id"),
-                                      comment=a.get("comment"), constraint_patch=a.get("constraint_patch"))
+        from amberd.assistant_actions import resolve_hitl
+
+        r = await resolve_hitl(
+            engine, hitl_id=a["hitl_id"], decision_nonce=a["decision_nonce"], decision=a["decision"],
+            resolved_by=a["resolved_by"], option_id=a.get("option_id"),
+            comment=a.get("comment"), constraint_patch=a.get("constraint_patch"),
+        )
         job_id = r.pop("job_id")
         return ToolOutcome(result=r, job_id=job_id)
 
