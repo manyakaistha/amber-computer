@@ -125,6 +125,13 @@ textarea.glass-field {
 .job-record:hover {
   background: var(--teal-wash);
 }
+.job-record:active {
+  background: var(--well-fill);
+  box-shadow: var(--pressed);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .job-record:active { translate: 0 1px; }
+}
 .job-name {
   display: flex;
   gap: var(--s-3);
@@ -248,7 +255,7 @@ textarea.glass-field {
   z-index: 40;
   background: var(--glass);
   backdrop-filter: var(--glass-filter);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-8);
   box-shadow: var(--overlay-depth);
   padding: var(--s-1);
@@ -884,7 +891,7 @@ ul.plain {
   justify-content: space-between;
 }
 .command-palette {
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-8);
   width: min(560px, calc(100% - 30px));
   padding: 0;
@@ -895,8 +902,8 @@ ul.plain {
   align-items: center;
   gap: var(--s-3);
   padding: var(--s-4) var(--s-5);
-  border-bottom: 1px solid var(--edge);
-  background: var(--bg-recess);
+  border-bottom: 1px solid var(--well-edge);
+  background: var(--well-fill);
   box-shadow: var(--well-depth);
 }
 .command-input:focus-within { outline-offset: -3px; }
@@ -908,6 +915,7 @@ ul.plain {
   color: var(--text);
   background: none;
 }
+.command-input input::placeholder, .queue-search input::placeholder { color: var(--text-3); }
 .command-results {
   padding: var(--s-2);
   max-height: 450px;
@@ -1086,7 +1094,7 @@ ul.plain {
 }
 .approval-confirm {
   width: min(620px, calc(100% - 32px));
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-8);
   padding: var(--s-6);
   color: var(--text);
@@ -1796,7 +1804,7 @@ ul.plain {
 .manager-inbox {
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-12);
   background: var(--bg-surface);
   box-shadow: var(--surface-depth);
@@ -1805,9 +1813,9 @@ ul.plain {
 .request-queue {
   min-width: 0;
   padding: var(--s-5) var(--s-3);
-  background: var(--bg-recess);
-  border-right: 1px solid var(--edge);
-  box-shadow: var(--recess);
+  background: var(--well-fill);
+  border-right: 1px solid var(--well-edge);
+  box-shadow: var(--well-depth);
 }
 .queue-heading,
 .section-heading {
@@ -1838,9 +1846,9 @@ ul.plain {
   align-items: center;
   gap: var(--s-2);
   margin: 0 var(--s-1) var(--s-4);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--well-edge);
   border-radius: var(--radius-12);
-  background: var(--bg-recess);
+  background: var(--well-fill);
   padding: var(--s-2);
   color: var(--text-2);
   box-shadow: var(--recess);
@@ -2059,7 +2067,7 @@ ul.plain {
   margin: 0;
   padding: var(--s-4);
   background: var(--well-fill);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--well-edge);
   border-radius: var(--radius-12);
   box-shadow: var(--well-depth);
 }
@@ -2206,10 +2214,10 @@ ul.plain {
 }
 .decision-sources {
   padding: var(--s-4);
-  background: var(--bg-canvas);
-  border: 1px solid var(--edge);
+  background: var(--well-fill);
+  border: 1px solid var(--well-edge);
   border-radius: var(--radius-12);
-  box-shadow: var(--recess);
+  box-shadow: var(--well-depth);
 }
 .decision-sources h4 {
   display: flex;
@@ -2238,7 +2246,7 @@ ul.plain {
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
   color: var(--text);
-  box-shadow: var(--ghost-well);
+  box-shadow: var(--raised-compact);
   transform: none;
   min-width: 0;
   text-align: left;
@@ -2253,6 +2261,9 @@ ul.plain {
 .review-sources button:active,
 .decision-sources .review-sources button:active {
   box-shadow: var(--pressed);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .review-sources button:active { translate: 0 1px; }
 }
 .decision-sources .source-file {
   display: flex;
@@ -2840,7 +2851,7 @@ ul.plain {
 /* A shared inset on every record page leaves the document column aligned. */
 .job-table {
   overflow: clip;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-12);
   background: var(--bg-surface);
   box-shadow: var(--surface-depth);
@@ -2856,8 +2867,8 @@ ul.plain {
 .list-toolbar { border: 0; }
 .document-nav > nav, .list-filters {
   border-radius: var(--radius-12);
-  background: var(--bg-recess);
-  box-shadow: var(--recess);
+  background: var(--well-fill);
+  box-shadow: var(--well-depth);
 }
 .document-nav > nav > button, .list-filters > .btn {
   --button-border: transparent;
@@ -2932,7 +2943,7 @@ ul.plain {
 .job-overview {
   padding: var(--s-4) var(--s-5);
   margin-block: var(--s-3);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-12);
   background: var(--bg-surface);
   box-shadow: var(--surface-depth);
