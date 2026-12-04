@@ -15,10 +15,11 @@ export type ChatAction = {
   state?: "available" | "staged" | "done" | "stale" | "expired";
   job_id?: string;
   request_id?: string;
+  receipt?: Receipt;
 };
 export type InputMode = "text" | "voice";
 export type Receipt = Record<string, unknown>;
-export type Review = { facts: (string | { label: string; value: unknown })[]; consequence: string; citation_ids?: string[] };
+export type Review = { facts?: (string | { label: string; value: unknown })[]; details?: string[]; consequence?: string; citation_ids?: string[] };
 type Section = { title?: string; heading?: string; body?: string; bullets?: string[] };
 export type Suggestion = { label: string; prompt: string };
 export type Reply = {
@@ -38,14 +39,38 @@ export type Reply = {
   routine_id?: string;
   outcome?: { kind: "approved" | "draft_created" | "staged" | "none"; text: string; receipt_ids: string[] };
 };
+type BriefRequest = {
+  hitl_id: string;
+  job_id: string;
+  title: string;
+  display_title?: string;
+  proposed_diff?: { recommended_vendor?: string };
+};
 export type Brief = {
   jobs: { job_id: string; goal_text: string }[];
-  requests: { hitl_id: string; job_id: string; title: string; display_title?: string }[];
+  requests: BriefRequest[];
   actions: ChatAction[];
   total_requests: number;
   total_jobs: number;
   status?: { chat: { available: boolean }; voice: { available: boolean } };
 };
+
+export function supplierNamesFor(requests: BriefRequest[], jobId?: string | null) {
+  const names: Record<string, string> = {};
+  const ambiguous = new Set<string>();
+  for (const request of requests) {
+    if (jobId && request.job_id !== jobId) continue;
+    const code = request.proposed_diff?.recommended_vendor;
+    // The brief exposes this display title alongside the recommendation code.
+    const name = /^Review (.+) quote$/.exec(request.display_title ?? "")?.[1];
+    if (!code || !name || ambiguous.has(code)) continue;
+    if (names[code] && names[code] !== name) {
+      delete names[code];
+      ambiguous.add(code);
+    } else names[code] = name;
+  }
+  return names;
+}
 export type Thread = { id: string; title: string; preview?: string };
 export type Routine = { id: string; title: string; prompt: string };
 export type StoredMessage = Reply & {

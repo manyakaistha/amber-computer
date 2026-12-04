@@ -20,11 +20,13 @@ export interface UseVoiceSessionOptions {
 export interface VoiceSession {
   state: VoiceState;
   level: number;
+  heardSpeech: boolean;
   pendingText: string;
   error?: string;
   start(): void;
   stop(): void;
   cancelPending(): void;
+  pausePending(paused: boolean): void;
   takePendingForEdit(): string;
   speak(text: string): void;
   stopSpeaking(): void;
@@ -99,6 +101,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
 
   const [state, setStateValue] = useState<VoiceState>("idle");
   const [level, setLevelValue] = useState(0);
+  const [heardSpeech, setHeardSpeech] = useState(false);
   const [pendingText, setPendingTextValue] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
   const [muted, setMutedState] = useState(false);
@@ -123,6 +126,8 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
   const rafRef = useRef(0);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSendDeadlineRef = useRef(0);
+  const autoSendRemainingRef = useRef(0);
   const speakSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const setState = useCallback((next: VoiceState) => {
@@ -175,6 +180,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       void ctx.close().catch(() => {});
     }
     setLevel(0);
+    if (mountedRef.current) setHeardSpeech(false);
   }, [setLevel]);
 
   const abortCapture = useCallback(() => {
@@ -227,24 +233,36 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     [cancelSpeechInternal, setState],
   );
 
-  const beginPendingSend = useCallback(
-    (text: string) => {
+  const schedulePending = useCallback(() => {
+    const delay = autoSendRemainingRef.current;
+    autoSendDeadlineRef.current = performance.now() + delay;
+    autoSendTimerRef.current = setTimeout(() => {
+      autoSendTimerRef.current = null;
+      if (!mountedRef.current || stateRef.current !== "pending-send") return;
+      const payload = pendingTextRef.current;
+      setPendingText("");
+      setState("idle");
+      if (payload) onSendRef.current(payload);
+    }, delay);
+  }, [setPendingText, setState]);
+
+  const pausePending = useCallback((paused: boolean) => {
+    if (stateRef.current !== "pending-send") return;
+    if (paused && autoSendTimerRef.current !== null) {
+      autoSendRemainingRef.current = Math.max(0, autoSendDeadlineRef.current - performance.now());
       clearAutoSendTimer();
-      setPendingText(text);
-      setState("pending-send");
-      autoSendTimerRef.current = setTimeout(() => {
-        autoSendTimerRef.current = null;
-        if (!mountedRef.current || stateRef.current !== "pending-send") return;
-        const payload = pendingTextRef.current;
-        setPendingText("");
-        setState("idle");
-        if (payload) {
-          onSendRef.current(payload);
-        }
-      }, autoSendDelayMs);
-    },
-    [autoSendDelayMs, clearAutoSendTimer, setPendingText, setState],
-  );
+    } else if (!paused && autoSendTimerRef.current === null) {
+      schedulePending();
+    }
+  }, [clearAutoSendTimer, schedulePending]);
+
+  const beginPendingSend = useCallback((text: string) => {
+    clearAutoSendTimer();
+    autoSendRemainingRef.current = autoSendDelayMs;
+    setPendingText(text);
+    setState("pending-send");
+    schedulePending();
+  }, [autoSendDelayMs, clearAutoSendTimer, schedulePending, setPendingText, setState]);
 
   const finishTurnAndTranscribe = useCallback(
     (run: number) => {
@@ -498,6 +516,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
             speechOnsetAccumMs += dt;
             if (speechOnsetAccumMs >= SPEECH_ONSET_MIN_MS) {
               speechDetected = true;
+              setHeardSpeech(true);
               lastSpeechAt = now;
             }
           } else {
@@ -694,11 +713,13 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
   return {
     state,
     level,
+    heardSpeech,
     pendingText,
     error,
     start,
     stop,
     cancelPending,
+    pausePending,
     takePendingForEdit,
     speak,
     stopSpeaking,

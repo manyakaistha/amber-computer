@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Citation, Job, Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
-import { money } from "../ui";
+import { decisionNeeded, money, WorkspaceText } from "../ui";
 import { Icon } from "../shell/Icon";
 import { EffectPackets } from "./JobExtras";
 import {
@@ -52,7 +52,7 @@ export function ReviewBrief({
     forecast.award === facts?.dates?.planned_award_date &&
     forecast.need === facts?.dates?.need_date;
   const terms = facts?.recommended_terms?.lead_time;
-  const supplier = (id: string) => context?.names[id] ?? `Supplier ${id}`;
+  const supplier = (id: string) => <WorkspaceText text={context?.names[id] ?? "Supplier name unavailable"} />;
   const missingField = ticket.node_id.startsWith("intake:")
     ? ticket.node_id.slice(7).replaceAll("_", " ")
     : null;
@@ -81,15 +81,11 @@ export function ReviewBrief({
     >
       <div className="decision-kicker">
         <span className="review-dot" />
-        {draft
-          ? "Awaiting approval"
-          : missingField
-            ? "Information required"
-            : "Decision pending"}
+        {missingField ? "Information needed" : decisionNeeded}
       </div>
-      <h3>{title}</h3>
+      <h3><WorkspaceText text={title ?? ""} suppliers={context?.names} /></h3>
       {!draft && !missingField && (
-        <p className="review-summary">{ticket.question}</p>
+        <p className="review-summary"><WorkspaceText text={ticket.question} suppliers={context?.names} /></p>
       )}
       <div className="decision-columns">
         <div className="decision-main">
@@ -101,7 +97,7 @@ export function ReviewBrief({
                   <dd>
                     {supplier(vendor)}
                     <small>
-                      {facts?.recommended_rev ? `Quote revision ${facts.recommended_rev}` : "Supplier quote"}
+                      {facts?.recommended_rev ? `Revision ${facts.recommended_rev}` : "Supplier quote"}
                     </small>
                   </dd>
                 </div>
@@ -153,7 +149,7 @@ export function ReviewBrief({
                 </div>
                 <div className="cost-total">
                   <dt>
-                    Total used to compare suppliers
+                    Quote plus extra project costs
                     <small>
                       Extra project costs are not added to this purchase order.
                     </small>
@@ -176,10 +172,7 @@ export function ReviewBrief({
                 <dl className="delivery-facts">
                   <div>
                     <dt>
-                      Planning delivery date{" "}
-                      <abbr title="Delivery date at the 80th percentile of the schedule model. This is a forecast, not a supplier commitment.">
-                        (P80)
-                      </abbr>
+                      Planned delivery date
                     </dt>
                     <dd>{dateLabel(forecast.date)}</dd>
                   </div>
@@ -262,7 +255,7 @@ export function ReviewBrief({
                       >
                         <td>
                           <strong>{supplier(v.vendor_id)}</strong>
-                          {v.rev && <small>Rev {v.rev}</small>}
+                          {v.rev && <small>Revision {v.rev}</small>}
                         </td>
                         <td className="num">{money(v.leveled_total)}</td>
                         <td>
@@ -276,7 +269,7 @@ export function ReviewBrief({
                                 : "Not eligible"}
                           </span>
                           {[...v.reasons, ...v.flags].map((reason) => (
-                            <small key={reason}>{reasonLabel(reason)}</small>
+                            <small key={reason}><WorkspaceText text={reasonLabel(reason)} suppliers={context?.names} /></small>
                           ))}
                         </td>
                       </tr>
@@ -301,25 +294,25 @@ export function ReviewBrief({
                   <span className="source-file">
                     <Icon name="file" />
                     <span>
-                      {(
+                      <WorkspaceText text={(
                         c.artifact?.logical_name ??
                         c.source_label ??
                         "Source document"
                       )
                         .replace(/^output of /i, "")
-                        .replace(/^quote:(.+)$/, (_, id: string) => `Supplier quote · ${context?.names[id] ?? "Quote"}`)}
+                        .replace(/^quote:(.+)$/, (_, id: string) => `Supplier quote · ${context?.names[id] ?? "Quote"}`)} suppliers={context?.names} />
                       <small>
                         {c.page == null
                           ? c.anchor_type.replaceAll("_", " ").toLowerCase()
                           : `Page ${c.page}`}
                         {c.artifact?.revision
-                          ? ` · Rev ${c.artifact.revision}`
+                          ? ` · Revision ${c.artifact.revision}`
                           : ""}
                       </small>
                     </span>
                     <Icon name="arrow" />
                   </span>
-                  {c.quoted_text && <q>{c.quoted_text}</q>}
+                  {c.quoted_text && <q><WorkspaceText text={c.quoted_text} suppliers={context?.names} /></q>}
                   <small className="source-check">
                     {c.verified
                       ? "Verified source excerpt"
@@ -336,7 +329,7 @@ export function ReviewBrief({
       </div>
       {draft && !compact && (
         <details className="review-original">
-          <summary>Exact order terms and action record</summary>
+          <summary>Details</summary>
           <p>{ticket.question}</p>
           <EffectPackets packet={packet} />
         </details>

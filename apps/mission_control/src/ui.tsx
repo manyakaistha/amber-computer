@@ -1,11 +1,33 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ReactNode } from "react";
+
+export const decisionNeeded = "Needs your decision";
+export const draftApprovalConsequence = "Approval creates an unissued draft. No supplier notification.";
+
+export function workspaceCopy(text: string, suppliers: Record<string, string> = {}) {
+  return text
+    .replace(/\bV-[A-Z]\b/g, (code) => suppliers[code] ?? "the supplier")
+    .replace(/\b(?:Quote revision|Rev\.?)\s+([A-Z])\b/gi, (_, revision: string) => `Revision ${revision.toUpperCase()}`)
+    .replace(/\b(?:Needs decision|Decision needed|Decision pending|Awaiting approval|Waiting for a reviewer)\b/gi, decisionNeeded)
+    .replace(/\b(?:estimated|planning|planned|forecast) delivery(?: date)?\s*\(P80\)/gi, "planned delivery date")
+    .replace(/\bP80\b/gi, "planned delivery date")
+    .replace(/\bPlan v\d+\b/gi, "Plan")
+    .replace(/\bengine clock\b/gi, "workspace time")
+    .replace(/\s*\(SYNTHETIC\)(['’]s)/gi, "$1 (SYNTHETIC)")
+    .replace(/\bGMT(?=[+-]\d)/g, "UTC");
+}
+
+export function WorkspaceText({ text, suppliers }: { text: string; suppliers?: Record<string, string> }) {
+  return workspaceCopy(text, suppliers).split(/\s*\(SYNTHETIC\)/gi).map((part, index) =>
+    <Fragment key={index}>{index > 0 && <>{"\u00a0"}<span className="synthetic-tag">Synthetic</span></>}{part}</Fragment>,
+  );
+}
 
 export function StatusPill({ status }: { status: string }) {
   return (
     <span className={`pill st-${status}`}>
       {{
-        WAITING_HUMAN: "Needs decision",
+        WAITING_HUMAN: decisionNeeded,
         WAITING_EXTERNAL: "Waiting for replies",
         SUCCEEDED: "Workflow finished",
         RUNNING: "In progress",
@@ -73,8 +95,10 @@ const workspaceDateTime = new Intl.DateTimeFormat(undefined, {
   year: "numeric",
   hour: "numeric",
   minute: "2-digit",
-  timeZoneName: "short",
 });
+const localZoneFormats = [undefined, "en-IN", "en-GB", "en-US"].map(
+  (locale) => new Intl.DateTimeFormat(locale, { timeZoneName: "short" }),
+);
 const workspaceCalendarDate = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
@@ -83,7 +107,12 @@ const workspaceCalendarDate = new Intl.DateTimeFormat(undefined, {
 });
 export const workspaceTime = (isoOrMs: string | number) => {
   const parsed = new Date(isoOrMs);
-  return Number.isNaN(parsed.getTime()) ? String(isoOrMs) : workspaceDateTime.format(parsed);
+  if (Number.isNaN(parsed.getTime())) return workspaceCopy(String(isoOrMs));
+  const zones = localZoneFormats.map((format) =>
+    format.formatToParts(parsed).find((part) => part.type === "timeZoneName")?.value ?? "UTC",
+  );
+  const zone = zones.find((label) => !/[+-]\d/.test(label)) ?? zones[0].replace(/^GMT/, "UTC");
+  return `${workspaceDateTime.format(parsed)} ${zone}`;
 };
 export const workspaceDate = (value?: string | null) => {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
@@ -135,9 +164,9 @@ const STEP_LABELS: Record<string, string> = {
   report: "Summarize follow-ups",
 };
 
-export function stepLabel(id: string) {
+export function stepLabel(id: string, suppliers?: Record<string, string>) {
   const [key, ...suffix] = id.split(":");
-  return [STEP_LABELS[key] ?? humanize(key), ...suffix].join(" · ");
+  return workspaceCopy([STEP_LABELS[key] ?? humanize(key), ...suffix].join(" · "), suppliers);
 }
 
 export const STEP_STATUS: Record<string, string> = {

@@ -3,6 +3,7 @@ import type { Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
 import { decisionLabels, isDraftRequest } from "./decisionModel";
 import { Icon } from "../shell/Icon";
+import { draftApprovalConsequence } from "../ui";
 
 export type PendingDecision = {
   ticket: Ticket;
@@ -156,7 +157,7 @@ export function DecisionActions({
         <span>
           <Icon name="inbox" />
           {isDraftRequest(packet)
-            ? "Approval creates an unissued draft. No supplier notification."
+            ? draftApprovalConsequence
             : labels.consequence}
         </span>
         {!definition && !choices.length && (

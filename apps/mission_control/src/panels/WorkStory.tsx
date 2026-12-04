@@ -2,7 +2,8 @@ import { ws } from "../api";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
 import { Resource, useAsync } from "../resilience";
-import { humanize, workspaceTime, stepLabel } from "../ui";
+import { decisionNeeded, humanize, workspaceTime, stepLabel, WorkspaceText } from "../ui";
+import { useDecisionContext } from "./useDecisionContext";
 import { Icon } from "../shell/Icon";
 
 export function WorkMilestones({ data }: { data: JobData }) {
@@ -64,11 +65,14 @@ export function WorkMilestones({ data }: { data: JobData }) {
 
 export function WorkActivity({
   data,
+  jobId,
   onAll,
 }: {
   data: JobData;
+  jobId: string;
   onAll: () => void;
 }) {
+  const { names } = useDecisionContext(jobId, data.dag);
   const decisions = data.tickets.map((t) => ({
     key: t.hitl_id,
     at: t.resolved_at ?? t.created_at,
@@ -77,7 +81,7 @@ export function WorkActivity({
       : !t.actionable
         ? "Amber flagged an issue for review"
         : t.status === "OPEN"
-          ? "Amber requested a decision"
+          ? decisionNeeded
           : t.status === "APPROVED" && t.options.some((option) => (option.option_id ?? option.id) === "ack")
             ? "Issue acknowledged"
             : `Request ${humanize(t.status).toLowerCase()}`,
@@ -98,7 +102,7 @@ export function WorkActivity({
         ? e.status === "COMMITTED"
           ? "Purchase order draft prepared"
           : "Purchase order draft pending"
-        : `${stepLabel(e.node_id)} · ${humanize(e.status).toLowerCase()}`,
+        : `${stepLabel(e.node_id, names)} · ${humanize(e.status).toLowerCase()}`,
     detail:
       e.status === "UNKNOWN_OUTCOME"
         ? "Outcome is uncertain. Reconcile before trying again."
@@ -120,9 +124,9 @@ export function WorkActivity({
   return (
     <section className="work-activity">
       <div className="section-heading">
-        <h2>Work history</h2>
+        <h2>What Amber did</h2>
         <button className="btn ghost small" onClick={onAll}>
-          Execution details
+          Details
           <Icon name="arrow" />
         </button>
       </div>
@@ -133,8 +137,8 @@ export function WorkActivity({
               <Icon name="check" />
             </span>
             <div>
-              <strong>{row.title}</strong>
-              <p>{row.detail}</p>
+              <strong><WorkspaceText text={row.title} /></strong>
+              <p><WorkspaceText text={row.detail} suppliers={names} /></p>
               {row.technical && <details className="work-record"><summary>Details</summary><p>{row.technical}</p></details>}
             </div>
             <time dateTime={row.at}>{workspaceTime(row.at)}</time>

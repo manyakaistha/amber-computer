@@ -74,14 +74,14 @@ export function ConnectionsPanel() {
                 <ul className="tickets">{rows.map((message) => (
                   <li key={message.quarantine_id} className="ticket">
                     <header><h3>{message.subject}</h3><span className="pill st-STALE">{mailReasons[message.reason] ?? "Needs review"}</span></header>
-                    <p className="connection-mail-meta"><span>{message.from}</span><time dateTime={message.received_at}>{workspaceTime(message.received_at)}</time></p>
+                    <p className="connection-mail-meta">{live && <span>{message.from}</span>}<time dateTime={message.received_at}>{workspaceTime(message.received_at)}</time></p>
                     {live && <div className="row wrap">
                       <input className="glass-field" placeholder="Job ID" aria-label="Job ID" value={jobFor[message.quarantine_id] ?? ""}
                         onChange={(event) => setJobFor((old) => ({ ...old, [message.quarantine_id]: event.target.value }))} />
                       <button className="btn small" disabled={!jobFor[message.quarantine_id]?.trim()} onClick={() => void act(message.quarantine_id, "assign")}>Assign to job</button>
                       <button className="btn ghost small" onClick={() => void act(message.quarantine_id, "dismiss")}>Dismiss</button>
                     </div>}
-                    <details className="inspect"><summary>Details</summary><Json value={message} collapsed /></details>
+                    <details className="inspect"><summary>Details</summary>{!live && <p>From {message.from}</p>}<Json value={message} collapsed /></details>
                   </li>
                 ))}</ul>
               )}

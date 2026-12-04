@@ -11,7 +11,7 @@ import { decisionLabels } from "./decisionModel";
 import { WorkResult } from "./WorkStory";
 import { EffectPackets } from "./JobExtras";
 import { DecisionActions, type PendingDecision } from "./DecisionActions";
-import { humanize, Json, workspaceTime } from "../ui";
+import { decisionNeeded, humanize, Json, WorkspaceText, workspaceTime } from "../ui";
 
 type Outcome = {
   ticket: string;
@@ -206,7 +206,7 @@ export function HitlPanel({
         ) : undefined}
       />
       <details className="inspect">
-        <summary>Request record</summary>
+        <summary>Details</summary>
         <p className="mono">
           {t.trigger_type} · {t.severity} · {t.node_id} ·{" "}
           {workspaceTime(t.created_at)}
@@ -227,7 +227,7 @@ export function HitlPanel({
               Review requests
             </h2>
           </div>
-          {open.length > 0 && <span>{open.length} waiting</span>}
+          {open.length > 0 && <span>{decisionNeeded} · {open.length}</span>}
         </div>
       )}
       {selected && open.length > 1 && (
@@ -418,14 +418,14 @@ export function HitlPanel({
               <li key={t.hitl_id}>
                 <details>
                   <summary>
-                    {t.title}{" "}
+                    <WorkspaceText text={t.title} suppliers={context.names} />{" "}
                     <span className="muted">
                       {t.superseded
                         ? "Replaced by a newer request"
                         : humanize(t.status)}
                     </span>
                   </summary>
-                  <p>{t.question}</p>
+                  <p><WorkspaceText text={t.question} suppliers={context.names} /></p>
                   <p className="review-history-meta">
                     {t.resolved_at
                       ? workspaceTime(t.resolved_at)

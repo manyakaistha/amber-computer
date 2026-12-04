@@ -1,6 +1,6 @@
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
-import { stepLabel, workspaceTime } from "../ui";
+import { decisionNeeded, stepLabel, workspaceTime } from "../ui";
 import { Icon } from "./Icon";
 
 /** A readable projection of persisted work, approval, and effect state. No simulated progress. */
@@ -46,7 +46,7 @@ export function AgentStatus({
   const title = {
     offline: "Reconnecting to your agent",
     unknown: "An action needs reconciliation",
-    review: "Ready for your review",
+    review: decisionNeeded,
     working: "Amber is working on it.",
     finished: "This workflow has finished.",
     waiting: "Waiting for the next update.",
@@ -54,7 +54,7 @@ export function AgentStatus({
   const description = {
     offline: "Connection unavailable · Showing last recorded state.",
     unknown: "Action outcome unconfirmed.",
-    review: `${waiting} ${waiting === 1 ? "request" : "requests"} awaiting a decision.`,
+    review: `${waiting} ${waiting === 1 ? "request" : "requests"} to review.`,
     working: `${running} ${running === 1 ? "step is" : "steps are"} running.`,
     finished: "Recorded outcomes below.",
     waiting: "Amber will continue when the required response or event arrives.",

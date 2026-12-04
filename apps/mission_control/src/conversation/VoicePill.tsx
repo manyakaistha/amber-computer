@@ -15,7 +15,7 @@ export interface VoicePillProps {
 
 const DEFAULT_ARIA_LABELS: Record<VoiceState, string> = {
   idle: "Talk to Amber",
-  listening: "Listening — tap to stop",
+  listening: "Cancel listening",
   transcribing: "Transcribing speech",
   "pending-send": "Sending voice message",
   speaking: "Amber is speaking — tap to stop",
@@ -207,6 +207,7 @@ export function VoicePill({
       data-size={size}
       data-level={clampedLevel.toFixed(4)}
       aria-label={accessibleName}
+      title={size === "compact" ? accessibleName : undefined}
       aria-pressed={state === "listening" || state === "speaking"}
       aria-busy={state === "transcribing"}
       style={{ "--voice-level": visualLevel.toFixed(4) } as CSSProperties}
@@ -224,6 +225,9 @@ export function VoicePill({
           <StateCue state={state} />
         </span>
       </span>
+      {size === "hero" && <span className="voice-pill-label" aria-hidden="true">
+        {state === "listening" ? "Listening… · Cancel" : "Talk to Amber"}
+      </span>}
     </button>
   );
 }

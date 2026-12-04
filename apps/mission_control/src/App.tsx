@@ -91,6 +91,7 @@ const kind = (j: Job) =>
 export function App() {
   const [route, setRoute] = useState(readRoute);
   const [chatOpen, setChatOpen] = useState(false);
+  const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
@@ -285,18 +286,18 @@ export function App() {
             </button>
           </nav>
           <div className="topbar-tools">
+            <div ref={setHistorySlot} className="topbar-history-slot" />
             <button
               className="btn ghost topbar-search"
               onClick={showPalette}
               aria-label="Search jobs and navigate"
+              title="Search jobs"
             >
               <Icon name="search" />
-              <span>Search jobs</span>
+              <span className="search-label">Search jobs</span>
+              <span className="search-label-compact">Search</span>
               <kbd>⌘ K</kbd>
             </button>
-            <span className="topbar-demo">
-              <DemoControls onActed={changed} />
-            </span>
             <button
               className="btn ghost topbar-settings"
               onClick={() => go("setup")}
@@ -310,6 +311,7 @@ export function App() {
             <button
               className="btn primary topbar-new"
               aria-label="New job"
+              title="New job"
               onClick={() => go("new")}
             >
               <Icon name="plus" />
@@ -324,6 +326,7 @@ export function App() {
           <Conversation
             visible={route.area === "chat" || chatOpen}
             drawer={route.area !== "chat"}
+            historySlot={historySlot}
             context={{
               job_id:
                 route.area === "detail"
@@ -412,9 +415,7 @@ export function App() {
                     </span>
                     <StatusPill status={j.status} />
                     <span className={`job-next ${j.open_hitl ? "attention-text" : "muted"}`}>
-                      {j.open_hitl
-                        ? `${j.open_hitl} ${j.open_hitl === 1 ? "decision" : "decisions"} to review`
-                        : "No decision waiting"}
+                      {j.open_hitl ? <>Review {j.open_hitl} {j.open_hitl === 1 ? "request" : "requests"}</> : "No decision waiting"}
                     </span>
                     <time dateTime={j.updated_at}>
                       {workspaceTime(j.updated_at)}
@@ -466,12 +467,12 @@ export function App() {
                 <div className="document-heading">
                   <div className="document-meta">
                     <span>{kind(job)}</span>
-                    <span>Plan v{job.plan_version}</span>
+                    <span>Plan</span>
                   </div>
                   <div className="document-title-row">
                     <h1 ref={first} tabIndex={-1}>{jobTitle(job)}</h1>
-                    <button type="button" className="btn context-chat-box" onClick={() => setChatOpen(true)}>
-                      <span className="amber-seal" aria-hidden="true">a</span>Explain it to me<Icon name="arrow" />
+                    <button type="button" className="btn small assistant-action" onClick={() => setChatOpen(true)}>
+                      Explain it to me<Icon name="arrow" />
                     </button>
                   </div>
                 </div>
@@ -541,6 +542,7 @@ export function App() {
                       />
                       <WorkActivity
                         data={data}
+                        jobId={job.job_id}
                         onAll={() => selectTab("timeline")}
                       />
                       <p className="freshness">
@@ -571,6 +573,7 @@ export function App() {
                       <JobFiles jobId={jobId!} version={data.updatedAt} />
                       <CitationsPanel
                         jobId={jobId!}
+                        dag={data.dag}
                         citations={data.citations}
                         selected={citation}
                         onSelect={setCitation}
@@ -624,8 +627,8 @@ export function App() {
                     Review inbox
                   </h1>
                 </div>
-                {route.job && <button type="button" className="btn context-chat-box" onClick={() => setChatOpen(true)}>
-                  <span className="amber-seal" aria-hidden="true">a</span>Explain it to me<Icon name="arrow" />
+                {route.job && <button type="button" className="btn small assistant-action" onClick={() => setChatOpen(true)}>
+                  Explain it to me<Icon name="arrow" />
                 </button>}
               </div>
               <ManagerInbox
@@ -725,16 +728,19 @@ export function App() {
           )}
         </main>
       </div>
-      <ActivityDock
-        jobs={jobs}
-        onOpenJob={openJob}
-        onOpenInbox={() => go("actions")}
-        onOpenRequest={(item) =>
-          item.kind === "failed_step"
-            ? go("detail", item.job_id, "dag")
-            : go("actions", item.job_id, "summary", item.ref)
-        }
-      />
+      <div className="workspace-footer">
+        <ActivityDock
+          jobs={jobs}
+          onOpenJob={openJob}
+          onOpenInbox={() => go("actions")}
+          onOpenRequest={(item) =>
+            item.kind === "failed_step"
+              ? go("detail", item.job_id, "dag")
+              : go("actions", item.job_id, "summary", item.ref)
+          }
+        />
+        <div className="workspace-source"><DemoControls onActed={changed} /></div>
+      </div>
       <dialog
         ref={palette}
         className="command-palette"

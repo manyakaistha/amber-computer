@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -12,8 +13,9 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 SIZES = [(1440, 1000), (820, 960), (390, 844)]
-BRIEF_PROMPT = "What needs my review? Show the current supplier decision and suggest next steps."
+BRIEF_PROMPT = "What needs my review? Show the current supplier decision, a Review request action, and suggested next steps."
 MONEY_PROMPT = "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do."
+RAW_COPY = re.compile(r"\bV-[A-Z]\b|GMT[+-]|\bP80\b|engine clock", re.IGNORECASE)
 
 
 def ensure_audio_fixture(audio_path: Path) -> Path:
@@ -40,7 +42,7 @@ def ensure_audio_fixture(audio_path: Path) -> Path:
                 "-i",
                 str(raw_aiff),
                 "-af",
-                "adelay=300|300,apad=pad_dur=2.2",
+                "adelay=750,apad=pad_dur=2.2",
                 "-ar",
                 "48000",
                 "-ac",
@@ -71,6 +73,10 @@ def assert_layout(page, name: str, width: int) -> None:
             const navTops = navButtons.map((b) => Math.round(b.getBoundingClientRect().top));
             const navWrap = navTops.length > 1 && (Math.max(...navTops) - Math.min(...navTops) > 4);
             const navOverflow = navButtons.some((b) => b.getBoundingClientRect().right > innerWidth + 1);
+            const history = document.querySelector(".topbar-history");
+            const brand = document.querySelector(".topbar-brand");
+            const badge = document.querySelector(".document-nav .nav-count");
+            const jobTabs = document.querySelector(".document-nav > nav");
             return {
                 docOverflow: doc.scrollWidth > innerWidth + 1,
                 mainOverflow: main ? main.scrollWidth > main.clientWidth + 1 : false,
@@ -78,6 +84,12 @@ def assert_layout(page, name: str, width: int) -> None:
                 activityOverlap: (activity && main) ? activity.getBoundingClientRect().top < main.getBoundingClientRect().bottom - 1 : false,
                 navWrap,
                 navOverflow,
+                historyCrowded: history?.getClientRects().length &&
+                    history.getBoundingClientRect().left < brand.getBoundingClientRect().right,
+                decisionBadgeClipped: badge && badge.getBoundingClientRect().right >
+                    jobTabs.getBoundingClientRect().right + 1,
+                chatOverflow: [...document.querySelectorAll(".chat-scroll, .chat-transcript")].some(
+                    el => el.scrollWidth > el.clientWidth + 1),
                 docScrollWidth: doc.scrollWidth,
                 innerWidth,
             };
@@ -89,6 +101,42 @@ def assert_layout(page, name: str, width: int) -> None:
     assert not metrics["activityOverlap"], (name, width, metrics)
     assert not metrics["navWrap"], (name, width, metrics)
     assert not metrics["navOverflow"], (name, width, metrics)
+    assert not metrics["historyCrowded"], (name, width, metrics)
+    assert not metrics["decisionBadgeClipped"], (name, width, metrics)
+    assert not metrics["chatOverflow"], (name, width, metrics)
+    visible_text = page.evaluate(
+        """() => {
+            const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const visible = [];
+            for (let node; (node = nodes.nextNode()); ) {
+                const el = node.parentElement;
+                if (!el || el.closest('.sr, script, style') ||
+                    !el.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true})) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                if (range.getClientRects().length) visible.push(node.textContent);
+            }
+            return visible.join(' ');
+        }"""
+    )
+    assert not (raw := RAW_COPY.search(visible_text)), (name, width, raw.group(), visible_text)
+    if width == 390:
+        undersized = page.evaluate(
+            """() => [...document.querySelectorAll(
+                'button, a[href], summary, input:not([type=hidden]), select, textarea, [role=button], [role=tab]'
+            )].flatMap(el => {
+                if (el.matches('.skip:not(:focus)') || el.closest('[inert], [aria-hidden=true], .sr') ||
+                    !el.checkVisibility({visibilityProperty: true, contentVisibilityAuto: true})) return [];
+                const target = el.matches('input[type=radio], input[type=checkbox], input[type=file]') ?
+                    (el.labels?.[0] || el) : el;
+                const rect = target.getBoundingClientRect();
+                return rect.width >= 43.99 && rect.height >= 43.99 ? [] : [{
+                    name: el.getAttribute('aria-label') || el.textContent.trim() || el.tagName,
+                    width: rect.width, height: rect.height,
+                }];
+            })"""
+        )
+        assert not undersized, (name, undersized)
 
 
 def main() -> None:
@@ -96,6 +144,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--audio", type=Path, default=Path("var/voice_sample.wav"))
     parser.add_argument("--url", default="http://127.0.0.1:5323")
+    parser.add_argument("--confirm-by", choices=("typed", "tap"), default="typed")
     args = parser.parse_args()
     assert urlparse(args.url).hostname in ("localhost", "127.0.0.1")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -112,10 +161,16 @@ def main() -> None:
         context = browser.new_context(
             viewport={"width": 1440, "height": 1000},
             permissions=["microphone"],
+            timezone_id="Asia/Kolkata",
         )
         page = context.new_page()
+        device = context.new_cdp_session(page)
         errors: list[str] = []
         page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
+
+        def resize(width: int, height: int) -> None:
+            device.send("Emulation.setTouchEmulationEnabled", {"enabled": width == 390})
+            page.set_viewport_size({"width": width, "height": height})
 
         def shot(target, name: str, width: int) -> None:
             assert_layout(target, name, width)
@@ -123,12 +178,12 @@ def main() -> None:
 
         def capture(name: str, anchor: str | None = None) -> None:
             for width, height in SIZES:
-                page.set_viewport_size({"width": width, "height": height})
+                resize(width, height)
                 page.wait_for_timeout(100)
                 if anchor:
                     page.locator(anchor).last.scroll_into_view_if_needed()
                 shot(page, name, width)
-            page.set_viewport_size({"width": 1440, "height": 1000})
+            resize(*SIZES[0])
 
         def ask(prompt: str) -> tuple[int, dict]:
             page.get_by_role("textbox", name="Message Amber").fill(prompt)
@@ -141,6 +196,11 @@ def main() -> None:
             body = event.value.json()
             if status == 200:
                 expect(page.locator(".amber-message").last).to_be_visible()
+                region = page.locator('[data-answer-announcement][aria-live="polite"]')
+                expect(region).to_have_count(1)
+                expect(region).to_contain_text("Amber’s reply is complete.")
+                summary = page.locator(".answer-summary").last.inner_text()
+                expect(region).to_contain_text(re.sub(r"\s+", " ", summary).strip())
             page.wait_for_timeout(500)
             return status, body
 
@@ -163,20 +223,29 @@ def main() -> None:
             mctx = browser.new_context(
                 viewport={"width": width, "height": height},
                 permissions=["microphone"],
+                has_touch=width == 390,
+                timezone_id="Asia/Kolkata",
             )
             motion = mctx.new_page()
             motion.on("pageerror", lambda error: errors.append(f"transition pageerror: {error}"))
             motion.goto(args.url)
             expect(motion.locator(".hero-voice button")).to_be_visible(timeout=20000)
-            motion.locator(".hero-voice button").click()
+            pill = motion.locator(".hero-voice button")
+            pill.press("Enter")
             expect(motion.locator(".voice-status")).to_contain_text("Listening", timeout=15000)
+            expect(pill).to_be_focused()
+            expect(pill).to_have_accessible_name("Cancel listening")
+            expect(motion.locator(".compact-voice button")).to_be_focused(timeout=15000)
+            assert motion.evaluate("document.activeElement !== document.body")
             motion.evaluate(
                 """() => {
+                    const pill = document.querySelector('.compact-voice');
+                    const flip = pill.getAnimations().find(a => a.effect?.getTiming().duration === 420);
+                    if (!flip) throw new Error('Voice FLIP did not run at speech onset');
                     for (const animation of document.getAnimations()) {
-                        if (animation.effect?.getTiming().duration === 420) {
-                            animation.pause();
-                            animation.currentTime = 90;
-                        }
+                        if (animation.effect?.getTiming().duration !== 420) continue;
+                        animation.pause();
+                        animation.currentTime = 90;
                     }
                 }"""
             )
@@ -186,12 +255,28 @@ def main() -> None:
         # 3. Jobs, Job detail (+ contextual Stop/Retry), Inbox, Connections
         nav = page.get_by_role("navigation", name="Workspace", exact=True)
         nav.get_by_role("button", name="Jobs", exact=True).click()
-        expect(page.locator(".job-record").filter(has_text="Procure")).to_contain_text("decision to review")
+        expect(page.locator(".job-record").filter(has_text="Procure")).to_contain_text("Needs your decision")
         capture("jobs")
 
         page.locator(".job-record").filter(has_text="Procure").click()
         expect(page.locator(".job-overview")).to_contain_text("1,329,000", timeout=30000)
         capture("job")
+
+        resize(*SIZES[-1])
+        page.get_by_role("button", name="Search jobs and navigate").click()
+        expect(page.get_by_role("dialog", name="Search jobs and navigate")).to_be_visible()
+        assert_layout(page, "search", 390)
+        page.keyboard.press("Escape")
+        page.get_by_label("More job views").click()
+        assert_layout(page, "more job views", 390)
+        page.get_by_role("button", name="Evidence", exact=True).click()
+        expect(page.get_by_text("Quote from Cobalt Switchgear", exact=False)).to_be_visible()
+        assert_layout(page, "evidence", 390)
+        page.get_by_role("button", name="Decisions").click()
+        expect(page.locator(".decision-offer")).to_contain_text("1,329,000")
+        assert_layout(page, "decisions", 390)
+        page.get_by_role("button", name="Overview", exact=True).click()
+        resize(*SIZES[0])
 
         page.get_by_role("button", name="Explain it to me", exact=True).click()
         dialog = page.get_by_role("dialog", name="Ask Amber in context")
@@ -215,6 +300,17 @@ def main() -> None:
         expect(page.get_by_role("heading", name="Messages awaiting assignment")).to_be_visible()
         expect(page.get_by_text("No sends to reconcile")).to_be_visible()
         capture("connections")
+        resize(*SIZES[-1])
+        nav.get_by_role("button", name="Ask Amber").click()
+        page.get_by_role("button", name=re.compile("Recent activity")).click()
+        activity = page.get_by_role("dialog", name="Recent activity")
+        expect(activity).to_be_visible()
+        assert activity.evaluate("element => element.matches(':modal')")
+        expect(activity).to_contain_text("Cobalt Switchgear")
+        shot(page, "activity", 390)
+        page.keyboard.press("Escape")
+        expect(activity).to_be_hidden()
+        resize(*SIZES[0])
 
         # 4. Simulated 503 unavailable state
         nav.get_by_role("button", name="Ask Amber").click()
@@ -231,6 +327,14 @@ def main() -> None:
         expect(page.get_by_role("alert").filter(has_text="Amber can’t answer right now.")).to_be_visible()
         expect(page.get_by_role("button", name="Retry")).to_be_visible()
         shot(page, "unavailable", 1440)
+        resize(*SIZES[-1])
+        assert_layout(page, "unavailable", 390)
+        mute = page.get_by_role("button", name="Mute voice")
+        mute.click()
+        expect(mute).to_have_attribute("aria-pressed", "true")
+        mute.click()
+        expect(mute).to_have_attribute("aria-pressed", "false")
+        resize(*SIZES[0])
         page.unroute("**/api/assistant/chat")
         page.goto(args.url)
         expect(page.locator(".home-request").first).to_be_visible(timeout=30000)
@@ -239,19 +343,42 @@ def main() -> None:
         vctx = browser.new_context(
             viewport={"width": 1440, "height": 1000},
             permissions=["microphone"],
+            timezone_id="Asia/Kolkata",
         )
         vpage = vctx.new_page()
         vpage.on("pageerror", lambda error: errors.append(f"voice pageerror: {error}"))
         vpage.goto(args.url)
         expect(vpage.locator(".hero-voice button")).to_be_visible(timeout=20000)
-        vpage.locator(".hero-voice button").click()
+        vpage.locator(".hero-voice button").press("Enter")
+        expect(vpage.locator(".compact-voice button")).to_be_focused(timeout=15000)
         expect(vpage.locator(".voice-status")).to_contain_text("Sending…", timeout=60000)
-        expect(vpage.locator(".voice-status").get_by_role("button", name="Cancel")).to_be_visible()
-        expect(vpage.locator(".voice-status").get_by_role("button", name="Edit")).to_be_visible()
+        expect(vpage.locator('.voice-status [aria-live="polite"]')).to_contain_text("Sending…")
+        cancel = vpage.locator(".voice-status").get_by_role("button", name="Cancel")
+        edit = vpage.locator(".voice-status").get_by_role("button", name="Edit")
+        vpage.keyboard.press("Tab")
+        expect(cancel).to_be_focused()
+        vpage.wait_for_timeout(2200)
+        expect(cancel).to_be_focused()
+        vpage.keyboard.press("Tab")
+        expect(edit).to_be_focused()
+        voice_device = vctx.new_cdp_session(vpage)
         shot(vpage, "voice-pending", 1440)
-        vpage.locator(".voice-status").get_by_role("button", name="Edit").click()
+        vpage.set_viewport_size({"width": 390, "height": 844})
+        voice_device.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        shot(vpage, "voice-pending", 390)
+        vpage.set_viewport_size({"width": 1440, "height": 1000})
+        voice_device.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+        vpage.keyboard.press("Enter")
         expect(vpage.get_by_role("textbox", name="Message Amber")).not_to_be_empty()
         voice_transcribed_text = vpage.get_by_role("textbox", name="Message Amber").input_value()
+        vpage.locator(".compact-voice button").click()
+        expect(vpage.locator(".voice-status")).to_contain_text("Sending…", timeout=60000)
+        edit.hover()
+        vpage.wait_for_timeout(2200)
+        expect(edit).to_be_visible()
+        vpage.keyboard.press("Escape")
+        expect(edit).to_have_count(0)
+        expect(vpage.locator(".compact-voice button")).to_be_focused()
         vctx.close()
 
         # 5. Live chat thread + action card + suggestions + money review + history + receipt + stale
@@ -260,102 +387,155 @@ def main() -> None:
             "chat_status": status_code,
             "voice_transcribed_text": voice_transcribed_text,
         }
-        if status_code == 503:
-            expect(page.get_by_role("alert").filter(has_text="Amber can’t answer right now.")).to_be_visible()
-            capture("thread")
-            live_summary["live_chat"] = "unavailable_503"
-        else:
-            assert status_code == 200, (status_code, reply)
-            expect(page.locator(".answer-summary").last).to_contain_text("1,329,000")
-            expect(page.locator(".assistant-card").first).to_be_visible()
-            expect(page.locator(".chat-suggestions").last).to_be_visible()
-            capture("thread", ".chat-suggestions")
+        assert status_code == 200, (status_code, reply)
+        expect(page.locator(".assistant-card").first).to_contain_text("Cobalt Switchgear")
+        expect(page.get_by_text("Open the current review or job details.")).to_have_count(0)
+        expect(page.locator(".chat-suggestions").last).to_be_visible()
+        capture("thread", ".chat-suggestions")
 
-            # Stage money action
-            s1, first = ask(MONEY_PROMPT)
-            assert s1 == 200 and first["thread_id"] == reply["thread_id"], (s1, first)
-            first_card = page.locator(".money-card").last
-            if first_card.get_by_role("button", name="Review", exact=True).is_visible():
-                first_card.get_by_role("button", name="Review", exact=True).click()
-            expect(first_card.get_by_role("button", name="Confirm", exact=True)).to_be_enabled()
-            expect(first_card).to_contain_text("1,329,000")
-            expect(first_card).to_contain_text("Voice can’t confirm")
-            capture("money-review", ".money-card")
+        # Stage money action
+        s1, first = ask(MONEY_PROMPT)
+        assert s1 == 200 and first["thread_id"] == reply["thread_id"], (s1, first)
+        first_card = page.locator(".money-card").last
+        if first_card.get_by_role("button", name="Review", exact=True).is_visible():
+            first_card.get_by_role("button", name="Review", exact=True).click()
+        expect(first_card.get_by_role("button", name="Confirm", exact=True)).to_be_enabled()
+        expect(first_card).to_contain_text("1,329,000")
+        expect(first_card).to_contain_text("Budget cap")
+        expect(first_card).to_contain_text("Need date")
+        expect(first_card).to_contain_text("Voice can’t confirm")
+        expect(first_card).to_contain_text("Approval creates an unissued draft. No supplier notification.")
+        expect(first_card.locator("details").filter(has_text="Vendor code")).to_have_js_property("open", False)
+        capture("money-review", ".money-card")
 
-            # Start a second thread so the rail has 2+ threads
-            page.get_by_role("button", name="New conversation").click()
-            s2, second = ask(MONEY_PROMPT)
-            assert s2 == 200 and second["thread_id"] != first["thread_id"], (s2, second)
-            second_card = page.locator(".money-card").last
-            if second_card.get_by_role("button", name="Review", exact=True).is_visible():
-                second_card.get_by_role("button", name="Review", exact=True).click()
-            expect(second_card.get_by_role("button", name="Confirm", exact=True)).to_be_enabled()
+        # Start a second thread so the rail has 2+ threads
+        page.get_by_role("button", name="New conversation").click()
+        s2, second = ask(MONEY_PROMPT)
+        assert s2 == 200 and second["thread_id"] != first["thread_id"], (s2, second)
+        second_card = page.locator(".money-card").last
+        if second_card.get_by_role("button", name="Review", exact=True).is_visible():
+            second_card.get_by_role("button", name="Review", exact=True).click()
+        expect(second_card.get_by_role("button", name="Confirm", exact=True)).to_be_enabled()
 
-            # Reload -> history persists -> capture history rail at all 3 viewports
-            page.reload()
-            for width, height in SIZES:
-                page.set_viewport_size({"width": width, "height": height})
-                page.get_by_role("button", name="Recent chats").click()
-                expect(page.locator(".history-items button")).to_have_count(2)
-                shot(page, "history", width)
-                page.keyboard.press("Escape")
-            page.set_viewport_size({"width": 1440, "height": 1000})
-
+        # Reload -> history persists -> capture history rail at all 3 viewports
+        page.reload()
+        for width, height in SIZES:
+            resize(width, height)
             page.get_by_role("button", name="Recent chats").click()
-            page.locator(".history-items button").filter(has_text=MONEY_PROMPT[:60]).first.click()
-            expect(page.locator(".money-card").last.get_by_role("button", name="Confirm", exact=True)).to_be_enabled()
+            expect(page.locator(".history-items button")).to_have_count(2)
+            shot(page, "history", width)
+            page.keyboard.press("Escape")
+        resize(*SIZES[0])
 
-            # Verify voice never confirms money (POST /execute with input_mode: "voice" -> 403/400)
-            money_action = next(action for action in second["actions"] if action["money"])
-            voice_exec_status = page.evaluate(
-                """async ({id, threadId}) => {
-                    const {authHeaders} = await import('/src/api.ts');
-                    const r = await fetch(`/api/assistant/actions/${encodeURIComponent(id)}/execute`, {
-                        method: 'POST',
-                        headers: authHeaders({'Content-Type': 'application/json'}),
-                        body: JSON.stringify({thread_id: threadId, confirm: true, input_mode: 'voice'})
-                    });
-                    return r.status;
-                }""",
-                {"id": money_action["id"], "threadId": second["thread_id"]},
-            )
-            assert voice_exec_status in (400, 403), voice_exec_status
+        page.get_by_role("button", name="Recent chats").click()
+        page.locator(".history-items button").filter(has_text=MONEY_PROMPT[:60]).first.click()
+        expect(page.locator(".money-card").last.get_by_role("button", name="Confirm", exact=True)).to_be_enabled()
 
-            # Typed confirm executes once and shows receipt
-            job_id = money_action["job_id"]
-            before = ledger(job_id)
+        # Verify voice never confirms money (POST /execute with input_mode: "voice" -> 403/400)
+        money_action = next(action for action in second["actions"] if action["money"])
+        voice_exec_status = page.evaluate(
+            """async ({id, threadId}) => {
+                const {authHeaders} = await import('/src/api.ts');
+                const r = await fetch(`/api/assistant/actions/${encodeURIComponent(id)}/execute`, {
+                    method: 'POST',
+                    headers: authHeaders({'Content-Type': 'application/json'}),
+                    body: JSON.stringify({thread_id: threadId, confirm: true, input_mode: 'voice'})
+                });
+                return r.status;
+            }""",
+            {"id": money_action["id"], "threadId": second["thread_id"]},
+        )
+        assert voice_exec_status in (400, 403), voice_exec_status
+
+        # Confirm once and show the resulting receipt.
+        job_id = money_action["job_id"]
+        before = ledger(job_id)
+        if args.confirm_by == "tap":
+            with page.expect_response(lambda response: response.url.endswith("/execute")) as tapped:
+                page.locator(".money-card").last.get_by_role("button", name="Confirm", exact=True).click()
+            assert tapped.value.status == 200
+            receipt = tapped.value.json()["receipt"]
+        else:
             s_ok, approved = ask("confirm")
             assert s_ok == 200
             (receipt,) = approved["executed"]
-            assert receipt["status"] == "APPROVED" and receipt["job_id"] == job_id, receipt
-            expect(page.locator(".chat-receipt").last).to_contain_text("approved")
-            capture("receipt", ".chat-receipt")
-            expect(page.locator(".money-card").last.get_by_role("button", name="Confirm", exact=True)).to_have_count(0)
-            _, repeated = ask("confirm")
-            assert not repeated.get("executed"), repeated
-            after = ledger(job_id)
-            before_drafts = [entry for entry in before if entry["action"] == "create_po_draft"]
-            after_drafts = [entry for entry in after if entry["action"] == "create_po_draft"]
-            assert len(after_drafts) == len(before_drafts) + 1, after_drafts
+        assert receipt["status"] == "APPROVED" and receipt["job_id"] == job_id, receipt
+        expect(page.locator(".chat-receipt").last).to_contain_text("approved")
+        capture("receipt", ".chat-receipt")
+        expect(page.locator(".money-card").last.get_by_role("button", name="Confirm", exact=True)).to_have_count(0)
+        _, repeated = ask("confirm")
+        assert not repeated.get("executed"), repeated
+        after = ledger(job_id)
+        before_drafts = [entry for entry in before if entry["action"] == "create_po_draft"]
+        after_drafts = [entry for entry in after if entry["action"] == "create_po_draft"]
+        assert len(after_drafts) == len(before_drafts) + 1, after_drafts
 
-            # Earlier thread's staged money action now hits 409 STALE
+        page.reload()
+        page.get_by_role("button", name="Recent chats").click()
+        history_item = page.locator(".history-items button").filter(has_text=MONEY_PROMPT[:60]).first
+        with page.expect_response(lambda response: response.url.endswith(f"/threads/{second['thread_id']}")) as restored:
+            history_item.click()
+        stored = [message["reply"] for message in restored.value.json()["messages"] if "reply" in message]
+        assert any(
+            action.get("receipt", {}).get("action_id") == money_action["id"]
+            for reply in stored for action in reply.get("actions", [])
+        ), "The completed card must be replayed with its persisted receipt"
+        expect(page.locator(".money-card").last.locator(".chat-receipt")).to_contain_text("approved")
+
+        # Exercise both compatible payload shapes against the persisted thread.
+        restored_url = f"**/api/assistant/threads/{second['thread_id']}"
+        for include_embedded in (True, False):
+            def without_executed(route):
+                response = route.fetch()
+                data = response.json()
+                for message in data["messages"]:
+                    reply = message.get("reply", {})
+                    reply.pop("executed", None)
+                    if not include_embedded:
+                        for action in reply.get("actions", []):
+                            action.pop("receipt", None)
+                route.fulfill(response=response, json=data)
+
+            page.route(restored_url, without_executed)
             page.get_by_role("button", name="Recent chats").click()
-            page.locator(".history-items button").filter(has_text=BRIEF_PROMPT).click()
-            original_card = page.locator(".money-card").last
-            try_confirm = original_card.get_by_role("button", name="Confirm", exact=True)
-            expect(try_confirm).to_be_enabled()
-            with page.expect_response(lambda response: response.url.endswith("/execute")) as stale_resp:
-                try_confirm.click()
-            assert stale_resp.value.status == 409 and stale_resp.value.json()["error"]["code"] == "STALE"
-            expect(original_card).to_contain_text("Superseded")
-            capture("stale", ".money-card")
-            assert ledger(job_id) == after
-            original_card.get_by_role("button", name="Open current review").click()
-            expect(page.get_by_role("heading", name="Review requests")).to_be_visible()
-            live_summary["live_chat"] = "ok"
-            live_summary["voice_confirm_rejected_status"] = voice_exec_status
+            with page.expect_response(lambda response: response.url.endswith(f"/threads/{second['thread_id']}")):
+                history_item.click()
+            card = page.locator(".money-card").last
+            if include_embedded:
+                expect(card.locator(".chat-receipt")).to_contain_text("approved")
+            else:
+                expect(card).to_contain_text("Completed — receipt unavailable")
+                expect(card.get_by_role("link", name="open job")).to_have_attribute("href", f"?view=detail&job={job_id}")
+            page.unroute(restored_url)
+
+        # Earlier thread's staged money action now hits 409 STALE
+        page.get_by_role("button", name="Recent chats").click()
+        page.locator(".history-items button").filter(has_text=BRIEF_PROMPT[:60]).click()
+        original_card = page.locator(".money-card").last
+        try_confirm = original_card.get_by_role("button", name="Confirm", exact=True)
+        expect(try_confirm).to_be_enabled()
+        with page.expect_response(lambda response: response.url.endswith("/execute")) as stale_resp:
+            try_confirm.click()
+        assert stale_resp.value.status == 409 and stale_resp.value.json()["error"]["code"] == "STALE"
+        expect(original_card).to_contain_text("Superseded")
+        capture("stale", ".money-card")
+        assert ledger(job_id) == after
+        original_card.get_by_role("button", name="Open current review").click()
+        expect(page.get_by_role("heading", name="Review requests")).to_be_visible()
+        live_summary["live_chat"] = "ok"
+        live_summary["voice_confirm_rejected_status"] = voice_exec_status
+        live_summary["receipt_after_reload"] = True
+        live_summary["receipt_compatibility"] = ["action.receipt", "executed", "missing with job link"]
+        live_summary["confirmed_by"] = args.confirm_by
 
         assert not errors, errors
+        live_summary["assertions"] = {
+            "voice_focus_cancel_edit_escape_and_pause": "passed",
+            "mobile_44px_targets": "passed",
+            "live_answer_announcement": "passed",
+            "visible_copy": "passed",
+            "page_errors_and_overflow": "none",
+        }
         (args.out / "capture-summary.json").write_text(
             json.dumps(live_summary, indent=2) + "\n", encoding="utf-8"
         )

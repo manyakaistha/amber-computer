@@ -5,7 +5,7 @@ import type { NextAction } from "../workspaceTypes";
 import { Resource, useAsync } from "../resilience";
 import { useJob } from "../useJob";
 import { Icon } from "../shell/Icon";
-import { workspaceTime } from "../ui";
+import { decisionNeeded, WorkspaceText, workspaceTime } from "../ui";
 import { HitlPanel } from "./Hitl";
 
 const queueRequestTitle = (item: NextAction) =>
@@ -53,7 +53,7 @@ export function ManagerInbox({
     ? "Replaced by updated evidence"
     : selectedTicket && selectedTicket.status !== "OPEN"
       ? `Decision ${selectedTicket.status.toLowerCase()}`
-      : "Waiting for a reviewer";
+      : selected?.kind === "missing_info" ? "Information needed" : decisionNeeded;
   const offline = Boolean(data.error || !data.live || requests.stale);
   const staleAward = Boolean(
     data.dag?.nodes.some(
@@ -120,7 +120,7 @@ export function ManagerInbox({
                               ? "Information needed"
                               : item.kind === "conflict"
                                 ? "Conflicting evidence"
-                                : "Decision needed"}
+                                : decisionNeeded}
                         </span>
                         <time
                           dateTime={item.created_at}
@@ -133,7 +133,7 @@ export function ManagerInbox({
                         {jobs.find((j) => j.job_id === item.job_id)
                           ?.goal_text ?? "Job context unavailable"}
                       </strong>
-                      <span className="queue-request-title">{queueRequestTitle(item)}</span>
+                      <span className="queue-request-title"><WorkspaceText text={queueRequestTitle(item)} /></span>
 
                     </button>
                   </li>
@@ -212,7 +212,7 @@ export function ManagerInbox({
             )}
             {selected.kind === "failed_step" ? (
               <section className="interrupted-work">
-                <h3>{selected.title}</h3>
+                <h3><WorkspaceText text={selected.title} /></h3>
                 <details><summary>Details</summary><p>{selected.detail}</p></details>
                 <button
                   className="btn primary"

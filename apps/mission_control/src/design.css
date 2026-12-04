@@ -148,8 +148,27 @@ dialog { color: var(--text); }
 dialog::backdrop { background: var(--scrim); }
 dialog:not([open]) { display: none; }
 :where(h1,h2,h3)[tabindex="-1"]:focus { outline: none; }
-@media (pointer: coarse) {
-  .btn, .btn.small, .btn.icon-only { min-height: 44px; }
+.synthetic-tag {
+  display: inline-block;
+  padding: 1px var(--s-1);
+  border-radius: var(--radius-8);
+  background: var(--teal-wash);
+  color: var(--teal-strong);
+  font: 500 var(--type-12)/1.4 var(--font);
+  vertical-align: baseline;
+}
+@media (max-width: 750px), (pointer: coarse) {
+  :is(button, input:not([type="hidden"]), textarea, select, summary, [role="button"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .btn.small, .btn.icon-only, .chat-composer textarea { min-height: 44px; }
+  :is(a[href], label:has(input[type="file"])):not(.skip) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  a[href]:not(.skip) { display: inline-flex; align-items: center; }
+  summary { align-content: center; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --glass: var(--bg-surface); --glass-filter: none; }

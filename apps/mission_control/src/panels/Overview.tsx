@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
-import { humanize, money, StatusPill, workspaceDate, workspaceTime } from "../ui";
+import { humanize, money, StatusPill, workspaceDate, WorkspaceText, workspaceTime } from "../ui";
 import { Icon } from "../shell/Icon";
 import { useDecisionContext } from "./useDecisionContext";
 
@@ -142,7 +142,7 @@ export function Overview({
             <div>
               <dt>Recommended vendor</dt>
               <dd>
-                {(vendor ? context.names[vendor] ?? "Selected supplier" : null) ??
+                {(vendor ? <WorkspaceText text={context.names[vendor] ?? "Selected supplier"} /> : null) ??
                   (current
                     ? "No eligible vendor"
                     : stale
@@ -173,7 +173,7 @@ export function Overview({
               </dd>
             </div>
             <div>
-              <dt>Estimated delivery</dt>
+              <dt>Planned delivery date</dt>
               <dd>
                 {hasForecast ? (
                   <>
@@ -220,8 +220,8 @@ export function Overview({
       )}
       {active.length > 0 && (
         <details className="overview-request">
-          <summary>Current request</summary>
-          <p>{active[0].question}</p>
+          <summary>Needs your decision</summary>
+          <details><summary>Details</summary><p>{active[0].question}</p></details>
         </details>
       )}
     </section>

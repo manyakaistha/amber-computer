@@ -3,7 +3,8 @@ import { ws } from "../api";
 import { Resource, useAsync } from "../resilience";
 import type { Job } from "../types";
 import type { NextAction } from "../workspaceTypes";
-import { workspaceTime } from "../ui";
+import { call, supplierNamesFor, type Brief } from "../conversation/assistant";
+import { decisionNeeded, WorkspaceText, workspaceTime } from "../ui";
 import { Icon } from "./Icon";
 
 export function ActivityDock({
@@ -23,8 +24,11 @@ export function ActivityDock({
   const requests = useAsync(() => ws.nextActions(), [revision], 10000);
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [mobile, setMobile] = useState(() => matchMedia("(max-width: 600px)").matches);
+  const [brief, setBrief] = useState<Brief | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDialogElement>(null);
   const closeTimer = useRef<number | undefined>(undefined);
   const restoringFocus = useRef(false);
   const pending = requests.data?.total;
@@ -36,16 +40,35 @@ export function ActivityDock({
   const clearClose = () => window.clearTimeout(closeTimer.current);
   const dismiss = (restoreFocus = false) => {
     clearClose();
+    if (restoreFocus) restoringFocus.current = true;
+    if (mobile) panel.current?.close();
     setOpen(false);
     setPinned(false);
     if (restoreFocus) {
-      restoringFocus.current = true;
       trigger.current?.focus();
       requestAnimationFrame(() => {
         restoringFocus.current = false;
       });
     }
   };
+  useEffect(() => {
+    const query = matchMedia("(max-width: 600px)");
+    const update = () => setMobile(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useEffect(() => {
+    const element = panel.current;
+    if (!open || !element || !mobile) return;
+    element.showModal();
+    return () => element.close();
+  }, [open, mobile]);
+  useEffect(() => {
+    if (!open) return;
+    const abort = new AbortController();
+    void call<Brief>("brief?view=actions", { signal: abort.signal }).then(setBrief).catch(() => {});
+    return () => abort.abort();
+  }, [open, revision]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (root.current && !root.current.contains(event.target as Node)) {
@@ -67,7 +90,7 @@ export function ActivityDock({
       onPointerEnter={(event) => {
         clearClose();
         if (
-          event.pointerType !== "touch" &&
+          !mobile && event.pointerType !== "touch" &&
           window.matchMedia("(hover: hover)").matches
         )
           setOpen(true);
@@ -78,7 +101,7 @@ export function ActivityDock({
       }}
       onFocus={() => {
         clearClose();
-        if (!restoringFocus.current) setOpen(true);
+        if (!mobile && !restoringFocus.current) setOpen(true);
       }}
       onBlur={(event) => {
         if (!root.current?.contains(event.relatedTarget as Node) && !pinned)
@@ -116,12 +139,21 @@ export function ActivityDock({
           <Icon name="chevron" />
         </span>
       </button>
-      <section
+      <dialog
+        key={mobile ? "sheet" : "popover"}
+        ref={panel}
+        open={mobile ? undefined : open}
         id="recent-activity"
         className="activity-popover"
         aria-label="Recent activity"
-        aria-hidden={!open}
-        inert={!open}
+        onCancel={(event) => { event.preventDefault(); dismiss(true); }}
+        onClick={(event) => {
+          if (mobile && event.target === event.currentTarget) {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right ||
+              event.clientY < bounds.top || event.clientY > bounds.bottom) dismiss(true);
+          }
+        }}
       >
         <header>
           <div>
@@ -160,7 +192,8 @@ export function ActivityDock({
                           />
                         </span>
                         <span>
-                          <strong>{item.title}</strong>
+                          <strong><WorkspaceText text={item.title} suppliers={supplierNamesFor(brief?.requests ?? [], item.job_id)} /></strong>
+                          {item.kind === "decision" && <small className="attention-text">{decisionNeeded}</small>}
                           <small>
                             {jobs.find((job) => job.job_id === item.job_id)
                               ?.goal_text ?? "Job request"}
@@ -226,7 +259,7 @@ export function ActivityDock({
             <Icon name="arrow" />
           </button>
         </footer>
-      </section>
+      </dialog>
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "../shell/Icon";
-import { workspaceTime } from "../ui";
+import { decisionNeeded, workspaceCopy, WorkspaceText, workspaceTime } from "../ui";
 import { ActionCard, ReceiptView } from "./ActionCard";
 import {
-  AssistantError, call, isReview, post, summaryOf, transcribe,
+  AssistantError, call, isReview, post, summaryOf, supplierNamesFor, transcribe,
   type Brief, type ChatAction, type Context, type InputMode, type Reply,
   type Routine, type StoredMessage, type Suggestion, type Thread,
 } from "./assistant";
@@ -63,18 +64,38 @@ function restore(messages: StoredMessage[]): Turn[] {
 }
 
 function Chips({ items, disabled, onSend }: { items: Suggestion[]; disabled: boolean; onSend(prompt: string): void }) {
-  return <div className="chat-chips">{items.map(({ label, prompt }) => (
-    <button type="button" key={prompt} className="btn small chat-chip" disabled={disabled} onClick={() => onSend(prompt)}>
-      {label}<Icon name="arrow" />
+  const row = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: false });
+  function update() {
+    const el = row.current;
+    if (!el) return;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setEdge((old) => old.left === left && old.right === right ? old : { left, right });
+  }
+  useLayoutEffect(() => {
+    update();
+    const observer = new ResizeObserver(update);
+    const el = row.current;
+    if (el) {
+      observer.observe(el);
+      for (const chip of el.children) observer.observe(chip);
+    }
+    return () => observer.disconnect();
+  }, [items]);
+  return <div className="chat-chips" ref={row} onScroll={update} data-fade-left={edge.left} data-fade-right={edge.right}>{items.map(({ label, prompt }) => (
+    <button type="button" key={prompt} className="btn small assistant-action chat-chip" disabled={disabled} onClick={() => onSend(prompt)}>
+      <span><WorkspaceText text={label} /></span><Icon name="arrow" />
     </button>
   ))}</div>;
 }
 
-export function Conversation({ visible, drawer, context, jobTitle, onClose, onAction, onReopen }: {
+export function Conversation({ visible, drawer, context, jobTitle, historySlot, onClose, onAction, onReopen }: {
   visible: boolean;
   drawer: boolean;
   context: Context;
   jobTitle?: string;
+  historySlot: HTMLElement | null;
   onClose(): void;
   onAction(action: ChatAction): void;
   onReopen(action: ChatAction): void;
@@ -89,16 +110,21 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
   const [railOpen, setRailOpen] = useState(false);
   const [voiceThread, setVoiceThread] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const [revision, setRevision] = useState(0);
   const [actions, setActions] = useState<Record<string, Parameters<typeof ActionCard>[0]["progress"]>>({});
   const controller = useRef<AbortController | null>(null);
   const historyLoad = useRef<AbortController | null>(null);
   const railRef = useRef<HTMLElement>(null);
+  const mobileHistory = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const hero = useRef<HTMLDivElement>(null);
   const compact = useRef<HTMLDivElement>(null);
+  const pendingVoice = useRef<HTMLDivElement>(null);
+  const pendingHovered = useRef(false);
+  const transferVoiceFocus = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const origin = useRef<{ composer: DOMRect; voice?: DOMRect } | null>(null);
   const sendVoice = useRef<(text: string) => void>(() => {});
@@ -107,6 +133,7 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
   const inThread = session.turns.length > 0 || voiceThread;
   const available = brief?.status?.chat.available !== false;
   const pending = busy || !available;
+  const suppliers = supplierNamesFor(brief?.requests ?? [], context.job_id);
 
   const patch = (update: (old: Session) => Session, target = key) =>
     setSessions((old) => ({ ...old, [target]: update(old[target] ?? emptySession) }));
@@ -178,12 +205,23 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
   useEffect(() => {
     if (!railOpen) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (railRef.current && !railRef.current.contains(event.target as Node)) {
+      if (!railRef.current?.contains(event.target as Node) && !mobileHistory.current?.contains(event.target as Node)) {
         setRailOpen(false);
       }
     };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setRailOpen(false);
+      const mobile = mobileHistory.current;
+      if (mobile?.getClientRects().length) mobile.focus();
+      else railRef.current?.querySelector("button")?.focus();
+    };
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onEscape);
+    };
   }, [railOpen]);
   const voiceCleanup = useRef(voice);
   voiceCleanup.current = voice;
@@ -194,6 +232,8 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
       current.stop();
       current.stopSpeaking();
       setVoiceThread(false);
+      setRailOpen(false);
+      setAnnouncement("");
     };
   }, [visible, key, drawer]);
 
@@ -204,15 +244,20 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
   }
 
   useLayoutEffect(() => {
-    if (voice.state === "listening" && visible && !inThread) {
+    if (voice.heardSpeech && visible && !inThread) {
+      transferVoiceFocus.current = hero.current?.contains(document.activeElement) ?? false;
       rememberLayout();
       setVoiceThread(true);
     }
-  }, [voice.state, visible, inThread]);
+  }, [voice.heardSpeech, visible, inThread]);
 
   useLayoutEffect(() => {
     const before = origin.current;
     origin.current = null;
+    if (inThread && transferVoiceFocus.current) {
+      transferVoiceFocus.current = false;
+      compact.current?.querySelector("button")?.focus({ preventScroll: true });
+    }
     if (!inThread || !before || reducedMotion()) return;
     const animateFrom = (element: HTMLElement | null, from?: DOMRect, scale = false) => {
       if (!element || !from) return;
@@ -226,16 +271,29 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
     const target = form.current?.getBoundingClientRect();
     animateFrom(form.current, before.composer);
     if (before.voice && dock && target && compact.current) {
-      const uniformScale = before.voice.height / dock.height;
-      const startX = before.voice.x + (before.voice.width - dock.width * uniformScale) / 2;
-      const x = startX - dock.x - (before.composer.x - target.x);
+      const x = before.voice.x - dock.x - (before.composer.x - target.x);
       const y = before.voice.y - dock.y - (before.composer.y - target.y);
       compact.current.animate(
-        [{ transform: `translate(${x}px,${y}px) scale(${uniformScale})` }, { transform: "none" }],
+        [{ transform: `translate(${x}px,${y}px) scale(${before.voice.width / dock.width}, ${before.voice.height / dock.height})` }, { transform: "none" }],
         motion,
       );
     }
   }, [inThread]);
+
+  useLayoutEffect(() => {
+    if (voice.state !== "pending-send") return;
+    const mic = compact.current?.querySelector("button");
+    if (pendingHovered.current) voice.pausePending(true);
+    if (document.activeElement === mic && mic?.matches(":focus-visible")) {
+      pendingVoice.current?.focus({ preventScroll: true });
+    }
+  }, [voice.state]);
+
+  useLayoutEffect(() => {
+    if (railOpen && document.activeElement === mobileHistory.current) {
+      railRef.current?.querySelector<HTMLButtonElement>(".history-items button")?.focus();
+    }
+  }, [railOpen]);
 
   useLayoutEffect(() => {
     const element = input.current;
@@ -260,7 +318,9 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
       if (abort.signal.aborted) return;
       rememberLayout();
       patch(() => ({ draft: "", threadId: data.id, turns: restore(data.messages) }));
+      setAnnouncement("");
       setRailOpen(false);
+      input.current?.focus({ preventScroll: true });
     } catch (error) {
       if (!abort.signal.aborted) setHistoryError((error as Error).message);
     } finally {
@@ -302,6 +362,7 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
     controller.current = abort;
     rememberLayout();
     setBusy(true);
+    setAnnouncement("");
     patch((s) => ({
       ...s,
       ...(!retry && !routine && text === s.draft ? { draft: "", draftMode: undefined } : {}),
@@ -327,6 +388,10 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
         threadId: answer.thread_id ?? s.threadId,
         turns: s.turns.map((t) => t.id === turn.id ? { ...t, answer } : t),
       }));
+      if (voiceVisible.current === key) {
+        const spoken = workspaceCopy(summaryOf(answer), suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic");
+        setAnnouncement([spoken, "Amber’s reply is complete."].filter(Boolean).join(" "));
+      }
       for (const receipt of answer.executed ?? []) {
         if (typeof receipt.action_id === "string") {
           const actionKey = `${answer.thread_id ?? session.threadId}:${receipt.action_id}`;
@@ -338,7 +403,7 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
       if (inputMode === "voice" && voiceVisible.current === key) {
         const currentVoice = voiceCleanup.current;
         // An empty summary keeps a muted hands-free session moving without synthesizing speech.
-        currentVoice.speak(currentVoice.muted ? "" : answer.spoken_summary ?? "");
+        currentVoice.speak(currentVoice.muted ? "" : workspaceCopy(answer.spoken_summary ?? "", suppliers));
       }
     } catch (error) {
       const errorMessage = abort.signal.aborted
@@ -376,7 +441,7 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
   const job = jobTitle || brief?.jobs.find((item) => item.job_id === context.job_id)?.goal_text;
   const status = briefError || (brief
     ? brief.total_requests > 0
-      ? `${brief.total_requests} ${brief.total_requests === 1 ? "request needs" : "requests need"} your review`
+      ? `${brief.total_requests} ${brief.total_requests === 1 ? "request" : "requests"} to review`
       : "You’re caught up on reviews"
     : "Checking your workspace…");
   const home = !drawer && !inThread;
@@ -395,36 +460,51 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
     voice.stop();
     setVoiceThread(false);
     setRailOpen(false);
+    setAnnouncement("");
+    input.current?.focus({ preventScroll: true });
+  };
+  const cancelVoice = () => {
+    voice.stop();
+    (home ? hero : compact).current?.querySelector("button")?.focus({ preventScroll: true });
   };
 
   if (!visible) return null;
 
   const content = (
-    <div className={`conversation ${inThread ? "is-thread" : "is-stage"}${drawer ? " is-contextual" : ""}`}>
+    <div className={`conversation ${inThread ? "is-thread" : "is-stage"}${drawer ? " is-contextual" : ""}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && ["listening", "transcribing", "pending-send"].includes(voice.state)) {
+          event.preventDefault();
+          event.stopPropagation();
+          cancelVoice();
+        }
+      }}>
+      <div className="sr" aria-live="polite" aria-atomic="true" data-answer-announcement>{announcement}</div>
       {drawer && (
         <header className="context-chat-heading">
-          <div><strong>{job || "Ask Amber"}</strong><p>{[context.view === "hitl" ? "Requests" : context.view === "summary" ? "Job overview" : context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")}</p></div>
+          <div><strong>{job || "Ask Amber"}</strong><p><WorkspaceText text={[context.view === "hitl" ? "Requests" : context.view === "summary" ? "Job overview" : context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")} suppliers={suppliers} /></p></div>
           <button type="button" className="btn ghost icon-only" aria-label="Close chat" onClick={onClose}><Icon name="close" /></button>
         </header>
       )}
+      {!drawer && threads.length > 0 && historySlot && createPortal(
+        <button ref={mobileHistory} type="button" className="btn ghost topbar-history" aria-label="History, recent chats"
+          title="Recent chats" aria-expanded={railOpen} aria-controls="recent-chats" onClick={() => setRailOpen(!railOpen)}>
+          <Icon name="clock" /><span>History</span>
+        </button>, historySlot,
+      )}
       {!drawer && threads.length > 0 && (
-        <aside ref={railRef} className="history-rail" aria-label="Chat history" data-open={railOpen} onKeyDown={(event) => {
-          if (event.key === "Escape" && railOpen) {
-            setRailOpen(false);
-            event.currentTarget.querySelector("button")?.focus();
-          }
-        }}>
+        <aside ref={railRef} id="recent-chats" className="history-rail" aria-label="Chat history" data-open={railOpen}>
           <div className="history-controls">
-            <button type="button" className="btn ghost icon-only" aria-label="Recent chats" aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}><Icon name="clock" /></button>
+            <button type="button" className="btn ghost icon-only history-rail-toggle" title="Recent chats" aria-label="Recent chats" aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}><Icon name="clock" /></button>
             {railOpen && <strong>Recent chats</strong>}
-            <button type="button" className="btn ghost icon-only" aria-label="New conversation" disabled={busy} onClick={resetConversation}><Icon name="plus" /></button>
+            <button type="button" className="btn ghost icon-only" title="New conversation" aria-label="New conversation" disabled={busy} onClick={resetConversation}><Icon name="plus" /></button>
           </div>
           {railOpen && (
             <div className="history-drawer-body">
               <div className="history-items">
                 {threads.map((thread) => (
                   <button key={thread.id} type="button" className="btn ghost" aria-current={thread.id === session.threadId ? "true" : undefined} disabled={busy} onClick={() => void openThread(thread)}>
-                    <span>{thread.title}</span>{thread.preview && <small>{thread.preview}</small>}
+                    <span><WorkspaceText text={thread.title} suppliers={suppliers} /></span>{thread.preview && <small><WorkspaceText text={thread.preview} suppliers={suppliers} /></small>}
                   </button>
                 ))}
               </div>
@@ -468,14 +548,14 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
                 {turn.answer ? (
                   <div className="amber-message">
                     <header className="answer-meta"><span className="amber-seal" aria-hidden="true">a</span><strong>Amber</strong></header>
-                    {summaryOf(turn.answer) && <p className="answer-summary">{summaryOf(turn.answer)}</p>}
+                    {summaryOf(turn.answer) && <p className="answer-summary"><WorkspaceText text={summaryOf(turn.answer)} suppliers={suppliers} /></p>}
                     {turn.answer.actions?.map((action) => {
                       const actionKey = `${turn.answer?.thread_id ?? session.threadId}:${action.id}`;
                       const receipt = receiptsByAction.get(action.id);
                       const stagedActions = turn.answer?.actions?.filter((item) => item.money && item.state === "staged");
                       const review = stagedActions?.length === 1 && stagedActions[0].id === action.id ? turn.answer?.review : undefined;
-                      return <ActionCard key={action.id} action={action} threadId={session.threadId} disabled={busy} review={review}
-                        progress={actions[actionKey] ?? (receipt ? { state: "done", receipt } : undefined)}
+                      return <ActionCard key={action.id} action={action} threadId={session.threadId} disabled={busy} review={review} suppliers={action.job_id ? supplierNamesFor(brief?.requests ?? [], action.job_id) : suppliers}
+                        progress={receipt ? { ...actions[actionKey], state: "done", receipt } : actions[actionKey]}
                         onProgress={(value) => {
                           setActions((old) => ({ ...old, [actionKey]: value }));
                           setRevision((old) => old + 1);
@@ -489,9 +569,9 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
                       <details className="chat-disclosure"><summary>Details</summary>
                         {turn.answer.sections.map((section, index) => (
                           <section key={index}>
-                            <h3>{section.title ?? section.heading}</h3>
-                            {section.body && <p>{section.body}</p>}
-                            {!!section.bullets?.length && <ul>{section.bullets.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+                            <h3><WorkspaceText text={section.title ?? section.heading ?? ""} suppliers={suppliers} /></h3>
+                            {section.body && <p><WorkspaceText text={section.body} suppliers={suppliers} /></p>}
+                            {!!section.bullets?.length && <ul>{section.bullets.map((item, index) => <li key={index}><WorkspaceText text={item} suppliers={suppliers} /></li>)}</ul>}
                           </section>
                         ))}
                       </details>
@@ -539,21 +619,35 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
             }
           }}
         />
-        {(voice.state === "pending-send" || voice.error || voice.state === "transcribing" || voice.state === "listening" || voice.state === "speaking") && (
-          <div className="voice-status" role="status">
-            {voice.state === "pending-send" ? <>
-              <span>Sending… {voice.pendingText}</span>
-              <button type="button" className="btn ghost small" onClick={voice.cancelPending}>Cancel</button>
-              <button type="button" className="btn ghost small" onClick={() => {
-                const text = voice.takePendingForEdit();
-                patch((s) => ({ ...s, draftMode: "voice", draft: [s.draft.trim(), text].filter(Boolean).join(" ") }));
-                input.current?.focus();
-              }}>Edit</button>
-            </> : <span>{voice.error || { listening: "Listening…", transcribing: "Transcribing…", speaking: "Amber is speaking…" }[voice.state as "listening" | "transcribing" | "speaking"]}</span>}
-          </div>
-        )}
+        <div ref={pendingVoice} className={`voice-status${home && voice.state === "listening" ? " sr" : ""}`}
+          tabIndex={voice.state === "pending-send" ? -1 : undefined}
+          onFocus={() => voice.pausePending(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget) && !pendingHovered.current) voice.pausePending(false);
+          }}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "touch") return;
+            pendingHovered.current = true;
+            voice.pausePending(true);
+          }}
+          onPointerLeave={(event) => {
+            pendingHovered.current = false;
+            if (!event.currentTarget.contains(document.activeElement)) voice.pausePending(false);
+          }}>
+          <span aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `Sending… ${voice.pendingText}` :
+            voice.error || { idle: "", listening: "Listening…", transcribing: "Transcribing…", speaking: "Amber is speaking…", error: "", denied: "" }[voice.state]}</span>
+          {voice.state === "pending-send" && <>
+            <button type="button" className="btn ghost small" onClick={cancelVoice}>Cancel</button>
+            <button type="button" className="btn ghost small" onClick={() => {
+              const text = voice.takePendingForEdit();
+              patch((s) => ({ ...s, draftMode: "voice", draft: [s.draft.trim(), text].filter(Boolean).join(" ") }));
+              input.current?.focus();
+            }}>Edit</button>
+          </>}
+        </div>
         <div className="composer-controls">
-          {(inThread || drawer) && <button type="button" className="btn ghost small chat-mute" aria-pressed={voice.muted} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? "Voice muted" : "Mute voice"}</button>}
+          {(inThread || drawer) && <button type="button" className="btn ghost icon-only chat-mute" aria-label="Mute voice" title={voice.muted ? "Unmute voice" : "Mute voice"}
+            aria-pressed={voice.muted} onClick={() => voice.setMuted(!voice.muted)}><Icon name={voice.muted ? "speaker-off" : "speaker"} /></button>}
           {!available ? <span className="chat-error">Amber can’t answer right now</span>
             : brief?.status?.voice.available === false ? <span className="chat-error">Voice is unavailable</span> : null}
           {!home && (
@@ -572,22 +666,22 @@ export function Conversation({ visible, drawer, context, jobTitle, onClose, onAc
         <div className="home-work">
           {!!brief?.requests.length && !briefError && (
             <section aria-labelledby="needs-heading">
-              <h2 id="needs-heading">Needs you</h2>
+              <h2 id="needs-heading">{decisionNeeded}</h2>
               <div className="home-requests">
                 {brief.requests.slice(0, 3).map((item) => {
                   const action = brief.actions.find((candidate) => candidate.request_id === item.hitl_id && isReview(candidate));
                   const label = item.display_title ?? item.title;
                   const jobGoal = brief.jobs.find((job) => job.job_id === item.job_id)?.goal_text;
                   return action ? (
-                    <button type="button" className="home-request" key={item.hitl_id} aria-label={label} onClick={() => openReview(action)}>
+                    <button type="button" className="home-request" key={item.hitl_id} onClick={() => openReview(action)}>
                       <span className="assistant-card-icon"><Icon name="inbox" /></span>
-                      <span><strong>{label}</strong>{jobGoal && <small>{jobGoal}</small>}</span>
+                      <span><strong><WorkspaceText text={label} suppliers={suppliers} /></strong>{jobGoal && <small>{jobGoal}</small>}</span>
                       <Icon name="arrow" />
                     </button>
                   ) : (
                     <article className="home-request" key={item.hitl_id}>
                       <span className="assistant-card-icon"><Icon name="inbox" /></span>
-                      <div><h3>{label}</h3>{jobGoal && <p>{jobGoal}</p>}</div>
+                      <div><h3><WorkspaceText text={label} suppliers={suppliers} /></h3>{jobGoal && <p>{jobGoal}</p>}</div>
                     </article>
                   );
                 })}

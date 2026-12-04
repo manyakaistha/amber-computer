@@ -12,7 +12,7 @@ export function PlanReviewView({ jobId }: { jobId: string }) {
         <div className="stack">
           <p>{p.goal_text}</p>
           <div className="row wrap facts">
-            <span>Plan v{p.plan_version}</span>
+            <span>Plan</span>
             <span>Amber execution budget ${p.max_usd.toFixed(2)}</span>
             <span>Order by {p.deadlines.order_by_date ?? "not set"}</span>
             <span>

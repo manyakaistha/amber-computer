@@ -58,7 +58,17 @@
   background: var(--teal-wash);
   font-size: var(--type-12);
 }
-.topbar-demo { display: flex; align-items: center; }
+.topbar-history-slot { display: none; }
+.topbar-search .search-label-compact { display: none; }
+.topbar-history[aria-expanded="true"] { background: var(--teal-wash); color: var(--teal-strong); }
+.workspace-footer { position: relative; }
+.workspace-source {
+  position: absolute;
+  z-index: 5;
+  inset: 0 var(--page-inset) 0 auto;
+  display: flex;
+  align-items: center;
+}
 .demo-source {
   display: inline-flex;
   align-items: center;
@@ -90,17 +100,19 @@
   backdrop-filter: var(--glass-filter);
   border-top: 1px solid var(--edge-soft);
 }
-.activity-trigger.btn { min-height: 36px; border-radius: var(--radius-pill); }
+.activity-trigger.btn { min-height: 44px; border-radius: var(--radius-pill); }
 .activity-orb, .activity-caret { display: flex; }
 .activity-caret { transform: rotate(-90deg); }
 .activity-dock.is-open .activity-caret { transform: rotate(90deg); }
 .activity-caret svg { width: 12px; height: 12px; }
-.activity-popover {
+.activity-popover[open] {
   position: absolute;
   left: var(--page-inset);
   bottom: calc(100% + var(--s-2));
   display: flex;
   flex-direction: column;
+  margin: 0;
+  padding: 0;
   width: min(360px, calc(100vw - 32px));
   max-height: min(560px, calc(100dvh - 108px));
   background: var(--bg-surface);
@@ -108,7 +120,6 @@
   border-radius: var(--radius-12);
   box-shadow: var(--overlay-depth);
 }
-.activity-popover[aria-hidden="true"] { display: none; }
 .activity-popover > header, .activity-popover > footer {
   display: flex;
   align-items: center;
@@ -125,6 +136,7 @@
 .activity-items .btn > span:nth-child(2) { flex: 1; min-width: 0; }
 .activity-items small, .activity-items time { display: block; }
 .activity-event-icon, .activity-empty { display: flex; align-items: center; gap: var(--s-2); }
+.activity-items .attention-text { color: var(--amber); }
 .activity-empty { padding: var(--s-2); }
 @media (max-width: 1080px) {
   .topbar { gap: var(--s-2); padding-inline: var(--s-3); }
@@ -132,23 +144,45 @@
   .topbar-search kbd { margin-left: 0; }
 }
 @media (max-width: 920px) {
-  .topbar-search kbd, .topbar-demo { display: none; }
+  .topbar-search kbd { display: none; }
+  .topbar-history-slot:not(:empty) { display: flex; }
   .topbar-nav .btn { padding-inline: var(--s-2); }
 }
 @media (max-width: 750px) {
-  .topbar { gap: var(--s-1); padding: var(--s-1) var(--s-2); }
-  .topbar .btn { min-height: 44px; }
-  .topbar-brand.btn { padding-inline: var(--s-1); }
-  .topbar-brand strong, .topbar-search kbd, .topbar-demo, .topbar-settings,
-  .topbar-nav .btn svg, .topbar-nav .nav-count, .topbar-new .new-job-label { display: none; }
-  .topbar-nav { gap: 0; }
+  .topbar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: 0;
+    column-gap: var(--s-1);
+    padding: var(--s-1) var(--page-inset);
+  }
+  .topbar-brand.btn { justify-self: start; padding-inline: 0; }
+  .topbar-settings, .topbar-nav .btn svg { display: none; }
+  .topbar-tools { grid-column: 2; grid-row: 1; }
+  .topbar-search .search-label-compact { display: inline; }
+  .topbar-search.btn { gap: var(--s-1); }
+  .topbar-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+  }
   .topbar-nav .btn { padding-inline: var(--s-2); }
-  .topbar-tools { gap: 0; }
-  .topbar-search.btn, .topbar-new.btn { width: 40px; padding: 0; }
 }
-@media (max-width: 395px) {
-  .topbar { padding-inline: var(--s-1); }
-  .topbar-brand.btn { min-width: 32px; padding: 0; }
-  .topbar-nav .btn { font-size: var(--type-12); padding-inline: var(--s-1); }
-  .topbar-search.btn, .topbar-new.btn { width: 36px; }
+@media (max-width: 430px) {
+  .topbar-history.btn, .topbar-search.btn, .topbar-new.btn { padding-inline: var(--s-2); }
+  .topbar-history svg { display: none; }
+}
+@media (max-width: 600px) {
+  .activity-popover[open] {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(85dvh, 640px);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: var(--radius-20) var(--radius-20) 0 0;
+  }
+}
+@media (max-width: 370px) {
+  .topbar-search .search-label-compact, .topbar-new .new-job-label { display: none; }
 }

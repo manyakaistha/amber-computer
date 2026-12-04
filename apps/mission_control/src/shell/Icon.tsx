@@ -16,6 +16,8 @@ const paths: Record<string, string> = {
   settings: "M4 7h16 M4 17h16 M8 4v6 M16 14v6",
   menu: "M4 6h16 M4 12h16 M4 18h16",
   close: "M6 6l12 12 M18 6L6 18",
+  speaker: "M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11",
+  "speaker-off": "M4 9h4l5-4v14l-5-4H4z M16 10l4 4 M20 10l-4 4",
 };
 export function Icon({ name }: { name: string }) {
   return (

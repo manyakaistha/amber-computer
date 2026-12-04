@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Icon } from "../shell/Icon";
+import { decisionNeeded, draftApprovalConsequence, workspaceCopy, WorkspaceText } from "../ui";
 import { AssistantError, isReview, post, type ChatAction, type Receipt, type Review } from "./assistant";
 
 type ActionProgress = {
@@ -21,12 +22,13 @@ export function ReceiptView({ receipt }: { receipt: Receipt }) {
   );
 }
 
-export function ActionCard({ action, threadId, disabled, progress, review, onProgress, onOpen, onReopen }: {
+export function ActionCard({ action, threadId, disabled, progress, review, suppliers, onProgress, onOpen, onReopen }: {
   action: ChatAction;
   threadId?: string;
   disabled: boolean;
   progress?: ActionProgress;
   review?: Review;
+  suppliers?: Record<string, string>;
   onProgress(value: ActionProgress): void;
   onOpen(action: ChatAction): void;
   onReopen(action: ChatAction): void;
@@ -34,11 +36,20 @@ export function ActionCard({ action, threadId, disabled, progress, review, onPro
   const [waiting, setWaiting] = useState(false);
   const active = useRef(false);
   const [error, setError] = useState("");
-  const state = progress?.state ?? action.state ?? "available";
+  const receipt = progress?.receipt ?? action.receipt;
+  const state = receipt ? "done" : progress?.state ?? action.state ?? "available";
   const navigation = isReview(action) || action.kind === "open_job" || action.kind === "reject";
   const reviewed = progress?.review ?? review;
   const stage = Boolean(action.money && (state !== "staged" || !reviewed));
-  const facts = reviewed?.facts.filter((fact) => fact !== action.label) ?? [];
+  const facts = reviewed?.facts?.filter((fact) =>
+    fact && fact !== action.label && fact !== "The approval releases a purchase order draft.",
+  ) ?? [];
+  const serverConsequence = reviewed?.consequence || action.consequence;
+  const navigationInstruction = /^(?:open|view) (?:the )?(?:current |full )?(?:review or job details|review|job details|job|request)[.!]?$/i;
+  const legacyDraft = action.money && reviewed?.facts?.includes("The approval releases a purchase order draft.") &&
+    (!serverConsequence || serverConsequence === "Approve this request and release the steps listed in the review.");
+  const consequence = legacyDraft ? draftApprovalConsequence
+    : serverConsequence && !navigationInstruction.test(serverConsequence.trim()) ? serverConsequence : undefined;
   async function act() {
     if (active.current || disabled) return;
     if (navigation && (!threadId || action.kind === "reject")) {
@@ -54,8 +65,7 @@ export function ActionCard({ action, threadId, disabled, progress, review, onPro
         const result = await post<{ action: ChatAction; review: Review }>(`${path}/stage`, { thread_id: threadId });
         onProgress({ state: result.action.state, review: result.review });
       } else {
-        const result = await post<{ receipt: Receipt }>(`${path}/execute`, { thread_id: threadId, confirm: true, input_mode: "text" });
-        if (!result.receipt) throw new Error("Amber did not receive an action receipt.");
+        const result = await post<{ receipt?: Receipt }>(`${path}/execute`, { thread_id: threadId, confirm: true, input_mode: "text" });
         if (navigation) onOpen(action);
         else onProgress({ ...progress, state: "done", review: reviewed, receipt: result.receipt });
       }
@@ -69,23 +79,40 @@ export function ActionCard({ action, threadId, disabled, progress, review, onPro
   }
 
   const cardTitle = action.title ?? (action.money ? "Approve purchase order draft" : action.label);
+  const openJob = action.job_id
+    ? `?view=detail&${new URLSearchParams({ job: action.job_id })}`
+    : undefined;
   return (
-    <section className={`assistant-card${action.money ? " money-card" : ""}`} aria-label={cardTitle}>
+    <section className={`assistant-card${action.money ? " money-card" : ""}`} aria-label={workspaceCopy(cardTitle, suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic")}>
       <div className="assistant-card-heading">
         <span className="assistant-card-icon"><Icon name={action.money ? "lock" : isReview(action) ? "inbox" : "jobs"} /></span>
-        <strong>{cardTitle}</strong>
+        <strong><WorkspaceText text={cardTitle} suppliers={suppliers} /></strong>
         {action.money && <span className="review-badge">Voice can’t confirm</span>}
       </div>
+      {action.money && (state === "staged" || state === "available") && <p className="attention-text">{decisionNeeded}</p>}
       {!!facts.length && (
         <ul>{facts.map((fact, index) => {
-          if (typeof fact !== "string") return <li key={index}>{fact.label} · {String(fact.value)}</li>;
+          if (typeof fact !== "string") return <li key={index}>
+            <strong><WorkspaceText text={fact.label} suppliers={suppliers} /></strong>{" · "}
+            <WorkspaceText text={String(fact.value)} suppliers={suppliers} />
+          </li>;
           const [description, flags] = fact.split(" Flags: ", 2);
-          return <li key={index}>{description}{flags && <details className="review-flags"><summary>Evaluation details</summary>{flags}</details>}</li>;
+          return <li key={index}><WorkspaceText text={description} suppliers={suppliers} />
+            {flags && <details className="review-flags"><summary>Details</summary>{flags}</details>}
+          </li>;
         })}</ul>
       )}
-      {(reviewed?.consequence || action.consequence) && <p>{reviewed?.consequence || action.consequence}</p>}
+      {Array.isArray(reviewed?.details) && reviewed.details.length > 0 && (
+        <details className="chat-disclosure">
+          <summary>Details</summary>
+          <ul>{reviewed.details.map((detail, index) => <li key={index}>{detail}</li>)}</ul>
+        </details>
+      )}
+      {consequence && <p><WorkspaceText text={consequence} suppliers={suppliers} /></p>}
       {state === "done" ? (
-        progress?.receipt ? <ReceiptView receipt={progress.receipt} /> : <p className="action-done-note">Completed.</p>
+        receipt ? <ReceiptView receipt={receipt} /> : <p className="action-done-note">
+          Completed — receipt unavailable{openJob && <>, <a className="action-job-link" href={openJob}>open job</a></>}
+        </p>
       ) : state === "stale" || state === "expired" ? (
         <div className="assistant-card-footer">
           <span role="status">{state === "expired" ? "This review expired." : "Superseded by a newer review."}</span>
@@ -93,8 +120,8 @@ export function ActionCard({ action, threadId, disabled, progress, review, onPro
         </div>
       ) : (
         <div className="assistant-card-footer">
-          <button type="button" className="btn primary small" disabled={waiting || disabled || (!threadId && !navigation) || (navigation && !action.job_id)} onClick={() => void act()}>
-            {waiting ? (stage ? "Preparing review…" : "Working…") : action.money ? (stage ? "Review" : "Confirm") : action.kind === "reject" ? "Open full review" : navigation ? action.label : action.kind === "start_job" ? "Start" : "Do it"}
+          <button type="button" className={`btn small ${navigation ? "assistant-action" : "primary"}`} disabled={waiting || disabled || (!threadId && !navigation) || (navigation && !action.job_id)} onClick={() => void act()}>
+            {waiting ? (stage ? "Preparing review…" : "Working…") : action.money ? (stage ? "Review" : "Confirm") : action.kind === "reject" ? "Open full review" : navigation ? <><WorkspaceText text={action.label} suppliers={suppliers} /><Icon name="arrow" /></> : action.kind === "start_job" ? "Start" : "Do it"}
           </button>
           {action.money && action.job_id && (
             <button type="button" className="btn ghost small" onClick={() => onOpen(action)}>Open full review <Icon name="arrow" /></button>

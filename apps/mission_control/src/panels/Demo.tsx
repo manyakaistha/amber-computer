@@ -73,7 +73,7 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
               dialog.current?.close();
             }}
           >
-            Add Rev B
+            Add Revision B
           </button>
           <button
             className="btn danger"
@@ -96,7 +96,7 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
           </p>
         )}
         <details className="inspect">
-          <summary>Technical proof</summary>
+          <summary>Details</summary>
           <Json value={{ status, last }} collapsed />
         </details>
       </dialog>
