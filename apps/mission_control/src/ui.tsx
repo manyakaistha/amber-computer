@@ -70,6 +70,57 @@ export function StatusPill({ status }: { status: string }) {
   );
 }
 
+export type SegmentedOption = { id: string; label: string; count?: number };
+
+/**
+ * The one page-level tab / filter menu. Flat ink-underlined tabs on a hairline, deliberately unlike the raised
+ * teal pill used by the top navigation. `mode="nav"` marks the active view with aria-current (route tabs);
+ * `mode="filter"` uses aria-pressed (filters and scope switches).
+ */
+export function Segmented({
+  options,
+  value,
+  onChange,
+  label,
+  mode = "filter",
+  trailing,
+}: {
+  options: SegmentedOption[];
+  value: string;
+  onChange: (id: string) => void;
+  label: string;
+  mode?: "nav" | "filter";
+  trailing?: ReactNode;
+}) {
+  const items = options.map((o) => {
+    const active = o.id === value;
+    return (
+      <button
+        key={o.id}
+        type="button"
+        className="segmented-item"
+        aria-current={mode === "nav" && active ? "page" : undefined}
+        aria-pressed={mode === "filter" ? active : undefined}
+        onClick={() => onChange(o.id)}
+      >
+        {o.label}
+        {!!o.count && <span className="segmented-count">{o.count}</span>}
+      </button>
+    );
+  });
+  const body = (
+    <>
+      <div className="segmented-items">{items}</div>
+      {trailing}
+    </>
+  );
+  return mode === "nav" ? (
+    <nav className="segmented" aria-label={label}>{body}</nav>
+  ) : (
+    <div className="segmented" role="group" aria-label={label}>{body}</div>
+  );
+}
+
 export function Json({
   value,
   collapsed = false,

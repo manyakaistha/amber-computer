@@ -7,9 +7,11 @@ import { Icon } from "../shell/Icon";
 import { EffectPackets } from "./JobExtras";
 import {
   awardFacts,
+  compareQuotes,
   dateLabel,
   decisionLabels,
   isDraftRequest,
+  quoteReason,
   reasonLabel,
 } from "./decisionModel";
 import type { useDecisionContext } from "./useDecisionContext";
@@ -25,6 +27,7 @@ export function ReviewBrief({
   context,
   job,
   controls,
+  onCompareQuotes,
 }: {
   ticket: Ticket;
   packet?: ApprovalPacket;
@@ -34,6 +37,7 @@ export function ReviewBrief({
   context?: ReturnType<typeof useDecisionContext>;
   job?: Job;
   controls?: ReactNode;
+  onCompareQuotes?: () => void;
 }) {
   const draft = isDraftRequest(packet);
   const facts = awardFacts(ticket, packet);
@@ -127,6 +131,15 @@ export function ReviewBrief({
                 </div>
               )}
             </dl>
+          )}
+          {draft && facts && !compact && !!facts.verdicts?.length && (
+            <QuoteComparison
+              facts={facts}
+              vendor={typeof vendor === "string" ? vendor : undefined}
+              budgetCap={job?.goal_spec?.budget_cap_usd}
+              supplier={supplier}
+              onCompareQuotes={onCompareQuotes}
+            />
           )}
           {controls}
           {facts && (
@@ -245,55 +258,6 @@ export function ReviewBrief({
             (packet.effects.length > 0 || packet.source === "elicitation") && (
               <EffectPackets packet={packet} />
             )}
-          {facts && !compact && !!facts.verdicts?.length && (
-            <details className="supplier-comparison">
-              <summary>
-                Supplier comparison{" "}
-                <span>{facts.verdicts.length} reviewed</span>
-              </summary>
-              <div className="comparison-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Supplier</th>
-                      <th>Comparison cost</th>
-                      <th>Assessment</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {facts.verdicts.map((v) => (
-                      <tr
-                        key={v.vendor_id}
-                        className={
-                          v.vendor_id === vendor ? "recommended-row" : ""
-                        }
-                      >
-                        <td>
-                          <strong>{supplier(v.vendor_id, false)}</strong>
-                          {v.rev && <small>Revision {v.rev}</small>}
-                        </td>
-                        <td className="num">{money(v.leveled_total)}</td>
-                        <td>
-                          <span
-                            className={`assessment ${v.eligible ? "eligible" : "ineligible"}`}
-                          >
-                            {v.vendor_id === vendor
-                              ? "Recommended"
-                              : v.eligible
-                                ? "Eligible"
-                                : "Not eligible"}
-                          </span>
-                          {[...v.reasons, ...v.flags].map((reason) => (
-                            <small key={reason}><WorkspaceText text={reasonLabel(reason)} suppliers={context?.names} showSampleTag={false} /></small>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          )}
         </div>
         {!compact && (
           <aside
@@ -350,5 +314,121 @@ export function ReviewBrief({
         </details>
       )}
     </div>
+  );
+}
+
+function QuoteComparison({
+  facts,
+  vendor,
+  budgetCap,
+  supplier,
+  onCompareQuotes,
+}: {
+  facts: NonNullable<ReturnType<typeof awardFacts>>;
+  vendor: string | undefined;
+  budgetCap?: number;
+  supplier: (id: string, showSampleTag?: boolean) => ReactNode;
+  onCompareQuotes?: () => void;
+}) {
+  const { rows, runnerUp, excluded } = compareQuotes(facts, vendor);
+  const chosen = rows.find((r) => r.recommended);
+  const total = chosen?.leveled_total ?? facts.recommended_total_usd;
+  const lowest =
+    facts.cheapest_leveled_vendor && facts.cheapest_leveled_vendor !== vendor
+      ? rows.find((r) => r.vendor_id === facts.cheapest_leveled_vendor)
+      : null;
+  const verdict: ReactNode[] = [];
+  if (chosen?.eligible && typeof total === "number") {
+    if (runnerUp?.leveled_total != null) {
+      const gap = runnerUp.leveled_total - total;
+      verdict.push(
+        <span key="next">
+          {gap > 0 ? (
+            <><b>{money(gap)} lower</b> than the next-best eligible quote from </>
+          ) : (
+            <><b>Same comparison cost</b> as the next-best eligible quote from </>
+          )}
+          {supplier(runnerUp.vendor_id, false)} ({money(runnerUp.leveled_total)}).
+        </span>,
+      );
+    } else if (excluded.length) {
+      verdict.push(
+        <span key="only"><b>This is the only eligible quote.</b> The other {excluded.length === 1 ? "quote was" : `${excluded.length} quotes were`} excluded.</span>,
+      );
+    } else {
+      verdict.push(<span key="only"><b>This is the only quote on record for this job.</b></span>);
+    }
+    if (typeof budgetCap === "number")
+      verdict.push(
+        <span key="cap">
+          {total <= budgetCap
+            ? <><b>{money(budgetCap - total)} under</b> the {money(budgetCap)} budget cap.</>
+            : <><b>{money(total - budgetCap)} over</b> the {money(budgetCap)} budget cap.</>}
+        </span>,
+      );
+    if (lowest && typeof facts.premium_vs_cheapest_usd === "number" && facts.premium_vs_cheapest_usd > 0)
+      verdict.push(
+        <span key="premium">
+          Costs {money(facts.premium_vs_cheapest_usd)} more than the lowest-priced quote
+          from {supplier(lowest.vendor_id, false)}, which was not eligible.
+        </span>,
+      );
+  } else {
+    verdict.push(<span key="unsupported">No eligibility result is attached to this recommendation.</span>);
+  }
+  return (
+    <section className="quote-compare" aria-labelledby="quote-compare-title">
+      <header>
+        <h4 id="quote-compare-title">Compared with other quotes</h4>
+        <span className="quote-compare-count">
+          {rows.length} {rows.length === 1 ? "quote" : "quotes"} reviewed
+        </span>
+      </header>
+      <ul className="quote-compare-verdict">
+        {verdict.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+      <div className="quote-compare-cols" aria-hidden="true">
+        <span>Supplier</span>
+        <span>Total for comparison</span>
+        <span>Assessment</span>
+      </div>
+      <ul className="quote-compare-list">
+        {rows.map((row) => {
+          const notes = [...row.reasons, ...row.flags];
+          const state = row.recommended ? "Recommended" : row.eligible ? "Eligible" : "Not eligible";
+          return (
+            <li key={row.vendor_id} className={`quote-row${row.recommended ? " is-recommended" : ""}`}>
+              <div className="quote-row-name">
+                <strong>{supplier(row.vendor_id, false)}</strong>
+                {row.rev && <small>Revision {row.rev}</small>}
+              </div>
+              <div className="quote-row-total">
+                <span className="num">{row.leveled_total == null ? "No total" : money(row.leveled_total)}</span>
+                <small className="quote-row-label">Total for comparison</small>
+              </div>
+              <div className="quote-row-state">
+                <span className={`assessment ${row.eligible ? "eligible" : "ineligible"}`}>{state}</span>
+                {notes.map((reason) => (
+                  <small key={reason}>
+                    <WorkspaceText text={quoteReason(reason)} showSampleTag={false} />
+                  </small>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <footer>
+        <small>Totals are the quote plus extra project costs, on the same basis for every supplier.</small>
+        {onCompareQuotes && (
+          <button type="button" className="btn small" onClick={onCompareQuotes}>
+            Compare all quotes
+            <Icon name="arrow" />
+          </button>
+        )}
+      </footer>
+    </section>
   );
 }

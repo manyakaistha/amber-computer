@@ -1,0 +1,8 @@
+# fb-pages: Inbox queue, quote comparison, shared tabs
+
+Before = base e7a5c76; after = this branch. Captured on a fresh demo (`--manual-rev-b`) with Playwright Chromium; screenshots are tall viewports (1440x1900, 390x2600). Build (`npm run build`) passes; the verify_* scripts and focused pytest were deliberately skipped per the owner's instruction.
+
+- **Inbox queue**: no full-height well; "For review" + count, raised cards (shared card material), selected card tinted with an accent edge, column hugs content with a "You're caught up after this" hint, 0-state card (`after-inbox-empty-1440.png`, simulated by stubbing the next-actions response), horizontal snap list at <=850px.
+- **Compared with other quotes** (ReviewBrief): every verdict from the `node:recommend` output already in the ticket's `proposed_diff` (`verdicts`, `cheapest_leveled_vendor`, `premium_vs_cheapest_usd`) with supplier, comparison total, eligibility and plain-language reasons. The verdict lines use only backend values; the differences (next-best eligible, budget cap, lowest-priced) are plain subtractions of two backend totals. No backend change was needed. "Compare all quotes" opens the job's Evidence view on the verified Bid tab (`after-compare-cta-1440.png`).
+- **Segmented**: one `<Segmented>` (ui.tsx), flat ink-underline tabs on a hairline, used by Jobs filters, job views and Economics scope. Citations Page/Zoom remain `.seg` toolbar steppers.
+- **Cards**: panel, job overview, job table, job files, inbox detail, queue and quote cards share one border/radius/shadow rule; the evidence column is no longer a second well.

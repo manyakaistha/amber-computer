@@ -18,7 +18,7 @@ import {
 } from "./panels/JobExtras";
 import { Onboarding } from "./panels/Onboarding";
 import type { Citation, Job } from "./types";
-import { humanize, Panel, StatusPill, workspaceTime } from "./ui";
+import { humanize, Panel, Segmented, StatusPill, workspaceTime } from "./ui";
 import { useJob } from "./useJob";
 import { UploadEvidence } from "./panels/UploadEvidence";
 import { JobFiles } from "./panels/JobFiles";
@@ -79,6 +79,7 @@ function readRoute() {
     tab: TABS.includes(tab) ? tab : ("summary" as Tab),
     job: q.get("job"),
     request: q.get("request"),
+    report: q.get("report"),
   };
 }
 const jobTitle = (j: Job) =>
@@ -110,13 +111,15 @@ export function App() {
       job = route.job,
       tab: Tab = "summary",
       request: string | null = null,
+      report: string | null = null,
     ) => {
-      const next = { area, job, tab, request };
+      const next = { area, job, tab, request, report };
       const q = new URLSearchParams({ view: area });
       if (job && (area === "detail" || area === "actions")) {
         q.set("job", job);
         q.set("tab", tab);
         if (request) q.set("request", request);
+        if (report) q.set("report", report);
       }
       window.history.pushState(null, "", `${window.location.pathname}?${q}`);
       setRoute(next);
@@ -195,6 +198,8 @@ export function App() {
     go("detail", id);
     loadJobs();
   };
+  /** The bid comparison lives in the job's Evidence view, opened on the verified bid tab. */
+  const compareQuotes = (id: string) => go("detail", id, "citations", null, "bid_tab");
   const openCitation = (c: Citation) => {
     go("detail", jobId, "citations");
     setCitation(c);
@@ -375,22 +380,16 @@ export function App() {
                 </span>
               </div>
               <div className="list-toolbar">
-                <div className="list-filters" aria-label="Job filters">
-                  {[
-                    ["all", "All jobs"],
-                    ["attention", "Needs attention"],
-                    ["complete", "Completed"],
-                  ].map(([id, label]) => (
-                    <button
-                      key={id}
-                      aria-pressed={filter === id}
-                      className={`btn ghost${filter === id ? " on" : ""}`}
-                      onClick={() => setFilter(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  label="Job filters"
+                  value={filter}
+                  onChange={setFilter}
+                  options={[
+                    { id: "all", label: "All jobs" },
+                    { id: "attention", label: "Needs attention" },
+                    { id: "complete", label: "Completed" },
+                  ]}
+                />
               </div>
               <div className="job-table">
                 <div className="job-table-head">
@@ -482,38 +481,30 @@ export function App() {
                   </div>
                 </div>
                 <div className="document-nav">
-                  <nav aria-label="Job views">
-                    {(
-                      [
-                        ["summary", "Overview", "jobs"],
-                        ["dag", "Workflow", "connect"],
-                        ["citations", "Evidence", "file"],
-                        ["hitl", "Decisions", "inbox"],
-                      ] as [Tab, string, string][]
-                    ).map(([id, label, icon]) => (
-                      <button
-                        key={id}
-                        aria-current={route.tab === id ? "page" : undefined}
-                        onClick={() => selectTab(id)}
-                      >
-                        <Icon name={icon} />
-                        {label}
-                        {id === "hitl" && open > 0 && (
-                          <span className="nav-count">{open}</span>
-                        )}
-                      </button>
-                    ))}
-                  </nav>
-                  <details ref={more} className="more-menu">
-                    <summary aria-label="More job views">···</summary>
-                    <div>
-                      {extra.map(([id, label]) => (
-                        <button key={id} onClick={() => selectTab(id)}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </details>
+                  <Segmented
+                    mode="nav"
+                    label="Job views"
+                    value={route.tab}
+                    onChange={(id) => selectTab(id as Tab)}
+                    options={[
+                      { id: "summary", label: "Overview" },
+                      { id: "dag", label: "Workflow" },
+                      { id: "citations", label: "Evidence" },
+                      { id: "hitl", label: "Decisions", count: open },
+                    ]}
+                    trailing={
+                      <details ref={more} className="more-menu">
+                        <summary aria-label="More job views">···</summary>
+                        <div>
+                          {extra.map(([id, label]) => (
+                            <button key={id} onClick={() => selectTab(id)}>
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      </details>
+                    }
+                  />
                 </div>
                 {data.error && (
                   <div className="banner banner-err" role="alert">
@@ -582,6 +573,7 @@ export function App() {
                         citations={data.citations}
                         selected={citation}
                         onSelect={setCitation}
+                        initialReport={route.report}
                       />
                     </>
                   )}
@@ -596,6 +588,7 @@ export function App() {
                       onChanged={changed}
                       offline={offline}
                       staleAward={staleAward}
+                      onCompareQuotes={compareQuotes}
                     />
                   )}
                   {route.tab === "ledger" && (
@@ -648,6 +641,7 @@ export function App() {
                     : go("jobs")
                 }
                 onJobsChanged={loadJobs}
+                onCompareQuotes={compareQuotes}
               />
               {jobs.some((j) => j.status === "SUCCEEDED") && (
                 <section
