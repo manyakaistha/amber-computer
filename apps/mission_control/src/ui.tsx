@@ -67,11 +67,32 @@ export function Panel({
 
 export const usd = (v: number | null | undefined, digits = 4) =>
   v === null || v === undefined ? "-" : `$${v.toFixed(digits)}`;
-export const shortTime = (iso: string) =>
-  iso
-    .replace("T", " ")
-    .replace(/\.\d+Z$/, "Z")
-    .slice(5);
+const workspaceDateTime = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZoneName: "short",
+});
+const workspaceCalendarDate = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+export const workspaceTime = (isoOrMs: string | number) => {
+  const parsed = new Date(isoOrMs);
+  return Number.isNaN(parsed.getTime()) ? String(isoOrMs) : workspaceDateTime.format(parsed);
+};
+export const workspaceDate = (value?: string | null) => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+    return "Not provided";
+  }
+  return workspaceCalendarDate.format(new Date(`${value}T00:00:00Z`));
+};
+export const shortTime = workspaceTime;
+
 export const shortId = (id: string, n = 10) =>
   id.length > n + 4 ? `${id.slice(0, n)}…${id.slice(-4)}` : id;
 

@@ -40,10 +40,13 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
   return (
     <div className="demo">
       <button
-        className="btn"
+        type="button"
+        className="demo-source"
         aria-haspopup="dialog"
+        title="Sandbox demo controls"
         onClick={() => dialog.current?.showModal()}
       >
+        <span className="demo-source-dot" aria-hidden="true" />
         Sandbox demo
       </button>
       <dialog

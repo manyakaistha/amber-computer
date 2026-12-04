@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Citation, Job, Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
 import { money } from "../ui";
@@ -22,6 +23,7 @@ export function ReviewBrief({
   compact = false,
   context,
   job,
+  controls,
 }: {
   ticket: Ticket;
   packet?: ApprovalPacket;
@@ -30,6 +32,7 @@ export function ReviewBrief({
   compact?: boolean;
   context?: ReturnType<typeof useDecisionContext>;
   job?: Job;
+  controls?: ReactNode;
 }) {
   const draft = isDraftRequest(packet);
   const facts = awardFacts(ticket, packet);
@@ -79,7 +82,7 @@ export function ReviewBrief({
       <div className="decision-kicker">
         <span className="review-dot" />
         {draft
-          ? "Awaiting approval · Draft only"
+          ? "Awaiting approval"
           : missingField
             ? "Information required"
             : "Decision pending"}
@@ -98,10 +101,7 @@ export function ReviewBrief({
                   <dd>
                     {supplier(vendor)}
                     <small>
-                      {vendor}
-                      {facts?.recommended_rev
-                        ? ` · Quote revision ${facts.recommended_rev}`
-                        : ""}
+                      {facts?.recommended_rev ? `Quote revision ${facts.recommended_rev}` : "Supplier quote"}
                     </small>
                   </dd>
                 </div>
@@ -117,6 +117,7 @@ export function ReviewBrief({
               )}
             </dl>
           )}
+          {controls}
           {facts && (
             <section
               className="decision-section"
@@ -218,7 +219,7 @@ export function ReviewBrief({
               )}
             </section>
           )}
-          {packet && (
+          {packet && !controls && (
             <section className="review-impact decision-section">
               <h4>Approval scope</h4>
               <p>
@@ -237,7 +238,7 @@ export function ReviewBrief({
               <EffectPackets packet={packet} />
             )}
           {facts && !compact && !!facts.verdicts?.length && (
-            <details className="supplier-comparison" open>
+            <details className="supplier-comparison">
               <summary>
                 Supplier comparison{" "}
                 <span>{facts.verdicts.length} reviewed</span>
@@ -261,10 +262,7 @@ export function ReviewBrief({
                       >
                         <td>
                           <strong>{supplier(v.vendor_id)}</strong>
-                          <small>
-                            {v.vendor_id}
-                            {v.rev ? ` · Rev ${v.rev}` : ""}
-                          </small>
+                          {v.rev && <small>Rev {v.rev}</small>}
                         </td>
                         <td className="num">{money(v.leveled_total)}</td>
                         <td>
@@ -309,7 +307,7 @@ export function ReviewBrief({
                         "Source document"
                       )
                         .replace(/^output of /i, "")
-                        .replace(/^quote:(.+)$/, "Supplier quote · $1")}
+                        .replace(/^quote:(.+)$/, (_, id: string) => `Supplier quote · ${context?.names[id] ?? "Quote"}`)}
                       <small>
                         {c.page == null
                           ? c.anchor_type.replaceAll("_", " ").toLowerCase()

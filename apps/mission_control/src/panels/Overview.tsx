@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
-import { humanize, money, StatusPill } from "../ui";
+import { humanize, money, StatusPill, workspaceDate, workspaceTime } from "../ui";
 import { Icon } from "../shell/Icon";
 import { useDecisionContext } from "./useDecisionContext";
 
@@ -108,13 +108,6 @@ export function Overview({
       : null) ??
     (forecastValue?.key === forecastKey ? forecastValue?.p80 : null);
   const need = current?.dates?.need_date;
-  const dateText = (value: string) =>
-    new Date(value + "T00:00:00Z").toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    });
   const validDate = (value: string | null | undefined): value is string =>
     Boolean(
       value &&
@@ -149,7 +142,7 @@ export function Overview({
             <div>
               <dt>Recommended vendor</dt>
               <dd>
-                {(vendor ? context.names[vendor] ? `${context.names[vendor]} · ${vendor}` : vendor : null) ??
+                {(vendor ? context.names[vendor] ?? "Selected supplier" : null) ??
                   (current
                     ? "No eligible vendor"
                     : stale
@@ -185,13 +178,13 @@ export function Overview({
                 {hasForecast ? (
                   <>
                     <span className={p80! <= need! ? "ok" : "error"}>
-                      {dateText(p80!)}
+                      {workspaceDate(p80!)}
                       {p80! <= need!
                         ? " · Within need date"
                         : " · After need date"}
                     </span>
                     <span className="muted">
-                      Needed {dateText(need!)} · Basis:{" "}
+                      Needed {workspaceDate(need!)} · Basis:{" "}
                       {humanize(
                         current?.dates?.forecast_basis ?? "planned award date",
                       )}
@@ -210,7 +203,7 @@ export function Overview({
         )}
         <div>
           <dt>Last updated</dt>
-          <dd>{new Date(job.updated_at).toLocaleString()}</dd>
+          <dd>{workspaceTime(job.updated_at)}</dd>
         </div>
       </dl>
       {revision && (

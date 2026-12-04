@@ -1,6 +1,6 @@
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
-import { stepLabel } from "../ui";
+import { stepLabel, workspaceTime } from "../ui";
 import { Icon } from "./Icon";
 
 /** A readable projection of persisted work, approval, and effect state. No simulated progress. */
@@ -89,15 +89,12 @@ export function AgentStatus({
           </span>
           <span>
             {lastEffect.node_id
-              ? stepLabel(lastEffect.node_id)
+              ? stepLabel(lastEffect.node_id.split(":")[0])
               : "External action"}{" "}
             recorded
           </span>
           <time dateTime={lastEffect.created_at}>
-            {new Date(lastEffect.created_at).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
+            {workspaceTime(lastEffect.created_at)}
           </time>
         </div>
       )}

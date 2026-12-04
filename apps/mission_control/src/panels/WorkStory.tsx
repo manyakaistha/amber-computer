@@ -2,7 +2,7 @@ import { ws } from "../api";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
 import { Resource, useAsync } from "../resilience";
-import { humanize, shortTime, stepLabel } from "../ui";
+import { humanize, workspaceTime, stepLabel } from "../ui";
 import { Icon } from "../shell/Icon";
 
 export function WorkMilestones({ data }: { data: JobData }) {
@@ -74,10 +74,21 @@ export function WorkActivity({
     at: t.resolved_at ?? t.created_at,
     title: t.superseded
       ? "A newer request replaced this decision"
-      : t.status === "OPEN"
-        ? "Amber requested a decision"
-        : `Request ${humanize(t.status).toLowerCase()}`,
-    detail: t.title,
+      : !t.actionable
+        ? "Amber flagged an issue for review"
+        : t.status === "OPEN"
+          ? "Amber requested a decision"
+          : t.status === "APPROVED" && t.options.some((option) => (option.option_id ?? option.id) === "ack")
+            ? "Issue acknowledged"
+            : `Request ${humanize(t.status).toLowerCase()}`,
+    detail: t.trigger_type === "EVIDENCE_CONFLICT"
+      ? "Sources disagree on a fact this job needs."
+      : t.trigger_type === "VENDOR_ARITHMETIC_DISCREPANCY"
+        ? "Supplier quote figures differ from the stated total."
+        : t.title,
+    technical: t.trigger_type === "EVIDENCE_CONFLICT" || t.trigger_type === "VENDOR_ARITHMETIC_DISCREPANCY"
+      ? t.title
+      : undefined,
   }));
   const effects = data.ledger.map((e) => ({
     key: e.idem_key,
@@ -91,7 +102,8 @@ export function WorkActivity({
     detail:
       e.status === "UNKNOWN_OUTCOME"
         ? "Outcome is uncertain. Reconcile before trying again."
-        : (e.external_ref ?? "No provider receipt recorded yet"),
+        : e.external_ref ? "Provider receipt recorded." : "Provider receipt pending.",
+    technical: e.external_ref,
   }));
   const revisions = data.events
     .filter((e) => e.event_type === "ARTIFACT_SUPERSEDED")
@@ -100,6 +112,7 @@ export function WorkActivity({
       at: e.created_at,
       title: "Updated evidence received",
       detail: "Amber rechecks the affected recommendation and approval.",
+      technical: undefined,
     }));
   const rows = [...decisions, ...effects, ...revisions]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -108,7 +121,7 @@ export function WorkActivity({
     <section className="work-activity">
       <div className="section-heading">
         <h2>Work history</h2>
-        <button className="text-button" onClick={onAll}>
+        <button className="btn ghost small" onClick={onAll}>
           Execution details
           <Icon name="arrow" />
         </button>
@@ -122,8 +135,9 @@ export function WorkActivity({
             <div>
               <strong>{row.title}</strong>
               <p>{row.detail}</p>
+              {row.technical && <details className="work-record"><summary>Details</summary><p>{row.technical}</p></details>}
             </div>
-            <time dateTime={row.at}>{shortTime(row.at)}</time>
+            <time dateTime={row.at}>{workspaceTime(row.at)}</time>
           </li>
         ))}
       </ol>
@@ -163,7 +177,7 @@ export function WorkResult({
                     : "What has been completed"}
                 </h2>
                 {onHistory && (
-                  <button className="text-button" onClick={onHistory}>
+                  <button className="btn ghost small" onClick={onHistory}>
                     Full record
                     <Icon name="arrow" />
                   </button>

@@ -1,4 +1,5 @@
 import type { Ticket } from "../types";
+import { workspaceDate } from "../ui";
 import type { ApprovalPacket } from "../workspaceTypes";
 
 export type VendorVerdict = {
@@ -67,20 +68,7 @@ export function awardFacts(
   return value as AwardFacts;
 }
 
-export const dateLabel = (value?: string | null) => {
-  if (
-    !value ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-    Number.isNaN(Date.parse(value))
-  )
-    return "Not provided";
-  return new Date(value + "T00:00:00Z").toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-};
+export const dateLabel = workspaceDate;
 
 export function reasonLabel(reason: string): string {
   const [code, detail] = reason.split(":");
