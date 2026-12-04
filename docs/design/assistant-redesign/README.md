@@ -35,7 +35,7 @@ This branch follows the owner's 4 Dec direction; see [SPEC.md](SPEC.md). Where t
 All of this ran on the Mac Mini against `scripts/demo.py --manual-rev-b --ui dev` with `AMBER_ASSISTANT_PROVIDER=codex` (gpt-6.1-terra) and `AMBER_TRANSCRIPTION_PROVIDER=local`.
 
 - **Backend:** `uv run --all-packages pytest -q evals/test_assistant_providers.py evals/test_assistant_disconnect.py evals/test_e1_enterprise_auth.py evals/test_assistant_agentic.py evals/test_assistant_claim_guard.py` gives 97 passed (the provider is mocked at the model boundary).
-- **Live agentic HTTP path:** `python3 scripts/verify_assistant_agentic.py --base … --demo-log … --expect-expiry --expect-outcome` gives 9/9 PASS. See [evidence/verify/](evidence/verify/).
+- **Live agentic HTTP path:** `python3 scripts/verify_assistant_agentic.py --base … --demo-log … --expect-expiry --expect-outcome` → 9/9 PASS on the final head `c5a98c1` ([evidence/verify/final-c5a98c1](evidence/verify/final-c5a98c1/)) and earlier on `fe12c81`.
 - **Voice:** `scripts/verify_voice_session.py` passes 11 checks. It uses a speech file played through Chromium's fake microphone and a labelled `speechSynthesis` shim. See [evidence/voice/](evidence/voice/).
 - **UI:** `scripts/capture_assistant_ui.py` runs at 1440, 820 and 390 widths. It asserts:
   - no page errors and no horizontal overflow;
