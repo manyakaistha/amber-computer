@@ -1,0 +1,16 @@
+{
+  "checks": [
+    "VoicePill dimensions verified: hero=148x64, compact=44x44; no Dictate text",
+    "VoicePill keyboard focus ring and Space activation enter listening",
+    "Live AnalyserNode RMS level > 0 while speaking (max=0.2751)",
+    "Hands-free VAD end-of-turn -> real /api/assistant/transcribe -> visible 2000ms pending-send -> auto-send ('Summarize the open bid requests for alpha.')",
+    "cancelPending() aborts pending-send and prevents onSend",
+    "takePendingForEdit() returns pendingText ('Summarize the open bid requests for alpha.') without sending",
+    "speak() stops capture first (all mic tracks ended while speaking) via labeled speechSynthesis shim",
+    "Hands-free session resumes listening after speak() completes",
+    "All MediaStream tracks ended after stop()",
+    "muted skips speaking and stopSpeaking() cancels cleanly",
+    "Microphone permission denial maps to state 'denied'"
+  ],
+  "browser_errors": []
+}

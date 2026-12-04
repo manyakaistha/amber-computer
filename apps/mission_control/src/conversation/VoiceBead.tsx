@@ -14,10 +14,13 @@ export interface VoiceBeadProps {
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_MS = 90_000;
 
+export interface BeadSurface {
+  draw: (level: number, options?: { phase?: number; mode?: number }) => void;
+  dispose: () => void;
+}
+
 /** An optional WebGL surface. A CSS bead remains visible when WebGL is unavailable. */
-function setupBead(
-  canvas: HTMLCanvasElement,
-): { draw: (level: number) => void; dispose: () => void } | null {
+export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: true });
   if (!gl) return null;
   const shader = (kind: number, source: string) => {
@@ -39,26 +42,66 @@ function setupBead(
     gl.FRAGMENT_SHADER,
     `precision mediump float;
     uniform float level;
+    uniform vec2 resolution;
+    uniform float phase;
+    uniform float stateMode;
     void main(){
-      vec2 p=(gl_FragCoord.xy/64.0)*2.0-1.0;
-      float r=length(p); float angle=atan(p.y,p.x);
-      float radius=.93+level*(.04*sin(angle*3.0+level*4.0)+.02*cos(angle*5.0));
-      float edge=1.0-smoothstep(radius-.06,radius+.01,r);
-      float w=clamp((p.x-p.y)*.33+.43+level*.16,0.0,1.0);
+      vec2 uv=(gl_FragCoord.xy/resolution)*2.0-1.0;
+      float aspect=resolution.x/max(resolution.y,1.0);
+      vec2 p=vec2(uv.x*aspect,uv.y);
+      float span=max(0.0,aspect-1.0);
+      vec2 q=vec2(p.x-clamp(p.x,-span,span),p.y);
+      float r=length(q);
+      float angle=atan(q.y,q.x);
+      float radius=.96+level*(.03*sin(angle*3.0+level*4.0+phase)+.015*cos(angle*5.0-phase*.7));
+      float edge=1.0-smoothstep(radius-.05,radius+.01,r);
+      float xNorm=p.x/max(aspect,1.0);
+      float w=clamp((xNorm-p.y)*.33+.43+level*.16+.05*sin(phase*.8),0.0,1.0);
       vec3 c=mix(vec3(.68,.46,.76),vec3(.96,.64,.31),w);
-      c=mix(c,vec3(1.0,.91,.76),pow(max(0.0,1.0-length(p-vec2(-.30,.37))*1.55),3.0)*.8);
-      c*=.82+.18*sqrt(max(0.0,1.0-r*r));
-      gl_FragColor=vec4(c,edge);
+      vec2 specPos=vec2(-span*.55-.30,.37);
+      vec2 specDelta=p-specPos;
+      specDelta.x/=(1.0+span*.35);
+      c=mix(c,vec3(1.0,.91,.76),pow(max(0.0,1.0-length(specDelta)*1.55),3.0)*.8);
+      if(stateMode>2.5&&stateMode<3.5){
+        c=mix(c,vec3(.16,.44,.52),(1.0-w)*.36);
+      }else if(stateMode>0.5&&stateMode<1.5){
+        c=mix(c,vec3(.78,.86,.88),.24+.06*sin(phase*1.6));
+      }else if(stateMode>1.5&&stateMode<2.5){
+        c=mix(c,vec3(.98,.82,.56),.20);
+      }else if(stateMode>3.5&&stateMode<4.5){
+        c=mix(c,vec3(.72,.31,.32),.50);
+      }else if(stateMode>4.5){
+        float lum=dot(c,vec3(.299,.587,.114));
+        c=mix(vec3(lum),vec3(.55,.58,.61),.55);
+      }
+      c*=.82+.18*sqrt(max(0.0,1.0-min(1.0,r*r)));
+      gl_FragColor=vec4(c*edge,edge);
     }`,
   );
-  if (!vertex || !fragment) return null;
+  if (!vertex || !fragment) {
+    if (vertex) gl.deleteShader(vertex);
+    if (fragment) gl.deleteShader(fragment);
+    return null;
+  }
   const program = gl.createProgram();
   const buffer = gl.createBuffer();
-  if (!program || !buffer) return null;
+  if (!program || !buffer) {
+    if (program) gl.deleteProgram(program);
+    if (buffer) gl.deleteBuffer(buffer);
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    return null;
+  }
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteBuffer(buffer);
+    gl.deleteProgram(program);
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
+    return null;
+  }
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(
@@ -69,11 +112,21 @@ function setupBead(
   const position = gl.getAttribLocation(program, "p");
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-  const uniform = gl.getUniformLocation(program, "level");
-  gl.viewport(0, 0, 64, 64);
+  const levelUniform = gl.getUniformLocation(program, "level");
+  const resolutionUniform = gl.getUniformLocation(program, "resolution");
+  const phaseUniform = gl.getUniformLocation(program, "phase");
+  const modeUniform = gl.getUniformLocation(program, "stateMode");
+  const w = canvas.width || 64;
+  const h = canvas.height || 64;
+  gl.viewport(0, 0, w, h);
+  gl.uniform2f(resolutionUniform, w, h);
   return {
-    draw: (level: number) => {
-      gl.uniform1f(uniform, level);
+    draw: (level: number, options?: { phase?: number; mode?: number }) => {
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(levelUniform, level);
+      gl.uniform1f(phaseUniform, options?.phase ?? 0);
+      gl.uniform1f(modeUniform, options?.mode ?? 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
     dispose: () => {
