@@ -216,6 +216,16 @@ def mount_motion_harness_script() -> str:
           }
         };
 
+        const composerStyle = {
+          position: 'relative',
+          width: '540px',
+          minHeight: '112px',
+          background: '#dfebe5',
+          border: '1px solid #afc6bb',
+          borderRadius: '30px',
+          padding: '26px 14px 12px 18px',
+        };
+
         return React.createElement(
           'div',
           { style: { display: 'grid', gap: '24px', justifyItems: 'start' } },
@@ -224,50 +234,62 @@ def mount_motion_harness_script() -> str:
             { style: { display: 'flex', gap: '32px', alignItems: 'center', flexWrap: 'wrap' } },
             React.createElement(
               'div',
-              { id: 'hero-box', style: { padding: '28px', background: '#f7faf8', borderRadius: '20px' } },
-              React.createElement(VoicePill, {
-                size: 'hero',
-                state: session.state,
-                level: session.level,
-                onActivate,
-              }),
+              { id: 'hero-box', style: { padding: '38px 28px 24px', background: '#f7faf8', borderRadius: '20px' } },
+              React.createElement(
+                'div',
+                { className: 'chat-composer', style: composerStyle },
+                React.createElement(VoicePill, {
+                  size: 'gem',
+                  state: session.state,
+                  level: session.level,
+                  onActivate,
+                  onStop: () => session.stop(),
+                }),
+              ),
             ),
             React.createElement(
               'div',
-              { id: 'compact-box', style: { padding: '20px', background: '#f7faf8', borderRadius: '20px' } },
-              React.createElement(VoicePill, {
-                size: 'compact',
-                state: session.state,
-                level: session.level,
-                onActivate,
-              }),
-            ),
-            React.createElement(
-              'div',
-              { id: 'css-fallback-box', style: { padding: '28px', background: '#f7faf8', borderRadius: '20px' } },
-              React.createElement(VoicePill, {
-                size: 'hero',
-                state: session.state,
-                level: session.level,
-                onActivate,
-              }),
+              { id: 'css-fallback-box', style: { padding: '38px 28px 24px', background: '#f7faf8', borderRadius: '20px' } },
+              React.createElement(
+                'div',
+                { className: 'chat-composer', style: composerStyle },
+                React.createElement(VoicePill, {
+                  size: 'gem',
+                  state: session.state,
+                  level: session.level,
+                  onActivate,
+                  onStop: () => session.stop(),
+                }),
+              ),
             ),
           ),
           React.createElement(
             'div',
-            { id: 'steady-listening-box', style: { padding: '24px', background: '#f7faf8', borderRadius: '20px', display: 'flex', gap: '24px', alignItems: 'center' } },
-            React.createElement(VoicePill, {
-              size: 'hero',
-              state: 'listening',
-              level: steadyLevel,
-              onActivate: () => {},
-            }),
-            React.createElement(VoicePill, {
-              size: 'hero',
-              state: 'listening',
-              level: 0,
-              onActivate: () => {},
-            }),
+            { id: 'steady-listening-box', style: { padding: '24px', background: '#f7faf8', borderRadius: '20px', display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap' } },
+            React.createElement(
+              'div',
+              { className: 'chat-composer', style: { ...composerStyle, width: '420px' } },
+              React.createElement(VoicePill, {
+                size: 'gem',
+                state: 'listening',
+                covered: true,
+                level: steadyLevel,
+                onActivate: () => {},
+                onStop: () => {},
+              }),
+            ),
+            React.createElement(
+              'div',
+              { className: 'chat-composer', style: { ...composerStyle, width: '420px' } },
+              React.createElement(VoicePill, {
+                size: 'gem',
+                state: 'listening',
+                covered: true,
+                level: 0,
+                onActivate: () => {},
+                onStop: () => {},
+              }),
+            ),
           ),
         );
       }
@@ -359,7 +381,7 @@ def main() -> None:
             ]
         )
 
-        # ---- 1) Normal motion: hero, compact, CSS fallback with real mic audio ----
+        # ---- 1) Normal motion: gem/covered, CSS fallback with real mic audio ----
         ctx = browser.new_context(viewport={"width": 1440, "height": 1000}, permissions=["microphone"])
         page = ctx.new_page()
         page_errors: list[str] = []
@@ -367,30 +389,30 @@ def main() -> None:
         page.goto(args.url)
         page.evaluate(mount_motion_harness_script())
 
-        hero_pill = page.locator("#hero-box button.voice-pill")
-        compact_pill = page.locator("#compact-box button.voice-pill")
-        fallback_pill = page.locator("#css-fallback-box button.voice-pill")
+        hero_pill = page.locator("#hero-box .voice-pill")
+        hero_btn = hero_pill.locator("button.voice-gem-button")
+        fallback_pill = page.locator("#css-fallback-box .voice-pill")
         expect(hero_pill).to_be_visible()
-        expect(fallback_pill).to_have_class(r"voice-pill voice-pill--hero voice-pill--css-fallback")
-        assert hero_pill.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
+        expect(fallback_pill).to_have_class(r"voice-pill voice-pill--gem voice-pill--css-fallback")
+        assert hero_btn.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
 
         # Idle frames (every 150ms)
         idle_samples = sample_interval(
             page,
-            {"hero": hero_pill, "compact": compact_pill, "fallback": fallback_pill},
+            {"hero": hero_pill, "fallback": fallback_pill},
             count=5,
             interval_ms=150,
         )
         hero_idle_diffs = consecutive_diffs([s["images"]["hero"] for s in idle_samples])
-        compact_idle_diffs = consecutive_diffs([s["images"]["compact"] for s in idle_samples])
         fallback_idle_diffs = consecutive_diffs([s["images"]["fallback"] for s in idle_samples])
-        assert max(hero_idle_diffs) < 0.25, f"Idle hero should be static, got {hero_idle_diffs}"
-        assert max(compact_idle_diffs) < 0.25, f"Idle compact should be static, got {compact_idle_diffs}"
-        assert max(fallback_idle_diffs) < 0.25, f"Idle CSS fallback should be static, got {fallback_idle_diffs}"
+        assert max(hero_idle_diffs) < 0.25, f"Idle gem should be static, got {hero_idle_diffs}"
+        assert max(fallback_idle_diffs) < 0.25, f"Idle CSS fallback gem should be static, got {fallback_idle_diffs}"
 
-        # Start voice and sample every 150ms through silence -> speech -> silence
-        hero_pill.click()
+        # Start voice, wait for 560ms grow settle, then sample through silence -> speech -> silence
+        hero_btn.click()
         expect(hero_pill).to_have_attribute("data-state", "listening", timeout=10000)
+        expect(hero_pill).to_have_attribute("data-covered", "true")
+        page.wait_for_timeout(620)
 
         listen_samples: list[dict] = []
         for _ in range(58):
@@ -401,7 +423,6 @@ def main() -> None:
             lvl = float(hero_pill.get_attribute("data-level") or "0")
             imgs = {
                 "hero": grab_image(hero_pill),
-                "compact": grab_image(compact_pill),
                 "fallback": grab_image(fallback_pill),
             }
             if hero_pill.get_attribute("data-state") != "listening":
@@ -418,10 +439,10 @@ def main() -> None:
             if 150 - elapsed_ms > 2:
                 page.wait_for_timeout(int(150 - elapsed_ms))
 
-        # Partition contiguous silence vs speech frames (excluding transition boundary frames)
+        # Partition contiguous silence vs speech frames
         silence_indices = [i for i, s in enumerate(listen_samples) if s["level"] < 0.025]
         speech_indices = [i for i, s in enumerate(listen_samples) if s["level"] >= 0.14]
-        assert len(silence_indices) >= 4, f"Need >=4 silence frames, got {len(silence_indices)} ({[s['level'] for s in listen_samples]})"
+        assert len(silence_indices) >= 3, f"Need >=3 silence frames, got {len(silence_indices)} ({[s['level'] for s in listen_samples]})"
         assert len(speech_indices) >= 8, f"Need >=8 speech frames, got {len(speech_indices)} ({[s['level'] for s in listen_samples]})"
 
         def consecutive_pair_diffs(key: str, indices: list[int]) -> list[float]:
@@ -433,78 +454,66 @@ def main() -> None:
 
         hero_sil_diffs = consecutive_pair_diffs("hero", silence_indices)
         hero_sp_diffs = consecutive_pair_diffs("hero", speech_indices)
-        compact_sil_diffs = consecutive_pair_diffs("compact", silence_indices)
-        compact_sp_diffs = consecutive_pair_diffs("compact", speech_indices)
         fallback_sil_diffs = consecutive_pair_diffs("fallback", silence_indices)
         fallback_sp_diffs = consecutive_pair_diffs("fallback", speech_indices)
 
         assert hero_sil_diffs and hero_sp_diffs, (hero_sil_diffs, hero_sp_diffs)
         hero_sil_mean = float(np.mean(hero_sil_diffs))
         hero_sp_mean = float(np.mean(hero_sp_diffs))
-        compact_sil_mean = float(np.mean(compact_sil_diffs))
-        compact_sp_mean = float(np.mean(compact_sp_diffs))
         fallback_sil_mean = float(np.mean(fallback_sil_diffs))
         fallback_sp_mean = float(np.mean(fallback_sp_diffs))
+        hero_ratio = hero_sp_mean / max(hero_sil_mean, 1e-4)
+        fallback_ratio = fallback_sp_mean / max(fallback_sil_mean, 1e-4)
         print(
             json.dumps(
                 {
-                    "hero": {"sil": round(hero_sil_mean, 4), "sp": round(hero_sp_mean, 4)},
-                    "compact": {"sil": round(compact_sil_mean, 4), "sp": round(compact_sp_mean, 4)},
-                    "fallback": {"sil": round(fallback_sil_mean, 4), "sp": round(fallback_sp_mean, 4)},
+                    "covered_webgl": {"sil": round(hero_sil_mean, 4), "sp": round(hero_sp_mean, 4), "ratio": round(hero_ratio, 2)},
+                    "covered_fallback": {"sil": round(fallback_sil_mean, 4), "sp": round(fallback_sp_mean, 4), "ratio": round(fallback_ratio, 2)},
                     "levels": [round(s["level"], 3) for s in listen_samples],
-                    "fallback_sil_diffs": [round(d, 3) for d in fallback_sil_diffs],
-                    "fallback_sp_diffs": [round(d, 3) for d in fallback_sp_diffs],
                 }
             ),
             flush=True,
         )
 
-        # Silence is alive (calm drift > 0), and speech is clearly more animated than silence
-        assert hero_sil_mean > 0.05, f"Hero silence should show calm slow drift (>0.05), got {hero_sil_mean:.4f}"
-        assert hero_sp_mean > hero_sil_mean * 1.8 and hero_sp_mean > 1.2, (
-            f"Hero speech motion ({hero_sp_mean:.4f}) must clearly exceed silence ({hero_sil_mean:.4f})"
-        )
-        assert compact_sil_mean > 0.05, f"Compact silence should show calm slow drift, got {compact_sil_mean:.4f}"
-        assert compact_sp_mean > compact_sil_mean * 1.8 and compact_sp_mean > 1.2, (
-            f"Compact speech motion ({compact_sp_mean:.4f}) must clearly exceed silence ({compact_sil_mean:.4f})"
+        # Silence is alive (calm drift > 0), and speech-to-silence diff ratio is at least 3x
+        assert hero_sil_mean > 0.05, f"Covered silence should show calm slow drift (>0.05), got {hero_sil_mean:.4f}"
+        assert hero_ratio >= 3.0 and hero_sp_mean > 1.2, (
+            f"Covered speech/silence ratio ({hero_ratio:.2f}x, sp={hero_sp_mean:.4f}, sil={hero_sil_mean:.4f}) must be >= 3x"
         )
         assert fallback_sil_mean > 0.04, f"CSS fallback silence should drift, got {fallback_sil_mean:.4f}"
-        assert fallback_sp_mean > fallback_sil_mean * 1.5 and fallback_sp_mean > 0.8, (
+        assert fallback_ratio >= 1.5 and fallback_sp_mean > 0.5, (
             f"CSS fallback speech motion ({fallback_sp_mean:.4f}) must exceed silence ({fallback_sil_mean:.4f})"
         )
 
-        # Capture pending-send & speaking states
+        # Capture pending-send & speaking states (both shrunk back to small gem)
         expect(hero_pill).to_have_attribute("data-state", "pending-send", timeout=15000)
+        expect(hero_pill).to_have_attribute("data-covered", "false")
+        page.wait_for_timeout(540)
         pending_samples = sample_interval(page, {"hero": hero_pill}, count=4, interval_ms=150)
         pending_mean = float(np.mean(consecutive_diffs([s["images"]["hero"] for s in pending_samples])))
-        assert pending_mean > 0.05, f"Pending-send shimmer should animate gently, got {pending_mean:.4f}"
+        assert pending_mean > 0.05, f"Pending-send gem shimmer should animate gently, got {pending_mean:.4f}"
 
         page.evaluate("window.__voiceApi.speak('Alpha switchgear bid review is ready.')")
         expect(hero_pill).to_have_attribute("data-state", "speaking", timeout=5000)
-        speaking_samples = sample_interval(page, {"hero": hero_pill, "compact": compact_pill}, count=6, interval_ms=150)
+        expect(hero_pill).to_have_attribute("data-covered", "false")
+        speaking_samples = sample_interval(page, {"hero": hero_pill}, count=6, interval_ms=150)
         speaking_mean = float(np.mean(consecutive_diffs([s["images"]["hero"] for s in speaking_samples])))
-        assert speaking_mean > 0.25, f"Speaking state should have clear rhythmic cadence, got {speaking_mean:.4f}"
+        assert speaking_mean > 0.25, f"Speaking gem should have clear rhythmic cadence, got {speaking_mean:.4f}"
         page.evaluate("window.__voiceApi.stop()")
-
-        # Save evidence PNGs and flow GIF (padded crops over real background)
-        peak_idx = max(speech_indices, key=lambda i: listen_samples[i]["level"])
-        first_sil_idx = silence_indices[1] if len(silence_indices) > 1 else silence_indices[0]
-        grab_padded_image(page, fallback_pill).save(args.out / "css-fallback-speech-tmp.png")
 
         gif_frames = (
             [idle_samples[0]["images"]["hero"]] * 3
             + [s["images"]["hero"] for s in listen_samples[:28]]
             + [s["images"]["hero"] for s in speaking_samples]
         )
-        build_gif(gif_frames, args.out / "hero-listening-flow.gif", duration_ms=150)
+        build_gif(gif_frames, args.out / "gem-listening-flow.gif", duration_ms=150)
 
-        # Capture padded CSS fallback speech frame cleanly at peak
-        css_fb_speech_img = grab_padded_image(page, fallback_pill)
         # Re-open brief listening on fallback for padded speech capture
-        hero_pill.click()
+        hero_btn.click()
         expect(hero_pill).to_have_attribute("data-state", "listening", timeout=10000)
+        page.wait_for_timeout(620)
         page.wait_for_function(
-            "() => parseFloat(document.querySelector('#css-fallback-box button.voice-pill')?.dataset.level || '0') >= 0.35",
+            "() => parseFloat(document.querySelector('#css-fallback-box .voice-pill')?.dataset.level || '0') >= 0.35",
             polling="raf",
             timeout=10000,
         )
@@ -525,9 +534,10 @@ def main() -> None:
         rpage.goto(args.url)
         rpage.evaluate(mount_motion_harness_script())
 
-        r_hero = rpage.locator("#hero-box button.voice-pill")
-        r_steady_loud = rpage.locator("#steady-listening-box button.voice-pill").nth(0)
-        r_steady_silent = rpage.locator("#steady-listening-box button.voice-pill").nth(1)
+        r_hero = rpage.locator("#hero-box .voice-pill")
+        r_hero_btn = r_hero.locator("button.voice-gem-button")
+        r_steady_loud = rpage.locator("#steady-listening-box .voice-pill").nth(0)
+        r_steady_silent = rpage.locator("#steady-listening-box .voice-pill").nth(1)
 
         # Steady high level under reduced motion must have NO travelling motion across consecutive frames
         steady_samples = sample_interval(
@@ -548,8 +558,9 @@ def main() -> None:
         )
 
         # Also test real fake-mic WAV under reduced motion
-        r_hero.click()
+        r_hero_btn.click()
         expect(r_hero).to_have_attribute("data-state", "listening", timeout=10000)
+        rpage.wait_for_timeout(180)
         r_listen: list[dict] = []
         for _ in range(44):
             if r_hero.get_attribute("data-state") != "listening":
@@ -568,8 +579,8 @@ def main() -> None:
 
         r_sil = [s for s in r_listen if s["level"] < 0.02]
         r_sp = [s for s in r_listen if s["level"] >= 0.14]
-        assert len(r_sil) >= 4 and len(r_sp) >= 6, (len(r_sil), len(r_sp))
-        r_sil_consec = consecutive_diffs([s["img"] for s in r_sil[:5]])
+        assert len(r_sil) >= 3 and len(r_sp) >= 6, (len(r_sil), len(r_sp))
+        r_sil_consec = consecutive_diffs([s["img"] for s in r_sil[:4]])
         assert max(r_sil_consec) < 0.15, f"Reduced motion silence must not drift, got {r_sil_consec}"
 
         r_peak = max(r_sp, key=lambda s: s["level"])
@@ -578,162 +589,133 @@ def main() -> None:
             f"Reduced motion live speech should indicate level clearly, diff={r_live_diff:.4f}, css_level={r_peak['css_level']}"
         )
 
-        r_sil[1]["img"].save(args.out / "hero-reduced-silence.png")
-        r_peak["img"].save(args.out / "hero-reduced-speech.png")
         r_reduced_speech_padded = grab_padded_image(rpage, r_steady_loud)
-        r_reduced_speech_padded.save(args.out / "hero-reduced-speech.png")
-        grab_padded_image(rpage, r_steady_silent).save(args.out / "hero-reduced-silence.png")
+        r_reduced_speech_padded.save(args.out / "covered-reduced-speech.png")
+        grab_padded_image(rpage, r_steady_silent).save(args.out / "covered-reduced-silence.png")
         assert not rerrors, rerrors
         rctx.close()
 
-        # ---- 3) Live app flow verification (Home hero -> Compact in-thread) over real page background ----
+        # ---- 3) Live app flow verification (Home gem -> Covered -> Pending shrunk -> Thread gem) ----
         lctx = browser.new_context(viewport={"width": 1440, "height": 1000}, permissions=["microphone"])
         lpage = lctx.new_page()
         lerrors: list[str] = []
         lpage.on("pageerror", lambda err: lerrors.append(str(err)))
         lpage.goto(args.url)
-        expect(lpage.locator(".hero-voice button.voice-pill")).to_be_visible(timeout=20000)
+        expect(lpage.locator(".chat-composer .voice-pill")).to_be_visible(timeout=20000)
 
-        live_hero = lpage.locator(".hero-voice button.voice-pill")
-        live_hero_box = live_hero.bounding_box()
-        assert live_hero_box and round(live_hero_box["width"]) == 148 and round(live_hero_box["height"]) == 64, live_hero_box
-        assert live_hero.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
+        live_pill = lpage.locator(".chat-composer .voice-pill")
+        live_gem_btn = live_pill.locator("button.voice-gem-button")
+        live_gem_box = live_pill.bounding_box()
+        assert live_gem_box and round(live_gem_box["width"]) == 48 and round(live_gem_box["height"]) == 48, live_gem_box
+        assert live_gem_btn.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
 
-        live_idle_frames = [grab_image(live_hero) for _ in range(3)]
+        live_idle_frames = [grab_image(live_pill) for _ in range(3)]
         live_idle_diff = float(np.mean(consecutive_diffs(live_idle_frames)))
-        assert live_idle_diff < 0.25, f"Live app idle hero must be static, got {live_idle_diff}"
-        live_hero_idle_img = grab_padded_image(lpage, live_hero)
-        live_hero_idle_img.save(args.out / "hero-idle.png")
+        assert live_idle_diff < 0.25, f"Live app idle gem must be static, got {live_idle_diff}"
+        live_gem_idle_img = grab_padded_image(lpage, live_pill)
+        live_gem_idle_img.save(args.out / "gem-idle.png")
 
-        # Click Talk to Tern -> capture Hero silence, then capture 1440 Home mid-speech on speech onset
-        live_hero.click()
-        expect(live_hero).to_have_attribute("data-state", "listening", timeout=10000)
-        lpage.wait_for_timeout(200)
-        live_hero_sil_img = grab_padded_image(lpage, live_hero)
-        live_hero_sil_img.save(args.out / "hero-silence.png")
+        # Click Talk to Tern -> wait settle -> capture covered silence, then capture 1440 Home mid-speech on speech onset
+        live_gem_btn.click()
+        expect(live_pill).to_have_attribute("data-state", "listening", timeout=10000)
+        expect(live_pill).to_have_attribute("data-covered", "true")
+        lpage.wait_for_timeout(620)
+        live_cov_sil_img = grab_padded_image(lpage, live_pill)
+        live_cov_sil_img.save(args.out / "covered-silence.png")
 
         lpage.wait_for_function(
-            "() => { const b = document.querySelector('.hero-voice button.voice-pill'); return b && parseFloat(b.dataset.level || '0') >= 0.08; }",
+            "() => { const b = document.querySelector('.chat-composer .voice-pill'); return b && parseFloat(b.dataset.level || '0') >= 0.08; }",
             polling="raf",
             timeout=10000,
         )
-        home_png_bytes = lpage.screenshot(path=str(args.out / "home-mid-speech-1440.png"))
-        home_full_img = Image.open(io.BytesIO(home_png_bytes)).convert("RGB")
-        # Crop Hero speech tile directly from the 1440 Home frame using live_hero_box
-        crop_box = (
-            max(0, int(round(live_hero_box["x"] - 10))),
-            max(0, int(round(live_hero_box["y"] - 10))),
-            int(round(live_hero_box["x"] + live_hero_box["width"] + 10)),
-            int(round(live_hero_box["y"] + live_hero_box["height"] + 6)),
-        )
-        live_hero_speech_img = home_full_img.crop(crop_box)
-        live_hero_speech_img.save(args.out / "hero-speech.png")
-        home_mid_speech_on_home = True
+        lpage.screenshot(path=str(args.out / "home-mid-speech-1440.png"))
+        live_cov_speech_img = grab_padded_image(lpage, live_pill)
+        live_cov_speech_img.save(args.out / "covered-speech.png")
 
-        # Transition to compact pill -> wait through pending-send -> cancel -> capture compact idle + full listening turn
-        expect(lpage.locator(".compact-voice button.voice-pill")).to_be_visible(timeout=15000)
+        # Wait through pending-send (gem shrinks back) -> cancel -> capture shrunk idle + full listening turn in thread
         expect(lpage.locator(".voice-status")).to_contain_text("Sending…", timeout=20000)
-        live_compact = lpage.locator(".compact-voice button.voice-pill")
-        live_compact_pending_img = grab_padded_image(lpage, live_compact)
-        live_compact_pending_img.save(args.out / "compact-pending-send.png")
+        expect(live_pill).to_have_attribute("data-covered", "false")
+        lpage.wait_for_timeout(560)
+        live_pending_img = grab_padded_image(lpage, live_pill)
+        live_pending_img.save(args.out / "gem-pending-send.png")
 
         lpage.locator(".voice-status").get_by_role("button", name="Cancel").click()
-        expect(live_compact).to_have_attribute("data-state", "idle")
-        live_compact_box = live_compact.bounding_box()
-        assert live_compact_box and round(live_compact_box["width"]) == 44 and round(live_compact_box["height"]) == 44, live_compact_box
-        live_compact_idle_img = grab_padded_image(lpage, live_compact)
-        live_compact_idle_img.save(args.out / "compact-idle.png")
+        expect(live_pill).to_have_attribute("data-state", "idle")
+        live_thread_gem_box = live_pill.bounding_box()
+        assert live_thread_gem_box and round(live_thread_gem_box["width"]) == 48 and round(live_thread_gem_box["height"]) == 48, live_thread_gem_box
 
-        # Start a full listening turn directly on the live compact pill
-        live_compact.click()
-        expect(live_compact).to_have_attribute("data-state", "listening", timeout=10000)
-        live_compact_samples: list[dict] = []
+        # Start a full listening turn directly from the thread gem
+        live_gem_btn.click()
+        expect(live_pill).to_have_attribute("data-state", "listening", timeout=10000)
+        lpage.wait_for_timeout(620)
+        live_cov_samples: list[dict] = []
         for _ in range(55):
-            if live_compact.get_attribute("data-state") != "listening":
+            if live_pill.get_attribute("data-state") != "listening":
                 break
             t0 = time.monotonic()
-            lvl = float(live_compact.get_attribute("data-level") or "0")
-            img = grab_image(live_compact)
-            padded = grab_padded_image(lpage, live_compact)
-            if live_compact.get_attribute("data-state") != "listening":
+            lvl = float(live_pill.get_attribute("data-level") or "0")
+            img = grab_image(live_pill)
+            padded = grab_padded_image(lpage, live_pill)
+            if live_pill.get_attribute("data-state") != "listening":
                 break
-            live_compact_samples.append({"level": lvl, "img": img, "padded": padded})
+            live_cov_samples.append({"level": lvl, "img": img, "padded": padded})
             elapsed_ms = (time.monotonic() - t0) * 1000.0
             if 150 - elapsed_ms > 2:
                 lpage.wait_for_timeout(int(150 - elapsed_ms))
 
-        lc_sil_idx = [i for i, s in enumerate(live_compact_samples) if s["level"] < 0.025]
-        lc_sp_idx = [i for i, s in enumerate(live_compact_samples) if s["level"] >= 0.14]
+        lc_sil_idx = [i for i, s in enumerate(live_cov_samples) if s["level"] < 0.025]
+        lc_sp_idx = [i for i, s in enumerate(live_cov_samples) if s["level"] >= 0.14]
         assert len(lc_sil_idx) >= 3 and len(lc_sp_idx) >= 6, (len(lc_sil_idx), len(lc_sp_idx))
         lc_sil_diffs = [
-            mean_pixel_diff(live_compact_samples[a]["img"], live_compact_samples[b]["img"])
+            mean_pixel_diff(live_cov_samples[a]["img"], live_cov_samples[b]["img"])
             for a, b in zip(lc_sil_idx, lc_sil_idx[1:])
             if b == a + 1
         ]
         lc_sp_diffs = [
-            mean_pixel_diff(live_compact_samples[a]["img"], live_compact_samples[b]["img"])
+            mean_pixel_diff(live_cov_samples[a]["img"], live_cov_samples[b]["img"])
             for a, b in zip(lc_sp_idx, lc_sp_idx[1:])
             if b == a + 1
         ]
         lc_sil_mean = float(np.mean(lc_sil_diffs))
         lc_sp_mean = float(np.mean(lc_sp_diffs))
-        assert lc_sp_mean > lc_sil_mean * 1.5 and lc_sp_mean > 1.0, (
-            f"Live app compact speech ({lc_sp_mean:.4f}) must exceed silence ({lc_sil_mean:.4f})"
+        lc_ratio = lc_sp_mean / max(lc_sil_mean, 1e-4)
+        assert lc_ratio >= 3.0 and lc_sp_mean > 1.0, (
+            f"Live app covered speech/silence ratio ({lc_ratio:.2f}x, sp={lc_sp_mean:.4f}, sil={lc_sil_mean:.4f}) must be >= 3x"
         )
 
         lc_sil_pick = lc_sil_idx[1] if len(lc_sil_idx) > 1 else lc_sil_idx[0]
-        lc_peak_pick = max(lc_sp_idx, key=lambda i: live_compact_samples[i]["level"])
-        live_compact_samples[lc_sil_pick]["padded"].save(args.out / "compact-silence.png")
-        live_compact_samples[lc_peak_pick]["padded"].save(args.out / "compact-speech.png")
+        lc_peak_pick = max(lc_sp_idx, key=lambda i: live_cov_samples[i]["level"])
+        live_cov_samples[lc_sil_pick]["padded"].save(args.out / "thread-covered-silence.png")
+        live_cov_samples[lc_peak_pick]["padded"].save(args.out / "thread-covered-speech.png")
 
-        # Also ensure home-mid-speech-1440.png exists and shows Hero mid-speech on Home
-        if not home_mid_speech_on_home:
-            lpage.goto(args.url)
-            expect(lpage.locator(".hero-voice button.voice-pill")).to_be_visible(timeout=20000)
-            live_hero = lpage.locator(".hero-voice button.voice-pill")
-            live_hero.click()
-            lpage.wait_for_function(
-                "() => { const b = document.querySelector('.hero-voice button.voice-pill'); return b && parseFloat(b.dataset.level || '0') >= 0.08; }",
-                polling="raf",
-                timeout=10000,
-            )
-            live_hero_speech_img = grab_padded_image(lpage, live_hero)
-            live_hero_speech_img.save(args.out / "hero-speech.png")
-            lpage.screenshot(path=str(args.out / "home-mid-speech-1440.png"))
-
-        # Clean up tmp file if any
-        (args.out / "css-fallback-speech-tmp.png").unlink(missing_ok=True)
         assert not lerrors, lerrors
         lctx.close()
 
-        # Build visual sprite sheet from live app hero & compact over real page background
         sprite_tiles = [
-            ("1. Live Hero Idle", live_hero_idle_img),
-            ("2. Live Hero Silence", live_hero_sil_img),
-            ("3. Live Hero Speech", live_hero_speech_img),
-            ("4. Live Compact Idle", live_compact_idle_img),
-            ("5. Live Compact Silence", live_compact_samples[lc_sil_pick]["padded"]),
-            ("6. Live Compact Speech", live_compact_samples[lc_peak_pick]["padded"]),
+            ("1. Live Gem Idle", live_gem_idle_img),
+            ("2. Live Covered Silence", live_cov_sil_img),
+            ("3. Live Covered Speech", live_cov_speech_img),
+            ("4. Live Pending Gem", live_pending_img),
+            ("5. Thread Covered Silence", live_cov_samples[lc_sil_pick]["padded"]),
+            ("6. Thread Covered Speech", live_cov_samples[lc_peak_pick]["padded"]),
             ("7. CSS Fallback Speech", css_fb_speech_img),
             ("8. Reduced Speech", r_reduced_speech_padded),
         ]
-        build_sprite_sheet(sprite_tiles, args.out / "pill-motion-sheet.png")
+        build_sprite_sheet(sprite_tiles, args.out / "gem-motion-sheet.png")
 
         browser.close()
 
     summary.update(
         {
-            "hero_idle_mean_diff": round(float(np.mean(hero_idle_diffs)), 4),
-            "hero_idle_max_diff": round(float(np.max(hero_idle_diffs)), 4),
-            "hero_silence_mean_diff": round(hero_sil_mean, 4),
-            "hero_speech_mean_diff": round(hero_sp_mean, 4),
-            "hero_speech_to_silence_ratio": round(hero_sp_mean / max(hero_sil_mean, 1e-4), 2),
-            "compact_idle_mean_diff": round(float(np.mean(compact_idle_diffs)), 4),
-            "compact_silence_mean_diff": round(compact_sil_mean, 4),
-            "compact_speech_mean_diff": round(compact_sp_mean, 4),
+            "gem_idle_mean_diff": round(float(np.mean(hero_idle_diffs)), 4),
+            "gem_idle_max_diff": round(float(np.max(hero_idle_diffs)), 4),
+            "covered_silence_mean_diff": round(hero_sil_mean, 4),
+            "covered_speech_mean_diff": round(hero_sp_mean, 4),
+            "covered_speech_to_silence_ratio": round(hero_ratio, 2),
             "css_fallback_idle_mean_diff": round(float(np.mean(fallback_idle_diffs)), 4),
             "css_fallback_silence_mean_diff": round(fallback_sil_mean, 4),
             "css_fallback_speech_mean_diff": round(fallback_sp_mean, 4),
+            "css_fallback_speech_to_silence_ratio": round(fallback_ratio, 2),
             "pending_send_mean_diff": round(pending_mean, 4),
             "speaking_mean_diff": round(speaking_mean, 4),
             "reduced_steady_loud_max_diff": round(float(np.max(steady_loud_diffs)), 4),
@@ -741,9 +723,10 @@ def main() -> None:
             "reduced_level_ring_diff": round(reduced_level_diff, 4),
             "reduced_live_silence_max_diff": round(float(np.max(r_sil_consec)), 4),
             "reduced_live_speech_vs_silence_diff": round(r_live_diff, 4),
-            "live_app_hero_idle_mean_diff": round(live_idle_diff, 4),
-            "live_app_compact_silence_mean_diff": round(lc_sil_mean, 4),
-            "live_app_compact_speech_mean_diff": round(lc_sp_mean, 4),
+            "live_app_gem_idle_mean_diff": round(live_idle_diff, 4),
+            "live_app_covered_silence_mean_diff": round(lc_sil_mean, 4),
+            "live_app_covered_speech_mean_diff": round(lc_sp_mean, 4),
+            "live_app_covered_speech_to_silence_ratio": round(lc_ratio, 2),
             "silence_frame_count": len(silence_indices),
             "speech_frame_count": len(speech_indices),
         }

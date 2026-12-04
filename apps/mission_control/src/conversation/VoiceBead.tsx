@@ -20,6 +20,7 @@ export interface BeadDrawOptions {
   huePhase?: number;
   shimmer?: number;
   reduced?: number;
+  cornerRatio?: number;
 }
 
 export interface BeadSurface {
@@ -56,6 +57,7 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
     uniform float huePhase;
     uniform float shimmer;
     uniform float reduced;
+    uniform float cornerRatio;
 
     float blobField(vec2 p, vec2 center, vec2 radii) {
       vec2 d = (p - center) / radii;
@@ -67,13 +69,25 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
       float aspect = resolution.x / max(resolution.y, 1.0);
       vec2 p = vec2(uv.x * aspect, uv.y);
       float span = max(0.0, aspect - 1.0);
-      vec2 q = vec2(p.x - clamp(p.x, -span, span), p.y);
-      float r = length(q);
-      float angle = atan(q.y, q.x);
-      float activeListen = (stateMode > 5.5) ? 1.0 : 0.0;
-      float radius = 0.965 + (1.0 - reduced) * activeListen * level *
-        (0.024 * sin(angle * 3.0 + phase * 1.4) + 0.012 * cos(angle * 5.0 - phase * 0.9));
-      float edge = 1.0 - smoothstep(radius - 0.05, radius + 0.01, r);
+      float rc = clamp(cornerRatio, 0.08, 1.0);
+      float r = 0.0;
+      float edge = 1.0;
+      if (rc > 0.985) {
+        vec2 q = vec2(p.x - clamp(p.x, -span, span), p.y);
+        r = length(q);
+        float angle = atan(q.y, q.x);
+        float activeListen = (stateMode > 5.5) ? 1.0 : 0.0;
+        float radius = 0.965 + (1.0 - reduced) * activeListen * level *
+          (0.024 * sin(angle * 3.0 + phase * 1.4) + 0.012 * cos(angle * 5.0 - phase * 0.9));
+        edge = 1.0 - smoothstep(radius - 0.05, radius + 0.01, r);
+      } else {
+        vec2 halfBox = vec2(max(aspect, 0.01), 1.0);
+        float effRc = min(rc, min(halfBox.x, halfBox.y) * 0.98);
+        vec2 qBox = abs(p) - (halfBox - vec2(effRc));
+        float sdf = length(max(qBox, 0.0)) + min(max(qBox.x, qBox.y), 0.0) - effRc;
+        r = clamp(1.0 + sdf, 0.0, 1.2);
+        edge = 1.0;
+      }
 
       float xNorm = p.x / max(aspect, 1.0);
       vec2 np = vec2(xNorm, p.y);
@@ -90,7 +104,7 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
       if (stateMode > 5.5) {
         if (reduced < 0.5) {
           float energy = clamp(level, 0.0, 1.0);
-          float warpAmp = 0.10 + energy * 0.32;
+          float warpAmp = 0.06 + energy * 0.36;
           vec2 wp = np + vec2(
             warpAmp * sin(np.y * 2.6 + phase * 1.15) + warpAmp * 0.45 * cos(np.x * 3.1 - phase * 0.8),
             warpAmp * 0.70 * cos(np.x * 2.8 - phase * 1.05)
@@ -100,18 +114,18 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
           vec2 c2 = vec2(cos(phase * 0.69 + 2.1) * 0.78, sin(phase * 0.91 + 0.7) * 0.48);
           vec2 c3 = vec2(sin(phase * 1.17 + 4.0) * 0.68, cos(phase * 0.85 + 2.5) * 0.42);
 
-          float rScale = mix(0.92, 0.66, energy);
-          float w1 = blobField(wp, c1, vec2(0.75 * rScale, 0.85 * rScale)) * (0.75 + energy * 0.95);
-          float w2 = blobField(wp, c2, vec2(0.78 * rScale, 0.88 * rScale)) * (0.75 + energy * 0.85);
-          float w3 = blobField(wp, c3, vec2(0.62 * rScale, 0.74 * rScale)) * (0.45 + energy * 1.25);
+          float rScale = mix(0.96, 0.62, energy);
+          float w1 = blobField(wp, c1, vec2(0.75 * rScale, 0.85 * rScale)) * (0.65 + energy * 1.10);
+          float w2 = blobField(wp, c2, vec2(0.78 * rScale, 0.88 * rScale)) * (0.65 + energy * 0.95);
+          float w3 = blobField(wp, c3, vec2(0.62 * rScale, 0.74 * rScale)) * (0.35 + energy * 1.45);
           float wBase = 0.45;
           float wSum = w1 + w2 + w3 + wBase;
 
           float h1 = 0.5 + 0.5 * sin(huePhase * 0.9);
           float h2 = 0.5 + 0.5 * cos(huePhase * 0.7 + 1.4);
-          vec3 col1 = mix(vec3(0.97, 0.62, 0.24), vec3(1.00, 0.78, 0.34), clamp(h1 * 0.6 + energy * 0.5, 0.0, 1.0));
-          vec3 col2 = mix(vec3(0.64, 0.42, 0.82), vec3(0.86, 0.44, 0.66), clamp(h2 * 0.65 + energy * 0.35, 0.0, 1.0));
-          vec3 col3 = mix(vec3(0.96, 0.48, 0.38), vec3(1.00, 0.70, 0.42), energy);
+          vec3 col1 = mix(vec3(0.95, 0.62, 0.26), vec3(1.00, 0.80, 0.36), clamp(h1 * 0.5 + energy * 0.6, 0.0, 1.0));
+          vec3 col2 = mix(vec3(0.64, 0.43, 0.80), vec3(0.88, 0.44, 0.68), clamp(h2 * 0.55 + energy * 0.45, 0.0, 1.0));
+          vec3 col3 = mix(vec3(0.96, 0.48, 0.38), vec3(1.00, 0.72, 0.42), energy);
           vec3 colBase = mix(lavender, amber, 0.5 + 0.35 * sin(wp.x * 1.4 + phase * 0.5));
 
           c = (col1 * w1 + col2 * w2 + col3 * w3 + colBase * wBase) / max(wSum, 0.001);
@@ -119,13 +133,13 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
           vec2 specPos = vec2(sin(phase * 0.68) * (span * 0.82 + 0.48), 0.24 + 0.26 * cos(phase * 0.96));
           vec2 specDelta = p - specPos;
           specDelta.x /= (1.0 + span * 0.35);
-          float travelSpec = pow(max(0.0, 1.0 - length(specDelta) * mix(1.45, 1.15, energy)), 2.6) * (0.55 + energy * 0.55);
+          float travelSpec = pow(max(0.0, 1.0 - length(specDelta) * mix(1.55, 1.10, energy)), 2.6) * (0.32 + energy * 0.72);
 
-          float ribbon = exp(-pow(sin(xNorm * 2.2 - phase * 1.25 + p.y * 0.9), 2.0) * 5.0) * (0.06 + energy * 0.26);
-          c = mix(c, vec3(1.0, 0.95, 0.82), clamp(travelSpec + ribbon, 0.0, 0.92));
+          float ribbon = exp(-pow(sin(xNorm * 2.2 - phase * 1.25 + p.y * 0.9), 2.0) * 5.0) * (0.04 + energy * 0.32);
+          c = mix(c, vec3(1.0, 0.96, 0.84), clamp(travelSpec + ribbon, 0.0, 0.92));
 
-          float rimGlow = smoothstep(0.55, 0.97, r) * energy * 0.24;
-          c = c * (0.98 + energy * 0.20) + vec3(1.0, 0.82, 0.48) * rimGlow;
+          float rimGlow = smoothstep(0.55, 0.97, r) * energy * 0.30;
+          c = c * (0.96 + energy * 0.22) + vec3(1.0, 0.84, 0.50) * rimGlow;
         } else {
           c = mix(c, vec3(1.0, 0.91, 0.72), restSpec);
           c = mix(c, vec3(1.0, 0.84, 0.50), level * 0.14);
@@ -224,12 +238,17 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
   const huePhaseUniform = gl.getUniformLocation(program, "huePhase");
   const shimmerUniform = gl.getUniformLocation(program, "shimmer");
   const reducedUniform = gl.getUniformLocation(program, "reduced");
+  const cornerRatioUniform = gl.getUniformLocation(program, "cornerRatio");
   const w = canvas.width || 64;
   const h = canvas.height || 64;
   gl.viewport(0, 0, w, h);
   gl.uniform2f(resolutionUniform, w, h);
   return {
     draw: (level: number, options?: BeadDrawOptions) => {
+      const cw = canvas.width || 64;
+      const ch = canvas.height || 64;
+      gl.viewport(0, 0, cw, ch);
+      gl.uniform2f(resolutionUniform, cw, ch);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(levelUniform, level);
@@ -238,6 +257,7 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
       gl.uniform1f(huePhaseUniform, options?.huePhase ?? 0);
       gl.uniform1f(shimmerUniform, options?.shimmer ?? 0);
       gl.uniform1f(reducedUniform, options?.reduced ?? 0);
+      gl.uniform1f(cornerRatioUniform, options?.cornerRatio ?? 1.0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
     dispose: () => {
