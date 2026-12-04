@@ -1,0 +1,25 @@
+{"request": {"id": 2, "page": "workspace", "thread_id": null, "input_mode": "text", "started_s": 18.13274408399593, "started_unix_s": 1796394381.8544588, "state": "finished", "simulated": true, "status": 503, "response_s": 18.264912833998096, "ended_s": 18.265571584008285}, "elapsed_s": 0.13216875000216532, "preceding_10s": [{"id": 1, "page": "workspace", "thread_id": null, "input_mode": "text", "started_s": 16.329783374996623, "started_unix_s": 1796394380.0514922, "state": "failed", "simulated": false, "failure": "net::ERR_ABORTED", "ended_s": 16.372282124997582}], "body": {"error": {"message": "Assistant provider unavailable"}}}
+{
+  "voice_transcribed_text": "Breathe me on what needs attention.",
+  "chat_status": 200,
+  "live_chat": "ok",
+  "voice_confirm_rejected_status": 403,
+  "receipt_after_reload": true,
+  "receipt_compatibility": [
+    "action.receipt",
+    "executed",
+    "missing with job link"
+  ],
+  "confirmed_by": "typed",
+  "assertions": {
+    "voice_focus_cancel_edit_escape_and_pause": "passed",
+    "mobile_44px_targets": "passed",
+    "live_answer_announcement": "passed",
+    "visible_copy": "passed",
+    "page_errors_and_overflow": "none"
+  },
+  "provider_503_retries": [],
+  "live_chat_503_count": 0,
+  "simulated_chat_503_count": 1
+}
+EXIT=0

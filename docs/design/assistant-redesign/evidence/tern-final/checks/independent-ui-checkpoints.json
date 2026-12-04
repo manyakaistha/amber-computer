@@ -1,0 +1,14 @@
+[
+  "Inbox shows contextual supplier names, cost comparison, alternatives and source excerpts; returning from a source restores focus and keeps the request URL across reload",
+  "Real job search and attention/completed filters",
+  "P80 from selected vendor forecast: 2027-11-12 vs need 2027-12-01",
+  "Job/view URL survives reload",
+  "Command search opens by keyboard and closes with Escape",
+  "More views dismiss with Escape and restore trigger focus",
+  "Cancel approval leaves the persisted request actionable",
+  "Optional telemetry failure preserves core job/decision view; recovers after reload",
+  "Real multipart upload remains visible in the job document library; retrieved bytes match",
+  "Authenticated PDF opens with the selected citation highlight",
+  "390px layout has no overflow; top navigation and activity open/Escape work",
+  "Rev B changes recommendation to V-B; current approval persists and commits one local PO draft"
+]

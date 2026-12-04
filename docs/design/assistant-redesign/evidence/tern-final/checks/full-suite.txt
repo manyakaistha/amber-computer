@@ -1,0 +1,12 @@
+      |   At index 0 diff: 'amend_po' != 'chase_late_submittals'
+      |   Left contains one more item: 'rfq_round'
+      |   Use -v to get more diff)
+      +------------------------------------
+=========================== short test summary info ============================
+SKIPPED [1] evals/test_r1_cli_providers.py:110: AMBER_CODEX_HOME (isolated, logged-in CODEX_HOME) is not set
+SKIPPED [3] evals/test_t05_leveling_live.py:28: no ANTHROPIC_API_KEY: live path INCONCLUSIVE
+SKIPPED [1] evals/test_t06_compliance_live.py:21: no ANTHROPIC_API_KEY: live path INCONCLUSIVE
+SKIPPED [1] evals/test_w3_extractor_providers.py:89: GROQ_API_KEY is absent
+FAILED evals/test_inbound_mcp_e2e.py::test_inbound_mcp_end_to_end - Assertion...
+1 failed, 727 passed, 6 skipped in 335.78s (0:05:35)
+EXIT=1
