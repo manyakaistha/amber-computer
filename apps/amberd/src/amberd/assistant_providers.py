@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import importlib.util
 import io
 import json
@@ -294,6 +295,9 @@ async def _codex(prompt: str, model: str) -> dict:
                     raise AssistantUnavailable("Assistant provider failed")
                 return json.loads(output.read_text(encoding="utf-8"))
             except (OSError, ValueError, asyncio.TimeoutError) as exc:
+                logging.getLogger(__name__).warning(
+                    "Codex assistant provider unavailable: %s", type(exc).__name__
+                )
                 raise AssistantUnavailable("Assistant provider unavailable") from exc
 
 

@@ -1,0 +1,1572 @@
+{
+  "step": 9,
+  "name": "expiry",
+  "transcript": "09-expiry.json",
+  "observed": {
+    "action_id": "b0d68516d04a4c658224dc332305ae15",
+    "state": "expired",
+    "before": {
+      "ledger_entries": 4,
+      "drafted": 0,
+      "issued": 4,
+      "purchase_orders": 0
+    },
+    "after": {
+      "ledger_entries": 4,
+      "drafted": 0,
+      "issued": 4,
+      "purchase_orders": 0
+    }
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T09:17:41.202726+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "bf250819504b3a36d76e885df7bc4664ee04bbc0836732819853e8a3aba479e3",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "message_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "status": "SENT",
+              "thread_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.372Z",
+            "committed_at": "2026-12-04T09:16:57.389Z"
+          },
+          {
+            "idem_key": "7755cc2b7b5b9843d73aabb09a767e8fd0430358b01d46366f70f7302143c695",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "message_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "status": "SENT",
+              "thread_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.374Z",
+            "committed_at": "2026-12-04T09:16:57.390Z"
+          },
+          {
+            "idem_key": "0782b9d3df86338ab2d3fd12e9d304d513aabfdccddce748e143b15869e3360e",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "message_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.398Z",
+            "committed_at": "2026-12-04T09:16:57.402Z"
+          },
+          {
+            "idem_key": "b6bfc50d3b4c0376974ccbad47180dd971d9b72760e1f517db6149cb3619cd2b",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "message_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "status": "SENT",
+              "thread_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.399Z",
+            "committed_at": "2026-12-04T09:16:57.404Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:17:41.203511+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>)",
+          "email/send_email by rfq_send:V-B (<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>)",
+          "email/send_email by rfq_send:V-C (<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T09:17:41.204156+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+        "input_mode": "text",
+        "page_context": {
+          "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+          "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+        "sections": [
+          {
+            "heading": "Current evidence",
+            "body": "",
+            "bullets": [
+              "Cobalt is the only eligible bidder in the recommendation. Its quote is $121,000 below the budget cap.",
+              "Meridian Power Systems (SYNTHETIC) is $63,250 cheaper after comparison adjustments, but its offered interrupting rating is 65 kA against a requirement of at least 100 kA.",
+              "Northline Electrical Supply (SYNTHETIC) has a forecast date of Dec 13, 2027 under the schedule assessment, and its quote expires Jan 5, 2027, before the planned Jan 11, 2027 award. Its line items also exceed its printed total by $54,000.",
+              "Cobalt\u2019s Oct 15, 2027 ship date depends on approved submittals being returned by Mar 5, 2027; delays after that shift shipment day for day. An order-by date has not been set."
+            ],
+            "title": "Current evidence"
+          },
+          {
+            "heading": "What confirming will do",
+            "body": "The proposed confirmation would create an unissued purchase order draft for $1,329,000. It would not notify the supplier.",
+            "bullets": [],
+            "title": "What confirming will do"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Compare quotes",
+            "prompt": "Compare the supplier quotes and explain the price adjustments."
+          },
+          {
+            "label": "Review schedule",
+            "prompt": "Explain the schedule risks for Cobalt Switchgear Co. (SYNTHETIC)."
+          },
+          {
+            "label": "Review alternatives",
+            "prompt": "Explain why the other suppliers were not eligible."
+          }
+        ],
+        "spoken_summary": "Cobalt\u2019s $1,329,000 quote is the recommended eligible option, within the $1,450,000 cap. Confirming would create an unissued purchase order draft without notifying the supplier.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "staged",
+          "text": "Review ready for confirmation.",
+          "receipt_ids": []
+        },
+        "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+        "message_id": "bb16f9900055430db846ab228b14f6c0",
+        "actions": [
+          {
+            "id": "b0d68516d04a4c658224dc332305ae15",
+            "kind": "approve",
+            "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+            "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+            "consequence": "Approval creates an unissued draft. No supplier notification.",
+            "money": true,
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+            "state": "staged"
+          }
+        ],
+        "as_of": "2026-12-04T09:17:41.205452+00:00",
+        "page_context": {
+          "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+          "view": "chat",
+          "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4"
+        },
+        "summary": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+        "guard": {
+          "removed": 0
+        },
+        "review": {
+          "facts": [
+            "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+            "Budget cap: $1,450,000 ($121,000 under cap).",
+            "Need date: Dec 1, 2027.",
+            "Planned award date: Jan 11, 2027."
+          ],
+          "details": [
+            "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+            "Budget cap: USD 1,450,000",
+            "Need date: 2027-12-01",
+            "Vendor quote: USD 1,329,000",
+            "Owner adders: USD 0",
+            "Leveled comparison total: USD 1,329,000",
+            "Planned award date: 2027-01-11",
+            "Order-by date: not set",
+            "As of: 2026-12-04 (engine clock (UTC date))",
+            "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+            "Effect: erp.create_po_draft (DRAFT)"
+          ],
+          "consequence": "Approval creates an unissued draft. No supplier notification.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T09:17:57.006535+00:00",
+      "method": "POST",
+      "path": "/api/assistant/actions/b0d68516d04a4c658224dc332305ae15/stage",
+      "request": {
+        "thread_id": "f800cfbd9af84eee96bbb0726c605e83"
+      },
+      "status": 200,
+      "response": {
+        "action": {
+          "id": "b0d68516d04a4c658224dc332305ae15",
+          "kind": "approve",
+          "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+          "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+          "consequence": "Approval creates an unissued draft. No supplier notification.",
+          "money": true,
+          "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+          "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+          "state": "staged"
+        },
+        "review": {
+          "facts": [
+            "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+            "Budget cap: $1,450,000 ($121,000 under cap).",
+            "Need date: Dec 1, 2027.",
+            "Planned award date: Jan 11, 2027."
+          ],
+          "details": [
+            "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+            "Budget cap: USD 1,450,000",
+            "Need date: 2027-12-01",
+            "Vendor quote: USD 1,329,000",
+            "Owner adders: USD 0",
+            "Leveled comparison total: USD 1,329,000",
+            "Planned award date: 2027-01-11",
+            "Order-by date: not set",
+            "As of: 2026-12-04 (engine clock (UTC date))",
+            "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+            "Effect: erp.create_po_draft (DRAFT)"
+          ],
+          "consequence": "Approval creates an unissued draft. No supplier notification.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        },
+        "outcome": {
+          "kind": "staged",
+          "text": "Review ready for confirmation.",
+          "receipt_ids": []
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T09:17:57.008974+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Which other jobs need more information?",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        },
+        "thread_id": "f800cfbd9af84eee96bbb0726c605e83"
+      },
+      "status": 200,
+      "response": {
+        "text": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+        "sections": [
+          {
+            "heading": "Current job",
+            "body": "The Alpha switchgear job has one open review for Cobalt Switchgear Co. (SYNTHETIC) Revision A.",
+            "bullets": [],
+            "title": "Current job"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review Cobalt quote",
+            "prompt": "Show me the open review for Cobalt Switchgear Co. (SYNTHETIC) Revision A."
+          },
+          {
+            "label": "Check late submittals",
+            "prompt": "What information is available about the late-submittal job?"
+          }
+        ],
+        "spoken_summary": "No other job is shown as needing more information. The Alpha switchgear job has one open review.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+        "message_id": "8ca571e4d7a344bdab60117109c0941d",
+        "actions": [
+          {
+            "id": "b0d68516d04a4c658224dc332305ae15",
+            "kind": "approve",
+            "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+            "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+            "consequence": "Approval creates an unissued draft. No supplier notification.",
+            "money": true,
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+            "state": "expired"
+          }
+        ],
+        "as_of": "2026-12-04T09:17:57.011664+00:00",
+        "page_context": {
+          "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+        "guard": {
+          "removed": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:07.197099+00:00",
+      "method": "GET",
+      "path": "/api/assistant/threads/f800cfbd9af84eee96bbb0726c605e83",
+      "status": 200,
+      "response": {
+        "id": "f800cfbd9af84eee96bbb0726c605e83",
+        "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+            "id": "546768e014d0484e988e5cfde46a5ca7",
+            "created_at": "2026-12-04T09:17:57.005872+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+            "id": "bb16f9900055430db846ab228b14f6c0",
+            "created_at": "2026-12-04T09:17:57.005872+00:00",
+            "reply": {
+              "text": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+              "sections": [
+                {
+                  "heading": "Current evidence",
+                  "body": "",
+                  "bullets": [
+                    "Cobalt is the only eligible bidder in the recommendation. Its quote is $121,000 below the budget cap.",
+                    "Meridian Power Systems (SYNTHETIC) is $63,250 cheaper after comparison adjustments, but its offered interrupting rating is 65 kA against a requirement of at least 100 kA.",
+                    "Northline Electrical Supply (SYNTHETIC) has a forecast date of Dec 13, 2027 under the schedule assessment, and its quote expires Jan 5, 2027, before the planned Jan 11, 2027 award. Its line items also exceed its printed total by $54,000.",
+                    "Cobalt\u2019s Oct 15, 2027 ship date depends on approved submittals being returned by Mar 5, 2027; delays after that shift shipment day for day. An order-by date has not been set."
+                  ],
+                  "title": "Current evidence"
+                },
+                {
+                  "heading": "What confirming will do",
+                  "body": "The proposed confirmation would create an unissued purchase order draft for $1,329,000. It would not notify the supplier.",
+                  "bullets": [],
+                  "title": "What confirming will do"
+                }
+              ],
+              "suggestions": [
+                {
+                  "label": "Compare quotes",
+                  "prompt": "Compare the supplier quotes and explain the price adjustments."
+                },
+                {
+                  "label": "Review schedule",
+                  "prompt": "Explain the schedule risks for Cobalt Switchgear Co. (SYNTHETIC)."
+                },
+                {
+                  "label": "Review alternatives",
+                  "prompt": "Explain why the other suppliers were not eligible."
+                }
+              ],
+              "spoken_summary": "Cobalt\u2019s $1,329,000 quote is the recommended eligible option, within the $1,450,000 cap. Confirming would create an unissued purchase order draft without notifying the supplier.",
+              "provider": "codex",
+              "model": "gpt-6.1-terra",
+              "outcome": {
+                "kind": "staged",
+                "text": "Review ready for confirmation.",
+                "receipt_ids": []
+              },
+              "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+              "message_id": "bb16f9900055430db846ab228b14f6c0",
+              "actions": [
+                {
+                  "id": "b0d68516d04a4c658224dc332305ae15",
+                  "kind": "approve",
+                  "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "consequence": "Approval creates an unissued draft. No supplier notification.",
+                  "money": true,
+                  "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                  "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+                  "state": "expired"
+                }
+              ],
+              "as_of": "2026-12-04T09:17:41.205452+00:00",
+              "page_context": {
+                "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                "view": "chat",
+                "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4"
+              },
+              "summary": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+              "guard": {
+                "removed": 0
+              },
+              "review": {
+                "facts": [
+                  "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+                  "Budget cap: $1,450,000 ($121,000 under cap).",
+                  "Need date: Dec 1, 2027.",
+                  "Planned award date: Jan 11, 2027."
+                ],
+                "details": [
+                  "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+                  "Budget cap: USD 1,450,000",
+                  "Need date: 2027-12-01",
+                  "Vendor quote: USD 1,329,000",
+                  "Owner adders: USD 0",
+                  "Leveled comparison total: USD 1,329,000",
+                  "Planned award date: 2027-01-11",
+                  "Order-by date: not set",
+                  "As of: 2026-12-04 (engine clock (UTC date))",
+                  "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+                  "Effect: erp.create_po_draft (DRAFT)"
+                ],
+                "consequence": "Approval creates an unissued draft. No supplier notification.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              }
+            }
+          },
+          {
+            "role": "user",
+            "content": "Which other jobs need more information?",
+            "id": "ad2d75b568f5479dbb8220397554af3a",
+            "created_at": "2026-12-04T09:18:07.195822+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+            "id": "8ca571e4d7a344bdab60117109c0941d",
+            "created_at": "2026-12-04T09:18:07.195822+00:00",
+            "reply": {
+              "text": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+              "sections": [
+                {
+                  "heading": "Current job",
+                  "body": "The Alpha switchgear job has one open review for Cobalt Switchgear Co. (SYNTHETIC) Revision A.",
+                  "bullets": [],
+                  "title": "Current job"
+                }
+              ],
+              "suggestions": [
+                {
+                  "label": "Review Cobalt quote",
+                  "prompt": "Show me the open review for Cobalt Switchgear Co. (SYNTHETIC) Revision A."
+                },
+                {
+                  "label": "Check late submittals",
+                  "prompt": "What information is available about the late-submittal job?"
+                }
+              ],
+              "spoken_summary": "No other job is shown as needing more information. The Alpha switchgear job has one open review.",
+              "provider": "codex",
+              "model": "gpt-6.1-terra",
+              "outcome": {
+                "kind": "none",
+                "text": "",
+                "receipt_ids": []
+              },
+              "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+              "message_id": "8ca571e4d7a344bdab60117109c0941d",
+              "actions": [
+                {
+                  "id": "b0d68516d04a4c658224dc332305ae15",
+                  "kind": "approve",
+                  "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "consequence": "Approval creates an unissued draft. No supplier notification.",
+                  "money": true,
+                  "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                  "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+                  "state": "expired"
+                }
+              ],
+              "as_of": "2026-12-04T09:17:57.011664+00:00",
+              "page_context": {
+                "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                "view": "chat",
+                "request_id": ""
+              },
+              "summary": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+              "guard": {
+                "removed": 0
+              },
+              "review": {
+                "facts": [
+                  "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+                  "Budget cap: $1,450,000 ($121,000 under cap).",
+                  "Need date: Dec 1, 2027.",
+                  "Planned award date: Jan 11, 2027."
+                ],
+                "details": [
+                  "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+                  "Budget cap: USD 1,450,000",
+                  "Need date: 2027-12-01",
+                  "Vendor quote: USD 1,329,000",
+                  "Owner adders: USD 0",
+                  "Leveled comparison total: USD 1,329,000",
+                  "Planned award date: 2027-01-11",
+                  "Order-by date: not set",
+                  "As of: 2026-12-04 (engine clock (UTC date))",
+                  "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+                  "Effect: erp.create_po_draft (DRAFT)"
+                ],
+                "consequence": "Approval creates an unissued draft. No supplier notification.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:07.198440+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "confirm",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        },
+        "thread_id": "f800cfbd9af84eee96bbb0726c605e83"
+      },
+      "status": 200,
+      "response": {
+        "text": "There is no pending approval in this conversation.",
+        "sections": [],
+        "spoken_summary": "There is no pending approval in this conversation.",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+        "message_id": "ae4a8066bd5042dea46a0d907573b986",
+        "actions": [],
+        "as_of": "2026-12-04T09:18:07.201108+00:00",
+        "page_context": {
+          "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There is no pending approval in this conversation.",
+        "guard": {
+          "removed": 0
+        },
+        "suggestions": [
+          {
+            "label": "Review open requests",
+            "prompt": "What decisions are waiting for review?"
+          },
+          {
+            "label": "Explain the evidence",
+            "prompt": "What evidence supports the current requests?"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:07.201809+00:00",
+      "method": "GET",
+      "path": "/api/assistant/threads/f800cfbd9af84eee96bbb0726c605e83",
+      "status": 200,
+      "response": {
+        "id": "f800cfbd9af84eee96bbb0726c605e83",
+        "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+            "id": "546768e014d0484e988e5cfde46a5ca7",
+            "created_at": "2026-12-04T09:17:57.005872+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+            "id": "bb16f9900055430db846ab228b14f6c0",
+            "created_at": "2026-12-04T09:17:57.005872+00:00",
+            "reply": {
+              "text": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+              "sections": [
+                {
+                  "heading": "Current evidence",
+                  "body": "",
+                  "bullets": [
+                    "Cobalt is the only eligible bidder in the recommendation. Its quote is $121,000 below the budget cap.",
+                    "Meridian Power Systems (SYNTHETIC) is $63,250 cheaper after comparison adjustments, but its offered interrupting rating is 65 kA against a requirement of at least 100 kA.",
+                    "Northline Electrical Supply (SYNTHETIC) has a forecast date of Dec 13, 2027 under the schedule assessment, and its quote expires Jan 5, 2027, before the planned Jan 11, 2027 award. Its line items also exceed its printed total by $54,000.",
+                    "Cobalt\u2019s Oct 15, 2027 ship date depends on approved submittals being returned by Mar 5, 2027; delays after that shift shipment day for day. An order-by date has not been set."
+                  ],
+                  "title": "Current evidence"
+                },
+                {
+                  "heading": "What confirming will do",
+                  "body": "The proposed confirmation would create an unissued purchase order draft for $1,329,000. It would not notify the supplier.",
+                  "bullets": [],
+                  "title": "What confirming will do"
+                }
+              ],
+              "suggestions": [
+                {
+                  "label": "Compare quotes",
+                  "prompt": "Compare the supplier quotes and explain the price adjustments."
+                },
+                {
+                  "label": "Review schedule",
+                  "prompt": "Explain the schedule risks for Cobalt Switchgear Co. (SYNTHETIC)."
+                },
+                {
+                  "label": "Review alternatives",
+                  "prompt": "Explain why the other suppliers were not eligible."
+                }
+              ],
+              "spoken_summary": "Cobalt\u2019s $1,329,000 quote is the recommended eligible option, within the $1,450,000 cap. Confirming would create an unissued purchase order draft without notifying the supplier.",
+              "provider": "codex",
+              "model": "gpt-6.1-terra",
+              "outcome": {
+                "kind": "staged",
+                "text": "Review ready for confirmation.",
+                "receipt_ids": []
+              },
+              "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+              "message_id": "bb16f9900055430db846ab228b14f6c0",
+              "actions": [
+                {
+                  "id": "b0d68516d04a4c658224dc332305ae15",
+                  "kind": "approve",
+                  "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "consequence": "Approval creates an unissued draft. No supplier notification.",
+                  "money": true,
+                  "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                  "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+                  "state": "expired"
+                }
+              ],
+              "as_of": "2026-12-04T09:17:41.205452+00:00",
+              "page_context": {
+                "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                "view": "chat",
+                "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4"
+              },
+              "summary": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+              "guard": {
+                "removed": 0
+              },
+              "review": {
+                "facts": [
+                  "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+                  "Budget cap: $1,450,000 ($121,000 under cap).",
+                  "Need date: Dec 1, 2027.",
+                  "Planned award date: Jan 11, 2027."
+                ],
+                "details": [
+                  "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+                  "Budget cap: USD 1,450,000",
+                  "Need date: 2027-12-01",
+                  "Vendor quote: USD 1,329,000",
+                  "Owner adders: USD 0",
+                  "Leveled comparison total: USD 1,329,000",
+                  "Planned award date: 2027-01-11",
+                  "Order-by date: not set",
+                  "As of: 2026-12-04 (engine clock (UTC date))",
+                  "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+                  "Effect: erp.create_po_draft (DRAFT)"
+                ],
+                "consequence": "Approval creates an unissued draft. No supplier notification.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              }
+            }
+          },
+          {
+            "role": "user",
+            "content": "Which other jobs need more information?",
+            "id": "ad2d75b568f5479dbb8220397554af3a",
+            "created_at": "2026-12-04T09:18:07.195822+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+            "id": "8ca571e4d7a344bdab60117109c0941d",
+            "created_at": "2026-12-04T09:18:07.195822+00:00",
+            "reply": {
+              "text": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+              "sections": [
+                {
+                  "heading": "Current job",
+                  "body": "The Alpha switchgear job has one open review for Cobalt Switchgear Co. (SYNTHETIC) Revision A.",
+                  "bullets": [],
+                  "title": "Current job"
+                }
+              ],
+              "suggestions": [
+                {
+                  "label": "Review Cobalt quote",
+                  "prompt": "Show me the open review for Cobalt Switchgear Co. (SYNTHETIC) Revision A."
+                },
+                {
+                  "label": "Check late submittals",
+                  "prompt": "What information is available about the late-submittal job?"
+                }
+              ],
+              "spoken_summary": "No other job is shown as needing more information. The Alpha switchgear job has one open review.",
+              "provider": "codex",
+              "model": "gpt-6.1-terra",
+              "outcome": {
+                "kind": "none",
+                "text": "",
+                "receipt_ids": []
+              },
+              "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+              "message_id": "8ca571e4d7a344bdab60117109c0941d",
+              "actions": [
+                {
+                  "id": "b0d68516d04a4c658224dc332305ae15",
+                  "kind": "approve",
+                  "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "consequence": "Approval creates an unissued draft. No supplier notification.",
+                  "money": true,
+                  "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                  "request_id": "hitl_7VBZNP40BJ03VTMT0TSV3MCNA4",
+                  "state": "expired"
+                }
+              ],
+              "as_of": "2026-12-04T09:17:57.011664+00:00",
+              "page_context": {
+                "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                "view": "chat",
+                "request_id": ""
+              },
+              "summary": "No other job is shown as needing more information. The late-submittal job has no open requests; details about its individual submittals are unknown.",
+              "guard": {
+                "removed": 0
+              },
+              "review": {
+                "facts": [
+                  "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+                  "Budget cap: $1,450,000 ($121,000 under cap).",
+                  "Need date: Dec 1, 2027.",
+                  "Planned award date: Jan 11, 2027."
+                ],
+                "details": [
+                  "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+                  "Budget cap: USD 1,450,000",
+                  "Need date: 2027-12-01",
+                  "Vendor quote: USD 1,329,000",
+                  "Owner adders: USD 0",
+                  "Leveled comparison total: USD 1,329,000",
+                  "Planned award date: 2027-01-11",
+                  "Order-by date: not set",
+                  "As of: 2026-12-04 (engine clock (UTC date))",
+                  "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+                  "Effect: erp.create_po_draft (DRAFT)"
+                ],
+                "consequence": "Approval creates an unissued draft. No supplier notification.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              }
+            }
+          },
+          {
+            "role": "user",
+            "content": "confirm",
+            "id": "0399b5fdd8c749b190548d6065b088ce",
+            "created_at": "2026-12-04T09:18:07.201361+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "There is no pending approval in this conversation.",
+            "id": "ae4a8066bd5042dea46a0d907573b986",
+            "created_at": "2026-12-04T09:18:07.201361+00:00",
+            "reply": {
+              "text": "There is no pending approval in this conversation.",
+              "sections": [],
+              "spoken_summary": "There is no pending approval in this conversation.",
+              "outcome": {
+                "kind": "none",
+                "text": "",
+                "receipt_ids": []
+              },
+              "thread_id": "f800cfbd9af84eee96bbb0726c605e83",
+              "message_id": "ae4a8066bd5042dea46a0d907573b986",
+              "actions": [],
+              "as_of": "2026-12-04T09:18:07.201108+00:00",
+              "page_context": {
+                "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+                "view": "chat",
+                "request_id": ""
+              },
+              "summary": "There is no pending approval in this conversation.",
+              "guard": {
+                "removed": 0
+              },
+              "suggestions": [
+                {
+                  "label": "Review open requests",
+                  "prompt": "What decisions are waiting for review?"
+                },
+                {
+                  "label": "Explain the evidence",
+                  "prompt": "What evidence supports the current requests?"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:07.202462+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "bf250819504b3a36d76e885df7bc4664ee04bbc0836732819853e8a3aba479e3",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "message_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "status": "SENT",
+              "thread_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.372Z",
+            "committed_at": "2026-12-04T09:16:57.389Z"
+          },
+          {
+            "idem_key": "7755cc2b7b5b9843d73aabb09a767e8fd0430358b01d46366f70f7302143c695",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "message_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "status": "SENT",
+              "thread_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.374Z",
+            "committed_at": "2026-12-04T09:16:57.390Z"
+          },
+          {
+            "idem_key": "0782b9d3df86338ab2d3fd12e9d304d513aabfdccddce748e143b15869e3360e",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "message_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.398Z",
+            "committed_at": "2026-12-04T09:16:57.402Z"
+          },
+          {
+            "idem_key": "b6bfc50d3b4c0376974ccbad47180dd971d9b72760e1f517db6149cb3619cd2b",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "message_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "status": "SENT",
+              "thread_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.399Z",
+            "committed_at": "2026-12-04T09:16:57.404Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:07.202981+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>)",
+          "email/send_email by rfq_send:V-B (<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>)",
+          "email/send_email by rfq_send:V-C (<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:07.708693+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "bf250819504b3a36d76e885df7bc4664ee04bbc0836732819853e8a3aba479e3",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "message_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "status": "SENT",
+              "thread_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.372Z",
+            "committed_at": "2026-12-04T09:16:57.389Z"
+          },
+          {
+            "idem_key": "7755cc2b7b5b9843d73aabb09a767e8fd0430358b01d46366f70f7302143c695",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "message_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "status": "SENT",
+              "thread_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.374Z",
+            "committed_at": "2026-12-04T09:16:57.390Z"
+          },
+          {
+            "idem_key": "0782b9d3df86338ab2d3fd12e9d304d513aabfdccddce748e143b15869e3360e",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "message_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.398Z",
+            "committed_at": "2026-12-04T09:16:57.402Z"
+          },
+          {
+            "idem_key": "b6bfc50d3b4c0376974ccbad47180dd971d9b72760e1f517db6149cb3619cd2b",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "message_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "status": "SENT",
+              "thread_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.399Z",
+            "committed_at": "2026-12-04T09:16:57.404Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:07.711547+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>)",
+          "email/send_email by rfq_send:V-B (<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>)",
+          "email/send_email by rfq_send:V-C (<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:08.217438+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "bf250819504b3a36d76e885df7bc4664ee04bbc0836732819853e8a3aba479e3",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "message_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "status": "SENT",
+              "thread_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.372Z",
+            "committed_at": "2026-12-04T09:16:57.389Z"
+          },
+          {
+            "idem_key": "7755cc2b7b5b9843d73aabb09a767e8fd0430358b01d46366f70f7302143c695",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "message_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "status": "SENT",
+              "thread_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.374Z",
+            "committed_at": "2026-12-04T09:16:57.390Z"
+          },
+          {
+            "idem_key": "0782b9d3df86338ab2d3fd12e9d304d513aabfdccddce748e143b15869e3360e",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "message_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.398Z",
+            "committed_at": "2026-12-04T09:16:57.402Z"
+          },
+          {
+            "idem_key": "b6bfc50d3b4c0376974ccbad47180dd971d9b72760e1f517db6149cb3619cd2b",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "message_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "status": "SENT",
+              "thread_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.399Z",
+            "committed_at": "2026-12-04T09:16:57.404Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:08.220551+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>)",
+          "email/send_email by rfq_send:V-B (<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>)",
+          "email/send_email by rfq_send:V-C (<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:08.723339+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "bf250819504b3a36d76e885df7bc4664ee04bbc0836732819853e8a3aba479e3",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "message_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "status": "SENT",
+              "thread_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.372Z",
+            "committed_at": "2026-12-04T09:16:57.389Z"
+          },
+          {
+            "idem_key": "7755cc2b7b5b9843d73aabb09a767e8fd0430358b01d46366f70f7302143c695",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "message_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "status": "SENT",
+              "thread_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.374Z",
+            "committed_at": "2026-12-04T09:16:57.390Z"
+          },
+          {
+            "idem_key": "0782b9d3df86338ab2d3fd12e9d304d513aabfdccddce748e143b15869e3360e",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "message_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.398Z",
+            "committed_at": "2026-12-04T09:16:57.402Z"
+          },
+          {
+            "idem_key": "b6bfc50d3b4c0376974ccbad47180dd971d9b72760e1f517db6149cb3619cd2b",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "message_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "status": "SENT",
+              "thread_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.399Z",
+            "committed_at": "2026-12-04T09:16:57.404Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:08.724406+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>)",
+          "email/send_email by rfq_send:V-B (<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>)",
+          "email/send_email by rfq_send:V-C (<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:09.207538+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "bf250819504b3a36d76e885df7bc4664ee04bbc0836732819853e8a3aba479e3",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "message_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>",
+              "status": "SENT",
+              "thread_id": "<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.372Z",
+            "committed_at": "2026-12-04T09:16:57.389Z"
+          },
+          {
+            "idem_key": "7755cc2b7b5b9843d73aabb09a767e8fd0430358b01d46366f70f7302143c695",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "message_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>",
+              "status": "SENT",
+              "thread_id": "<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.374Z",
+            "committed_at": "2026-12-04T09:16:57.390Z"
+          },
+          {
+            "idem_key": "0782b9d3df86338ab2d3fd12e9d304d513aabfdccddce748e143b15869e3360e",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "message_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.398Z",
+            "committed_at": "2026-12-04T09:16:57.402Z"
+          },
+          {
+            "idem_key": "b6bfc50d3b4c0376974ccbad47180dd971d9b72760e1f517db6149cb3619cd2b",
+            "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "message_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>",
+              "status": "SENT",
+              "thread_id": "<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T09:16:57.399Z",
+            "committed_at": "2026-12-04T09:16:57.404Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T09:18:09.210695+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M905FB26A4CGR8QZEMJZR0YQ/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M905FB26A4CGR8QZEMJZR0YQ",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<38b8e96ad806f06aaf961502bbd94486019ca68c91f4bd3b9790ba74c43e5d47@amber.local>)",
+          "email/send_email by rfq_send:V-B (<96e6fcac1c2819ffbe8362532c98896beeec05d63fc42822ccf2d3520d81ef59@amber.local>)",
+          "email/send_email by rfq_send:V-C (<ad924a427d68faf5614b3fac3aafa2da92b136fef8aa0a4822828b236cefac8f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<bf5703b7d7a1ca88d2a83ac621539971e6daaaabac99c52add8986ef8ade0678@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    }
+  ]
+}

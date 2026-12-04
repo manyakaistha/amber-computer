@@ -15,6 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 SIZES = [(1440, 1000), (820, 960), (390, 844)]
 BRIEF_PROMPT = "What needs my review? Show the current supplier decision, a Review request action, and suggested next steps."
 MONEY_PROMPT = "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do."
+PROVIDER_RETRIES: list[str] = []
 RAW_COPY = re.compile(r"\bV-[A-Z]\b|GMT[+-]|\bP80\b|engine clock", re.IGNORECASE)
 
 
@@ -199,6 +200,16 @@ def main() -> None:
                 page.get_by_role("button", name="Send message").click()
             status = event.value.status
             body = event.value.json()
+            if status == 503 and page.get_by_role("button", name="Retry").last.is_visible():
+                # Exercise the real Retry path once; the count is recorded honestly.
+                PROVIDER_RETRIES.append(prompt)
+                with page.expect_response(
+                    lambda response: response.url.endswith("/api/assistant/chat"),
+                    timeout=120000,
+                ) as event:
+                    page.get_by_role("button", name="Retry").last.click()
+                status = event.value.status
+                body = event.value.json()
             if status == 200:
                 expect(page.locator(".amber-message").last).to_be_visible()
                 region = page.locator('[data-answer-announcement][aria-live="polite"]')
@@ -415,6 +426,7 @@ def main() -> None:
             (args.out / "capture-summary.json").write_text(
                 json.dumps(live_summary, indent=2) + "\n", encoding="utf-8"
             )
+            live_summary["provider_503_retries"] = PROVIDER_RETRIES
             print(json.dumps(live_summary, indent=2))
             browser.close()
             return
@@ -572,6 +584,7 @@ def main() -> None:
             "visible_copy": "passed",
             "page_errors_and_overflow": "none",
         }
+        live_summary["provider_503_retries"] = PROVIDER_RETRIES
         (args.out / "capture-summary.json").write_text(
             json.dumps(live_summary, indent=2) + "\n", encoding="utf-8"
         )

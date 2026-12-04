@@ -16,5 +16,8 @@
     "live_answer_announcement": "passed",
     "visible_copy": "passed",
     "page_errors_and_overflow": "none"
-  }
+  },
+  "provider_503_retries": [
+    "What needs my review?"
+  ]
 }
