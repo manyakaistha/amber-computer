@@ -80,6 +80,10 @@
     box-shadow 150ms ease, translate 120ms ease;
   --scrim: #162d3040;
   --ease-open: cubic-bezier(.2,.8,.2,1);
+  --ease-spring: cubic-bezier(.34,1.45,.5,1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --ease-spring: linear(0, .402 7.4%, .711 15.3%, .929 23.7%, 1.008 28.2%, 1.067 33%, 1.099 36.9%, 1.12 41.3%, 1.123 44.4%, 1.113 47.6%, 1.073 54.7%, 1.025 61.3%, 1.002 67.9%, .994 72%, .995 80%, 1); }
 }
 @supports (corner-shape: squircle) {
   :root { --continuous-corner: squircle; }
