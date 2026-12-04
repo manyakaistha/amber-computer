@@ -110,6 +110,7 @@ textarea.glass-field {
   font-size: var(--type-12);
   padding: var(--s-3) var(--s-3);
   border-bottom: 1px solid var(--edge-soft);
+  box-shadow: var(--ghost-well);
 }
 .job-record {
   width: 100%;
@@ -221,12 +222,6 @@ textarea.glass-field {
   padding: var(--s-2) var(--s-3);
   border-radius: var(--radius-8);
 }
-.document-nav > nav > button[aria-current] {
-  background: var(--teal-wash);
-  color: var(--teal-strong);
-  box-shadow: var(--recess);
-  font-weight: 600;
-}
 .more-menu {
   position: relative;
   align-self: start;
@@ -251,7 +246,8 @@ textarea.glass-field {
   top: 100%;
   min-width: 190px;
   z-index: 40;
-  background: var(--bg-surface);
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
   border: 1px solid var(--edge);
   border-radius: var(--radius-8);
   box-shadow: var(--overlay-depth);
@@ -874,6 +870,8 @@ ul.plain {
   padding: var(--s-6);
   color: var(--text);
   overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-12);
 }
 .demo-pop:not([open]) {
   display: none;
@@ -885,18 +883,12 @@ ul.plain {
 .demo-head {
   justify-content: space-between;
 }
-.demo-pop::backdrop,
-.command-palette::backdrop {
-  background: var(--teal);
-}
 .command-palette {
   border: 1px solid var(--edge);
   border-radius: var(--radius-8);
   width: min(560px, calc(100% - 30px));
   padding: 0;
-  background: var(--bg-surface);
   color: var(--text);
-  box-shadow: var(--overlay-depth);
 }
 .command-input {
   display: flex;
@@ -904,7 +896,10 @@ ul.plain {
   gap: var(--s-3);
   padding: var(--s-4) var(--s-5);
   border-bottom: 1px solid var(--edge);
+  background: var(--bg-recess);
+  box-shadow: var(--well-depth);
 }
+.command-input:focus-within { outline-offset: -3px; }
 .command-input input {
   flex: 1;
   min-width: 0;
@@ -1095,12 +1090,8 @@ ul.plain {
   border-radius: var(--radius-8);
   padding: var(--s-6);
   color: var(--text);
-  background: var(--bg-surface);
   max-height: 85vh;
   overflow: auto;
-}
-.approval-confirm::backdrop {
-  background: var(--scrim);
 }
 .approval-confirm > p {
   font-size: var(--type-13);
@@ -1463,11 +1454,11 @@ ul.plain {
   gap: var(--s-2);
 }
 .review-sources button {
-  background: var(--bg-canvas);
+  background: var(--bg-recess);
   border: 1px solid var(--edge);
   border-radius: var(--radius-8);
   box-shadow:
-    var(--surface-depth);
+    var(--recess);
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -1574,10 +1565,7 @@ ul.plain {
 }
 @media (prefers-reduced-motion: no-preference) {
   .review-sources button {
-    transition:
-      transform 200ms ease-out,
-      box-shadow 180ms,
-      background-color 140ms;
+    transition: var(--tactile-transition);
   }
   .agent-working .agent-orbit {
     border-top-color: var(--edge);
@@ -1749,7 +1737,7 @@ ul.plain {
 .review-brief > h3 { color: var(--text); margin: var(--s-3) 0 var(--s-3); }
 .review-original { padding: var(--s-2) 0; }
 .review-sources { padding-top: var(--s-2); }
-.review-sources button { min-height: 44px; background: var(--bg-canvas); color: var(--text); box-shadow: var(--surface-depth); }
+.review-sources button { min-height: 44px; color: var(--text); }
 .ticket > .row { padding-top: var(--s-1); }
 @media (prefers-reduced-motion: reduce) {
   .review-sources button { transition: none; }
@@ -1819,6 +1807,7 @@ ul.plain {
   padding: var(--s-5) var(--s-3);
   background: var(--bg-recess);
   border-right: 1px solid var(--edge);
+  box-shadow: var(--recess);
 }
 .queue-heading,
 .section-heading {
@@ -1851,7 +1840,7 @@ ul.plain {
   margin: 0 var(--s-1) var(--s-4);
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
-  background: var(--bg-surface);
+  background: var(--bg-recess);
   padding: var(--s-2);
   color: var(--text-2);
   box-shadow: var(--recess);
@@ -2069,9 +2058,10 @@ ul.plain {
   gap: var(--s-3);
   margin: 0;
   padding: var(--s-4);
-  background: var(--bg-recess);
+  background: var(--well-fill);
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
+  box-shadow: var(--well-depth);
 }
 .decision-offer dt {
   font-size: var(--type-12);
@@ -2219,6 +2209,7 @@ ul.plain {
   background: var(--bg-canvas);
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
+  box-shadow: var(--recess);
 }
 .decision-sources h4 {
   display: flex;
@@ -2247,16 +2238,21 @@ ul.plain {
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
   color: var(--text);
-  box-shadow: var(--surface-depth);
+  box-shadow: var(--ghost-well);
   transform: none;
   min-width: 0;
   text-align: left;
   cursor: pointer;
 }
+.review-sources button:hover {
+  background: var(--well-fill);
+}
 .decision-sources .review-sources button:hover {
-  border-color: var(--edge);
-  box-shadow: var(--surface-depth);
-  transform: translateY(-1px);
+  background: var(--bg-recess);
+}
+.review-sources button:active,
+.decision-sources .review-sources button:active {
+  box-shadow: var(--pressed);
 }
 .decision-sources .source-file {
   display: flex;
@@ -2858,13 +2854,23 @@ ul.plain {
 .job-record > .job-next { display: block; }
 .job-next { overflow-wrap: anywhere; }
 .list-toolbar { border: 0; }
-.document-nav > nav > button { --button-border: transparent; --button-fill: transparent; --button-depth: none; }
-.document-nav > nav > button[aria-current] {
-  --button-fill: var(--teal-wash);
-  --button-ink: var(--teal-strong);
+.document-nav > nav, .list-filters {
+  border-radius: var(--radius-12);
+  background: var(--bg-recess);
   box-shadow: var(--recess);
 }
+.document-nav > nav > button, .list-filters > .btn {
+  --button-border: transparent;
+  --button-fill: transparent;
+  --button-depth: none;
+}
+.document-nav > nav > button[aria-current], .list-filters > .btn[aria-pressed="true"] {
+  --button-fill: var(--raised-selected);
+  --button-ink: var(--teal-strong);
+  --button-depth: var(--raised-compact);
+}
 .document-nav > nav > button:hover { background: var(--hover); }
+.document-nav > nav > button[aria-current]:hover { background: var(--teal-wash); }
 .job-view, .manager-review { margin-inline: 0; }
 .manager-review-heading h2 { font-size: var(--type-15); font-weight: 600; }
 .decision-controls { margin: var(--s-3) 0; }
@@ -2913,6 +2919,7 @@ ul.plain {
     scrollbar-width: none;
   }
   .document-nav > nav > button { min-height: 44px; gap: var(--s-1); padding-inline: var(--s-1); }
+  .document-nav > nav > button:focus-visible { outline-offset: -3px; }
   .document-nav > nav > button > svg { display: none; }
   .document-nav > nav > button { flex: 0 0 auto; }
   .document-nav .nav-count { display: inline; }

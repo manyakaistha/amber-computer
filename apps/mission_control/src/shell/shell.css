@@ -28,10 +28,16 @@
   min-width: 0;
   padding: var(--s-2) var(--page-inset);
   border-bottom: 1px solid var(--edge);
-  background: var(--glass);
-  backdrop-filter: var(--glass-filter);
+  background: var(--bg-surface);
+  box-shadow: var(--bevel);
 }
-.topbar-brand.btn { padding-inline: 0 var(--s-2); flex: none; font-size: var(--type-17); }
+.topbar-brand.btn {
+  --button-fill: transparent;
+  --button-depth: none;
+  padding-inline: 0 var(--s-2);
+  flex: none;
+  font-size: var(--type-17);
+}
 .workspace-mark, .amber-seal {
   display: inline-grid;
   place-items: center;
@@ -39,6 +45,7 @@
   height: 28px;
   border-radius: var(--radius-8);
   background: var(--teal);
+  box-shadow: var(--primary-well);
   color: var(--on-teal);
   font: 600 var(--type-22)/1 var(--display);
   padding-bottom: var(--s-1);
@@ -47,6 +54,31 @@
 .amber-seal { width: 24px; height: 24px; font-size: var(--type-17); }
 .topbar-nav, .topbar-tools { display: flex; flex: none; align-items: center; gap: var(--s-1); }
 .topbar .btn { white-space: nowrap; min-width: 44px; min-height: 44px; }
+.topbar-nav { position: relative; isolation: isolate; }
+.topbar-nav::before {
+  content: "";
+  position: absolute;
+  inset: -2px -3px;
+  z-index: -1;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-pill);
+  background: var(--bg-recess);
+  box-shadow: var(--recess);
+  pointer-events: none;
+}
+.topbar-nav .btn {
+  --button-fill: transparent;
+  --button-depth: none;
+  border-radius: var(--radius-pill);
+}
+.topbar-nav .btn[aria-current] {
+  --button-fill: var(--raised-selected);
+  --button-depth: var(--raised-compact);
+}
+.topbar-search.btn {
+  --button-fill: var(--well-fill);
+  --button-depth: var(--ghost-well);
+}
 .topbar-tools { margin-left: auto; }
 .topbar-search kbd { margin-left: var(--s-2); font: var(--type-12)/1 var(--font); color: var(--text-3); }
 .nav-count, .activity-count {
@@ -56,6 +88,7 @@
   border-radius: var(--radius-8);
   color: var(--teal-strong);
   background: var(--teal-wash);
+  box-shadow: var(--ghost-well);
   font-size: var(--type-12);
 }
 .topbar-history-slot { display: none; }
@@ -96,8 +129,8 @@
   width: 100%;
   min-width: 0;
   padding: var(--s-1) var(--page-inset) max(var(--s-1), env(safe-area-inset-bottom));
-  background: var(--glass);
-  backdrop-filter: var(--glass-filter);
+  background: var(--bg-surface);
+  box-shadow: var(--bevel);
   border-top: 1px solid var(--edge-soft);
 }
 .activity-trigger.btn { min-height: 44px; border-radius: var(--radius-pill); }
@@ -115,10 +148,8 @@
   padding: 0;
   width: min(360px, calc(100vw - 32px));
   max-height: min(560px, calc(100dvh - 108px));
-  background: var(--bg-surface);
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
-  box-shadow: var(--overlay-depth);
 }
 .activity-popover > header, .activity-popover > footer {
   display: flex;

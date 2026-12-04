@@ -46,11 +46,23 @@
   --radius-20: 20px;
   --radius-pill: 999px;
   --focus-ring: 2px solid var(--focus);
-  --recess: inset 0 1px 3px #0f42341c;
-  --surface-depth: 0 1px 2px #203b3511;
-  --overlay-depth: 0 12px 32px #203b3529;
-  --glass: #f8fbf8e8;
-  --glass-filter: blur(16px) saturate(125%);
+  /* Light falls from the upper left across the canvas and into the wells. */
+  --bevel: inset 0 1px 0 #ffffffed;
+  --surface-depth: var(--bevel), 4px 5px 13px #234c4023, -4px -4px 10px #fffffff2;
+  --raised-selected: color-mix(in srgb, var(--bg-surface), var(--teal-wash) 28%);
+  --raised-compact: var(--bevel), 2px 3px 5px #234c402b, -2px -2px 5px #fffffff2;
+  --recess: inset 2px 2px 5px #24504326, inset -2px -2px 4px #ffffffd9;
+  --well-fill: color-mix(in srgb, var(--bg-recess), var(--bg-canvas) 60%);
+  --well-depth: inset 3px 4px 10px #24504327, inset -3px -3px 7px #ffffffdc;
+  --pressed: inset 2px 3px 5px #153d3448, inset -1px -1px 3px #ffffffb3;
+  --primary-well: inset 1px 2px 4px #061e2399, inset -1px -1px 2px #b4e8df45;
+  --primary-pressed: inset 2px 3px 5px #061e23cc, inset -1px -1px 2px #b4e8df36;
+  --ghost-fill: color-mix(in srgb, var(--bg-recess) 65%, transparent);
+  --ghost-well: inset 1px 1px 3px #24504318, inset -1px -1px 2px #ffffffbb;
+  --overlay-depth: var(--bevel), 0 12px 32px #203b3533, 0 2px 6px #203b3514;
+  --glass: #f8fbf8ec;
+  --glass-filter: blur(16px) saturate(115%);
+  --tactile-transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
   --scrim: #162d3040;
   --ease-open: cubic-bezier(.2,.8,.2,1);
 }
@@ -87,6 +99,7 @@ button:disabled { opacity: .52; cursor: not-allowed; }
   --button-border: var(--edge);
   --button-ink: var(--text);
   --button-depth: var(--recess);
+  --button-pressed: var(--pressed);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -101,17 +114,27 @@ button:disabled { opacity: .52; cursor: not-allowed; }
   font: 600 var(--type-13)/1.3 var(--font);
   text-decoration: none;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .document-nav > nav > button, .list-filters > button, .tab {
+    transition: var(--tactile-transition);
+  }
+}
 .btn:not(:disabled):hover { background: color-mix(in srgb, var(--button-fill), var(--teal) 8%); }
+:is(.btn, .document-nav > nav > button, .list-filters > button, .tab):not(:disabled):active {
+  box-shadow: var(--button-pressed);
+}
 .btn.primary {
   --button-fill: var(--teal);
   --button-border: var(--teal-strong);
   --button-ink: var(--on-teal);
+  --button-depth: var(--primary-well);
+  --button-pressed: var(--primary-pressed);
 }
 .btn.primary:not(:disabled):hover { background: var(--teal-strong); }
 .btn.ghost {
-  --button-fill: transparent;
+  --button-fill: var(--ghost-fill);
   --button-border: transparent;
-  --button-depth: none;
+  --button-depth: var(--ghost-well);
 }
 .btn.danger {
   --button-fill: var(--danger-wash);
@@ -130,12 +153,12 @@ button:disabled { opacity: .52; cursor: not-allowed; }
   padding: var(--s-2) var(--s-3);
   border: 1px solid var(--edge);
   border-radius: var(--radius-8);
-  background: var(--bg-canvas);
+  background: var(--bg-recess);
   box-shadow: var(--recess);
 }
 .field { display: flex; flex-direction: column; gap: var(--s-2); font-size: var(--type-13); }
 .field.inline { flex-direction: row; align-items: center; }
-.glass-surface {
+.glass-surface:not(dialog) {
   background: var(--bg-surface);
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
@@ -143,8 +166,13 @@ button:disabled { opacity: .52; cursor: not-allowed; }
 }
 .glass-capsule, .seg { display: flex; flex-wrap: wrap; gap: var(--s-1); align-items: center; }
 .tab { --button-fill: transparent; --button-border: transparent; --button-depth: none; }
-.tab.on { --button-fill: var(--teal-wash); --button-depth: var(--recess); }
-dialog { color: var(--text); }
+.tab.on { --button-fill: var(--raised-selected); --button-depth: var(--raised-compact); }
+dialog {
+  color: var(--text);
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--overlay-depth);
+}
 dialog::backdrop { background: var(--scrim); }
 dialog:not([open]) { display: none; }
 :where(h1,h2,h3)[tabindex="-1"]:focus { outline: none; }
