@@ -156,8 +156,8 @@ export function DecisionActions({
         <span>
           <Icon name="inbox" />
           {isDraftRequest(packet)
-            ? "Draft only · Supplier not notified"
-            : "Decision pending"}
+            ? "Approval creates an unissued draft. No supplier notification."
+            : labels.consequence}
         </span>
         {!definition && !choices.length && (
           <button

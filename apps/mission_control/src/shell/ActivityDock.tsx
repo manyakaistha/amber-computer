@@ -3,15 +3,8 @@ import { ws } from "../api";
 import { Resource, useAsync } from "../resilience";
 import type { Job } from "../types";
 import type { NextAction } from "../workspaceTypes";
+import { workspaceTime } from "../ui";
 import { Icon } from "./Icon";
-
-const time = (value: string) =>
-  new Date(value).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 
 export function ActivityDock({
   jobs,
@@ -101,7 +94,7 @@ export function ActivityDock({
     >
       <button
         ref={trigger}
-        className="activity-trigger"
+        className="btn activity-trigger"
         aria-label={`Recent activity${pending ? `, ${pending} pending requests` : ""}`}
         aria-expanded={open}
         aria-controls="recent-activity"
@@ -132,11 +125,10 @@ export function ActivityDock({
       >
         <header>
           <div>
-            <span className="activity-caption">Workspace</span>
-            <h2>Recent activity</h2>
+            <h2>Activity</h2>
           </div>
           <button
-            className="activity-close"
+            className="btn ghost icon-only"
             aria-label="Close recent activity"
             onClick={() => dismiss(true)}
           >
@@ -154,7 +146,7 @@ export function ActivityDock({
                 <ul className="activity-items">
                   {value.items.slice(0, 5).map((item) => (
                     <li key={item.ref}>
-                      <button
+                      <button className="btn ghost"
                         onClick={() => {
                           dismiss();
                           onOpenRequest(item);
@@ -174,7 +166,7 @@ export function ActivityDock({
                               ?.goal_text ?? "Job request"}
                           </small>
                           <time dateTime={item.created_at}>
-                            {time(item.created_at)}
+                            {workspaceTime(item.created_at)}
                           </time>
                         </span>
                         <Icon name="chevron" />
@@ -197,6 +189,7 @@ export function ActivityDock({
             {finished.map((job) => (
               <li key={job.job_id}>
                 <button
+                  className="btn ghost"
                   onClick={() => {
                     dismiss();
                     onOpenJob(job.job_id);
@@ -209,7 +202,7 @@ export function ActivityDock({
                     <strong>{job.goal_text}</strong>
                     <small>Workflow finished</small>
                     <time dateTime={job.updated_at}>
-                      {time(job.updated_at)}
+                      {workspaceTime(job.updated_at)}
                     </time>
                   </span>
                   <Icon name="chevron" />
@@ -223,7 +216,7 @@ export function ActivityDock({
         </div>
         <footer>
           <button
-            className="text-button"
+            className="btn ghost small"
             onClick={() => {
               dismiss();
               onOpenInbox();

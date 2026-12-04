@@ -1,4 +1,8 @@
 const paths: Record<string, string> = {
+  chat: "M4 5h16v12H9l-5 4z M8 10h8 M8 13h5",
+  mic: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3",
+  send: "M12 19V5 M6 11l6-6 6 6",
+  lock: "M6 10h12v11H6z M9 10V7a3 3 0 0 1 6 0v3 M12 14v3",
   jobs: "M4 4h16v16H4z M4 9h16 M9 9v11",
   inbox: "M4 4h16v16H4z M4 13h4l2 3h4l2-3h4",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14 M16 16l5 5",

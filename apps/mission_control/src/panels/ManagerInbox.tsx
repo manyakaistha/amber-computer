@@ -5,13 +5,11 @@ import type { NextAction } from "../workspaceTypes";
 import { Resource, useAsync } from "../resilience";
 import { useJob } from "../useJob";
 import { Icon } from "../shell/Icon";
+import { workspaceTime } from "../ui";
 import { HitlPanel } from "./Hitl";
-import { WorkMilestones } from "./WorkStory";
-const localTime = (at: string) =>
-  new Date(at).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+
+const queueRequestTitle = (item: NextAction) =>
+  item.node_id === "hitl_award" ? "Approve draft" : item.title;
 
 export function ManagerInbox({
   jobs,
@@ -90,15 +88,17 @@ export function ManagerInbox({
           <h2>For review</h2>
           <span>{items.length}</span>
         </div>
-        <label className="queue-search">
-          <Icon name="search" />
-          <input
-            aria-label="Find a request"
-            placeholder="Find a request…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
+        {(items.length > 1 || query.length > 0) && (
+          <label className="queue-search">
+            <Icon name="search" />
+            <input
+              aria-label="Find a request"
+              placeholder="Find a request…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        )}
         <Resource res={requests} rows={3}>
           {() => (
             <>
@@ -106,7 +106,7 @@ export function ManagerInbox({
                 {filtered.map((item) => (
                   <li key={`${item.job_id}:${item.ref}`}>
                     <button
-                      className={`queue-item ${selected?.ref === item.ref ? "selected" : ""}`}
+                      className={`btn ghost queue-item${selected?.ref === item.ref ? " on" : ""}`}
                       aria-current={
                         selected?.ref === item.ref ? "true" : undefined
                       }
@@ -124,20 +124,17 @@ export function ManagerInbox({
                         </span>
                         <time
                           dateTime={item.created_at}
-                          title={new Date(item.created_at).toLocaleString()}
+                          title={workspaceTime(item.created_at)}
                         >
-                          Requested {localTime(item.created_at)}
+                          {workspaceTime(item.created_at)}
                         </time>
                       </span>
                       <strong>
                         {jobs.find((j) => j.job_id === item.job_id)
                           ?.goal_text ?? "Job context unavailable"}
                       </strong>
-                      <span className="queue-request-title">{item.title}</span>
-                      <span className="queue-open">
-                        Review request
-                        <Icon name="arrow" />
-                      </span>
+                      <span className="queue-request-title">{queueRequestTitle(item)}</span>
+
                     </button>
                   </li>
                 ))}
@@ -170,35 +167,22 @@ export function ManagerInbox({
                   {job.job_type === "procure_package"
                     ? "Purchase request"
                     : "Job request"}
-                  {job.goal_spec?.package_id
-                    ? ` · ${job.goal_spec.package_id}`
-                    : ""}
                 </span>
                 <h2 tabIndex={-1} id="inbox-request-heading">
                   {job.goal_text}
                 </h2>
                 <p>
-                  Requested{" "}
-                  {new Date(selected.created_at).toLocaleString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}{" "}
-                  · {requestState}
+                  Requested {workspaceTime(selected.created_at)} · {requestState}
                 </p>
               </div>
               <button
-                className="text-button"
+                className="btn ghost small"
                 onClick={() => onOpenJob(job.job_id)}
               >
                 Job details
                 <Icon name="arrow" />
               </button>
             </header>
-            {job.job_type === "procure_package" && (
-              <WorkMilestones data={data} />
-            )}
             {data.error && (
               <div role="alert" className="banner banner-err">
                 Current request data could not be refreshed.{" "}
@@ -223,13 +207,13 @@ export function ManagerInbox({
             )}
             {data.warnings.length > 0 && (
               <p className="banner banner-stale">
-                Some supporting data is unavailable: {data.warnings.join(", ")}.
+                Some supporting information is unavailable.
               </p>
             )}
             {selected.kind === "failed_step" ? (
               <section className="interrupted-work">
                 <h3>{selected.title}</h3>
-                <p>{selected.detail}</p>
+                <details><summary>Details</summary><p>{selected.detail}</p></details>
                 <button
                   className="btn primary"
                   onClick={() => onOpenJob(job.job_id, true)}

@@ -11,7 +11,7 @@ import { decisionLabels } from "./decisionModel";
 import { WorkResult } from "./WorkStory";
 import { EffectPackets } from "./JobExtras";
 import { DecisionActions, type PendingDecision } from "./DecisionActions";
-import { humanize, Json, shortTime } from "../ui";
+import { humanize, Json, workspaceTime } from "../ui";
 
 type Outcome = {
   ticket: string;
@@ -50,7 +50,8 @@ function Banner({ o, onClose }: { o: Outcome; onClose: () => void }) {
         )}
         {stale && <p>Superseded by updated evidence.</p>}
         <details>
-          <summary>Technical proof{code ? ` · ${code}` : ""}</summary>
+          <summary>Details</summary>
+          {code && <p className="mono">{code}</p>}
           <Json value={o.env} />
         </details>
       </div>
@@ -195,22 +196,20 @@ export function HitlPanel({
         onOpenCitation={openSource}
         context={context}
         job={job}
+        controls={t.actionable && t.status === "OPEN" ? (
+          <DecisionActions
+            ticket={t}
+            packet={packetFor(t)}
+            disabled={offline || busy !== null || !packetFor(t) || context.loading}
+            onPropose={setProposed}
+          />
+        ) : undefined}
       />
-      {t.actionable && t.status === "OPEN" && (
-        <DecisionActions
-          ticket={t}
-          packet={packetFor(t)}
-          disabled={
-            offline || busy !== null || !packetFor(t) || context.loading
-          }
-          onPropose={setProposed}
-        />
-      )}
       <details className="inspect">
         <summary>Request record</summary>
         <p className="mono">
           {t.trigger_type} · {t.severity} · {t.node_id} ·{" "}
-          {shortTime(t.created_at)}
+          {workspaceTime(t.created_at)}
         </p>
         <Json value={t} collapsed />
       </details>
@@ -429,7 +428,7 @@ export function HitlPanel({
                   <p>{t.question}</p>
                   <p className="review-history-meta">
                     {t.resolved_at
-                      ? new Date(t.resolved_at).toLocaleString()
+                      ? workspaceTime(t.resolved_at)
                       : "Resolution time not recorded"}
                     {t.resolved_by ? ` · ${t.resolved_by}` : ""}
                   </p>

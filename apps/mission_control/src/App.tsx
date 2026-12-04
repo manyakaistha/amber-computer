@@ -16,7 +16,7 @@ import {
 } from "./panels/JobExtras";
 import { Onboarding } from "./panels/Onboarding";
 import type { Citation, Job } from "./types";
-import { humanize, Panel, StatusPill } from "./ui";
+import { humanize, Panel, StatusPill, workspaceTime } from "./ui";
 import { useJob } from "./useJob";
 import { UploadEvidence } from "./panels/UploadEvidence";
 import { JobFiles } from "./panels/JobFiles";
@@ -25,7 +25,8 @@ import { WorkActivity, WorkMilestones, WorkResult } from "./panels/WorkStory";
 import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
-import { Conversation, type ChatAction } from "./conversation/Conversation";
+import { Conversation } from "./conversation/Conversation";
+import { isReview } from "./conversation/assistant";
 
 type Tab =
   | "summary"
@@ -86,8 +87,6 @@ const kind = (j: Job) =>
     : j.job_type === "chase_late_submittals"
       ? "Submittals"
       : "General";
-const date = (s: string) =>
-  new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 export function App() {
   const [route, setRoute] = useState(readRoute);
@@ -97,7 +96,6 @@ export function App() {
   const [listError, setListError] = useState<string | null>(null);
   const [citation, setCitation] = useState<Citation | null>(null);
   const [project, setProject] = useState("");
-  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [command, setCommand] = useState("");
   const palette = useRef<HTMLDialogElement>(null);
@@ -124,6 +122,7 @@ export function App() {
       if (more.current) more.current.open = false;
       if (palette.current?.open) palette.current.close();
       requestAnimationFrame(() => {
+        document.getElementById("workspace-main")?.scrollTo(0, 0);
         if (tab === "hitl" && area === "detail")
           document.getElementById("review-heading")?.focus();
         else first.current?.focus();
@@ -196,18 +195,9 @@ export function App() {
     setCitation(c);
   };
   const filtered = useMemo(
-    () =>
-      jobs.filter(
-        (j) =>
-          `${jobTitle(j)} ${j.goal_text} ${kind(j)}`
-            .toLowerCase()
-            .includes(query.toLowerCase()) &&
-          (filter === "all" ||
-            (filter === "attention"
-              ? j.open_hitl > 0
-              : j.status === "SUCCEEDED")),
-      ),
-    [jobs, query, filter],
+    () => jobs.filter((job) => filter === "all" ||
+      (filter === "attention" ? job.open_hitl > 0 : job.status === "SUCCEEDED")),
+    [jobs, filter],
   );
   const showPalette = useCallback(() => {
     setCommand("");
@@ -244,14 +234,14 @@ export function App() {
     ["audit", "Completion & export"],
   ];
   return (
-    <div className="workspace-app">
+    <div className={`workspace-app area-${route.area}`}>
       <a className="skip" href="#workspace-main">
         Skip to content
       </a>
       <div className="workspace-stage">
         <header className="topbar">
           <button
-            className="topbar-brand"
+            className="btn ghost topbar-brand"
             aria-label="Amber home"
             onClick={() => go("chat")}
           >
@@ -260,12 +250,15 @@ export function App() {
           </button>
           <nav aria-label="Workspace" className="topbar-nav">
             <button
+              className="btn ghost"
               aria-current={route.area === "chat" ? "page" : undefined}
               onClick={() => go("chat")}
             >
+              <Icon name="chat" />
               Ask Amber
             </button>
             <button
+              className="btn ghost"
               aria-current={route.area === "actions" ? "page" : undefined}
               onClick={() => go("actions")}
             >
@@ -273,6 +266,7 @@ export function App() {
               Inbox{pending > 0 && <span className="nav-count">{pending}</span>}
             </button>
             <button
+              className="btn ghost"
               aria-current={
                 ["jobs", "detail"].includes(route.area) ? "page" : undefined
               }
@@ -282,6 +276,7 @@ export function App() {
               Jobs
             </button>
             <button
+              className="btn ghost"
               aria-current={route.area === "connections" ? "page" : undefined}
               onClick={() => go("connections")}
             >
@@ -291,7 +286,7 @@ export function App() {
           </nav>
           <div className="topbar-tools">
             <button
-              className="topbar-search"
+              className="btn ghost topbar-search"
               onClick={showPalette}
               aria-label="Search jobs and navigate"
             >
@@ -303,19 +298,22 @@ export function App() {
               <DemoControls onActed={changed} />
             </span>
             <button
-              className="topbar-settings"
+              className="btn ghost topbar-settings"
               onClick={() => go("setup")}
               aria-label="Workspace setup"
+              title="Workspace setup"
               aria-current={route.area === "setup" ? "page" : undefined}
             >
               <Icon name="settings" />
+              <span className="topbar-settings-label">Setup</span>
             </button>
             <button
               className="btn primary topbar-new"
+              aria-label="New job"
               onClick={() => go("new")}
             >
               <Icon name="plus" />
-              New job
+              <span className="new-job-label">New job</span>
             </button>
           </div>
         </header>
@@ -334,34 +332,20 @@ export function App() {
                     ? route.job
                     : null,
               view: route.area === "detail" ? route.tab : route.area,
-              request_id: route.request,
+              request_id: route.request ?? (route.area === "detail" && open === 1 ? data.tickets.find((ticket) => ticket.actionable && ticket.status === "OPEN" && !(staleAward && ticket.node_id === "hitl_award"))?.hitl_id : null),
             }}
             onClose={() => setChatOpen(false)}
-            onAction={(action: ChatAction) =>
+            jobTitle={job && (route.area === "detail" || route.job) ? jobTitle(job) : undefined}
+            onAction={(action) =>
               go(
                 "detail",
-                action.job_id,
-                action.kind === "review_request" ? "hitl" : "summary",
+                action.job_id ?? null,
+                action.request_id && (action.money || isReview(action) || action.kind === "reject") ? "hitl" : "summary",
                 action.request_id ?? null,
               )
             }
+            onReopen={(action) => go("detail", action.job_id ?? null, "hitl")}
           />
-          {route.area !== "chat" && (
-            <button
-              className="context-chat-box"
-              onClick={() => setChatOpen(true)}
-            >
-              <span className="amber-seal small">a</span>
-              <span>
-                {route.area === "detail" ||
-                (route.area === "actions" && route.job)
-                  ? "Ask Amber about this job…"
-                  : "Ask Amber about your workspace…"}
-              </span>
-              <small>Chat & voice</small>
-              <Icon name="arrow" />
-            </button>
-          )}
           {listError && (
             <div className="banner banner-err" role="alert">
               Unable to refresh jobs. Existing data may be out of date.{" "}
@@ -374,11 +358,9 @@ export function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="overline">Your workspace</div>
                   <h1 ref={first} tabIndex={-1}>
                     Jobs
                   </h1>
-                  <p>Every moving part, in one place.</p>
                 </div>
                 <span className="record-count">
                   {jobs.length} {jobs.length === 1 ? "job" : "jobs"}
@@ -394,22 +376,13 @@ export function App() {
                     <button
                       key={id}
                       aria-pressed={filter === id}
-                      className={filter === id ? "active" : ""}
+                      className={`btn ghost${filter === id ? " on" : ""}`}
                       onClick={() => setFilter(id)}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
-                <label className="list-search">
-                  <Icon name="search" />
-                  <input
-                    aria-label="Search jobs"
-                    placeholder="Search jobs…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
               </div>
               <div className="job-table">
                 <div className="job-table-head">
@@ -434,22 +407,17 @@ export function App() {
                       </span>
                       <span>
                         <strong>{jobTitle(j)}</strong>
-                        <small>
-                          {kind(j)}
-                          <span className="record-id">
-                            {j.job_id.slice(-6)}
-                          </span>
-                        </small>
+                        <small>{kind(j)}</small>
                       </span>
                     </span>
                     <StatusPill status={j.status} />
-                    <span className={j.open_hitl ? "attention-text" : "muted"}>
+                    <span className={`job-next ${j.open_hitl ? "attention-text" : "muted"}`}>
                       {j.open_hitl
                         ? `${j.open_hitl} ${j.open_hitl === 1 ? "decision" : "decisions"} to review`
                         : "No decision waiting"}
                     </span>
                     <time dateTime={j.updated_at}>
-                      {date(j.updated_at)}
+                      {workspaceTime(j.updated_at)}
                       <Icon name="chevron" />
                     </time>
                   </button>
@@ -459,12 +427,12 @@ export function App() {
                     <h3>
                       {!loaded
                         ? "Loading your jobs…"
-                        : query || filter !== "all"
+                        : filter !== "all"
                           ? "No matching jobs"
                           : "Your first job starts here"}
                     </h3>
                     <p>
-                      {query || filter !== "all"
+                      {filter !== "all"
                         ? "Try another search or filter."
                         : "Give Amber a goal, or explore a sample in Workspace setup."}
                     </p>
@@ -499,11 +467,13 @@ export function App() {
                   <div className="document-meta">
                     <span>{kind(job)}</span>
                     <span>Plan v{job.plan_version}</span>
-                    <span className="mono">{job.job_id.slice(-6)}</span>
                   </div>
-                  <h1 ref={first} tabIndex={-1}>
-                    {jobTitle(job)}
-                  </h1>
+                  <div className="document-title-row">
+                    <h1 ref={first} tabIndex={-1}>{jobTitle(job)}</h1>
+                    <button type="button" className="btn context-chat-box" onClick={() => setChatOpen(true)}>
+                      <span className="amber-seal" aria-hidden="true">a</span>Explain it to me<Icon name="arrow" />
+                    </button>
+                  </div>
                 </div>
                 <div className="document-nav">
                   <nav aria-label="Job views">
@@ -550,8 +520,7 @@ export function App() {
                 )}
                 {data.warnings.length > 0 && (
                   <div className="banner banner-stale" role="status">
-                    Some supporting data is unavailable:{" "}
-                    {data.warnings.join(", ")}. Core job data remains visible.
+                    Some supporting information is unavailable.
                   </div>
                 )}
                 <div className="job-view" key={jobId}>
@@ -576,7 +545,7 @@ export function App() {
                       />
                       <p className="freshness">
                         {data.updatedAt
-                          ? `Data refreshed ${new Date(data.updatedAt).toLocaleTimeString()}`
+                          ? `Data refreshed ${workspaceTime(data.updatedAt)}`
                           : "Waiting for job data"}{" "}
                         ·{" "}
                         {data.live
@@ -655,10 +624,9 @@ export function App() {
                     Review inbox
                   </h1>
                 </div>
-                <button className="btn" onClick={() => go("jobs")}>
-                  Browse all jobs
-                  <Icon name="arrow" />
-                </button>
+                {route.job && <button type="button" className="btn context-chat-box" onClick={() => setChatOpen(true)}>
+                  <span className="amber-seal" aria-hidden="true">a</span>Explain it to me<Icon name="arrow" />
+                </button>}
               </div>
               <ManagerInbox
                 jobs={jobs}
@@ -691,7 +659,7 @@ export function App() {
                           </span>
                           <div>
                             <h3>{jobTitle(j)}</h3>
-                            <p>{date(j.updated_at)}</p>
+                            <p>{workspaceTime(j.updated_at)}</p>
                           </div>
                           <button
                             className="btn"
@@ -711,11 +679,9 @@ export function App() {
             <>
               <div className="page-heading">
                 <div>
-                  <div className="overline">Workspace</div>
                   <h1 ref={first} tabIndex={-1}>
                     Connections
                   </h1>
-                  <p>Services, health, and messages that need a closer look.</p>
                 </div>
               </div>
               <ConnectionsPanel />
@@ -797,6 +763,7 @@ export function App() {
               ["actions", "Inbox"],
               ["connections", "Connections"],
               ["new", "Create a job"],
+              ["setup", "Workspace setup"],
             ] as [Area, string][]
           )
             .filter(([, name]) =>
