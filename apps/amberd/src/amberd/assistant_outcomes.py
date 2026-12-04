@@ -303,11 +303,26 @@ def outcome(kind="none", text="", receipt_ids=()):
     return {"kind": kind, "text": text, "receipt_ids": list(receipt_ids)}
 
 
+def format_usd(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not value.is_integer():
+        return f"${value:,.2f}"
+    return f"${int(value):,}"
+
+
 def receipt_outcome(receipt):
     ids = [entry["receipt_id"] for entry in receipt.get("dispatch_receipts", [])] or [
         receipt.get("receipt_id", receipt["action_id"])
     ]
     if receipt["kind"] == "approve" and receipt.get("status") == "APPROVED":
+        if draft := receipt.get("purchase_order_draft"):
+            description = f"Purchase order draft {draft['po_number']}"
+            if supplier := draft.get("supplier"):
+                description += f" for {supplier}"
+            if price := format_usd(draft.get("amount_usd")):
+                description += f" at {price}"
+            return outcome("approved", f"{description} — drafted, unissued, supplier not notified.", ids)
         return outcome("approved", "Approval recorded.", ids)
     if receipt["kind"] == "answer_request" and receipt.get("status") == "EDITED":
         return outcome("answer_submitted", "Information submitted.", ids)

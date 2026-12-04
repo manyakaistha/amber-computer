@@ -1,35 +1,48 @@
 import { useRef, useState } from "react";
 import { Icon } from "../shell/Icon";
-import { decisionNeeded, draftApprovalConsequence, workspaceCopy, WorkspaceText } from "../ui";
-import { AssistantError, isReview, post, type ChatAction, type Receipt, type Review } from "./assistant";
+import { decisionNeeded, draftApprovalConsequence, workspaceCopy, WorkspaceText, workspaceTime } from "../ui";
+import { AssistantError, isReview, post, type ChatAction, type Outcome, type Receipt, type Review } from "./assistant";
 
 type ActionProgress = {
   state?: ChatAction["state"];
   review?: Review;
   receipt?: Receipt;
+  outcome?: Outcome;
 };
 
-export function ReceiptView({ receipt }: { receipt: Receipt }) {
-  const entries = Object.entries(receipt).filter(([, value]) => value != null);
-  const status = typeof receipt.status === "string" ? receipt.status.toLowerCase().replaceAll("_", " ") : undefined;
+export function ReceiptView({ receipt, summary, suppliers }: {
+  receipt: Receipt;
+  summary?: string;
+  suppliers?: Record<string, string>;
+}) {
+  const entries = Object.entries(receipt).filter(([key, value]) =>
+    value != null && key !== "job_status" && key !== "purchase_order_draft" && key !== "recorded_at");
+  const draft = receipt.purchase_order_draft as { recorded_at?: string } | undefined;
+  const timestamp = draft?.recorded_at ?? receipt.recorded_at;
   return (
-    <details className="chat-receipt">
-      <summary>Action receipt{status && <span className="receipt-status">{status}</span>}</summary>
-      <dl>{entries.map(([key, value]) => (
-        <div key={key}><dt>{key.replaceAll("_", " ")}</dt><dd>{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>
-      ))}</dl>
-    </details>
+    <section className="chat-receipt" aria-label="Action receipt">
+      {summary && <p className="receipt-summary"><WorkspaceText text={summary} suppliers={suppliers} /></p>}
+      {typeof timestamp === "string" && <p className="receipt-time">Recorded <time dateTime={timestamp}>{workspaceTime(timestamp)}</time></p>}
+      <details className="chat-disclosure">
+        <summary>Technical details</summary>
+        <dl>{entries.map(([key, value]) => (
+          <div key={key}>
+            <dt>{key.replaceAll("_", " ")}</dt>
+            <dd>{typeof value === "object" ? JSON.stringify(value, null, 2) : String(value)}</dd>
+          </div>
+        ))}</dl>
+      </details>
+    </section>
   );
 }
 
-export function ActionCard({ action, threadId, disabled, progress, review, suppliers, hideReceipt, onProgress, onOpen, onReopen }: {
+export function ActionCard({ action, threadId, disabled, progress, review, suppliers, onProgress, onOpen, onReopen }: {
   action: ChatAction;
   threadId?: string;
   disabled: boolean;
   progress?: ActionProgress;
   review?: Review;
   suppliers?: Record<string, string>;
-  hideReceipt?: boolean;
   onProgress(value: ActionProgress): void;
   onOpen(action: ChatAction): void;
   onReopen(action: ChatAction): void;
@@ -66,9 +79,9 @@ export function ActionCard({ action, threadId, disabled, progress, review, suppl
         const result = await post<{ action: ChatAction; review: Review }>(`${path}/stage`, { thread_id: threadId });
         onProgress({ state: result.action.state, review: result.review });
       } else {
-        const result = await post<{ receipt?: Receipt }>(`${path}/execute`, { thread_id: threadId, confirm: true, input_mode: "text" });
+        const result = await post<{ receipt?: Receipt; outcome?: Outcome }>(`${path}/execute`, { thread_id: threadId, confirm: true, input_mode: "text" });
         if (navigation) onOpen(action);
-        else onProgress({ ...progress, state: "done", review: reviewed, receipt: result.receipt });
+        else onProgress({ ...progress, state: "done", review: reviewed, receipt: result.receipt, outcome: result.outcome });
       }
     } catch (e) {
       if (e instanceof AssistantError && e.status === 409 && (e.code === "STALE" || e.code === "STALE_NONCE")) onProgress({ state: "stale" });
@@ -88,7 +101,7 @@ export function ActionCard({ action, threadId, disabled, progress, review, suppl
       <div className="assistant-card-heading">
         <span className="assistant-card-icon"><Icon name={action.money ? "lock" : isReview(action) ? "inbox" : "jobs"} /></span>
         <strong><WorkspaceText text={cardTitle} suppliers={suppliers} /></strong>
-        {action.money && <span className="review-badge">Voice can’t confirm</span>}
+        {action.money && state === "staged" && <span className="review-badge">Type or tap to confirm</span>}
       </div>
       {action.money && (state === "staged" || state === "available") && <p className="attention-text">{decisionNeeded}</p>}
       {!!facts.length && (
@@ -111,7 +124,7 @@ export function ActionCard({ action, threadId, disabled, progress, review, suppl
       )}
       {consequence && <p><WorkspaceText text={consequence} suppliers={suppliers} /></p>}
       {state === "done" ? (
-        receipt ? (hideReceipt ? <p className="action-done-note">Completed — see receipt below.</p> : <ReceiptView receipt={receipt} />) : <p className="action-done-note">
+        receipt ? <p className="action-done-note">{receipt.status === "APPROVED" ? "Approval recorded." : "Completed."}</p> : <p className="action-done-note">
           Completed — receipt unavailable{openJob && <>, <a className="action-job-link" href={openJob}>open job</a></>}
         </p>
       ) : state === "stale" || state === "expired" ? (

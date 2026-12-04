@@ -331,6 +331,12 @@ class Verification:
               and row["request_hash"] == dispatch[0]["request_hash"],
               "The ledger effect does not match the approval's PO draft receipt")
         check(after.po_numbers == before.po_numbers | {row["external_ref"]}, "Expected exactly one new PO")
+        if self.args.expect_outcome:
+            text = reply["outcome"]["text"]
+            check(all(fact in text for fact in (
+                row["external_ref"], "Cobalt Switchgear Co.", "$1,329,000",
+                "drafted, unissued, supplier not notified",
+            )), "The outcome does not describe the committed Cobalt draft")
         self.after_typed = after
         return {"before": before.counts(), "after": after.counts(),
                 "receipt_id": dispatch[0]["receipt_id"], "po_number": row["external_ref"]}

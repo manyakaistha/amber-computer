@@ -34,6 +34,21 @@ const jobSuggestions: Suggestion[] = [
 ];
 const motion = { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" };
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const threadInset = 12;
+
+function chatCopy(text: string) {
+  return text.replace(/\bNo services are reporting\b/gi, "Connection status is unavailable");
+}
+
+function ListeningCue({ level, onStop }: { level: number; onStop(): void }) {
+  return <div className="voice-listening">
+    <div>
+      <span role="status">Listening — speak now</span>
+      <meter aria-label="Microphone level" min={0} max={1} value={level} />
+    </div>
+    <button type="button" className="btn small" onClick={onStop}>Stop</button>
+  </div>;
+}
 
 function restore(messages: StoredMessage[]): Turn[] {
   const turns: Turn[] = [];
@@ -47,7 +62,14 @@ function restore(messages: StoredMessage[]): Turn[] {
       });
     } else if (message.role === "assistant") {
       const reply = message.reply ?? (typeof message.content === "object" ? message.content : message);
-      const answer = typeof message.content === "string" && !summaryOf(reply) ? { ...reply, summary: message.content } : reply;
+      const executed = reply.executed ?? [];
+      const embedded = (reply.actions ?? []).flatMap(({ receipt }) =>
+        receipt && !executed.some((item) => item.action_id === receipt.action_id) ? [receipt] : []);
+      const answer = {
+        ...reply,
+        ...(typeof message.content === "string" && !summaryOf(reply) ? { summary: message.content } : {}),
+        ...(embedded.length ? { executed: [...executed, ...embedded] } : {}),
+      };
       const turn = turns.at(-1);
       if (turn && !turn.answer) {
         turn.answer = answer;
@@ -128,7 +150,10 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const pendingVoice = useRef<HTMLDivElement>(null);
   const pendingHovered = useRef(false);
   const transferVoiceFocus = useRef(false);
-  const end = useRef<HTMLDivElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const newestReply = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
   const origin = useRef<{ composer: DOMRect; voice?: DOMRect } | null>(null);
   const sendVoice = useRef<(text: string) => void>(() => {});
   const voice = useVoiceSession({ transcribe, onSend: (text) => sendVoice.current(text) });
@@ -284,9 +309,12 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   }, [inThread]);
 
   useLayoutEffect(() => {
-    if (voice.state !== "pending-send") return;
+    if (voice.state !== "pending-send") {
+      pendingHovered.current = false;
+      return;
+    }
     const mic = compact.current?.querySelector("button");
-    const hovered = pendingHovered.current || Boolean(pendingVoice.current?.matches(":hover"));
+    const hovered = Boolean(pendingVoice.current?.matches(":hover"));
     pendingHovered.current = hovered;
     if (hovered) voice.pausePending(true);
     if (document.activeElement === mic && mic?.matches(":focus-visible")) {
@@ -310,10 +338,44 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     element.style.height = `${element.scrollHeight}px`;
   }, [session.draft, visible, drawer, inThread]);
 
+  function latestPosition() {
+    const viewport = scroll.current;
+    const reply = newestReply.current;
+    if (!viewport || !reply) return 0;
+    return viewport.scrollTop + reply.getBoundingClientRect().top - viewport.getBoundingClientRect().top - threadInset;
+  }
+
+  function followLatest() {
+    scroll.current?.scrollTo({ top: latestPosition(), behavior: "instant" });
+  }
+
+  function updateFollow() {
+    const viewport = scroll.current;
+    if (!viewport) return;
+    follow.current = viewport.scrollTop >= latestPosition() - 24;
+    setAwayFromLatest(!follow.current);
+  }
+
+  function jumpToLatest() {
+    follow.current = true;
+    setAwayFromLatest(false);
+    followLatest();
+    newestReply.current?.focus({ preventScroll: true });
+  }
+
   const lastTurn = session.turns.at(-1);
-  useEffect(() => {
-    if (visible && lastTurn) end.current?.scrollIntoView({ block: "end", behavior: reducedMotion() ? "instant" : "smooth" });
-  }, [visible, lastTurn?.id]);
+  useLayoutEffect(() => {
+    const viewport = scroll.current;
+    if (!visible || !viewport) return;
+    const size = () => viewport.style.setProperty("--chat-follow-height", `${viewport.clientHeight - 2 * threadInset}px`);
+    size();
+    const observer = new ResizeObserver(size);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [visible, inThread]);
+  useLayoutEffect(() => {
+    if (visible && follow.current) followLatest();
+  }, [visible, lastTurn, actions]);
 
   async function openThread(thread: Thread) {
     if (controller.current) return;
@@ -325,6 +387,8 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       const data = await call<{ id: string; messages: StoredMessage[] }>(`threads/${encodeURIComponent(thread.id)}`, { signal: abort.signal });
       if (abort.signal.aborted) return;
       rememberLayout();
+      follow.current = true;
+      setAwayFromLatest(false);
       patch(() => ({ draft: "", threadId: data.id, turns: restore(data.messages) }));
       setAnnouncement("");
       setRailOpen(false);
@@ -352,7 +416,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     }
   }
 
-  async function send(text = session.draft, inputMode: InputMode = "text", retry?: Turn, routine?: Routine) {
+  async function send(text = session.draft, inputMode: InputMode = "text", retry?: Turn, routine?: Routine, page = context) {
     const message = text.trim();
     if (!message || controller.current || !available || !visible) return;
     historyLoad.current?.abort();
@@ -362,7 +426,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     const turn: Turn = {
       id: retry?.id ?? crypto.randomUUID(),
       question: message,
-      context: retry?.context ?? { ...context },
+      context: retry?.context ?? { ...page },
       inputMode,
       routine,
     };
@@ -397,7 +461,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         turns: s.turns.map((t) => t.id === turn.id ? { ...t, answer } : t),
       }));
       if (voiceVisible.current === key) {
-        const spoken = workspaceCopy(summaryOf(answer), suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic");
+        const spoken = workspaceCopy(chatCopy(summaryOf(answer)), suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic");
         setAnnouncement([spoken, `${PRODUCT_NAME}’s reply is complete.`].filter(Boolean).join(" "));
       }
       for (const receipt of answer.executed ?? []) {
@@ -418,7 +482,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       if (inputMode === "voice" && voiceVisible.current === key) {
         const currentVoice = voiceCleanup.current;
         // An empty summary keeps a muted hands-free session moving without synthesizing speech.
-        currentVoice.speak(currentVoice.muted ? "" : workspaceCopy(answer.spoken_summary ?? "", suppliers));
+        currentVoice.speak(currentVoice.muted ? "" : workspaceCopy(chatCopy(answer.spoken_summary ?? ""), suppliers));
       }
     } catch (error) {
       const errorMessage = abort.signal.aborted
@@ -460,18 +524,20 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       : "You’re caught up on reviews"
     : "Checking your workspace…");
   const home = !drawer && !inThread;
-  const { receiptsByAction, reviewsByAction, lastTurnByAction } = useMemo(() => {
+  const { receiptsByAction, reviewsByAction, lastReceiptTurn, lastActionTurn } = useMemo(() => {
     const receipts = new Map<string, NonNullable<Reply["executed"]>[number]>();
     const reviews = new Map<string, NonNullable<Reply["review"]>>();
-    const lastTurn = new Map<string, number>();
+    const receiptTurns = new Map<string, number>();
+    const actionTurns = new Map<string, number>();
     session.turns.forEach((turn, turnIndex) => {
       for (const receipt of turn.answer?.executed ?? []) {
-        if (typeof receipt.action_id === "string") receipts.set(receipt.action_id, receipt);
+        if (typeof receipt.action_id === "string") {
+          receipts.set(receipt.action_id, receipt);
+          receiptTurns.set(receipt.action_id, turnIndex);
+        }
       }
       const turnActions = turn.answer?.actions ?? [];
-      for (const action of turnActions) {
-        lastTurn.set(action.id, turnIndex);
-      }
+      turnActions.forEach((action) => actionTurns.set(action.id, turnIndex));
       if (turn.answer?.review) {
         const staged = turnActions.filter((item) => item.money && item.state === "staged");
         const money = turnActions.filter((item) => item.money);
@@ -479,11 +545,13 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         if (target) reviews.set(target.id, turn.answer.review);
       }
     });
-    return { receiptsByAction: receipts, reviewsByAction: reviews, lastTurnByAction: lastTurn };
+    return { receiptsByAction: receipts, reviewsByAction: reviews, lastReceiptTurn: receiptTurns, lastActionTurn: actionTurns };
   }, [session.turns]);
   const resetConversation = () => {
     historyLoad.current?.abort();
     patch(() => emptySession);
+    follow.current = true;
+    setAwayFromLatest(false);
     voice.stop();
     setVoiceThread(false);
     setRailOpen(false);
@@ -558,8 +626,11 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         <div className="home-intro">
           <h1>How can I help?</h1>
           <p role="status">{status}</p>
-          <div className="hero-voice amber-voice-shell" ref={hero}>
-            <VoicePill size="hero" state={voice.state} level={voice.level} onActivate={activateVoice} />
+          <div className="home-voice">
+            <div className="hero-voice amber-voice-shell" ref={hero}>
+              <VoicePill size="hero" state={voice.state} level={voice.level} onActivate={activateVoice} />
+            </div>
+            {voice.state === "listening" && <ListeningCue level={voice.level} onStop={cancelVoice} />}
           </div>
         </div>
       )}
@@ -567,15 +638,38 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         <div className="thread-tools"><button type="button" className="btn ghost small" disabled={busy} onClick={resetConversation}><Icon name="plus" />New conversation</button></div>
       )}
       {inThread && (
-        <div className="chat-scroll">
+        <div className="chat-scroll" ref={scroll} onScroll={updateFollow}>
           <div className="chat-transcript" aria-label="Conversation">
-            {session.turns.map((turn, turnIndex) => (
+            {session.turns.map((turn, turnIndex) => {
+              const reply = turn.answer;
+              const executed = reply?.executed ?? [];
+              const tapped = (reply?.actions ?? []).flatMap((action) => {
+                const progress = actions[`${reply?.thread_id ?? session.threadId}:${action.id}`];
+                return progress?.receipt && !receiptsByAction.has(action.id) && lastActionTurn.get(action.id) === turnIndex
+                  ? [{ receipt: progress.receipt, outcome: progress.outcome }] : [];
+              });
+              const receipts = [...executed
+                .filter((receipt) => typeof receipt.action_id !== "string" || lastReceiptTurn.get(receipt.action_id) === turnIndex)
+                .map((receipt, index) => ({ receipt, outcome: index === 0 ? reply?.outcome : undefined })), ...tapped];
+              const result = receipts.find(({ receipt }) => receipt.kind === "approve")?.receipt;
+              const outcomeOnly = !executed.length && !tapped.length && reply?.outcome?.receipt_ids?.length ? reply.outcome : undefined;
+              const nextSteps: Suggestion[] | undefined = result ? [{
+                label: result.purchase_order_draft ? "Review the draft and next steps" : "Check the approval result",
+                prompt: result.purchase_order_draft ? "Summarize the purchase order draft and what I need to do next." : "What happened after this approval, and what should I do next?",
+              }] : undefined;
+              const nextContext = typeof result?.job_id === "string" ? { view: "detail", job_id: result.job_id } : context;
+              return (
               <article className="chat-turn" key={turn.id}>
                 {turn.question && <p className="user-message">{turn.question}</p>}
+                <div className="chat-follow-target" tabIndex={turn === lastTurn ? -1 : undefined} ref={turn === lastTurn ? newestReply : undefined}>
                 {turn.answer ? (
                   <div className="amber-message">
                     <header className="answer-meta"><TernMark size={24} /><strong>{PRODUCT_NAME}</strong></header>
-                    {summaryOf(turn.answer) && <p className="answer-summary"><WorkspaceText text={summaryOf(turn.answer)} suppliers={suppliers} /></p>}
+                    {!executed.length && !tapped.length && !outcomeOnly && summaryOf(turn.answer) && <p className="answer-summary"><WorkspaceText text={chatCopy(summaryOf(turn.answer))} suppliers={suppliers} /></p>}
+                    {receipts.map(({ receipt, outcome }, index) =>
+                      <ReceiptView key={index} receipt={receipt} summary={outcome?.text || (receipt.status === "APPROVED" ? "Approval recorded." : undefined)} suppliers={suppliers} />)}
+                    {outcomeOnly && <ReceiptView receipt={{ receipt_ids: outcomeOnly.receipt_ids }} summary={outcomeOnly.text} suppliers={suppliers} />}
+                    {nextSteps && <Chips items={nextSteps} disabled={pending} onSend={(prompt) => void send(prompt, "text", undefined, undefined, nextContext)} />}
                     {turn.answer.actions?.map((action) => {
                       const actionKey = `${turn.answer?.thread_id ?? session.threadId}:${action.id}`;
                       const receipt = receiptsByAction.get(action.id);
@@ -587,31 +681,29 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                       const review = (reviewTarget?.id === action.id ? turn.answer?.review : undefined)
                         ?? (action.money && action.state === "staged" ? reviewsByAction.get(action.id) : undefined);
                       return <ActionCard key={action.id} action={action} threadId={session.threadId} disabled={busy} review={review} suppliers={action.job_id ? supplierNamesFor(brief?.requests ?? [], action.job_id) : suppliers}
-                        hideReceipt={lastTurnByAction.get(action.id) !== turnIndex}
                         progress={receipt ? { ...actions[actionKey], state: "done", receipt } : actions[actionKey]}
                         onProgress={(value) => {
                           setActions((old) => ({ ...old, [actionKey]: value }));
                           setRevision((old) => old + 1);
                           if (value.state === "done" || value.receipt) {
+                            if (value.outcome?.text) setAnnouncement(workspaceCopy(value.outcome.text, suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic"));
                             onWorkspaceChanged?.();
                           }
                         }} onOpen={openReview} onReopen={onReopen} />;
                     })}
-                    {turn.answer.executed?.filter((receipt) => !(typeof receipt.action_id === "string" && lastTurnByAction.has(receipt.action_id)))
-                      .map((receipt, index) => <ReceiptView key={index} receipt={receipt} />)}
-                    {turn.answer.outcome?.receipt_ids?.length && !turn.answer.executed?.length
-                      ? <ReceiptView receipt={{ receipt_ids: turn.answer.outcome.receipt_ids }} /> : null}
-                    {!!turn.answer.sections?.length && (
-                      <details className="chat-disclosure"><summary>Details</summary>
-                        {turn.answer.sections.map((section, index) => (
-                          <section key={index}>
-                            <h3><WorkspaceText text={section.title ?? section.heading ?? ""} suppliers={suppliers} /></h3>
-                            {section.body && <p><WorkspaceText text={section.body} suppliers={suppliers} /></p>}
-                            {!!section.bullets?.length && <ul>{section.bullets.map((item, index) => <li key={index}><WorkspaceText text={item} suppliers={suppliers} /></li>)}</ul>}
-                          </section>
-                        ))}
-                      </details>
-                    )}
+                    {turn.answer.sections?.map((section, index) => {
+                      const title = section.title ?? section.heading ?? "";
+                      const body = <>
+                        {section.body && <p><WorkspaceText text={chatCopy(section.body)} suppliers={suppliers} /></p>}
+                        {!!section.bullets?.length && <ul>{section.bullets.map((item, index) => <li key={index}><WorkspaceText text={chatCopy(item)} suppliers={suppliers} /></li>)}</ul>}
+                      </>;
+                      return /^(technical (details|data)|raw (data|receipts?))$/i.test(title.trim())
+                        ? <details className="chat-disclosure" key={index}><summary>{title}</summary>{body}</details>
+                        : <section className="answer-section" key={index}>
+                          {title && <h3><WorkspaceText text={chatCopy(title)} suppliers={suppliers} /></h3>}
+                          {body}
+                        </section>;
+                    })}
                     <details className="chat-disclosure">
                       <summary>Context &amp; sources</summary>
                       <p>{(turn.answer.page_context ?? turn.context).job_id ? brief?.jobs.find((item) => item.job_id === (turn.answer?.page_context ?? turn.context).job_id)?.goal_text || (turn.answer.page_context ?? turn.context).job_id : "Visible workspace jobs"}</p>
@@ -619,7 +711,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                       {(turn.answer.page_context ?? turn.context).request_id && <p>Request {(turn.answer.page_context ?? turn.context).request_id}</p>}
                     </details>
                     {(() => {
-                      const suggestions = turn.answer.suggestions ?? turn.answer.follow_ups?.map((prompt) => ({ label: prompt, prompt }));
+                      const suggestions = nextSteps ? undefined : turn.answer.suggestions ?? turn.answer.follow_ups?.map((prompt) => ({ label: prompt, prompt }));
                       const routine = routines.find((item) => item.id === turn.answer?.routine_id);
                       if (!suggestions?.length && !routine) return null;
                       return <div className="chat-suggestions">
@@ -635,12 +727,16 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                     <button type="button" className="btn small" disabled={pending} onClick={() => void send(turn.question, turn.inputMode, turn, turn.routine)}>Retry</button>
                   </div>
                 ) : <p className="assistant-working" role="status"><span className="working-dot" />Reading your workspace…</p>}
+                </div>
               </article>
-            ))}
-            <div ref={end} />
+              );
+            })}
           </div>
         </div>
       )}
+      {inThread && awayFromLatest && <div className="chat-jump">
+        <button type="button" className="btn small" onClick={jumpToLatest}>Jump to latest</button>
+      </div>}
       {drawer && !inThread && <div className="context-suggestions"><Chips items={jobSuggestions} disabled={pending} onSend={(prompt) => void send(prompt)} /></div>}
       <form className="chat-composer" ref={form} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
         <textarea ref={input} aria-label={`Message ${PRODUCT_NAME}`} placeholder={context.job_id ? "Ask about this job…" : `Message ${PRODUCT_NAME}…`} rows={1} maxLength={8000} value={session.draft}
@@ -655,7 +751,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             }
           }}
         />
-        <div ref={pendingVoice} className={`voice-status${home && voice.state === "listening" ? " sr" : ""}`}
+        <div ref={pendingVoice} className="voice-status"
           tabIndex={voice.state === "pending-send" ? -1 : undefined}
           onFocus={() => voice.pausePending(true)}
           onBlur={(event) => {
@@ -671,7 +767,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             if (!event.currentTarget.contains(document.activeElement)) voice.pausePending(false);
           }}>
           <span aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `Sending… ${voice.pendingText}` :
-            voice.error || { idle: "", listening: "Listening…", transcribing: "Transcribing…", speaking: `${PRODUCT_NAME} is speaking…`, error: "", denied: "" }[voice.state]}</span>
+            voice.error || { idle: "", listening: "", transcribing: "Transcribing…", speaking: `${PRODUCT_NAME} is speaking…`, error: "", denied: "" }[voice.state]}</span>
           {voice.state === "pending-send" && <>
             <button type="button" className="btn ghost small" onClick={cancelVoice}>Cancel</button>
             <button type="button" className="btn ghost small" onClick={() => {
@@ -691,6 +787,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
               <VoicePill size="compact" state={voice.state} level={voice.level} onActivate={activateVoice} />
             </div>
           )}
+          {!home && voice.state === "listening" && <ListeningCue level={voice.level} onStop={cancelVoice} />}
           {busy ? <button type="button" className="btn small chat-stop" onClick={() => {
             controller.current?.abort();
             voice.stop();

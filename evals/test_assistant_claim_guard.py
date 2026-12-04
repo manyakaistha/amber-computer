@@ -2,7 +2,7 @@
 
 import pytest
 
-from amberd.assistant_outcomes import guard_reply
+from amberd.assistant_outcomes import guard_reply, receipt_outcome
 
 
 JOB = "job_01ABC"
@@ -34,6 +34,19 @@ AWARD = {
 }
 ANSWER = {"kind": "answer_request", "status": "EDITED", "job_id": JOB, "hitl_id": "hitl_02DEF"}
 START = {"kind": "start_job", "created": True, "job_id": JOB}
+
+
+def test_approval_outcome_uses_observed_draft_facts():
+    approval = {**AWARD, "action_id": "approve-cobalt", "job_status": "RUNNING"}
+    assert receipt_outcome(approval)["text"] == "Approval recorded."
+    approval["purchase_order_draft"] = {
+        "po_number": PO, "supplier": "Cobalt Switchgear Co.", "amount_usd": 1_329_000,
+    }
+    assert receipt_outcome(approval) == {
+        "kind": "approved",
+        "text": f"Purchase order draft {PO} for Cobalt Switchgear Co. at $1,329,000 — drafted, unissued, supplier not notified.",
+        "receipt_ids": ["receipt-award"],
+    }
 
 
 def snapshot(actions=(), *, reached=None, reviews=(), status=None, focus=JOB):

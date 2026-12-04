@@ -17,6 +17,7 @@ from brand import PRODUCT_NAME
 SIZES = [(1440, 1000), (820, 960), (390, 844)]
 BRIEF_PROMPT = "What needs my review? Show the current supplier decision, a Review request action, and suggested next steps."
 MONEY_PROMPT = "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do."
+EXPLAIN_PROMPT = "Explain the pending Cobalt decision."
 RAW_COPY = re.compile(r"\bV-[A-Z]\b|GMT[+-]|\bP80\b|engine clock", re.IGNORECASE)
 
 
@@ -213,12 +214,35 @@ def assert_layout(page, name: str, width: int) -> None:
         assert not undersized, (name, undersized)
 
 
+def assert_latest_confirm(page: Page) -> None:
+    confirm = page.locator(".chat-turn").last.get_by_role("button", name="Confirm", exact=True)
+    expect(confirm).to_be_enabled()
+    page.wait_for_function("""() => {
+        const scroll = document.querySelector('.chat-scroll').getBoundingClientRect();
+        const reply = document.querySelector('.chat-turn:last-child .amber-message').getBoundingClientRect();
+        return reply.top >= scroll.top && reply.top <= scroll.top + 16;
+    }""")
+    geometry = confirm.evaluate("""button => {
+        const bounds = el => el.getBoundingClientRect();
+        const r = bounds(button);
+        const thread = bounds(button.closest('.chat-scroll'));
+        const composer = bounds(document.querySelector('.chat-composer'));
+        return {
+            visible: r.top >= thread.top && r.bottom <= thread.bottom && r.bottom <= composer.top,
+            hittable: button.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)),
+            button: r.toJSON(), thread: thread.toJSON()
+        };
+    }""")
+    assert geometry["visible"] and geometry["hittable"], geometry
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--audio", type=Path, default=Path("var/voice_sample.wav"))
     parser.add_argument("--url", default="http://127.0.0.1:5323")
     parser.add_argument("--confirm-by", choices=("typed", "tap"), default="typed")
+    parser.add_argument("--chat-only", action="store_true", help="Skip the workspace page captures.")
     parser.add_argument(
         "--skip-live-chat",
         action="store_true",
@@ -267,13 +291,21 @@ def main() -> None:
                 shot(page, name, width)
             resize(*SIZES[0])
 
-        def ask(prompt: str) -> tuple[int, dict]:
+        def ask(prompt: str, *, keep_reading: bool = False) -> tuple[int, dict]:
             page.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").fill(prompt)
+            reader_position = None
+            jump = page.get_by_role("button", name="Jump to latest")
             with page.expect_response(
                 lambda response: response.url.endswith("/api/assistant/chat"),
                 timeout=120000,
             ) as event:
                 page.get_by_role("button", name="Send message").click()
+                if keep_reading:
+                    viewport = page.locator(".chat-scroll").bounding_box()
+                    page.mouse.move(viewport["x"] + viewport["width"] / 2, viewport["y"] + viewport["height"] / 2)
+                    page.mouse.wheel(0, -360)
+                    expect(jump).to_be_visible()
+                    reader_position = page.locator(".chat-scroll").evaluate("el => el.scrollTop")
             status = event.value.status
             body = event.value.json()
             if status == 503 and not trace.simulated:
@@ -292,8 +324,13 @@ def main() -> None:
                 region = page.locator('[data-answer-announcement][aria-live="polite"]')
                 expect(region).to_have_count(1)
                 expect(region).to_contain_text(f"{PRODUCT_NAME}’s reply is complete.")
-                summary = page.locator(".answer-summary").last.inner_text()
+                summary = page.locator(".chat-turn").last.locator(".answer-summary, .receipt-summary").first.inner_text()
                 expect(region).to_contain_text(re.sub(r"\s+", " ", summary).strip())
+                if reader_position is not None:
+                    expect(jump).to_be_visible()
+                    assert abs(page.locator(".chat-scroll").evaluate("el => el.scrollTop") - reader_position) <= 1
+                    jump.click()
+                    expect(jump).to_have_count(0)
             page.wait_for_timeout(500)
             return status, body
 
@@ -336,11 +373,17 @@ def main() -> None:
             motion.on("pageerror", lambda error: errors.append(f"transition pageerror: {error}"))
             motion.goto(args.url)
             expect(motion.locator(".hero-voice button")).to_be_visible(timeout=20000)
+            expect(motion.get_by_role("heading", name="Needs your decision")).to_be_visible(timeout=20000)
             pill = motion.locator(".hero-voice button")
             pill.press("Enter")
-            expect(motion.locator(".voice-status")).to_contain_text("Listening", timeout=15000)
+            expect(motion.get_by_text("Listening — speak now", exact=True)).to_be_visible(timeout=15000)
+            expect(motion.get_by_role("heading", name="How can I help?")).to_be_in_viewport()
+            expect(motion.get_by_role("heading", name="Needs your decision")).to_be_in_viewport()
+            expect(motion.get_by_role("button", name="Stop", exact=True)).to_be_visible()
+            expect(motion.get_by_role("meter", name="Microphone level")).to_be_visible()
             expect(pill).to_be_focused()
             expect(pill).to_have_accessible_name("Cancel listening")
+            shot(motion, "home-listening", width)
             expect(motion.locator(".compact-voice button")).to_be_focused(timeout=15000)
             assert motion.evaluate("document.activeElement !== document.body")
             motion.evaluate(
@@ -355,63 +398,64 @@ def main() -> None:
 
         # 3. Jobs, Job detail (+ contextual Stop/Retry), Inbox, Connections
         nav = page.get_by_role("navigation", name="Workspace", exact=True)
-        nav.get_by_role("button", name="Jobs", exact=True).click()
-        expect(page.locator(".job-record").filter(has_text="Procure")).to_contain_text("Needs your decision")
-        capture("jobs")
+        if not args.chat_only:
+            nav.get_by_role("button", name="Jobs", exact=True).click()
+            expect(page.locator(".job-record").filter(has_text="Procure")).to_contain_text("Needs your decision")
+            capture("jobs")
 
-        page.locator(".job-record").filter(has_text="Procure").click()
-        expect(page.locator(".job-overview")).to_contain_text("1,329,000", timeout=30000)
-        capture("job")
+            page.locator(".job-record").filter(has_text="Procure").click()
+            expect(page.locator(".job-overview")).to_contain_text("1,329,000", timeout=30000)
+            capture("job")
 
-        resize(*SIZES[-1])
-        page.get_by_role("button", name="Search jobs and navigate").click()
-        expect(page.get_by_role("dialog", name="Search jobs and navigate")).to_be_visible()
-        assert_layout(page, "search", 390)
-        page.keyboard.press("Escape")
-        page.get_by_label("More job views").click()
-        assert_layout(page, "more job views", 390)
-        page.get_by_role("button", name="Evidence", exact=True).click()
-        expect(page.get_by_text("Quote from Cobalt Switchgear", exact=False)).to_be_visible()
-        assert_layout(page, "evidence", 390)
-        page.get_by_role("button", name="Decisions").click()
-        expect(page.locator(".decision-offer")).to_contain_text("1,329,000")
-        assert_layout(page, "decisions", 390)
-        page.get_by_role("button", name="Overview", exact=True).click()
-        resize(*SIZES[0])
+            resize(*SIZES[-1])
+            page.get_by_role("button", name="Search jobs and navigate").click()
+            expect(page.get_by_role("dialog", name="Search jobs and navigate")).to_be_visible()
+            assert_layout(page, "search", 390)
+            page.keyboard.press("Escape")
+            page.get_by_label("More job views").click()
+            assert_layout(page, "more job views", 390)
+            page.get_by_role("button", name="Evidence", exact=True).click()
+            expect(page.get_by_text("Quote from Cobalt Switchgear", exact=False)).to_be_visible()
+            assert_layout(page, "evidence", 390)
+            page.get_by_role("button", name="Decisions").click()
+            expect(page.locator(".decision-offer")).to_contain_text("1,329,000")
+            assert_layout(page, "decisions", 390)
+            page.get_by_role("button", name="Overview", exact=True).click()
+            resize(*SIZES[0])
 
-        page.get_by_role("button", name="Explain it to me", exact=True).click()
-        dialog = page.get_by_role("dialog", name=f"Ask {PRODUCT_NAME} in context")
-        expect(dialog).to_be_visible()
-        expect(dialog.locator(".context-chat-heading")).to_contain_text("Procure")
-        with page.expect_request(lambda request: request.url.endswith("/api/assistant/chat")) as contextual:
-            dialog.get_by_role("button", name="Explain it to me").click()
-        ctx_body = contextual.value.post_data_json
-        assert ctx_body["page_context"]["job_id"] and ctx_body["page_context"]["request_id"], ctx_body
-        assert ctx_body["input_mode"] == "text", ctx_body
-        dialog.get_by_role("button", name="Stop", exact=True).click()
-        expect(dialog.get_by_role("alert")).to_contain_text("Response stopped.")
-        expect(dialog.get_by_role("button", name="Retry")).to_be_visible()
-        dialog.get_by_role("button", name="Close chat").click()
+            page.get_by_role("button", name="Explain it to me", exact=True).click()
+            dialog = page.get_by_role("dialog", name=f"Ask {PRODUCT_NAME} in context")
+            expect(dialog).to_be_visible()
+            expect(dialog.locator(".context-chat-heading")).to_contain_text("Procure")
+            with page.expect_request(lambda request: request.url.endswith("/api/assistant/chat")) as contextual:
+                dialog.get_by_role("button", name="Explain it to me").click()
+            ctx_body = contextual.value.post_data_json
+            assert ctx_body["page_context"]["job_id"] and ctx_body["page_context"]["request_id"], ctx_body
+            assert ctx_body["input_mode"] == "text", ctx_body
+            dialog.get_by_role("button", name="Stop", exact=True).click()
+            expect(dialog.get_by_role("alert")).to_contain_text("Response stopped.")
+            expect(dialog.get_by_role("button", name="Retry")).to_be_visible()
+            dialog.get_by_role("button", name="Close chat").click()
 
-        nav.get_by_role("button", name="Inbox").click()
-        expect(page.locator(".decision-offer")).to_contain_text("1,329,000", timeout=30000)
-        capture("inbox")
+            nav.get_by_role("button", name="Inbox").click()
+            expect(page.locator(".decision-offer")).to_contain_text("1,329,000", timeout=30000)
+            capture("inbox")
 
-        nav.get_by_role("button", name="Connections").click()
-        expect(page.get_by_role("heading", name="Messages awaiting assignment")).to_be_visible()
-        expect(page.get_by_text("No sends to reconcile")).to_be_visible()
-        capture("connections")
-        resize(*SIZES[-1])
-        nav.get_by_role("button", name=f"Ask {PRODUCT_NAME}").click()
-        page.get_by_role("button", name=re.compile("Recent activity")).click()
-        activity = page.get_by_role("dialog", name="Recent activity")
-        expect(activity).to_be_visible()
-        assert activity.evaluate("element => element.matches(':modal')")
-        expect(activity).to_contain_text("Cobalt Switchgear")
-        shot(page, "activity", 390)
-        page.keyboard.press("Escape")
-        expect(activity).to_be_hidden()
-        resize(*SIZES[0])
+            nav.get_by_role("button", name="Connections").click()
+            expect(page.get_by_role("heading", name="Messages awaiting assignment")).to_be_visible()
+            expect(page.get_by_text("No sends to reconcile")).to_be_visible()
+            capture("connections")
+            resize(*SIZES[-1])
+            nav.get_by_role("button", name=f"Ask {PRODUCT_NAME}").click()
+            page.get_by_role("button", name=re.compile("Recent activity")).click()
+            activity = page.get_by_role("dialog", name="Recent activity")
+            expect(activity).to_be_visible()
+            assert activity.evaluate("element => element.matches(':modal')")
+            expect(activity).to_contain_text("Cobalt Switchgear")
+            shot(page, "activity", 390)
+            page.keyboard.press("Escape")
+            expect(activity).to_be_hidden()
+            resize(*SIZES[0])
 
         # 4. Simulated 503 unavailable state
         nav.get_by_role("button", name=f"Ask {PRODUCT_NAME}").click()
@@ -527,6 +571,12 @@ def main() -> None:
         expect(page.locator(".chat-suggestions").last).to_be_visible()
         capture("thread", ".chat-suggestions")
 
+        code, explanation = ask(EXPLAIN_PROMPT, keep_reading=True)
+        assert code == 200 and explanation["sections"], explanation
+        reasons = page.locator(".chat-turn").last.locator(".answer-section").first
+        expect(reasons).to_be_in_viewport()
+        shot(page, "explanation-open", SIZES[0][0])
+
         # Stage money action
         s1, first = ask(MONEY_PROMPT)
         assert s1 == 200 and first["thread_id"] == reply["thread_id"], (s1, first)
@@ -537,19 +587,30 @@ def main() -> None:
         expect(first_card).to_contain_text("1,329,000")
         expect(first_card).to_contain_text("Budget cap")
         expect(first_card).to_contain_text("Need date")
-        expect(first_card).to_contain_text("Voice can’t confirm")
+        expect(first_card).to_contain_text("Type or tap to confirm")
         expect(first_card).to_contain_text("Approval creates an unissued draft. No supplier notification.")
         expect(first_card.locator("details").filter(has_text="Vendor code")).to_have_js_property("open", False)
-        capture("money-review", ".money-card")
+        assert_latest_confirm(page)
+        shot(page, "money-review", SIZES[0][0])
 
         # Start a second thread so the rail has 2+ threads
         page.get_by_role("button", name="New conversation").click()
+        resize(*SIZES[-1])
+        page.emulate_media(reduced_motion="reduce")
         s2, second = ask(MONEY_PROMPT)
         assert s2 == 200 and second["thread_id"] != first["thread_id"], (s2, second)
+        assert ask(EXPLAIN_PROMPT)[0] == 200
+        expect(page.locator(".chat-turn").last.locator(".answer-section").first).to_be_in_viewport()
+        shot(page, "explanation-open", SIZES[-1][0])
+        s2, second = ask(MONEY_PROMPT)
+        assert s2 == 200, second
         second_card = page.locator(".money-card").last
         if second_card.get_by_role("button", name="Review", exact=True).is_visible():
             second_card.get_by_role("button", name="Review", exact=True).click()
         expect(second_card.get_by_role("button", name="Confirm", exact=True)).to_be_enabled()
+        assert_latest_confirm(page)
+        shot(page, "money-review", SIZES[-1][0])
+        page.emulate_media(reduced_motion="no-preference")
 
         # Reload -> history persists -> capture history rail at all 3 viewports
         page.reload()
@@ -594,10 +655,21 @@ def main() -> None:
             assert s_ok == 200
             (receipt,) = approved["executed"]
         assert receipt["status"] == "APPROVED" and receipt["job_id"] == job_id, receipt
-        expect(page.locator(".chat-receipt").last).to_contain_text("approved")
+        receipt_card = page.get_by_role("region", name="Action receipt").last
+        expect(receipt_card).to_contain_text("drafted, unissued, supplier not notified")
+        expect(receipt_card).to_contain_text(receipt["purchase_order_draft"]["po_number"])
+        expect(receipt_card).to_contain_text("1,329,000")
+        expect(receipt_card.locator("details")).to_have_js_property("open", False)
+        expect(page.get_by_role("button", name="Review the draft and next steps")).to_be_visible()
         expect(page.locator(".topbar-nav .nav-count")).to_have_count(0, timeout=2000)
         expect(page.locator(".activity-count")).to_have_count(0, timeout=2000)
         capture("receipt", ".chat-receipt")
+        resize(*SIZES[-1])
+        receipt_card.get_by_text("Technical details", exact=True).click()
+        expect(receipt_card.get_by_text("request_hash", exact=False)).to_be_visible()
+        expect(receipt_card.get_by_text("job status", exact=True)).to_have_count(0)
+        shot(page, "receipt-technical", SIZES[-1][0])
+        resize(*SIZES[0])
         expect(page.locator(".money-card").last.get_by_role("button", name="Confirm", exact=True)).to_have_count(0)
         _, repeated = ask("confirm")
         assert not repeated.get("executed"), repeated
@@ -616,7 +688,8 @@ def main() -> None:
             action.get("receipt", {}).get("action_id") == money_action["id"]
             for reply in stored for action in reply.get("actions", [])
         ), "The completed card must be replayed with its persisted receipt"
-        expect(page.locator(".money-card").last.locator(".chat-receipt")).to_contain_text("approved")
+        expect(page.get_by_role("region", name="Action receipt")).to_have_count(1)
+        expect(page.get_by_role("region", name="Action receipt")).to_contain_text("drafted, unissued, supplier not notified")
 
         # Exercise both compatible payload shapes against the persisted thread.
         restored_url = f"**/api/assistant/threads/{second['thread_id']}"
@@ -638,7 +711,7 @@ def main() -> None:
                 history_item.click()
             card = page.locator(".money-card").last
             if include_embedded:
-                expect(card.locator(".chat-receipt")).to_contain_text("approved")
+                expect(page.get_by_role("region", name="Action receipt").first).to_contain_text("drafted, unissued, supplier not notified")
             else:
                 expect(card).to_contain_text("Completed — receipt unavailable")
                 expect(card.get_by_role("link", name="open job")).to_have_attribute("href", f"?view=detail&job={job_id}")
