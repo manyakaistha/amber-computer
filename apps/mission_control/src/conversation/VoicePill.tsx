@@ -20,7 +20,7 @@ export interface VoicePillProps {
 
 const DEFAULT_ARIA_LABELS: Record<VoiceState, string> = {
   idle: `Talk to ${PRODUCT_NAME}`,
-  listening: "Cancel listening",
+  listening: "Finish and send",
   transcribing: "Transcribing speech",
   "pending-send": "Sending voice message",
   speaking: `${PRODUCT_NAME} is speaking — tap to stop`,
@@ -92,27 +92,25 @@ function buildMorph(from: Box, to: Box, toRadius: number, zeta: number, omegaN: 
   return { outer, inner };
 }
 
+/** The CSS stand-in follows the shader: one smoothed 0..1 level drives glow and swell. No bands. */
 function applyCssVars(
   container: HTMLElement | null,
   state: VoiceState,
   level: number,
-  flowPhase: number,
+  _flowPhase: number,
   _huePhase: number,
-  shimmerPhase: number,
-  speakPhase: number,
-  reduced: boolean,
+  _shimmerPhase: number,
+  _speakPhase: number,
+  _reduced: boolean,
 ): void {
   if (!container) return;
-  const s = container.style;
-  const clamped = Math.max(0, Math.min(1, level));
-  s.setProperty("--voice-level", state === "listening" ? clamped.toFixed(4) : "0");
-  // The CSS fallback mirrors the shader: a soft band that only rises and falls.
-  let rise = 0.18;
-  if (reduced) rise = state === "listening" ? 0.12 + clamped * 0.7 : 0.18;
-  else if (state === "listening") rise = 0.2 + clamped * 0.5 + (0.12 + clamped * 0.3) * Math.sin(flowPhase * 1.7);
-  else if (state === "transcribing" || state === "pending-send") rise = 0.36 + 0.1 * Math.sin(shimmerPhase * 7);
-  else if (state === "speaking") rise = 0.4 + 0.22 * Math.sin(speakPhase * 2.1);
-  s.setProperty("--voice-rise", `${(Math.max(0.05, Math.min(0.95, rise)) * 100).toFixed(1)}%`);
+  const working =
+    state === "listening" ||
+    state === "transcribing" ||
+    state === "pending-send" ||
+    state === "speaking";
+  const clamped = working ? Math.max(0, Math.min(1, level)) : 0;
+  container.style.setProperty("--voice-level", clamped.toFixed(4));
 }
 
 function StateCue({ state }: { state: VoiceState }) {
@@ -285,7 +283,7 @@ export function VoicePill({
     prevStateRef.current = state;
     if (prev === state) return;
     if (state === "listening") {
-      setLiveStatus("Listening started");
+      setLiveStatus("Listening. Tap or press Enter to finish, Escape to cancel.");
     } else if (state === "transcribing") {
       setLiveStatus("Transcribing speech");
     } else if (state === "speaking") {
@@ -455,7 +453,7 @@ export function VoicePill({
         if (target === 0 && next < 0.002) next = 0;
         smoothedLevelRef.current = next;
         drawLevel = next;
-        flowPhaseRef.current += dt * (0.55 + next * 2.6);
+        flowPhaseRef.current += dt * (0.5 + next * 2.2);
         huePhaseRef.current += dt * (0.4 + next * 2.0);
         phase = flowPhaseRef.current;
       } else if (curState === "speaking") {
@@ -616,7 +614,7 @@ export function VoicePill({
           ref={stopButtonRef}
           type="button"
           className="voice-cover-hit"
-          aria-label={state === "transcribing" ? "Cancel transcribing" : "Stop listening"}
+          aria-label={state === "transcribing" ? "Cancel transcribing" : "Finish and send"}
           onClick={handleStop}
         />
       )}
