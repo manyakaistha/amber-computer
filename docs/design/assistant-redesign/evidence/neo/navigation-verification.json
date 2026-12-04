@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "data": "scripts/demo.py, local mock providers; navigation is read-only",
+  "desktop": [
+    1440,
+    1000
+  ],
+  "responsive_widths": [
+    1024,
+    820,
+    390
+  ],
+  "full_width_workspace": true,
+  "hover_open_leave_close": true,
+  "click_pin_outside_dismiss": true,
+  "keyboard_tab_escape_focus": true,
+  "request_and_finished_job_links": true,
+  "top_search_and_navigation": true,
+  "touch_open_close": true,
+  "overlay_does_not_reflow_review": true,
+  "reduced_motion": true,
+  "page_errors": [],
+  "layout_failures": []
+}
