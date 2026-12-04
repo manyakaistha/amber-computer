@@ -1,3 +1,5 @@
+> **Final live capture (9750174, 4 Dec 2026 ~14:10 IST):** `uv run --no-project --with playwright python scripts/capture_assistant_ui.py --out <dir> --url http://127.0.0.1:5273 --audio var/voice_sample.wav` against a fresh `scripts/demo.py --manual-rev-b --ui dev` with `AMBER_ASSISTANT_PROVIDER=codex` (gpt-6.1-terra) and `AMBER_TRANSCRIPTION_PROVIDER=local`. All steps ran live, including the chat thread, staged money card, typed confirm, receipt after reload, stale state and history rail, and the script exited 0. The voice audio is a `say`-generated speech file played through Chromium's fake microphone, not a human session. The PNGs and `capture-summary.json` in this folder come from that run.
+
 # Frontend Redesign Verification Evidence
 
 - **Capture SHA:** `6e9c4baeebc092a94d5790bbbc074701f45d2b85`
