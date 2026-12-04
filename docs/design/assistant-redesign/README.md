@@ -24,6 +24,12 @@ This branch follows the owner's 4 Dec direction; see [SPEC.md](SPEC.md). Where t
   - Conversations are stored durably, scoped by tenant and actor.
   - A rail appears only once conversations exist and shows up to four.
   - A routines slice detects repeated requests every 2 days and runs a weekly audit. Each routine is offered as a "Run again" saved prompt.
+- **Neo-skeuomorphic depth (stronger than the pre-redesign UI).**
+  - The app sits on a raised, beveled sheet over a grey-green canvas.
+  - The composer, nav track and review facts sit in deep teal-tinted recessed wells; cards and chips are raised and sink when pressed.
+  - The voice pill sits in a cradle with a raised rim. The drawer, Activity panel and dialogs use frosted glass with a raised edge.
+  - Text contrast is AA or better (lowest measured 5.54:1) and focus rings are at least 3.50:1. See [evidence/neo2](evidence/neo2/).
+- **Chat reliability.** The occasional "can't answer" (503) was a Codex CLI call that ran past amberd's 90-second limit. Codex now gets 50 s, then one 40 s retry after a timeout, inside the same 95-second API deadline. The stalled process is reaped first. See [evidence/final-503](evidence/final-503/).
 - **Copy and consistency.**
   - A pending decision is always called "Needs your decision", and revisions are always called "Revision A".
   - Vendor codes are replaced by names, and fixture names carry a "Synthetic" tag.
@@ -35,7 +41,7 @@ This branch follows the owner's 4 Dec direction; see [SPEC.md](SPEC.md). Where t
 All of this ran on the Mac Mini against `scripts/demo.py --manual-rev-b --ui dev` with `AMBER_ASSISTANT_PROVIDER=codex` (gpt-6.1-terra) and `AMBER_TRANSCRIPTION_PROVIDER=local`.
 
 - **Backend:** `uv run --all-packages pytest -q evals/test_assistant_providers.py evals/test_assistant_disconnect.py evals/test_e1_enterprise_auth.py evals/test_assistant_agentic.py evals/test_assistant_claim_guard.py` gives 97 passed (the provider is mocked at the model boundary).
-- **Live agentic HTTP path:** `python3 scripts/verify_assistant_agentic.py --base … --demo-log … --expect-expiry --expect-outcome` → 9/9 PASS on the final head `c5a98c1` ([evidence/verify/final-c5a98c1](evidence/verify/final-c5a98c1/)) and earlier on `fe12c81`.
+- **Live agentic HTTP path:** `python3 scripts/verify_assistant_agentic.py --base … --demo-log … --expect-expiry --expect-outcome` → 9/9 PASS on omarchy after the timeout fix ([evidence/final-503](evidence/final-503/)), and earlier on the Mac at `5be36d1`, `c5a98c1` and `fe12c81`.
 - **Voice:** `scripts/verify_voice_session.py` passes 11 checks. It uses a speech file played through Chromium's fake microphone and a labelled `speechSynthesis` shim. See [evidence/voice/](evidence/voice/).
 - **UI:** `scripts/capture_assistant_ui.py` runs at 1440, 820 and 390 widths. It asserts:
   - no page errors and no horizontal overflow;
@@ -44,14 +50,19 @@ All of this ran on the Mac Mini against `scripts/demo.py --manual-rev-b --ui dev
   - an aria-live region exists;
   - no raw codes (`V-X`, `GMT±`, `P80`, `engine clock`) appear outside Details.
   See [evidence/fe/](evidence/fe/).
+- **Final merged head `15c979c` (Mac):** build, the 98 focused tests, the live UI capture (0 live 503s) and `verify_conversation.py` all passed. In that run a voice confirm left 0 effects, a typed confirm created exactly 1 draft, and a stale replay returned 409. See [evidence/mac-15c979c](evidence/mac-15c979c/).
+- **Full eval suite (omarchy, with the fix):** 719 passed, 1 failed, 6 skipped. The failure is `test_inbound_mcp_end_to_end`, which also fails on the `34e511b` base. `test_54_quote_amend` failed twice in earlier full runs under heavy load and passed in the final full run and in isolation; its cause is not established.
+- **Legacy scripts (omarchy, with the fix):** `verify_navigation`, `verify_manager_requests` and `verify_independent_ui` (normal and stale) passed.
 - **Independent reviews:** a Terra UX/accessibility review, a Terra contract/safety review, and Haiku usability probes before and after. They are in [probes/](probes/), and their findings were applied in later commits.
 
 ## Limitations (not complete; do not present as such)
 
 - **Routines** replay saved prompts. They do not generate parameterised multi-step plans or new tools automatically.
 - **Assistant-side reject** is not implemented; reject stays in the existing review flow.
-- **Spoken replies** use browser `speechSynthesis`, whose quality varies by OS. Audible output and automatic resumption of listening after speech were not observed in headless Chromium.
+- **Spoken replies** use browser `speechSynthesis`, whose quality varies by OS. One headed Chromium run with real speech observed the reply ending, the mic tracks closing and listening resuming. Headless runs use a labelled shim.
 - **Transcription quality** was not tested with real speakers. A fixture phrase was misheard once ("Brief" became "Breathe"), which is why Edit stays easy to reach. No human-microphone session or screen-reader session has been run.
 - **Hosted transcription** (Grok/Groq) still needs credentialed testing.
-- **The Codex CLI provider** depends on the owner's ChatGPT plan quota. When the quota is exhausted, chat honestly returns "Amber can't answer right now".
+- **The Codex CLI provider** depends on the owner's ChatGPT plan quota. When the quota is exhausted, chat honestly returns "Amber can't answer right now". The timeout retry has had 4 clean runs after the fix, a small sample for an intermittent fault.
+- **The history rail** repeats a chat's preview as its title.
+- **Routine timers** (2-day detection and weekly audit) have not been observed firing on schedule; detection was triggered manually.
 - **Integration:** not reconciled with `integration/54-followup`. #61 already conflicts there, and this branch inherits those conflicts. Nothing is merged or deployed.
