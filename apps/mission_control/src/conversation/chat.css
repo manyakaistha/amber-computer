@@ -34,14 +34,6 @@
   font: 600 var(--type-13)/1.3 var(--font);
   color: var(--text-2);
 }
-.amber-voice-shell .voice-pill {
-  border-color: var(--edge);
-  background: var(--bg-recess);
-  box-shadow: var(--recess);
-}
-.amber-voice-shell .voice-pill-bead {
-  box-shadow: inset 0 1px 2px rgba(22, 45, 48, 0.14);
-}
 .amber-voice-shell .voice-pill-bead canvas {
   filter: saturate(0.82) contrast(0.94);
 }
@@ -52,24 +44,14 @@
     rgba(22, 45, 48, 0.08) 100%
   );
 }
-.amber-voice-shell .voice-pill[data-state="listening"] {
-  border-color: var(--amber);
-  box-shadow: var(--recess), 0 0 0 3px rgba(116, 80, 37, 0.22);
-}
-.amber-voice-shell .voice-pill[data-state="transcribing"],
-.amber-voice-shell .voice-pill[data-state="pending-send"],
-.amber-voice-shell .voice-pill[data-state="speaking"] {
-  border-color: var(--teal);
-  box-shadow: var(--recess), 0 0 0 3px rgba(21, 84, 90, 0.18);
-}
 .chat-composer {
   position: relative;
   flex: none;
-  background: var(--bg-surface);
+  background: var(--well-fill);
   border: 1px solid var(--edge);
   border-radius: var(--radius-20);
   padding: var(--s-3);
-  box-shadow: var(--recess);
+  box-shadow: var(--well-depth);
 }
 .chat-composer textarea {
   display: block;
@@ -121,8 +103,11 @@
   border-radius: var(--radius-12);
   box-shadow: var(--surface-depth);
   padding: var(--s-3) var(--s-4);
-  transition: border-color 150ms ease, background-color 150ms ease;
 }
+@media (prefers-reduced-motion: no-preference) {
+  button.home-request { transition: var(--tactile-transition); }
+}
+button.home-request:active { box-shadow: var(--pressed); }
 button.home-request:hover {
   border-color: var(--teal);
   background: color-mix(in srgb, var(--bg-surface), var(--teal) 4%);
@@ -133,6 +118,10 @@ button.home-request:hover {
 .home-request > svg { color: var(--text-3); flex: none; }
 .chat-chips { display: flex; align-items: stretch; flex-wrap: wrap; gap: var(--s-2); }
 .assistant-action.btn { text-align: left; }
+.chat-chip.btn {
+  --button-fill: var(--bg-surface);
+  --button-depth: var(--raised-compact);
+}
 .assistant-action svg { width: 13px; height: 13px; }
 .action-job-link { display: inline-flex; align-items: center; color: var(--teal-strong); }
 .is-thread { height: 100%; }
@@ -161,6 +150,7 @@ button.home-request:hover {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--teal-wash);
+  box-shadow: var(--ghost-well);
   border-radius: var(--radius-20);
   border-bottom-right-radius: var(--radius-8);
   padding: var(--s-3) var(--s-4);
@@ -226,18 +216,18 @@ button.home-request:hover {
   max-height: calc(100% - 24px);
   width: 48px;
   padding: 1px;
-  background: var(--glass);
-  backdrop-filter: var(--glass-filter);
+  background: var(--bg-surface);
   border: 1px solid var(--edge);
   border-radius: var(--radius-12);
-  box-shadow: var(--surface-depth);
+  box-shadow: var(--raised-compact);
 }
 .history-controls > strong { margin-inline-end: auto; font-weight: 600; color: var(--text); }
 .history-rail[data-open="true"] {
   width: 296px;
   max-width: calc(100vw - 24px);
   padding: 0;
-  background: var(--bg-surface);
+  background: var(--glass);
+  backdrop-filter: var(--glass-filter);
   box-shadow: var(--overlay-depth);
   overflow: auto;
 }
@@ -305,10 +295,8 @@ button.home-request:hover {
   max-width: none;
   max-height: none;
   padding: 0;
-  background: var(--bg-canvas);
   border: 1px solid var(--edge);
   border-radius: var(--radius-20);
-  box-shadow: var(--overlay-depth);
 }
 .context-dialog[open] { display: flex; }
 .context-chat-heading {
@@ -318,7 +306,7 @@ button.home-request:hover {
   align-items: center;
   padding: var(--s-3) var(--chat-inset);
   border-bottom: 1px solid var(--edge-soft);
-  background: var(--glass);
+  box-shadow: var(--bevel);
   flex: none;
 }
 .context-chat-heading p { color: var(--text-2); font-size: var(--type-13); overflow-wrap: anywhere; }
@@ -362,6 +350,7 @@ button.home-request:hover {
   .chat-chips[data-fade-right="true"] { --fade-end: transparent; }
   .chat-chips::-webkit-scrollbar { display: none; }
   .chat-chip { flex: none; max-width: min(82vw, 300px); }
+  .chat-chip:focus-visible { outline-offset: -3px; }
   .assistant-card-heading { grid-template-columns: auto minmax(0, 1fr); }
   .review-badge { grid-column: 2; margin-left: 0; }
   .chat-turn { gap: var(--s-3); }
