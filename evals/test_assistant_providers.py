@@ -9,6 +9,12 @@ import pytest
 from amberd import assistant_providers as p
 
 
+SUGGESTIONS = [
+    {"label": "Review", "prompt": "What needs review?"},
+    {"label": "Evidence", "prompt": "What evidence is available?"},
+]
+
+
 def test_unconfigured_and_bounded(monkeypatch):
     for key in (
         "AMBER_ASSISTANT_PROVIDER",
@@ -29,7 +35,9 @@ def test_structured_actions_are_only_server_issued():
         "text": "Review it",
         "sections": [],
         "action_ids": ["real", "fake", "real"],
-        "follow_ups": [],
+        "suggestions": SUGGESTIONS,
+        "spoken_summary": "Ready.",
+        "intents": [],
     }
     assert p._validate_reply(data, {"actions": [{"id": "real"}]})["action_ids"] == [
         "real"
@@ -59,7 +67,9 @@ def test_codex_protocol_and_schema(monkeypatch):
                             "text": "Ready",
                             "sections": [],
                             "action_ids": ["fake"],
-                            "follow_ups": [],
+                            "suggestions": SUGGESTIONS,
+                            "spoken_summary": "Ready.",
+                            "intents": [],
                         },
                         f,
                     )
