@@ -7,6 +7,7 @@ Run: uv run --all-packages --with playwright python scripts/verify_manager_reque
 """
 import argparse
 import json
+import shutil
 import sqlite3
 import uuid
 from pathlib import Path
@@ -27,7 +28,7 @@ assert urlparse(args.url).hostname in ('localhost', '127.0.0.1'), 'Loopback demo
 args.out.mkdir(parents=True, exist_ok=True)
 
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+    browser = playwright.chromium.launch(executable_path=shutil.which('chromium'), args=['--no-sandbox'])
     page = browser.new_page(viewport={'width':1440,'height':1000})
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -38,6 +39,28 @@ with sync_playwright() as playwright:
     page.get_by_role('button', name='Create job', exact=True).click()
     field = page.get_by_label('Project budget cap (USD)', exact=True)
     expect(field).to_be_visible(timeout=20000)
+
+    # With the new intake request alongside the original award, the inbox
+    # exposes its queue filter. Search by the label the manager actually sees.
+    inbox = browser.new_page(viewport={'width':1440,'height':1000})
+    inbox.on('pageerror', lambda error: errors.append(str(error)))
+    inbox.goto(f'{args.url.rstrip("/")}/?view=actions')
+    queue = inbox.get_by_role('complementary', name='Requests queue')
+    search = queue.get_by_label('Find a request')
+    expect(search).to_be_visible(timeout=20000)
+    award = queue.get_by_role('button').filter(has_text='Approve draft')
+    expect(award).to_be_visible()
+    all_requests = queue.get_by_role('button').count()
+    assert all_requests > 1
+    search.fill('no-such-request')
+    expect(queue.get_by_text('No matching requests', exact=True)).to_be_visible()
+    search.fill('Approve draft')
+    expect(queue.get_by_role('button')).to_have_count(1)
+    expect(queue.get_by_role('button')).to_contain_text('Approve draft')
+    search.clear()
+    expect(queue.get_by_role('button')).to_have_count(all_requests)
+    inbox.close()
+
     field.fill('1450000')
     ticket = page.locator('[data-ticket-id]').filter(has=field)
     ticket.get_by_role('button', name='Review information', exact=True).click()
@@ -86,7 +109,8 @@ with sync_playwright() as playwright:
     assert len(resolved['ledger']) == 0
     page.screenshot(path=str(args.out/'choice-recorded.png'), full_page=True)
     assert not errors, errors
-    report = {'data':'Local scripts/demo.py; real composer/intake; inert seeded multi-option contract fixture',
+    report = {'status':'PASS','data':'Local scripts/demo.py; real composer/intake; inert seeded multi-option contract fixture',
+        'queue_search_matches_displayed_request_title':True,
         'intake_status':budget['status'], 'saved_budget':budget['resolution']['constraint_patch'],
         'note_persisted':True, 'choice_status':decision['status'], 'option_id':decision['resolution']['option_id'],
         'job_external_effects':0, 'page_errors':errors}

@@ -5,7 +5,7 @@ import type { NextAction } from "../workspaceTypes";
 import { Resource, useAsync } from "../resilience";
 import { useJob } from "../useJob";
 import { Icon } from "../shell/Icon";
-import { decisionNeeded, WorkspaceText, workspaceTime } from "../ui";
+import { decisionNeeded, workspaceCopy, WorkspaceText, workspaceTime } from "../ui";
 import { HitlPanel } from "./Hitl";
 
 const queueRequestTitle = (item: NextAction) =>
@@ -61,11 +61,11 @@ export function ManagerInbox({
         n.node_type === "procurement.award_approval" && n.status === "STALE",
     ),
   );
-  const filtered = items.filter((item) =>
-    `${item.title} ${jobs.find((j) => j.job_id === item.job_id)?.goal_text ?? ""}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  const filtered = items.filter((item) => {
+    const label = workspaceCopy(queueRequestTitle(item));
+    const goal = jobs.find((job) => job.job_id === item.job_id)?.goal_text ?? "";
+    return `${label} ${item.title} ${goal}`.toLowerCase().includes(query.toLowerCase());
+  });
   const changed = () => {
     data.refresh();
     requests.reload();
