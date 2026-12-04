@@ -134,6 +134,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const scroll = useRef<HTMLDivElement>(null);
   const newestReply = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const lastFollowedTop = useRef<number | null>(null);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const origin = useRef<{ composer: DOMRect; voice?: DOMRect } | null>(null);
   const sendVoice = useRef<(text: string) => void>(() => {});
@@ -327,12 +328,17 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   }
 
   function followLatest() {
-    scroll.current?.scrollTo({ top: latestPosition(), behavior: "instant" });
+    const viewport = scroll.current;
+    if (!viewport) return;
+    viewport.scrollTo({ top: latestPosition(), behavior: "instant" });
+    lastFollowedTop.current = viewport.scrollTop;
   }
 
   function updateFollow() {
     const viewport = scroll.current;
     if (!viewport) return;
+    // The scroll event can arrive after older turns have changed height.
+    if (follow.current && viewport.scrollTop === lastFollowedTop.current) return;
     follow.current = viewport.scrollTop >= latestPosition() - 24;
     setAwayFromLatest(!follow.current);
   }
@@ -348,10 +354,14 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   useLayoutEffect(() => {
     const viewport = scroll.current;
     if (!visible || !viewport) return;
-    const size = () => viewport.style.setProperty("--chat-follow-height", `${viewport.clientHeight - 2 * threadInset}px`);
+    const size = () => {
+      viewport.style.setProperty("--chat-follow-height", `${viewport.clientHeight - 2 * threadInset}px`);
+      if (follow.current) followLatest();
+    };
     size();
     const observer = new ResizeObserver(size);
     observer.observe(viewport);
+    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild);
     return () => observer.disconnect();
   }, [visible, inThread]);
   useLayoutEffect(() => {

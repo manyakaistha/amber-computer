@@ -399,6 +399,7 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
   .amber-message { gap: var(--s-2); }
   .chat-disclosure { padding-block: var(--s-1); }
   .assistant-card { padding: var(--s-3); gap: var(--s-2); }
+  .money-card { padding-block: var(--s-2); gap: var(--s-1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-scroll { animation: none; }
