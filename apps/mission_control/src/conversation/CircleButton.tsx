@@ -27,4 +27,4 @@ export function CircleButton({ size, tone = "neutral", tip, className, type = "b
 const glyph = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 
 export const ArrowDownGlyph = () => <svg {...glyph}><path d="M12 5v14M6 13l6 6 6-6" /></svg>;
-export const StopGlyph = () => <svg {...glyph}><rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" stroke="none" /></svg>;
+export const StopGlyph = () => <svg {...glyph}><rect x="6" y="6" width="12" height="12" rx="3" fill="currentColor" stroke="none" /></svg>;
