@@ -1,0 +1,373 @@
+{
+  "steps": [
+    {
+      "step": "1_stage_cobalt",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "status": 200,
+      "request": {
+        "message": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+        "input_mode": "text",
+        "page_context": {
+          "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+          "request_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5",
+          "view": "chat"
+        }
+      },
+      "response": {
+        "text": "Cobalt Switchgear\u2019s $1,329,000 proposal is ready for review. Confirming the request would authorize the listed step to create a purchase order draft.",
+        "sections": [
+          {
+            "heading": "Current evidence",
+            "body": "Cobalt is the only eligible bidder in the comparison. Its price is $121,000 below the $1,450,000 budget cap and $63,250 above the cheapest leveled bid.",
+            "bullets": [
+              "The cheaper V-B offer is ineligible: its stated 65 kA interrupting rating is below the required 100 kA.",
+              "V-A is ineligible because its forecast misses the December 1, 2027 need date; its quote also expires before the planned January 11 award."
+            ],
+            "title": "Current evidence"
+          },
+          {
+            "heading": "What confirming will do",
+            "body": "The review proposes a $1,329,000 purchase order draft for Cobalt, revision A, with no owner adders. The order-by date is not set.",
+            "bullets": [],
+            "title": "What confirming will do"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Compare bids",
+            "prompt": "Compare the switchgear bids and explain why Cobalt is recommended."
+          },
+          {
+            "label": "Review schedule",
+            "prompt": "Explain Cobalt\u2019s shipping conditions and schedule risks."
+          },
+          {
+            "label": "Review V-A discrepancy",
+            "prompt": "Explain the arithmetic discrepancy in V-A\u2019s quote."
+          }
+        ],
+        "spoken_summary": "Cobalt\u2019s proposal is ready for review at one million three hundred twenty-nine thousand dollars. Confirming would authorize a purchase order draft, subject to the terms shown in the review.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "guard": {
+          "removed": 1
+        },
+        "summary": "Cobalt Switchgear\u2019s $1,329,000 proposal is ready for review. Confirming the request would authorize the listed step to create a purchase order draft.",
+        "outcome": {
+          "kind": "staged",
+          "text": "Review ready for confirmation.",
+          "receipt_ids": []
+        },
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message_id": "a8b21e5ddcd34a6ab2ce17bb236ea47a",
+        "actions": [
+          {
+            "id": "4701d01d957045149c9e6493da704d34",
+            "kind": "approve",
+            "label": "Approve V-C Rev A",
+            "consequence": "Approve this request and release the steps listed in the review.",
+            "money": true,
+            "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+            "request_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5",
+            "state": "staged"
+          }
+        ],
+        "as_of": "2026-12-04T05:59:32.488582+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+          "view": "chat",
+          "request_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5"
+        },
+        "review": {
+          "facts": [
+            "Approve V-C Rev A",
+            "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+            "The approval releases a purchase order draft."
+          ],
+          "consequence": "Approve this request and release the steps listed in the review.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        }
+      }
+    },
+    {
+      "step": "2_unrelated_turn",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "status": 200,
+      "request": {
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message": "What is Cobalt's shipment lead-time condition?",
+        "input_mode": "text"
+      },
+      "response": {
+        "text": "After that deadline, the shipment date slips day for day.",
+        "sections": [],
+        "suggestions": [
+          {
+            "label": "Review recommendation",
+            "prompt": "Why is Cobalt recommended for the switchgear package?"
+          },
+          {
+            "label": "Check schedule",
+            "prompt": "How does Cobalt\u2019s shipment condition relate to the project need date?"
+          }
+        ],
+        "spoken_summary": "After that, the shipment date slips day for day.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "guard": {
+          "removed": 2
+        },
+        "summary": "After that deadline, the shipment date slips day for day.",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message_id": "1faf1b1de6a64f84b18b4217fe422239",
+        "actions": [
+          {
+            "id": "4701d01d957045149c9e6493da704d34",
+            "kind": "approve",
+            "label": "Approve V-C Rev A",
+            "consequence": "Approve this request and release the steps listed in the review.",
+            "money": true,
+            "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+            "request_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5",
+            "state": "expired"
+          }
+        ],
+        "as_of": "2026-12-04T05:59:45.737578+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+          "view": "chat",
+          "request_id": ""
+        }
+      }
+    },
+    {
+      "step": "3_confirm_after_unrelated",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "status": 200,
+      "request": {
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message": "confirm",
+        "input_mode": "text"
+      },
+      "response": {
+        "text": "There is no pending approval in this conversation.",
+        "sections": [],
+        "spoken_summary": "There is no pending approval in this conversation.",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "guard": {
+          "removed": 0
+        },
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message_id": "00b5b6888b014b3a95495f6fe2be00a2",
+        "actions": [],
+        "as_of": "2026-12-04T05:59:54.401966+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There is no pending approval in this conversation.",
+        "suggestions": [
+          {
+            "label": "Review open requests",
+            "prompt": "What decisions are waiting for review?"
+          },
+          {
+            "label": "Explain the evidence",
+            "prompt": "What evidence supports the current requests?"
+          }
+        ]
+      }
+    },
+    {
+      "step": "3b_execute_expired_action",
+      "method": "POST",
+      "path": "/api/assistant/actions/4701d01d957045149c9e6493da704d34/execute",
+      "status": 409,
+      "request": {
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "confirm": true,
+        "input_mode": "text"
+      },
+      "response": {
+        "error": {
+          "code": "STALE",
+          "message": "STALE: The review changed. Request a fresh review before confirming."
+        }
+      }
+    },
+    {
+      "step": "4_restage_cobalt",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "status": 200,
+      "request": {
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message": "Stage the Cobalt Switchgear approval.",
+        "input_mode": "text",
+        "page_context": {
+          "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+          "request_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5",
+          "view": "chat"
+        }
+      },
+      "response": {
+        "text": "Cobalt Switchgear\u2019s $1,329,000 quote is ready for your review. Confirming would authorize the listed step to create a purchase order draft.",
+        "sections": [
+          {
+            "heading": "Key evidence",
+            "body": "Cobalt is the eligible recommended vendor and is $121,000 under the $1,450,000 budget cap.",
+            "bullets": [
+              "The cheapest bid, V-B, is $63,250 less on a leveled basis but is ineligible because its interrupting rating is below the requirement.",
+              "The planned award date is January 11, 2027; an order-by date is not set."
+            ],
+            "title": "Key evidence"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Compare bids",
+            "prompt": "Compare Cobalt\u2019s quote with the other bids."
+          },
+          {
+            "label": "Review schedule",
+            "prompt": "Explain Cobalt\u2019s shipment condition and schedule risks."
+          },
+          {
+            "label": "Review budget",
+            "prompt": "Show how Cobalt\u2019s quote compares with the package budget."
+          }
+        ],
+        "spoken_summary": "Cobalt\u2019s quote is ready for review at one million three hundred twenty-nine thousand dollars. Confirming would authorize a purchase order draft.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "guard": {
+          "removed": 1
+        },
+        "summary": "Cobalt Switchgear\u2019s $1,329,000 quote is ready for your review. Confirming would authorize the listed step to create a purchase order draft.",
+        "outcome": {
+          "kind": "staged",
+          "text": "Review ready for confirmation.",
+          "receipt_ids": []
+        },
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message_id": "a6464b98f97348efac9bfd1d71a021b0",
+        "actions": [
+          {
+            "id": "26af1ba099ae47c1a5ce96e045c330ff",
+            "kind": "approve",
+            "label": "Approve V-C Rev A",
+            "consequence": "Approve this request and release the steps listed in the review.",
+            "money": true,
+            "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+            "request_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5",
+            "state": "staged"
+          }
+        ],
+        "as_of": "2026-12-04T05:59:54.419824+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+          "view": "chat",
+          "request_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5"
+        },
+        "review": {
+          "facts": [
+            "Approve V-C Rev A",
+            "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+            "The approval releases a purchase order draft."
+          ],
+          "consequence": "Approve this request and release the steps listed in the review.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        }
+      }
+    },
+    {
+      "step": "5_confirm_restaged",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "status": 200,
+      "request": {
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message": "confirm",
+        "input_mode": "text"
+      },
+      "response": {
+        "text": "The review has a receipt below.",
+        "sections": [],
+        "spoken_summary": "The review has a receipt below.",
+        "outcome": {
+          "kind": "approved",
+          "text": "Approval recorded.",
+          "receipt_ids": [
+            "rcpt_bbbdef9bea150edcbc6ee8ba"
+          ]
+        },
+        "guard": {
+          "removed": 0
+        },
+        "thread_id": "ebd08094f1114c55a74309446a142a53",
+        "message_id": "ae0e914bb5744f0fbe92b299f60b375c",
+        "actions": [],
+        "as_of": "2026-12-04T06:00:06.943540+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "The review has a receipt below.",
+        "suggestions": [
+          {
+            "label": "Review open requests",
+            "prompt": "What decisions are waiting for review?"
+          },
+          {
+            "label": "Explain the evidence",
+            "prompt": "What evidence supports the current requests?"
+          }
+        ],
+        "executed": [
+          {
+            "hitl_id": "hitl_T1ASQ4AHFWEGNVMDJG9KG264J5",
+            "status": "APPROVED",
+            "job_status": "RUNNING",
+            "resumed_nodes": [
+              "hitl_award"
+            ],
+            "invalidated_nodes": [],
+            "job_id": "job_01M8ZT4T9QP3PWG8RDQ2VFW062",
+            "receipt_id": "26af1ba099ae47c1a5ce96e045c330ff",
+            "action_id": "26af1ba099ae47c1a5ce96e045c330ff",
+            "kind": "approve",
+            "dispatch_receipts": [
+              {
+                "receipt_id": "rcpt_bbbdef9bea150edcbc6ee8ba",
+                "effect_node_id": "po_draft",
+                "request_hash": "032a03cd9bce6618ddb57063b2c6c642f18f11d7358f2b579201eba33a63d0b6"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -8,6 +8,8 @@ from uuid import uuid4
 
 from amber_harness.core import EngineError
 
+from amberd import assistant_outcomes as outcomes
+
 _SCHEMA = (
     """CREATE TABLE IF NOT EXISTS assistant_threads(
         id TEXT PRIMARY KEY, tenant TEXT NOT NULL, actor TEXT NOT NULL,
@@ -90,10 +92,16 @@ def messages(c, owner, thread_id, visible, *, history=False):
                 message["input_mode"] = row["input_mode"]
             if row["reply"]:
                 reply = json.loads(row["reply"])
+                if "guard" not in reply:
+                    outcomes.guard_reply(reply)
+                    reply["outcome"] = (
+                        outcomes.receipt_outcome(reply["executed"][0]) if reply.get("executed") else outcomes.outcome()
+                    )
+                    message["content"] = reply["summary"]
                 for action in reply["actions"]:
                     current = c.execute("SELECT state, review FROM assistant_actions WHERE id=?", (action["id"],)).fetchone()
                     if current:
-                        action["state"] = current["state"]
+                        action["state"] = "expired" if current["state"] == "confirming" else current["state"]
                         if current["review"]:
                             reply.setdefault("review", json.loads(current["review"]))
                 message["reply"] = reply
@@ -147,9 +155,28 @@ def action_row(c, owner, thread_id, action_id):
 def pending_money(c, owner, thread_id):
     thread(c, owner, thread_id)
     return c.execute(
-        """SELECT id FROM assistant_actions WHERE thread_id=? AND state='staged'
-           AND json_extract(action, '$.money')=1 LIMIT 2""", (thread_id,)
+        """SELECT id, action FROM assistant_actions WHERE thread_id=? AND state='staged'
+           AND json_extract(action, '$.money')=1""", (thread_id,)
     ).fetchall()
+
+
+def claim_money_turn(c, owner, thread_id, confirm, visible):
+    pending = pending_money(c, owner, thread_id)
+    candidate = pending[0] if confirm and len(pending) == 1 else None
+    if candidate and (visible is None or json.loads(candidate["action"])["job_id"] in visible):
+        # Consume the stage before authorizing/resolving asynchronously. Only this
+        # turn can use the reservation, and the resolver still checks the packet.
+        c.execute("UPDATE assistant_actions SET state='confirming' WHERE id=?", (candidate["id"],))
+        return candidate["id"], []
+    c.executemany("UPDATE assistant_actions SET state='expired' WHERE id=?", [(row["id"],) for row in pending])
+    return None, [
+        action | {"state": "expired"} for action in (json.loads(row["action"]) for row in pending)
+        if visible is None or action["job_id"] in visible
+    ]
+
+
+def expire_confirmation(c, action_id):
+    c.execute("UPDATE assistant_actions SET state='expired' WHERE id=? AND state='confirming'", (action_id,))
 
 
 def issue_action(c, thread_id, action, binding):

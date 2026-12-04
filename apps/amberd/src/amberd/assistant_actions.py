@@ -13,9 +13,41 @@ from amber_harness.planner.adaptive import deferred_intake_planner
 from amberd import assistant_store as state
 
 CONFIRM = re.compile(r"(?:confirm|yes,? approve|approve it)[.!]?", re.IGNORECASE)
-DELEGATE = re.compile(
-    r"(?:please\s+)?(?:handle it\b|do it end to end\b|go ahead and (?:start|answer|handle)\b)", re.IGNORECASE
+_DELEGATE = re.compile(
+    r"(?:please\s+)?(?:(?:handle it|do it end to end)(?:\s*(?::|,)\s*|\s+and\s+)|go ahead(?:\s+and\s+|,\s*))(?P<instruction>.+)",
+    re.IGNORECASE | re.DOTALL,
 )
+_NEGATION = re.compile(
+    r"\?|\b(?:not|never|wait|hold|unless|no|without|stop|cancel)\b|\b\w+n['’]t\b",
+    re.IGNORECASE,
+)
+
+
+def delegated_instruction(message):
+    message = message.strip()
+    match = _DELEGATE.fullmatch(message)
+    return match["instruction"] if match and not _NEGATION.search(message) else ""
+
+
+def delegates_start(instruction, binding):
+    match = re.fullmatch(r"start(?: a job)?\s*:\s*(.+)", instruction, re.IGNORECASE | re.DOTALL)
+    # A start-job card can carry planner overrides. Keep auto-start limited to
+    # the literal goal so parsed or defaulted overrides require a deliberate tap.
+    return bool(match and match[1].strip() == binding["goal"] and not binding["goal_overrides"])
+
+
+def delegates_answer(instruction, patch):
+    field, value = next(iter(patch.items()))
+    match = re.fullmatch(
+        rf"(?:(?:answer|submit)\s+)?{re.escape(field)}\s*:\s*(.+)",
+        instruction, re.IGNORECASE | re.DOTALL,
+    )
+    if not match or answer_patch(instruction, field) != patch:
+        return False
+    values = value if isinstance(value, list) else [value]
+    return all(str(item) in match[1] for item in values)
+
+
 APPROVE = re.compile(r"(?:please\s+)?(?:(?:stage|prepare)\b.*\b(?:approv\w*|award)\b|approve\b)", re.IGNORECASE)
 ACTION_BODY_LIMIT = 16_000
 RESOLUTION_GUARD = ContextVar("assistant_resolution_guard", default=None)
@@ -73,9 +105,10 @@ async def resolve_hitl(engine, **args):
     def resolve(c):
         row = state.action_row(c, owner, thread_id, action_id)
         action = json.loads(row["action"])
-        if row["state"] == "done" or (action["money"] and row["state"] != "staged"):
+        expected = "confirming" if typed else "staged"
+        if row["state"] == "done" or (action["money"] and row["state"] != expected):
             raise core.EngineError("STALE_NONCE", "Confirmation is no longer pending")
-        if typed and len(state.pending_money(c, owner, thread_id)) != 1:
+        if typed and state.pending_money(c, owner, thread_id):
             raise core.EngineError("STALE_NONCE", "There must be exactly one pending confirmation")
         try:
             checked_ticket(c, binding)
@@ -91,7 +124,10 @@ async def resolve_hitl(engine, **args):
             """SELECT receipt_id, effect_node_id, request_hash FROM dispatch_receipts
                WHERE hitl_id=? ORDER BY receipt_id""", (args["hitl_id"],)
         )]
-        receipt = {**result, "action_id": action_id, "kind": action["kind"], "dispatch_receipts": dispatch}
+        receipt = {
+            **result, "receipt_id": action_id, "action_id": action_id,
+            "kind": action["kind"], "dispatch_receipts": dispatch,
+        }
         c.execute("UPDATE assistant_actions SET state='done', receipt=? WHERE id=?",
                   (json.dumps(receipt), action_id))
         return result
