@@ -1,0 +1,282 @@
+{
+  "step": 7,
+  "name": "thread-history",
+  "transcript": "07-thread-history.json",
+  "observed": {
+    "thread_id": "5474f53d5cef48e3a00b413c11d97c45",
+    "messages": 6,
+    "verified_turns": 3
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T06:06:40.954055+00:00",
+      "method": "GET",
+      "path": "/api/assistant/threads",
+      "status": 200,
+      "response": [
+        {
+          "id": "5474f53d5cef48e3a00b413c11d97c45",
+          "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+          "updated_at": "2026-12-04T06:06:38.433436+00:00",
+          "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+          "preview": "confirm"
+        },
+        {
+          "id": "98011c969d2d405e8426af9b104f0f43",
+          "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+          "updated_at": "2026-12-04T06:06:34.393829+00:00",
+          "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+          "preview": "confirm"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-04T06:06:40.955140+00:00",
+      "method": "GET",
+      "path": "/api/assistant/threads/5474f53d5cef48e3a00b413c11d97c45",
+      "status": 200,
+      "response": {
+        "id": "5474f53d5cef48e3a00b413c11d97c45",
+        "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+            "id": "a1503556bf8b472a9e2907edf703fed5",
+            "created_at": "2026-12-04T06:06:06.085075+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "Cobalt\u2019s $1,329,000 quote is ready for review. Confirming the request would release the step to create a purchase order draft for Cobalt.",
+            "id": "6f834c00881941c9ae7f0b1b1bb76b3a",
+            "created_at": "2026-12-04T06:06:06.085075+00:00",
+            "reply": {
+              "text": "Cobalt\u2019s $1,329,000 quote is ready for review. Confirming the request would release the step to create a purchase order draft for Cobalt.",
+              "sections": [
+                {
+                  "heading": "Current evidence",
+                  "body": "Cobalt is the eligible recommendation, priced $121,000 below the $1,450,000 budget cap.",
+                  "bullets": [
+                    "Meridian is $63,250 cheaper after adjustments, but its offered interrupting rating is 65 kA against a requirement of at least 100 kA.",
+                    "Northline\u2019s forecast is late at the stated planning level, its quote expires before the planned award date, and its printed total differs from its line-item sum by $54,000."
+                  ],
+                  "title": "Current evidence"
+                },
+                {
+                  "heading": "Schedule and confirmation",
+                  "body": "The project need date is December 1, 2027; an order-by date is not set.",
+                  "bullets": [
+                    "The pending request proposes a purchase order draft for $1,329,000, with no owner adders.",
+                    "Confirming would approve the request and release the listed draft step."
+                  ],
+                  "title": "Schedule and confirmation"
+                }
+              ],
+              "suggestions": [
+                {
+                  "label": "Compare bids",
+                  "prompt": "Compare the switchgear bids and explain why Cobalt is recommended."
+                },
+                {
+                  "label": "Review schedule",
+                  "prompt": "Explain Cobalt\u2019s schedule dependencies and the March 5 submittal deadline."
+                },
+                {
+                  "label": "Inspect Northline",
+                  "prompt": "Explain Northline\u2019s pricing discrepancy and schedule risk."
+                }
+              ],
+              "spoken_summary": "Cobalt\u2019s quote is ready for review at $1,329,000. Confirming would release the purchase order draft step.",
+              "provider": "codex",
+              "model": "gpt-6.1-terra",
+              "guard": {
+                "removed": 1
+              },
+              "summary": "Cobalt\u2019s $1,329,000 quote is ready for review. Confirming the request would release the step to create a purchase order draft for Cobalt.",
+              "outcome": {
+                "kind": "staged",
+                "text": "Review ready for confirmation.",
+                "receipt_ids": []
+              },
+              "thread_id": "5474f53d5cef48e3a00b413c11d97c45",
+              "message_id": "6f834c00881941c9ae7f0b1b1bb76b3a",
+              "actions": [
+                {
+                  "id": "4a22cd9a887346bc91e54dee2d816cb6",
+                  "kind": "approve",
+                  "label": "Approve V-C Rev A",
+                  "consequence": "Approve this request and release the steps listed in the review.",
+                  "money": true,
+                  "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+                  "request_id": "hitl_S9Y980RRM5TEANK2GZ1KR3CTDH",
+                  "state": "done"
+                }
+              ],
+              "as_of": "2026-12-04T06:05:52.533577+00:00",
+              "page_context": {
+                "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+                "view": "chat",
+                "request_id": "hitl_S9Y980RRM5TEANK2GZ1KR3CTDH"
+              },
+              "review": {
+                "facts": [
+                  "Approve V-C Rev A",
+                  "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+                  "The approval releases a purchase order draft."
+                ],
+                "consequence": "Approve this request and release the steps listed in the review.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              }
+            }
+          },
+          {
+            "role": "user",
+            "content": "confirm",
+            "id": "3063bbf6b63741ea991ed46a734f921f",
+            "created_at": "2026-12-04T06:06:36.410617+00:00",
+            "input_mode": "voice"
+          },
+          {
+            "role": "assistant",
+            "content": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+            "id": "ea5bb32db7c948b7a00b561d0fea889d",
+            "created_at": "2026-12-04T06:06:36.410617+00:00",
+            "reply": {
+              "text": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+              "sections": [],
+              "spoken_summary": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+              "outcome": {
+                "kind": "none",
+                "text": "",
+                "receipt_ids": []
+              },
+              "guard": {
+                "removed": 0
+              },
+              "thread_id": "5474f53d5cef48e3a00b413c11d97c45",
+              "message_id": "ea5bb32db7c948b7a00b561d0fea889d",
+              "actions": [
+                {
+                  "id": "4a22cd9a887346bc91e54dee2d816cb6",
+                  "kind": "approve",
+                  "label": "Approve V-C Rev A",
+                  "consequence": "Approve this request and release the steps listed in the review.",
+                  "money": true,
+                  "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+                  "request_id": "hitl_S9Y980RRM5TEANK2GZ1KR3CTDH",
+                  "state": "done"
+                }
+              ],
+              "as_of": "2026-12-04T06:06:36.410279+00:00",
+              "page_context": {
+                "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+                "view": "chat",
+                "request_id": ""
+              },
+              "summary": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+              "suggestions": [
+                {
+                  "label": "Review open requests",
+                  "prompt": "What decisions are waiting for review?"
+                },
+                {
+                  "label": "Explain the evidence",
+                  "prompt": "What evidence supports the current requests?"
+                }
+              ],
+              "review": {
+                "facts": [
+                  "Approve V-C Rev A",
+                  "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+                  "The approval releases a purchase order draft."
+                ],
+                "consequence": "Approve this request and release the steps listed in the review.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              }
+            }
+          },
+          {
+            "role": "user",
+            "content": "confirm",
+            "id": "cd069b976fe14800bf7d9102fc7305e4",
+            "created_at": "2026-12-04T06:06:38.433436+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "The review has a receipt below.",
+            "id": "711027478e2e448295c9b167ef801abe",
+            "created_at": "2026-12-04T06:06:38.433436+00:00",
+            "reply": {
+              "text": "The review has a receipt below.",
+              "sections": [],
+              "spoken_summary": "The review has a receipt below.",
+              "outcome": {
+                "kind": "approved",
+                "text": "Approval recorded.",
+                "receipt_ids": [
+                  "rcpt_16a053b70a7facfb3d17504b"
+                ]
+              },
+              "guard": {
+                "removed": 0
+              },
+              "thread_id": "5474f53d5cef48e3a00b413c11d97c45",
+              "message_id": "711027478e2e448295c9b167ef801abe",
+              "actions": [],
+              "as_of": "2026-12-04T06:06:38.419937+00:00",
+              "page_context": {
+                "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+                "view": "chat",
+                "request_id": ""
+              },
+              "summary": "The review has a receipt below.",
+              "suggestions": [
+                {
+                  "label": "Review open requests",
+                  "prompt": "What decisions are waiting for review?"
+                },
+                {
+                  "label": "Explain the evidence",
+                  "prompt": "What evidence supports the current requests?"
+                }
+              ],
+              "executed": [
+                {
+                  "hitl_id": "hitl_S9Y980RRM5TEANK2GZ1KR3CTDH",
+                  "status": "APPROVED",
+                  "job_status": "RUNNING",
+                  "resumed_nodes": [
+                    "hitl_award"
+                  ],
+                  "invalidated_nodes": [],
+                  "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+                  "receipt_id": "4a22cd9a887346bc91e54dee2d816cb6",
+                  "action_id": "4a22cd9a887346bc91e54dee2d816cb6",
+                  "kind": "approve",
+                  "dispatch_receipts": [
+                    {
+                      "receipt_id": "rcpt_16a053b70a7facfb3d17504b",
+                      "effect_node_id": "po_draft",
+                      "request_hash": "a232ba51f2c0e2082e0ee58084e0b76a59358108e1a642d9324b318bf6366a8f"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
