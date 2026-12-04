@@ -14,6 +14,7 @@ import io
 import json
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -21,6 +22,9 @@ from urllib.parse import urlparse
 import numpy as np
 from PIL import Image, ImageDraw
 from playwright.sync_api import expect, sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from brand import PRODUCT_NAME  # noqa: E402
 
 
 def ensure_speech_wav(audio_path: Path) -> Path:
@@ -368,7 +372,7 @@ def main() -> None:
         fallback_pill = page.locator("#css-fallback-box button.voice-pill")
         expect(hero_pill).to_be_visible()
         expect(fallback_pill).to_have_class(r"voice-pill voice-pill--hero voice-pill--css-fallback")
-        assert hero_pill.get_attribute("aria-label") == "Talk to Amber"
+        assert hero_pill.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
 
         # Idle frames (every 150ms)
         idle_samples = sample_interval(
@@ -593,7 +597,7 @@ def main() -> None:
         live_hero = lpage.locator(".hero-voice button.voice-pill")
         live_hero_box = live_hero.bounding_box()
         assert live_hero_box and round(live_hero_box["width"]) == 148 and round(live_hero_box["height"]) == 64, live_hero_box
-        assert live_hero.get_attribute("aria-label") == "Talk to Amber"
+        assert live_hero.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
 
         live_idle_frames = [grab_image(live_hero) for _ in range(3)]
         live_idle_diff = float(np.mean(consecutive_diffs(live_idle_frames)))
@@ -601,7 +605,7 @@ def main() -> None:
         live_hero_idle_img = grab_padded_image(lpage, live_hero)
         live_hero_idle_img.save(args.out / "hero-idle.png")
 
-        # Click Talk to Amber -> capture Hero silence, then capture 1440 Home mid-speech on speech onset
+        # Click Talk to Tern -> capture Hero silence, then capture 1440 Home mid-speech on speech onset
         live_hero.click()
         expect(live_hero).to_have_attribute("data-state", "listening", timeout=10000)
         lpage.wait_for_timeout(200)

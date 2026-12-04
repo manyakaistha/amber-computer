@@ -17,10 +17,42 @@ export function workspaceCopy(text: string, suppliers: Record<string, string> = 
     .replace(/\bGMT(?=[+-]\d)/g, "UTC");
 }
 
-export function WorkspaceText({ text, suppliers }: { text: string; suppliers?: Record<string, string> }) {
-  return workspaceCopy(text, suppliers).split(/\s*\(SYNTHETIC\)/gi).map((part, index) =>
-    <Fragment key={index}>{index > 0 && <>{"\u00a0"}<span className="synthetic-tag">Synthetic</span></>}{part}</Fragment>,
+export const SAMPLE_SUPPLIER_DESCRIPTION = "Sample supplier from the demo data set";
+
+export function SampleTag() {
+  return (
+    <span
+      className="sample-tag"
+      title={SAMPLE_SUPPLIER_DESCRIPTION}
+      aria-description={SAMPLE_SUPPLIER_DESCRIPTION}
+    >
+      Sample
+    </span>
   );
+}
+
+export function WorkspaceText({
+  text,
+  suppliers,
+  showSampleTag = true,
+}: {
+  text: string;
+  suppliers?: Record<string, string>;
+  showSampleTag?: boolean;
+}) {
+  return workspaceCopy(text, suppliers)
+    .split(/\s*\(SYNTHETIC\)/gi)
+    .map((part, index) => (
+      <Fragment key={index}>
+        {index === 1 && showSampleTag && (
+          <>
+            {"\u00a0"}
+            <SampleTag />
+          </>
+        )}
+        {part}
+      </Fragment>
+    ));
 }
 
 export function StatusPill({ status }: { status: string }) {

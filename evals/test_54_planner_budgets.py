@@ -276,7 +276,7 @@ async def test_a_identity_without_an_actor_fails_closed_to_a_capability_gap(tmp_
         env = await w.create(scope=False)  # identity is configured but nobody authenticated this call
         job = env["result"]["job_id"]
         st = await w.state(job)
-        assert st["node_counts"] == {} and [t["title"] for t in st["open_hitl"]] == ["CAPABILITY_GAP: Amber cannot plan this job safely"]
+        assert st["node_counts"] == {} and [t["title"] for t in st["open_hitl"]] == ["CAPABILITY_GAP: Tern cannot plan this job safely"]
         assert w.mail_count() == 0
     finally:
         await w.done()

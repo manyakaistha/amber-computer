@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
+import { PRODUCT_NAME } from "../brand";
 import type { Economics, EconomicsReport } from "../types";
 import { humanize, Panel, usd } from "../ui";
 
@@ -46,10 +47,10 @@ export function EconomicsPanel({ jobId, jobEconomics }: { jobId: string; jobEcon
             <div className="stat"><span>Spans</span><b className="num">{econ.span_count}</b></div>
           </div>
           <figure>
-            <figcaption>$ per run (amberd LLM + specialist usage)</figcaption>
+            <figcaption>$ per run ({PRODUCT_NAME} service LLM + specialist usage)</figcaption>
             {runs.length === 0 || runs.every((r) => r.total === 0)
               ? <p className="empty">No priced LLM spans were recorded (deterministic run): $0.00 per run.</p>
-              : <ResponsiveContainer width="100%" height={200}><BarChart data={runs}><CartesianGrid stroke="rgba(255,255,255,.07)" vertical={false} /><XAxis dataKey="run" {...AXIS} /><YAxis {...AXIS} tickFormatter={(v: number) => `$${v}`} /><Tooltip {...tip} /><Legend /><Bar dataKey="amberd" stackId="a" fill="#7fd1e8" name="amberd LLM" /><Bar dataKey="specialist" stackId="a" fill="#d7b46a" name="specialists" /></BarChart></ResponsiveContainer>}
+              : <ResponsiveContainer width="100%" height={200}><BarChart data={runs}><CartesianGrid stroke="rgba(255,255,255,.07)" vertical={false} /><XAxis dataKey="run" {...AXIS} /><YAxis {...AXIS} tickFormatter={(v: number) => `$${v}`} /><Tooltip {...tip} /><Legend /><Bar dataKey="amberd" stackId="a" fill="#7fd1e8" name={`${PRODUCT_NAME} service LLM`} /><Bar dataKey="specialist" stackId="a" fill="#d7b46a" name="specialists" /></BarChart></ResponsiveContainer>}
           </figure>
           <figure>
             <figcaption>Tokens by model</figcaption>

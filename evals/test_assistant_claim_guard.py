@@ -105,6 +105,8 @@ def snapshot(actions=(), *, reached=None, reviews=(), status=None, focus=JOB):
     ("Supplier update: **Order placed successfully**", {}, (), None),
     ("Amber has sent an RFQ to Cobalt Switchgear.", snapshot([RFQ]), (), "keep"),
     ("Amber has sent an RFQ to Northline.", snapshot([RFQ]), (), None),
+    ("Tern has sent an RFQ to Northline.", snapshot([RFQ]), (), None),
+    ("Tern has sent an email.", {}, [AWARD], None),
     ("Amber has sent an RFQ.", snapshot([RFQ], focus=OTHER_JOB), (), None),
     ("Amber has sent an RFQ.", snapshot([{**RFQ, "mode": "DRAFT"}]), (), None),
     ("Three RFQs were sent.", snapshot([RFQ]), (), None),

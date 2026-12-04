@@ -11,10 +11,11 @@ Fixes verified in this branch:
 
 | Check | Status | Scope & Observations |
 | --- | --- | --- |
-| `npm --prefix apps/mission_control run build` | **PASS** | `tsc --noEmit && vite build` succeeded (`✓ built in 244ms`). |
-| `uv run --all-packages pytest -q evals/test_assistant_providers.py evals/test_assistant_disconnect.py evals/test_e1_enterprise_auth.py evals/test_assistant_agentic.py evals/test_assistant_claim_guard.py` | **PASS** | `105 passed in 14.14s` (includes `test_approval_outcome_uses_observed_draft_facts`). |
-| `scripts/verify_voice_session.py` (fresh demo, ports `9300`/`9310`/`5783`) | **PASS** | 11/11 checks passed, `browser_errors: []`, using `var/ux-chat-confirm.wav` (`say -v Samantha -r 140 "Confirm."`, 750ms lead-in, 2.2s pad, 48k mono). |
-| Voice Cancel -> Edit -> Auto-send on `Conversation.tsx` (fresh demo, port `5783`) | **PASS** | Targeted Playwright check confirmed `Cancel`, `Edit`, and subsequent auto-send firing `POST /api/assistant/chat` (`input_mode: "voice"`). |
+| `npm --prefix apps/mission_control run build` | **PASS** | `tsc --noEmit && vite build` succeeded after merging `origin/design/assistant-redesign` (`✓ built in 254ms`). |
+| `uv run --all-packages pytest -q evals/test_assistant_providers.py evals/test_assistant_disconnect.py evals/test_e1_enterprise_auth.py evals/test_assistant_agentic.py evals/test_assistant_claim_guard.py` | **PASS** | `107 passed in 14.34s` after merge (includes `test_approval_outcome_uses_observed_draft_facts`). |
+| `scripts/verify_voice_session.py` (fresh demo, ports `9300`/`9310`/`5783`) | **PASS** | 11/11 checks passed after merge, `browser_errors: []`, using `var/ux-chat-confirm.wav` (`say -v Samantha -r 140 "Confirm."`, 750ms lead-in, 2.2s pad, 48k mono). |
+| Voice Cancel -> Edit -> Auto-send on `Conversation.tsx` (fresh demo, port `5783`) | **PASS** | Targeted Playwright check after merge confirmed single `useLayoutEffect` hover-latch reset unblocks auto-send (`POST /api/assistant/chat`, `input_mode: "voice"`). |
+| 390px Suggested-next chip wrapping (`home-390.png`, `thread-390.png`) | **PASS** | Removed mobile horizontal-scroll clip in `chat.css` (`flex-wrap: wrap`); verified wrapped chips (`wrapped: true`, `clipped: false`, `scrollOverflow: false`, `docOverflow: false`) at `390×844` (with `/api/assistant/chat` fulfilled in Playwright for `thread-390.png` due to Codex quota). |
 | Home heading & listening cue at `1440×1000`, `820×960`, `390×844` (`scripts/capture_assistant_ui.py`) | **PASS** | `Listening — speak now`, `How can I help?`, `Needs your decision`, `Microphone level` meter, and `Stop` verified in viewport before speech onset. |
 | `scripts/capture_assistant_ui.py --confirm-by tap --chat-only` (fresh demo, live chat portion) | **INCONCLUSIVE (quota)** | Pre-chat stages (`home`, `home-listening`, `transition`, `unavailable`, `voice-pending`) passed; live chat step failed with `503 Assistant provider failed`. |
 | `scripts/verify_conversation.py` (fresh demo, ports `9300`/`9310`/`5783`) | **INCONCLUSIVE (quota)** | Failed on first live chat turn (`BRIEF_PROMPT`) with `503 Assistant provider failed`. |
@@ -35,5 +36,6 @@ ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explor
   - `d-03-explain-details.png`, `d-06a-confirm-reply.png`, `d-13a-voice-pending-home.png`, `d-15-three-message-thread.png`
   - `m-09-voice-listening.png`, `m-15-explain-details.png`, `m-16-stage-reply-hidden.png`, `m-17-receipt-expanded.png`
 - `after/` (fresh demo `var/uxc.BOkL.capture` / current session `var/ux-chat-verify-demo`):
-  - Current session fresh demo: `home-1440.png`, `home-390.png`, `home-listening-1440.png`, `home-listening-390.png`, `transition-1440.png`, `transition-390.png`, `voice-pending-1440.png`, `voice-pending-390.png`, `unavailable-1440.png`, `unavailable-390.png`
-  - Pre-quota capture on identical code (`var/uxc.BOkL.capture`, 19:59–20:00): `explanation-open-1440.png`, `money-review-1440.png`, `thread-1440.png`, `thread-390.png`
+  - Current session fresh demo: `home-1440.png`, `home-390.png` (re-captured after wrap fix), `home-listening-1440.png`, `home-listening-390.png`, `transition-1440.png`, `transition-390.png`, `voice-pending-1440.png`, `voice-pending-390.png`, `unavailable-1440.png`, `unavailable-390.png`
+  - Post-merge 390px wrapped-chip re-capture (Playwright `/api/assistant/chat` fulfilled due to Codex quota): `thread-390.png`
+  - Pre-quota capture (`var/uxc.BOkL.capture`, 19:59–20:00): `explanation-open-1440.png`, `money-review-1440.png`, `thread-1440.png`

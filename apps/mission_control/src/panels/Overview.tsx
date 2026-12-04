@@ -124,16 +124,23 @@ export function Overview({
     .filter((ev) => ev.event_type === "ARTIFACT_SUPERSEDED")
     .at(-1);
   const procurement = job.job_type === "procure_package";
+  const showOverviewStatus =
+    offline ||
+    !["SUCCEEDED", "WAITING_HUMAN", "RUNNING", "WAITING_EXTERNAL"].includes(
+      job.status,
+    );
   return (
     <section className="job-overview" aria-label="Job summary">
       <dl className="property-list">
-        <div>
-          <dt>Status</dt>
-          <dd>
-            <StatusPill status={job.status} />
-            {offline && <span className="muted">Live updates unavailable</span>}
-          </dd>
-        </div>
+        {showOverviewStatus && (
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <StatusPill status={job.status} />
+              {offline && <span className="muted">Live updates unavailable</span>}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Workflow</dt>
           <dd>{humanize(job.job_type ?? "general")}</dd>

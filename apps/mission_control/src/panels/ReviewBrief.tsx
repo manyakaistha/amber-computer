@@ -53,7 +53,12 @@ export function ReviewBrief({
     forecast.award === facts?.dates?.planned_award_date &&
     forecast.need === facts?.dates?.need_date;
   const terms = facts?.recommended_terms?.lead_time;
-  const supplier = (id: string) => <WorkspaceText text={context?.names[id] ?? "Supplier name unavailable"} />;
+  const supplier = (id: string, showSampleTag = true) => (
+    <WorkspaceText
+      text={context?.names[id] ?? "Supplier name unavailable"}
+      showSampleTag={showSampleTag}
+    />
+  );
   const missingField = ticket.node_id.startsWith("intake:")
     ? ticket.node_id.slice(7).replaceAll("_", " ")
     : null;
@@ -76,6 +81,9 @@ export function ReviewBrief({
         ? "Acknowledge a difference in the supplier’s quote"
         : ticket.title;
 
+  const hasOfferVendor = draft && typeof vendor === "string";
+  const titleHasSample = /\(SYNTHETIC\)/i.test(title ?? "");
+
   return (
     <div
       className={`review-brief decision-brief ${compact ? "compact-brief" : ""}`}
@@ -84,9 +92,15 @@ export function ReviewBrief({
         <span className="review-dot" />
         {missingField ? "Information needed" : decisionNeeded}
       </div>
-      <h3><WorkspaceText text={title ?? ""} suppliers={context?.names} /></h3>
+      <h3><WorkspaceText text={title ?? ""} suppliers={context?.names} showSampleTag={!hasOfferVendor} /></h3>
       {!draft && !missingField && (
-        <p className="review-summary"><WorkspaceText text={ticket.question} suppliers={context?.names} /></p>
+        <p className="review-summary">
+          <WorkspaceText
+            text={ticket.question}
+            suppliers={context?.names}
+            showSampleTag={!hasOfferVendor && !titleHasSample}
+          />
+        </p>
       )}
       <div className="decision-columns">
         <div className="decision-main">
@@ -255,7 +269,7 @@ export function ReviewBrief({
                         }
                       >
                         <td>
-                          <strong>{supplier(v.vendor_id)}</strong>
+                          <strong>{supplier(v.vendor_id, false)}</strong>
                           {v.rev && <small>Revision {v.rev}</small>}
                         </td>
                         <td className="num">{money(v.leveled_total)}</td>
@@ -270,7 +284,7 @@ export function ReviewBrief({
                                 : "Not eligible"}
                           </span>
                           {[...v.reasons, ...v.flags].map((reason) => (
-                            <small key={reason}><WorkspaceText text={reasonLabel(reason)} suppliers={context?.names} /></small>
+                            <small key={reason}><WorkspaceText text={reasonLabel(reason)} suppliers={context?.names} showSampleTag={false} /></small>
                           ))}
                         </td>
                       </tr>
@@ -301,7 +315,7 @@ export function ReviewBrief({
                         "Source document"
                       )
                         .replace(/^output of /i, "")
-                        .replace(/^quote:(.+)$/, (_, id: string) => `Supplier quote · ${context?.names[id] ?? "Quote"}`)} suppliers={context?.names} />
+                        .replace(/^quote:(.+)$/, (_, id: string) => `Supplier quote · ${context?.names[id] ?? "Quote"}`)} suppliers={context?.names} showSampleTag={false} />
                       <small>
                         {c.page == null
                           ? c.anchor_type.replaceAll("_", " ").toLowerCase()
@@ -313,7 +327,7 @@ export function ReviewBrief({
                     </span>
                     <Icon name="arrow" />
                   </span>
-                  {c.quoted_text && <q><WorkspaceText text={c.quoted_text} suppliers={context?.names} /></q>}
+                  {c.quoted_text && <q><WorkspaceText text={c.quoted_text} suppliers={context?.names} showSampleTag={false} /></q>}
                   <small className="source-check">
                     {c.verified
                       ? "Verified source excerpt"

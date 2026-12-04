@@ -1,4 +1,4 @@
-"""Verify agentic chat over HTTP against a disposable, freshly seeded Amber demo.
+"""Verify agentic chat over HTTP against a disposable, freshly seeded Tern demo.
 
 A successful run approves the Cobalt review and creates a demo PO draft.
 Use --token or a private --demo-log containing an unmasked AMBER_TOKEN=... line.

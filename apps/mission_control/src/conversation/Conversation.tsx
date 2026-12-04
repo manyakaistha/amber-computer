@@ -88,26 +88,7 @@ function restore(messages: StoredMessage[]): Turn[] {
 }
 
 function Chips({ items, disabled, onSend }: { items: Suggestion[]; disabled: boolean; onSend(prompt: string): void }) {
-  const row = useRef<HTMLDivElement>(null);
-  const [edge, setEdge] = useState({ left: false, right: false });
-  function update() {
-    const el = row.current;
-    if (!el) return;
-    const left = el.scrollLeft > 1;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-    setEdge((old) => old.left === left && old.right === right ? old : { left, right });
-  }
-  useLayoutEffect(() => {
-    update();
-    const observer = new ResizeObserver(update);
-    const el = row.current;
-    if (el) {
-      observer.observe(el);
-      for (const chip of el.children) observer.observe(chip);
-    }
-    return () => observer.disconnect();
-  }, [items]);
-  return <div className="chat-chips" ref={row} onScroll={update} data-fade-left={edge.left} data-fade-right={edge.right}>{items.map(({ label, prompt }) => (
+  return <div className="chat-chips">{items.map(({ label, prompt }) => (
     <button type="button" key={prompt} className="btn small assistant-action chat-chip" disabled={disabled} onClick={() => onSend(prompt)}>
       <span><WorkspaceText text={label} /></span><Icon name="arrow" />
     </button>

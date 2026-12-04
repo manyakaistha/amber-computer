@@ -216,7 +216,7 @@ export function WorkResult({
                   {job.job_type === "procure_package"
                     ? "No purchase order has been recorded for this job yet."
                     : job.status === "SUCCEEDED"
-                      ? "Workflow complete."
+                      ? "Recorded actions and full audit details are listed below."
                       : "Work in progress."}
                 </p>
               )}
