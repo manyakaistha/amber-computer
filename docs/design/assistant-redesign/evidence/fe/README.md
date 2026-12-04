@@ -1,8 +1,8 @@
 # Frontend Redesign Verification Evidence
 
-- **Capture SHA:** `4348514ba085b303b01ff1b25e219b610ba50187`
-- **Branch:** `design/assistant-redesign--fe`
-- **Viewports verified:** `1440x1000`, `820x960`, `390x844` (zero page errors, zero horizontal overflow, single-row mobile topbar nav, Activity dock non-overlapping)
+- **Capture SHA:** `6e9c4baeebc092a94d5790bbbc074701f45d2b85`
+- **Branch:** `design/assistant-redesign--polish-fe`
+- **Viewports verified:** `1440x1000`, `820x960`, `390x844` (zero page errors, zero horizontal overflow, >=44x44px interactive touch targets at `390px`, single-row mobile topbar nav, non-overlapping Activity modal sheet with backdrop)
 
 ## Commands Run
 
@@ -11,28 +11,28 @@ npm run build --prefix apps/mission_control
 
 AMBER_ASSISTANT_PROVIDER=codex AMBER_TRANSCRIPTION_PROVIDER=local \
   uv run --all-packages --extra voice python scripts/demo.py \
-  --manual-rev-b --ui dev --dir $(mktemp -d var/fe.XXXX) \
-  --amberd-port 8860 --demo-port 8870 --ui-port 5323
+  --manual-rev-b --ui dev --dir $(mktemp -d var/pfe.XXXX) \
+  --amberd-port 8940 --demo-port 8950 --ui-port 5403
 
 uv run --no-project --with playwright python scripts/capture_assistant_ui.py \
-  --url http://127.0.0.1:5323 --out docs/design/assistant-redesign/evidence/fe
+  --url http://127.0.0.1:5403 --out docs/design/assistant-redesign/evidence/fe \
+  --skip-live-chat
+
+uv run --no-project --with playwright python scripts/verify_voice_session.py \
+  --url http://127.0.0.1:5403 --out var/voice-check --audio var/voice_sample.wav
 ```
 
-## Live vs. Simulated Coverage
+## Live vs. Simulated / Pending Coverage
 
-### Ran live against `demo.py` (`codex` chat + `local` faster-whisper)
-- **Home stage** (`home-{1440,820,390}.png`): single hero voice pill above composer, quiet `"Sandbox demo"` data-source label, `"Needs you"` card, suggestion chips, absent history rail when no threads exist.
-- **Open-on-speech transition** (`transition-{1440,820,390}.png`): 420ms `cubic-bezier(.2,.8,.2,1)` FLIP transition docking the hero pill into the composer (`Listening…`).
-- **Voice pending-send** (`voice-pending-1440.png`): Chromium fake mic with `var/voice_sample.wav` → local `faster-whisper` transcription → `"Sending…"` window with `Cancel` and `Edit`.
-- **Assistant thread** (`thread-{1440,820,390}.png`): 760px centered transcript, right-aligned user bubble, Amber summary, action card, collapsed `Details` & `Context & sources`, `Suggested next` chips.
-- **Money review, typed confirmation, voice guard, and stale replay**:
-  - `money-review-{1440,820,390}.png`: staged money review card with facts, consequence, `"Voice can’t confirm"`, `Confirm`, and `Open full review`.
-  - Voice `input_mode: "voice"` confirmation rejected with HTTP `403`.
-  - `receipt-{1440,820,390}.png`: typed `"confirm"` executed once (`APPROVED` receipt, PO draft count `+1`); repeated `"confirm"` executed `0` actions.
-  - `stale-{1440,820,390}.png`: stale action replay returned `409 STALE`, rendered `"Superseded by a newer review."` with `"Open current review"` linking back to `Review requests`.
-- **History rail persistence** (`history-{1440,820,390}.png`): persisted 2 threads across `page.reload()` and reopened via `GET /api/assistant/threads/{id}`.
-- **Workspace coherence** (`jobs-*`, `job-*`, `inbox-*`, `connections-*`): consistent tokens, single recessed `.btn` family, unified card/header system, aligned page left edges, local `workspaceTime`/`workspaceDate` timestamps, raw codes behind `Details`, single-row mobile nav, mobile `Next action` column, and contextual `Explain it to me` `Stop`/`Retry`.
+### Ran live against `demo.py` at `6e9c4ba`
+- **Home stage** (`home-{1440,820,390}.png`): `"Talk to Amber"` hero pill label, `"Needs your decision"` card with `"Synthetic"` tag, suggestion chips, quiet `"Sandbox demo"` data-source label, absent history rail when no threads exist.
+- **Open-on-speech transition** (`transition-{1440,820,390}.png`): 420ms `cubic-bezier(.2,.8,.2,1)` FLIP transition docking the hero pill into the composer on speech onset while keeping keyboard focus off `BODY` and on the compact voice button.
+- **Voice pending-send** (`voice-pending-{1440,390}.png`): Chromium fake mic with `var/voice_sample.wav` → local `faster-whisper` transcription → `"Sending…"` `aria-live="polite"` window with keyboard-reachable `Cancel` and `Edit`, hover/focus timer pause, `Edit` handoff into the composer, and `Escape` cancel returning focus to the compact pill.
+- **Voice session suite** (`scripts/verify_voice_session.py`): 11/11 checks passed, including speech-onset transition, live RMS reactivity, mic gating while speaking, `muted` handling, track cleanup, and permission-denied state.
+- **Workspace pages & mobile controls** (`jobs-{1440,820,390}.png`, `job-{1440,820,390}.png`, `inbox-{1440,820,390}.png`, `connections-{1440,820,390}.png`, `activity-390.png`): single-line `Updated` timestamps with `IST` short zone labels, unified `"Needs your decision"` and `"Revision A"` wording, `"Plan"`, `"What Amber did"`, `"Details"`, plain-language `JobFiles` names (`Evidence` & `Decisions` tabs verified at 390px), visible `"Decisions 1"` badge without crowding `···`, high-contrast Connections empty states with sample addresses behind `Details`, labeled mobile `Search` and `New job` buttons, and modal `Activity` bottom sheet with backdrop.
 
-### Simulated or not triggered in live run
-- **503 unavailable state** (`unavailable-1440.png`): verified via Playwright route intercept returning HTTP `503` → `"Amber can’t answer right now."` + `Retry` (live `codex` was healthy and returning `200`).
-- **Routines & `expired` card state**: backend `assistant_routines` detector runs on a 2-day cadence so `GET /api/assistant/routines` returned `[]` on the fresh demo DB (UI `"Routines"` + `"Run again"` + `"Use your routine"` verified in code/build, not populated in screenshot). `expired` action state shares the `ActionCard` stale/expired footer branch (`"This review expired."` + `"Review again"`).
+### Simulated
+- **503 unavailable state** (`unavailable-{1440,390}.png`): verified via Playwright route intercept returning HTTP `503` → `"Amber can’t answer right now."` + `Retry`, speaker/speaker-off mute icon toggle (`aria-pressed`), and presence of persistent `[data-answer-announcement][aria-live="polite"]` region.
+
+### Pending live-chat re-capture (`UNAVAILABLE (provider quota)`)
+- **Live chat steps** (`thread-*`, `money-review-*`, `history-*`, `receipt-*`, `stale-*`): skipped with `--skip-live-chat` because the `codex` CLI assistant provider hit its ChatGPT plan usage limit until ~13:56 IST. Existing PNGs for those five views remain from baseline capture `4348514` and should be re-captured live (without `--skip-live-chat`) once the provider quota resets.

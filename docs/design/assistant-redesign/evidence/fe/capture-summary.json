@@ -1,6 +1,18 @@
 {
-  "chat_status": 200,
   "voice_transcribed_text": "Breathe me on what needs attention.",
-  "live_chat": "ok",
-  "voice_confirm_rejected_status": 403
+  "live_chat": "UNAVAILABLE (provider quota)",
+  "chat_steps": {
+    "thread": "UNAVAILABLE (provider quota)",
+    "money_review": "UNAVAILABLE (provider quota)",
+    "history": "UNAVAILABLE (provider quota)",
+    "receipt": "UNAVAILABLE (provider quota)",
+    "stale": "UNAVAILABLE (provider quota)"
+  },
+  "assertions": {
+    "voice_focus_cancel_edit_escape_and_pause": "passed",
+    "mobile_44px_targets": "passed",
+    "live_answer_announcement_region": "passed (live reply pending provider quota)",
+    "visible_copy": "passed",
+    "page_errors_and_overflow": "none"
+  }
 }
