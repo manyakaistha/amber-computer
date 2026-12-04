@@ -71,6 +71,7 @@ def token_from_env(environ: Mapping[str, str]) -> str | None:
 # ================================================================================================ enterprise path
 LEGACY = Principal(actor="legacy_static", tenant_id="legacy", user_id=None, auth_method="legacy_static", legacy=True)
 MAX_BODY = 1_000_000
+VOICE_BODY = 8 * 1024 * 1024 + 65536
 ATTACHMENT_BODY = MAX_ATTACHMENT_BYTES + 262_144  # the attachment upload route only: per-file cap plus multipart overhead
 _ATTACHMENT_PATH = re.compile(r"/api/jobs/[^/]+/attachments")
 ScopeResolver = Callable[[str, str], "Awaitable[tuple[str, str] | None] | tuple[str, str] | None"]
@@ -103,6 +104,8 @@ class _Deny(Exception):
 def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, str | None]:
     """(permission, kind, id) for a /api path; kind 'LIST' = scoped listing, 'GLOBAL' = cross-tenant data (legacy only)."""
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
+    if (method, parts) in (("GET", ["assistant", "brief"]), ("POST", ["assistant", "chat"]), ("POST", ["assistant", "transcribe"])):
+        return Permission.READ, "MEMBER", None  # assistant scopes facts before generation
     if parts == ["health"]:
         return None, None, None
     if parts == ["jobs"] and method == "GET":
@@ -213,6 +216,8 @@ class IdentityAuth:
             return
         try:
             if p.legacy:
+                if scope["path"].startswith("/api/assistant/"):
+                    scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, None)}
                 await self.app(scope, receive, send)
                 return
             if self.budgets and self.rate_limit:
@@ -231,7 +236,7 @@ class IdentityAuth:
         body = b""
         if method in ("POST", "PUT", "PATCH", "DELETE"):
             upload = method == "POST" and bool(_ATTACHMENT_PATH.fullmatch(path))
-            body = await self._read_body(receive, ATTACHMENT_BODY if upload else MAX_BODY)
+            body = await self._read_body(receive, ATTACHMENT_BODY if upload else VOICE_BODY if path == "/api/assistant/transcribe" else MAX_BODY)
         wrap_send, new_body, register_project, list_filter = send, body, None, None
         actor_project: str | None = None
         if path.startswith("/api/") or path == "/api":
@@ -263,6 +268,11 @@ class IdentityAuth:
             # #54: who this REST request is, in its own ASGI state (project: X-Amber-Project for creates, else the
             # resource's project); rest.py binds it around its in-process tool call, and only there
             scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, actor_project)}
+            if path.startswith("/api/assistant/"):
+                assert p.user_id
+                with self.store.lock:
+                    projects = self.store.visible_projects(p.tenant_id, p.user_id)
+                    scope["state"]["amber_assistant_jobs"] = set(self.store.list_resources("job", p.tenant_id, projects))
             if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body and not _ATTACHMENT_PATH.fullmatch(path):
                 force = (("resolved_by",) if kind == "hitl" or path.endswith("/reconcile") else ("reviewer",) if kind == "quarantine"
                          else ("connected_by",) if path.endswith("/mcp/connections") else

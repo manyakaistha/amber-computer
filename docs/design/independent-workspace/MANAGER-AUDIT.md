@@ -1,5 +1,7 @@
 # Manager workflow audit and revision
 
+Latest extension: [chat and voice workspace](CHAT-AND-VOICE.md) and [conversation evidence](conversation-evidence/README.md). The original inbox audit remains the foundation of the approval flow; chat is now the first entry point. Terra's new integration and screenshot critique are recorded in the extension.
+
 The rejected design polished controls before giving the information a coherent place. A manager was being asked to approve $1,329,000 while seeing only a supplier code and a price. This revision makes the request, comparison, sources, decision, and resulting business record one continuous task.
 
 ## Council and evidence limits

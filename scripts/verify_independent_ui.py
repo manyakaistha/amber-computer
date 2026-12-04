@@ -31,7 +31,7 @@ def main():
         page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=1, **recording)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto(args.url)
+        page.goto(args.url + ("&" if "?" in args.url else "?") + "view=actions")
         if not args.stale_only:
             expect(page.get_by_role('heading', name='Review inbox', exact=True)).to_be_visible()
             request = page.locator('.queue-item').first

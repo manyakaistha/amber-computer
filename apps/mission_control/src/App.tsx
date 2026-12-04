@@ -25,6 +25,7 @@ import { WorkActivity, WorkMilestones, WorkResult } from "./panels/WorkStory";
 import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
+import { Conversation, type ChatAction } from "./conversation/Conversation";
 
 type Tab =
   | "summary"
@@ -37,8 +38,16 @@ type Tab =
   | "timeline"
   | "search"
   | "audit";
-type Area = "jobs" | "detail" | "actions" | "connections" | "new" | "setup";
+type Area =
+  | "chat"
+  | "jobs"
+  | "detail"
+  | "actions"
+  | "connections"
+  | "new"
+  | "setup";
 const AREAS: Area[] = [
+  "chat",
   "jobs",
   "detail",
   "actions",
@@ -63,7 +72,7 @@ function readRoute() {
   const area = q.get("view") as Area,
     tab = q.get("tab") as Tab;
   return {
-    area: AREAS.includes(area) ? area : ("actions" as Area),
+    area: AREAS.includes(area) ? area : ("chat" as Area),
     tab: TABS.includes(tab) ? tab : ("summary" as Tab),
     job: q.get("job"),
     request: q.get("request"),
@@ -82,6 +91,7 @@ const date = (s: string) =>
 
 export function App() {
   const [route, setRoute] = useState(readRoute);
+  const [chatOpen, setChatOpen] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
@@ -109,6 +119,7 @@ export function App() {
       }
       window.history.pushState(null, "", `${window.location.pathname}?${q}`);
       setRoute(next);
+      setChatOpen(false);
       setCitation(null);
       if (more.current) more.current.open = false;
       if (palette.current?.open) palette.current.close();
@@ -123,6 +134,7 @@ export function App() {
   useEffect(() => {
     const pop = () => {
       setRoute(readRoute());
+      setChatOpen(false);
       setCitation(null);
     };
     window.addEventListener("popstate", pop);
@@ -241,12 +253,18 @@ export function App() {
           <button
             className="topbar-brand"
             aria-label="Amber home"
-            onClick={() => go("actions")}
+            onClick={() => go("chat")}
           >
             <span className="workspace-mark">a</span>
             <strong>Amber</strong>
           </button>
           <nav aria-label="Workspace" className="topbar-nav">
+            <button
+              aria-current={route.area === "chat" ? "page" : undefined}
+              onClick={() => go("chat")}
+            >
+              Ask Amber
+            </button>
             <button
               aria-current={route.area === "actions" ? "page" : undefined}
               onClick={() => go("actions")}
@@ -305,6 +323,45 @@ export function App() {
           id="workspace-main"
           className={`workspace-content${route.area === "detail" ? " detail-content" : ""}`}
         >
+          <Conversation
+            visible={route.area === "chat" || chatOpen}
+            drawer={route.area !== "chat"}
+            context={{
+              job_id:
+                route.area === "detail"
+                  ? jobId
+                  : route.area === "actions"
+                    ? route.job
+                    : null,
+              view: route.area === "detail" ? route.tab : route.area,
+              request_id: route.request,
+            }}
+            onClose={() => setChatOpen(false)}
+            onAction={(action: ChatAction) =>
+              go(
+                "detail",
+                action.job_id,
+                action.kind === "review_request" ? "hitl" : "summary",
+                action.request_id ?? null,
+              )
+            }
+          />
+          {route.area !== "chat" && (
+            <button
+              className="context-chat-box"
+              onClick={() => setChatOpen(true)}
+            >
+              <span className="amber-seal small">a</span>
+              <span>
+                {route.area === "detail" ||
+                (route.area === "actions" && route.job)
+                  ? "Ask Amber about this job…"
+                  : "Ask Amber about your workspace…"}
+              </span>
+              <small>Chat & voice</small>
+              <Icon name="arrow" />
+            </button>
+          )}
           {listError && (
             <div className="banner banner-err" role="alert">
               Unable to refresh jobs. Existing data may be out of date.{" "}

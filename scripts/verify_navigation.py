@@ -18,7 +18,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width':1440,'height':1000})
     errors = []
     page.on('pageerror',lambda error:errors.append(str(error)))
-    page.goto(args.url)
+    page.goto(args.url + ("&" if "?" in args.url else "?") + "view=actions")
     expect(page.locator('.decision-offer')).to_contain_text('Cobalt',timeout=20000)
     state = page.evaluate("async()=>{const {api,ws,demo}=await import('/src/api.ts');return {jobs:await api.jobs(),requests:await ws.nextActions(),demo:await demo.status()}}")
     assert state['demo'] is not None and state['requests']['items']

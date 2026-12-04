@@ -280,7 +280,7 @@ def main() -> int:
     if args.live:
         os.environ["AMBER_E2E_LIVE"] = "1"  # the specialist launcher is hermetic unless it opts in
     else:
-        for key in [k for k in os.environ if k.startswith("AMBER_") or k == "ANTHROPIC_API_KEY"]:
+        for key in [k for k in os.environ if (k.startswith("AMBER_") and not k.startswith(("AMBER_ASSISTANT_", "AMBER_TRANSCRIPTION_", "AMBER_WHISPER_"))) or k == "ANTHROPIC_API_KEY"]:
             del os.environ[key]
     token = args.token or secrets.token_urlsafe(24)
     for sig in ("SIGTERM", "SIGBREAK"):

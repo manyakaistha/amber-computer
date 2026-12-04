@@ -40,7 +40,10 @@ export function ManagerInbox({
   useEffect(() => {
     const requested = items.find((i) => i.ref === selectedRef);
     if (requested && requested.ref !== held?.ref) setHeld(requested);
-    else if (!held && items[0]) setHeld(items[0]);
+    else if (!held && items[0]) {
+      setHeld(items[0]);
+      onSelect(items[0]);
+    }
     // Keep a resolved request open for its receipt instead of unexpectedly replacing the user's page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRef, requests.data]);

@@ -1332,7 +1332,12 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
     api = Api(engine, server, economics_dir, identity_store=identity_store, registry=registry, vault=vault,
               gmail_server=gmail_server, notifications=notifications,
               workspace=WorkspaceStore(workspace_db) if workspace_db else None)
+    from amberd.assistant_api import AssistantApi
+    assistant = AssistantApi(api)
     routes = [
+        Route("/assistant/brief", assistant.brief),
+        Route("/assistant/chat", assistant.chat, methods=["POST"]),
+        Route("/assistant/transcribe", assistant.transcribe, methods=["POST"]),
         Route("/health", api.health),
         Route("/jobs", api.list_jobs),
         Route("/jobs/{job_id}", api.job_detail),
