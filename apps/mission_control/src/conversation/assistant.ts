@@ -23,6 +23,7 @@ export type Receipt = Record<string, unknown>;
 export type Review = { facts?: (string | { label: string; value: unknown })[]; details?: string[]; consequence?: string; citation_ids?: string[] };
 type Section = { title?: string; heading?: string; body?: string; bullets?: string[] };
 export type Suggestion = { label: string; prompt: string };
+export type Outcome = { kind: string; text: string; receipt_ids: string[] };
 export type Reply = {
   thread_id?: string;
   message_id?: string;
@@ -38,7 +39,7 @@ export type Reply = {
   executed?: Receipt[];
   review?: Review;
   routine_id?: string;
-  outcome?: { kind: "approved" | "draft_created" | "staged" | "none"; text: string; receipt_ids: string[] };
+  outcome?: Outcome;
 };
 type BriefRequest = {
   hitl_id: string;

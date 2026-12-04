@@ -272,7 +272,7 @@ def main():
         approved = send_text(page, "confirm")
         (receipt,) = approved["executed"]
         assert receipt["action_id"] == action_id and receipt["status"] == "APPROVED", receipt
-        expect(page.locator(".chat-receipt").last).to_contain_text("approved")
+        expect(page.locator(".chat-receipt").last).to_contain_text("drafted, unissued, supplier not notified")
         for _ in range(30):
             committed = drafts(ledger())
             if committed:
@@ -287,7 +287,7 @@ def main():
 
         page.reload()
         restore_thread(page, MONEY_PROMPT, thread)
-        expect(page.locator(".chat-receipt").last).to_contain_text("approved")
+        expect(page.locator(".chat-receipt").last).to_contain_text("drafted, unissued, supplier not notified")
         restore_thread(page, BRIEF_PROMPT, stale_thread)
         with page.expect_response(lambda response: response.url.endswith("/execute")) as stale:
             page.locator(".money-card").get_by_role("button", name="Confirm", exact=True).click()

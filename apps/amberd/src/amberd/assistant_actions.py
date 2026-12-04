@@ -1,5 +1,6 @@
 """Bind assistant decisions to the exact packet and recheck inside the HITL write."""
 
+import asyncio
 import json
 import re
 from contextvars import ContextVar
@@ -7,11 +8,13 @@ from datetime import date
 
 from amber_harness import core, receipts
 from amber_harness.clock import iso
+from amber_harness.completion import completion
 from amber_harness.engine import _deferred_plan
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.planner.adaptive import deferred_intake_planner
 
 from amberd import assistant_store as state
+from amberd.assistant_outcomes import format_usd
 
 CONFIRM = re.compile(r"(?:confirm|yes,? approve|approve it)[.!]?", re.IGNORECASE)
 _DELEGATE = re.compile(
@@ -112,13 +115,14 @@ async def resolve_hitl(engine, **args):
         if typed and state.pending_money(c, owner, thread_id):
             raise core.EngineError("STALE_NONCE", "There must be exactly one pending confirmation")
         try:
-            checked_ticket(c, binding)
+            ticket = checked_ticket(c, binding)
         except core.EngineError as exc:
             if exc.code != "STALE":
                 raise
             raise core.EngineError("STALE_NONCE", str(exc)) from exc
+        now = iso(engine.clock.now())
         result = core.resolve_hitl(
-            c, **args, now=iso(engine.clock.now()), intake_planner=planner,
+            c, **args, now=now, intake_planner=planner,
             known_types=set(engine.handlers), side_effecting_types=engine.side_effecting_types(),
         )
         dispatch = [dict(r) for r in c.execute(
@@ -127,13 +131,71 @@ async def resolve_hitl(engine, **args):
         )]
         receipt = {
             **result, "receipt_id": action_id, "action_id": action_id,
-            "kind": action["kind"], "dispatch_receipts": dispatch,
+            "kind": action["kind"], "dispatch_receipts": dispatch, "recorded_at": now,
         }
         c.execute("UPDATE assistant_actions SET state='done', receipt=? WHERE id=?",
                   (json.dumps(receipt), action_id))
-        return result
+        effects = _effects(_packet(ticket))
+        draft = None
+        if result["status"] == "APPROVED" and len(effects) == len(dispatch) == 1:
+            effect = effects[0]
+            if (effect["connector"], effect["action"], effect["mode"]) == ("erp", "create_po_draft", "DRAFT"):
+                draft = effect["args"]
+        return result, receipt, draft
 
-    return await engine._tx(resolve)
+    result, receipt, draft = await engine._tx(resolve)
+    if draft is not None:
+        await observe_draft(engine, receipt, draft)
+    return result
+
+
+async def observe_draft(engine, receipt, args):
+    """Give the scheduler a short window to commit the exact draft this approval released."""
+    job_id = receipt["job_id"]
+    dispatch_id = receipt["dispatch_receipts"][0]["receipt_id"]
+
+    def observe(c):
+        row = c.execute(
+            """SELECT l.external_ref, l.response_json, l.committed_at
+               FROM dispatch_receipts d JOIN idempotency_ledger l ON l.idem_key=d.consumed_idem_key
+               WHERE d.receipt_id=? AND l.job_id=d.job_id AND l.node_id=d.effect_node_id
+                 AND l.request_hash=d.request_hash AND l.status='COMMITTED'
+                 AND l.connector='erp' AND l.action='create_po_draft' AND l.mode='DRAFT'""",
+            (dispatch_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        response = json.loads(row["response_json"] or "{}")
+        number = response.get("po_number") or row["external_ref"]
+        orders = completion(c, job_id)["domain"]["purchase_orders"]
+        if not number or not any(o["po_number"] == number and o["reached"] == "DRAFTED" for o in orders):
+            return True
+        directory = c.execute(
+            "SELECT output_ref FROM dag_nodes WHERE job_id=? AND node_id='directory' AND status='SUCCEEDED'",
+            (job_id,),
+        ).fetchone()
+        supplier = None
+        if directory and directory["output_ref"]:
+            try:
+                data = json.loads(engine.store.blobs.get(directory["output_ref"]))
+                supplier = next((v.get("legal_name") for v in data.get("result", {}).get("vendors", [])
+                                 if v.get("vendor_id") == args.get("vendor_id")), None)
+            except (OSError, ValueError, RuntimeError):
+                # The committed draft still stands if the supplier directory can't be read.
+                pass
+        receipt["purchase_order_draft"] = {
+            "po_number": number, "supplier": supplier, "amount_usd": args.get("amount_usd"),
+            "recorded_at": row["committed_at"],
+        }
+        c.execute("UPDATE assistant_actions SET receipt=? WHERE id=?",
+                  (json.dumps(receipt), receipt["action_id"]))
+        return True
+
+    deadline = asyncio.get_running_loop().time() + 2
+    while not await engine.store.tx(observe):
+        if asyncio.get_running_loop().time() >= deadline:
+            break
+        await asyncio.sleep(0.1)
 
 
 _ANSWER_FIELDS = frozenset({
@@ -175,14 +237,6 @@ def plain_summary(text):
 
 
 _REV = re.compile(r"\b[Rr]ev\.?\s+([A-Z]|\d+)\b")
-
-
-def format_usd(value):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    if isinstance(value, float) and not value.is_integer():
-        return f"${value:,.2f}"
-    return f"${int(value):,}"
 
 
 def format_date(value):
