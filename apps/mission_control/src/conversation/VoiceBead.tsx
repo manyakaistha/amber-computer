@@ -112,11 +112,11 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
         float lvl = clamp(level, 0.0, 1.0);
         vec3 colA; vec3 colB; vec3 colC; vec3 colD; vec3 base; float tScale;
         if (listeningMode) {
-          colA = vec3(0.10, 0.55, 1.00);  // vivid azure
-          colB = vec3(0.17, 0.27, 1.00);  // electric blue
-          colC = vec3(0.56, 0.26, 0.98);  // violet
-          colD = vec3(0.06, 0.84, 1.00);  // a touch of cyan
-          base = vec3(0.04, 0.07, 0.50);
+          colA = vec3(0.47, 0.64, 0.90);  // soft sky
+          colB = vec3(0.50, 0.55, 0.85);  // periwinkle
+          colC = vec3(0.64, 0.58, 0.86);  // lavender
+          colD = vec3(0.52, 0.78, 0.86);  // misty cyan
+          base = vec3(0.36, 0.43, 0.66);
           tScale = 0.46;
         } else if (speakingMode) {
           colA = vec3(0.02, 0.80, 0.72);  // teal
@@ -139,13 +139,14 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
 
         float ax = max(1.0, aspect / (1.0 + (aspect - 1.0) * 0.5));
         vec2 q = vec2(p.x / (1.0 + (aspect - 1.0) * 0.5), p.y);
-        q += 0.20 * vec2(sin(q.y * 2.4 + t * 1.3 + 1.7), sin(q.x * 1.7 / ax - t * 1.1));
+        q += (0.16 + 0.34 * grow) * vec2(sin(q.y * 2.4 + t * 1.3 + 1.7), sin(q.x * 1.7 / ax - t * 1.1));
 
-        vec2 c0 = vec2(ax * (-0.72 + 0.20 * sin(t * 0.83 + 0.4)), 0.42 * sin(t * 1.07 + 0.2));
-        vec2 c1 = vec2(ax * (-0.24 + 0.24 * sin(t * 0.67 + 2.1)), 0.48 * sin(t * 0.93 + 3.3));
-        vec2 c2 = vec2(ax * ( 0.26 + 0.24 * sin(t * 0.71 + 4.0)), 0.46 * sin(t * 1.21 + 1.1));
-        vec2 c3 = vec2(ax * ( 0.74 + 0.20 * sin(t * 0.79 + 5.2)), 0.42 * sin(t * 0.99 + 4.6));
-        float sc = 1.0 + 0.26 * grow;
+        float tr = 1.0 + 0.9 * grow;
+        vec2 c0 = vec2(ax * (-0.72 + 0.20 * tr * sin(t * 0.83 + 0.4)), 0.42 * sin(t * 1.07 + 0.2));
+        vec2 c1 = vec2(ax * (-0.24 + 0.24 * tr * sin(t * 0.67 + 2.1)), 0.48 * sin(t * 0.93 + 3.3));
+        vec2 c2 = vec2(ax * ( 0.26 + 0.24 * tr * sin(t * 0.71 + 4.0)), 0.46 * sin(t * 1.21 + 1.1));
+        vec2 c3 = vec2(ax * ( 0.74 + 0.20 * tr * sin(t * 0.79 + 5.2)), 0.42 * sin(t * 0.99 + 4.6));
+        float sc = 1.0 + 0.42 * grow;
         float rA = 0.82 * sc; float rB = 0.74 * sc; float rC = 0.78 * sc; float rD = 0.70 * sc;
         vec2 e0 = (q - c0) / vec2(rA * (0.55 + 0.45 * ax), rA);
         vec2 e1 = (q - c1) / vec2(rB * (0.55 + 0.45 * ax), rB);
@@ -170,13 +171,13 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
         o = mix(o, vec3(0.88, 0.94, 1.0), smoothstep(1.3, 2.8, W) * (0.04 + 0.08 * lvl));
         // Inner glow hugging the pill edge, concentric with its radii.
         float rim = smoothstep(0.55, 1.0, r);
-        o += mix(field, vec3(0.86, 0.92, 1.0), 0.45) * rim * rim * (0.12 + 0.22 * lvl);
+        o += mix(field, vec3(0.94, 0.96, 1.0), 0.65) * rim * rim * (0.07 + 0.12 * lvl);
         // Gentle top light, as on the other glass layers.
         o += vec3(0.85, 0.92, 1.0) * restSpec * 0.07;
         // Level brightens the whole surface; saturation stays rich.
         o *= 0.93 + 0.14 * lvl;
         float lum = dot(o, vec3(0.299, 0.587, 0.114));
-        o = mix(vec3(lum), o, 1.18);
+        o = mix(vec3(lum), o, 0.9);
         c = clamp(o, 0.0, 1.0);
         c += (hash(gl_FragCoord.xy) - 0.5) / 120.0;
       } else if (stateMode > 3.5 && stateMode < 4.5) {

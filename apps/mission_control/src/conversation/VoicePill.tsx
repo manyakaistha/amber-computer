@@ -452,8 +452,9 @@ export function VoicePill({
         let next = cur + (target - cur) * alpha;
         if (target === 0 && next < 0.002) next = 0;
         smoothedLevelRef.current = next;
-        drawLevel = next;
-        flowPhaseRef.current += dt * (0.5 + next * 2.2);
+        // Perceptual curve so ordinary speech reads as clearly active motion.
+        drawLevel = Math.pow(next, 0.6);
+        flowPhaseRef.current += dt * (0.55 + drawLevel * 5.5);
         huePhaseRef.current += dt * (0.4 + next * 2.0);
         phase = flowPhaseRef.current;
       } else if (curState === "speaking") {

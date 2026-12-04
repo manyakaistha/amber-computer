@@ -211,18 +211,18 @@
 .voice-pill[data-state="listening"],
 .voice-pill[data-state="transcribing"],
 .voice-pill[data-state="pending-send"] {
-  --voice-rim: #6f86f0;
-  --voice-glow: 72, 112, 255;
+  --voice-rim: #9aa8d8;
+  --voice-glow: 128, 146, 210;
   --voice-halo:
-    0 0 calc(10px + var(--voice-level, 0) * 22px) calc(var(--voice-level, 0) * 3px)
-      rgba(var(--voice-glow), calc(0.30 + var(--voice-level, 0) * 0.40)),
-    0 0 4px 1px rgba(var(--voice-glow), 0.30);
+    0 0 calc(8px + var(--voice-level, 0) * 16px) calc(var(--voice-level, 0) * 2px)
+      rgba(var(--voice-glow), calc(0.16 + var(--voice-level, 0) * 0.22)),
+    0 0 3px 1px rgba(var(--voice-glow), 0.18);
 }
 
 .voice-pill[data-state="transcribing"],
 .voice-pill[data-state="pending-send"] {
-  --voice-rim: #8d9ff0;
-  --voice-glow: 104, 142, 250;
+  --voice-rim: #a9b4dc;
+  --voice-glow: 138, 156, 214;
 }
 
 /* Soft inner glow hugging the rim (concentric with the bezel), swelling with the voice. */
@@ -236,27 +236,27 @@
   corner-shape: round;
   pointer-events: none;
   box-shadow: inset 0 0 calc(10px + var(--voice-level, 0) * 12px) calc(var(--voice-level, 0) * 2px)
-    rgba(188, 212, 255, calc(0.34 + var(--voice-level, 0) * 0.42));
+    rgba(232, 238, 255, calc(0.22 + var(--voice-level, 0) * 0.26));
 }
 
 .voice-pill[data-state="listening"] .voice-pill-bead,
 .voice-pill[data-state="transcribing"] .voice-pill-bead,
 .voice-pill[data-state="pending-send"] .voice-pill-bead {
-  --orb-a: 26, 140, 255;
-  --orb-b: 44, 70, 255;
-  --orb-c: 142, 66, 250;
-  --orb-d: 18, 214, 255;
-  background: #0a1486;
+  --orb-a: 120, 163, 230;
+  --orb-b: 128, 140, 217;
+  --orb-c: 163, 148, 219;
+  --orb-d: 133, 199, 219;
+  background: #5c6da8;
   box-shadow: none;
 }
 
 .voice-pill[data-state="transcribing"] .voice-pill-bead,
 .voice-pill[data-state="pending-send"] .voice-pill-bead {
-  --orb-a: 78, 142, 255;
-  --orb-b: 62, 88, 240;
-  --orb-c: 118, 112, 250;
-  --orb-d: 132, 204, 255;
-  background: #12208a;
+  --orb-a: 136, 168, 228;
+  --orb-b: 122, 134, 210;
+  --orb-c: 150, 146, 214;
+  --orb-d: 160, 200, 230;
+  background: #66749f;
 }
 
 .voice-pill[data-state="speaking"] .voice-pill-bead {
@@ -319,7 +319,7 @@
 }
 
 .voice-pill--css-fallback[data-state="listening"] .voice-pill-bead {
-  filter: saturate(1.15) brightness(calc(1 + var(--voice-level, 0) * 0.2));
+  filter: brightness(calc(1 + var(--voice-level, 0) * 0.18));
 }
 
 .voice-pill[data-state="pending-send"] .voice-pill-cue-pending {
