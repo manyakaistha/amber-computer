@@ -1,0 +1,8 @@
+{
+  "source": "amberd.cli.log",
+  "events": [
+    "2026-12-04 15:19:43,352 amberd.assistant_api Assistant chat disconnected: ClientDisconnected",
+    "2026-12-04 15:21:59,165 amberd.assistant_providers Codex assistant provider unavailable: TimeoutError",
+    "2026-12-04 15:21:59,166 amberd.assistant_api Assistant chat provider failure after 90.02s: AssistantUnavailable (cause: TimeoutError)"
+  ]
+}

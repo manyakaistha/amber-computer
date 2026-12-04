@@ -36,7 +36,7 @@ uv run --no-project --with playwright python scripts/verify_navigation.py \
 
 The demo ran in a separate terminal. Navigation used a second fresh sandbox on the same ports after seeding finished. The assistant run used Playwright's bundled Linux Chromium. The navigation run used `/usr/bin/chromium`. The speech fixture used a locally extracted eSpeak NG 1.52.0 and a mono 48 kHz WAV.
 
-The [assistant run](capture-summary.json) passed with local transcription and live Codex chat. One live 503 recovered through Retry. The intentional unavailable screenshot used a separate simulated 503. Typed confirmation recorded one draft, the receipt survived reload, the earlier review became stale, and voice confirmation returned 403. The [navigation run](navigation-verification.json) passed all 44 px and overflow checks at 1024, 820, and 390 px, along with keyboard, touch, and reduced-motion checks.
+The [assistant run](capture-summary.json) passed with local transcription and live Codex chat. The recorded Retry came from the simulated outage used for the unavailable screenshot. See the [final verification](../final-503/README.md) for the live timeout trace. Typed confirmation recorded one draft, the receipt survived reload, the earlier review became stale, and voice confirmation returned 403. The [navigation run](navigation-verification.json) passed all 44 px and overflow checks at 1024, 820, and 390 px, along with keyboard, touch, and reduced-motion checks.
 
 A Chromium comparison on the same demo data swapped in the baseline CSS from `22228e9`. The sampled shell, Home, Inbox, Jobs, job detail, and Connections bounds matched at all three capture widths.
 

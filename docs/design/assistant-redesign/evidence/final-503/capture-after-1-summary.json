@@ -1,0 +1,23 @@
+{
+  "voice_transcribed_text": "Briefly on what needs attention.",
+  "chat_status": 200,
+  "live_chat": "ok",
+  "voice_confirm_rejected_status": 403,
+  "receipt_after_reload": true,
+  "receipt_compatibility": [
+    "action.receipt",
+    "executed",
+    "missing with job link"
+  ],
+  "confirmed_by": "typed",
+  "assertions": {
+    "voice_focus_cancel_edit_escape_and_pause": "passed",
+    "mobile_44px_targets": "passed",
+    "live_answer_announcement": "passed",
+    "visible_copy": "passed",
+    "page_errors_and_overflow": "none"
+  },
+  "provider_503_retries": [],
+  "live_chat_503_count": 0,
+  "simulated_chat_503_count": 1
+}

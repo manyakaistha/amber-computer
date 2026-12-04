@@ -8,15 +8,87 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from time import monotonic, time
 from urllib.parse import urlparse
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Page, Request, Response, expect, sync_playwright
 
 SIZES = [(1440, 1000), (820, 960), (390, 844)]
 BRIEF_PROMPT = "What needs my review? Show the current supplier decision, a Review request action, and suggested next steps."
 MONEY_PROMPT = "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do."
-PROVIDER_RETRIES: list[str] = []
 RAW_COPY = re.compile(r"\bV-[A-Z]\b|GMT[+-]|\bP80\b|engine clock", re.IGNORECASE)
+
+
+class ChatTrace:
+    def __init__(self, out: Path):
+        self.out = out / "chat-503-trace.json"
+        self.started = monotonic()
+        self.requests: dict[Request, dict] = {}
+        self.failures: list[dict] = []
+        self.simulated = False
+        self.save()
+
+    def watch(self, page: Page, label: str) -> None:
+        page.on("request", lambda request: self.request(request, label))
+        page.on("requestfailed", self.failed)
+        page.on("response", self.response)
+        page.on("requestfinished", self.finished)
+
+    def save(self) -> None:
+        self.out.write_text(json.dumps(self.failures, indent=2) + "\n", encoding="utf-8")
+
+    def request(self, request: Request, label: str) -> None:
+        if request.method != "POST" or not request.url.endswith("/api/assistant/chat"):
+            return
+        body = request.post_data_json
+        self.requests[request] = {
+            "id": len(self.requests) + 1,
+            "page": label,
+            "thread_id": body.get("thread_id"),
+            "input_mode": body.get("input_mode", "text"),
+            "started_s": monotonic() - self.started,
+            "started_unix_s": time(),
+            "state": "in flight",
+            "simulated": self.simulated,
+        }
+
+    def failed(self, request: Request) -> None:
+        if entry := self.requests.get(request):
+            entry.update(state="failed", failure=request.failure, ended_s=monotonic() - self.started)
+
+    def response(self, response: Response) -> None:
+        if entry := self.requests.get(response.request):
+            entry.update(status=response.status, response_s=monotonic() - self.started)
+
+    def finished(self, request: Request) -> None:
+        if entry := self.requests.get(request):
+            now = monotonic() - self.started
+            entry.update(state="finished", ended_s=now)
+            if entry.get("status") != 503:
+                return
+            response = request.response()
+            record = {
+                "request": dict(entry),
+                "elapsed_s": entry["response_s"] - entry["started_s"],
+                "preceding_10s": [
+                    dict(other) for other in self.requests.values()
+                    if other is not entry and other.get("ended_s", now) >= now - 10
+                ],
+            }
+            try:
+                record["body"] = response.json()
+            except ValueError:
+                record["body"] = response.text()
+            self.failures.append(record)
+            self.save()
+            print(json.dumps(record), flush=True)
+
+    def counts(self) -> dict[str, int]:
+        simulated = sum(record["request"]["simulated"] for record in self.failures)
+        return {
+            "live_chat_503_count": len(self.failures) - simulated,
+            "simulated_chat_503_count": simulated,
+        }
 
 
 def ensure_audio_fixture(audio_path: Path) -> Path:
@@ -155,6 +227,8 @@ def main() -> None:
     assert urlparse(args.url).hostname in ("localhost", "127.0.0.1")
     args.out.mkdir(parents=True, exist_ok=True)
     audio = ensure_audio_fixture(args.audio)
+    trace = ChatTrace(args.out)
+    provider_retries: list[str] = []
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -170,6 +244,7 @@ def main() -> None:
             timezone_id="Asia/Kolkata",
         )
         page = context.new_page()
+        trace.watch(page, "workspace")
         device = context.new_cdp_session(page)
         errors: list[str] = []
         page.on("pageerror", lambda error: errors.append(f"pageerror: {error}"))
@@ -200,14 +275,15 @@ def main() -> None:
                 page.get_by_role("button", name="Send message").click()
             status = event.value.status
             body = event.value.json()
-            if status == 503 and page.get_by_role("button", name="Retry").last.is_visible():
-                # Exercise the real Retry path once; the count is recorded honestly.
-                PROVIDER_RETRIES.append(prompt)
+            if status == 503 and not trace.simulated:
+                retry = page.get_by_role("button", name="Retry").last
+                expect(retry).to_be_visible()
+                provider_retries.append(prompt)
                 with page.expect_response(
                     lambda response: response.url.endswith("/api/assistant/chat"),
                     timeout=120000,
                 ) as event:
-                    page.get_by_role("button", name="Retry").last.click()
+                    retry.click()
                 status = event.value.status
                 body = event.value.json()
             if status == 200:
@@ -242,7 +318,20 @@ def main() -> None:
                 has_touch=width == 390,
                 timezone_id="Asia/Kolkata",
             )
+            # Freeze the real FLIP animations at creation, before Playwright can miss the frame.
+            mctx.add_init_script("""(() => {
+                const animate = Element.prototype.animate;
+                Element.prototype.animate = function (keyframes, options) {
+                    const animation = animate.call(this, keyframes, options);
+                    if (options?.duration === 420 && this.matches(".chat-composer, .compact-voice")) {
+                        animation.pause();
+                        animation.currentTime = 90;
+                    }
+                    return animation;
+                };
+            })();""")
             motion = mctx.new_page()
+            trace.watch(motion, "transition")
             motion.on("pageerror", lambda error: errors.append(f"transition pageerror: {error}"))
             motion.goto(args.url)
             expect(motion.locator(".hero-voice button")).to_be_visible(timeout=20000)
@@ -256,13 +345,8 @@ def main() -> None:
             motion.evaluate(
                 """() => {
                     const pill = document.querySelector('.compact-voice');
-                    const flip = pill.getAnimations().find(a => a.effect?.getTiming().duration === 420);
+                    const flip = pill.getAnimations().find(a => a.currentTime === 90 && a.playState === 'paused');
                     if (!flip) throw new Error('Voice FLIP did not run at speech onset');
-                    for (const animation of document.getAnimations()) {
-                        if (animation.effect?.getTiming().duration !== 420) continue;
-                        animation.pause();
-                        animation.currentTime = 90;
-                    }
                 }"""
             )
             shot(motion, "transition", width)
@@ -330,6 +414,7 @@ def main() -> None:
 
         # 4. Simulated 503 unavailable state
         nav.get_by_role("button", name="Ask Amber").click()
+        trace.simulated = True
         page.route(
             "**/api/assistant/chat",
             lambda route: route.fulfill(
@@ -353,6 +438,7 @@ def main() -> None:
         expect(mute).to_have_attribute("aria-pressed", "false")
         resize(*SIZES[0])
         page.unroute("**/api/assistant/chat")
+        trace.simulated = False
         page.goto(args.url)
         expect(page.locator(".home-request").first).to_be_visible(timeout=30000)
 
@@ -363,6 +449,7 @@ def main() -> None:
             timezone_id="Asia/Kolkata",
         )
         vpage = vctx.new_page()
+        trace.watch(vpage, "voice")
         vpage.on("pageerror", lambda error: errors.append(f"voice pageerror: {error}"))
         vpage.goto(args.url)
         expect(vpage.locator(".hero-voice button")).to_be_visible(timeout=20000)
@@ -423,10 +510,10 @@ def main() -> None:
                 }
             )
             assert not errors, errors
+            live_summary.update(trace.counts())
             (args.out / "capture-summary.json").write_text(
                 json.dumps(live_summary, indent=2) + "\n", encoding="utf-8"
             )
-            live_summary["provider_503_retries"] = PROVIDER_RETRIES
             print(json.dumps(live_summary, indent=2))
             browser.close()
             return
@@ -584,7 +671,8 @@ def main() -> None:
             "visible_copy": "passed",
             "page_errors_and_overflow": "none",
         }
-        live_summary["provider_503_retries"] = PROVIDER_RETRIES
+        live_summary["provider_503_retries"] = provider_retries
+        live_summary.update(trace.counts())
         (args.out / "capture-summary.json").write_text(
             json.dumps(live_summary, indent=2) + "\n", encoding="utf-8"
         )
