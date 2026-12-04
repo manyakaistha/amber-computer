@@ -150,11 +150,15 @@ async def test_voice_cannot_confirm_and_typed_confirmation_executes_once(live, p
     before = await writes(stack)
     voice = await chat(stack, "yes, approve", thread_id=thread_id, input_mode="voice")
     assert voice.status_code == 200 and "executed" not in voice.json()
-    assert [a["state"] for a in voice.json()["actions"]] == ["expired"]
+    # A spoken confirmation never approves money but keeps the review live.
+    assert [a["state"] for a in voice.json()["actions"]] == ["staged"]
+    assert "typed or tapped" in voice.json()["text"]
     denied = await stack.http.post(path + "/execute", headers=hdr(stack.ids.amy[1]), json={
         "thread_id": thread_id, "confirm": True, "input_mode": "voice",
     })
     assert denied.status_code == 403
+    unrelated = await chat(stack, "Show me the evidence", thread_id=thread_id)
+    assert "expired" in [a["state"] for a in unrelated.json()["actions"] if a.get("money")]
     stale_after_voice = await chat(stack, "confirm", thread_id=thread_id)
     assert stale_after_voice.status_code == 200 and "executed" not in stale_after_voice.json()
     assert await writes(stack) == before

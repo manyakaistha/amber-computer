@@ -695,7 +695,16 @@ class AssistantApi:
 
         confirmation = bool(workflow.CONFIRM.fullmatch(message.strip()))
         reserved = None
-        if not new_thread:
+        # A spoken "confirm" can never approve money, but it must not silently
+        # discard the review either: keep the stage live for a typed/tapped confirm.
+        voice_confirm = confirmation and mode == "voice"
+        if voice_confirm and not new_thread:
+            actions = await self.store.read(lambda c: [
+                json.loads(row["action"]) | {"state": "staged"}
+                for row in db.pending_money(c, owner, thread_id)
+                if visible is None or json.loads(row["action"])["job_id"] in visible
+            ])
+        elif not new_thread:
             reserved, actions = await self.store.tx(lambda c: db.claim_money_turn(
                 c, owner, thread_id, confirmation and mode == "text" and routine_id is None, visible,
             ))
@@ -709,6 +718,8 @@ class AssistantApi:
                     return result
                 executed.append(result)
                 summary = "The review has a receipt below."
+            elif voice_confirm and actions:
+                summary = "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review."
             elif actions:
                 summary = "The review window expired. Request a fresh review to proceed."
             else:
