@@ -199,7 +199,7 @@ def main():
         page.keyboard.press('Escape')
         expect(page.get_by_role('dialog',name='Recent activity',exact=True)).not_to_be_visible()
         checks.append('390px layout has no overflow; top navigation and activity open/Escape work')
-        page.get_by_role('navigation', name='Workspace').get_by_role('button', name='Connections', exact=True).click()
+        page.get_by_role('button', name='Settings', exact=True).click()
         expect(page.get_by_role('heading', name='Connections', exact=True)).to_be_visible()
         expect(page.get_by_text('No connected services yet', exact=True)).to_be_visible()
         page.locator('.connection-panels details.inspect summary').first.click()

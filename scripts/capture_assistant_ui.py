@@ -441,7 +441,7 @@ def main() -> None:
             expect(page.locator(".decision-offer")).to_contain_text("1,329,000", timeout=30000)
             capture("inbox")
 
-            nav.get_by_role("button", name="Connections").click()
+            page.get_by_role("button", name="Settings", exact=True).click()
             expect(page.get_by_role("heading", name="Messages awaiting assignment")).to_be_visible()
             expect(page.get_by_text("No sends to reconcile")).to_be_visible()
             capture("connections")

@@ -10,14 +10,14 @@ import { HitlPanel } from "./panels/Hitl";
 import { Overview } from "./panels/Overview";
 import { LedgerPanel } from "./panels/Ledger";
 import { Composer, PlanReviewView } from "./panels/Composer";
-import { ConnectionsPanel } from "./panels/Inboxes";
 import {
   CompletionPanel,
   EvidenceSearchPanel,
   TimelinePanel,
 } from "./panels/JobExtras";
-import { Onboarding } from "./panels/Onboarding";
+import { Settings, SETTINGS_SECTIONS, type SettingsSection } from "./settings/Settings";
 import type { Citation, Job } from "./types";
+import type { NextAction } from "./workspaceTypes";
 import { humanize, Panel, StatusPill, workspaceTime } from "./ui";
 import { useJob } from "./useJob";
 import { UploadEvidence } from "./panels/UploadEvidence";
@@ -27,6 +27,7 @@ import { WorkActivity, WorkMilestones, WorkResult } from "./panels/WorkStory";
 import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
+import { PrimaryNav } from "./shell/PrimaryNav";
 import { Conversation } from "./conversation/Conversation";
 import { isReview } from "./conversation/assistant";
 
@@ -46,18 +47,11 @@ type Area =
   | "jobs"
   | "detail"
   | "actions"
-  | "connections"
-  | "new"
-  | "setup";
-const AREAS: Area[] = [
-  "chat",
-  "jobs",
-  "detail",
-  "actions",
-  "connections",
-  "new",
-  "setup",
-];
+  | "settings"
+  | "new";
+const AREAS: Area[] = ["chat", "jobs", "detail", "actions", "settings", "new"];
+// Old deep links: ?view=connections and ?view=setup now open the matching Settings section.
+const LEGACY_SETTINGS: Record<string, SettingsSection> = { connections: "connections", setup: "setup" };
 const TABS: Tab[] = [
   "summary",
   "dag",
@@ -72,9 +66,13 @@ const TABS: Tab[] = [
 ];
 function readRoute() {
   const q = new URLSearchParams(window.location.search);
-  const area = q.get("view") as Area,
+  const view = q.get("view") ?? "",
     tab = q.get("tab") as Tab;
+  const legacy = LEGACY_SETTINGS[view];
+  const area = (legacy ? "settings" : view) as Area;
+  const requested = (legacy ?? q.get("section")) as SettingsSection;
   return {
+    section: SETTINGS_SECTIONS.includes(requested) ? requested : ("connections" as SettingsSection),
     area: AREAS.includes(area) ? area : ("chat" as Area),
     tab: TABS.includes(tab) ? tab : ("summary" as Tab),
     job: q.get("job"),
@@ -103,35 +101,67 @@ export function App() {
   const [command, setCommand] = useState("");
   const palette = useRef<HTMLDialogElement>(null);
   const more = useRef<HTMLDetailsElement>(null);
-  const first = useRef<HTMLHeadingElement>(null);
+  const paletteTrigger = useRef<HTMLElement | null>(null);
+  const paletteNavigated = useRef(false);
+  const chatScroll = useRef(0);
+  // The Inbox stays mounted while hidden and auto-selects its first request; keep that as a
+  // pending selection instead of letting it navigate the user away from where they are.
+  const inboxPick = useRef<NextAction | null>(null);
+  // Primary views stay mounted (Jobs and Inbox from the start, Settings once opened), so switching never refetches or flashes.
+  const visited = useRef(new Set<Area>(["jobs", "actions"]));
+  visited.current.add(route.area);
   const go = useCallback(
     (
-      area: Area,
+      target: Area | "connections" | "setup",
       job = route.job,
       tab: Tab = "summary",
       request: string | null = null,
+      section?: SettingsSection,
     ) => {
-      const next = { area, job, tab, request };
+      if (target === "actions" && !request && inboxPick.current) {
+        job = inboxPick.current.job_id;
+        request = inboxPick.current.ref;
+      }
+      if (target === "actions") inboxPick.current = null;
+      const legacy = LEGACY_SETTINGS[target];
+      const area = (legacy ? "settings" : target) as Area;
+      const nextSection = section ?? legacy ?? route.section;
+      const next = { area, job, tab, request, section: nextSection };
       const q = new URLSearchParams({ view: area });
+      if (area === "settings") q.set("section", nextSection);
       if (job && (area === "detail" || area === "actions")) {
         q.set("job", job);
         q.set("tab", tab);
         if (request) q.set("request", request);
       }
+      const leavingChat = route.area === "chat" && area !== "chat";
+      if (leavingChat)
+        chatScroll.current = document.querySelector<HTMLElement>(".chat-scroll")?.scrollTop ?? 0;
       window.history.pushState(null, "", `${window.location.pathname}?${q}`);
       setRoute(next);
       setChatOpen(false);
       setCitation(null);
       if (more.current) more.current.open = false;
-      if (palette.current?.open) palette.current.close();
+      if (palette.current?.open) {
+        paletteNavigated.current = true;
+        palette.current.close();
+      }
       requestAnimationFrame(() => {
+        if (area === "chat") {
+          // Returning to Ask: the thread is kept in state; put the transcript back where it was.
+          requestAnimationFrame(() => {
+            const scroller = document.querySelector<HTMLElement>(".chat-scroll");
+            if (scroller && route.area !== "chat" && chatScroll.current) scroller.scrollTop = chatScroll.current;
+          });
+          return;
+        }
         document.getElementById("workspace-main")?.scrollTo(0, 0);
         if (tab === "hitl" && area === "detail")
           document.getElementById("review-heading")?.focus();
-        else first.current?.focus();
+        else document.querySelector<HTMLElement>(`[data-view="${area}"] h1`)?.focus();
       });
     },
-    [route.job],
+    [route.job, route.area, route.section],
   );
   useEffect(() => {
     const pop = () => {
@@ -205,6 +235,10 @@ export function App() {
     [jobs, filter],
   );
   const showPalette = useCallback(() => {
+    if (palette.current?.open) return;
+    paletteTrigger.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    paletteNavigated.current = false;
     setCommand("");
     palette.current?.showModal();
   }, []);
@@ -253,73 +287,58 @@ export function App() {
             <TernMark size={32} />
             <strong>{PRODUCT_NAME}</strong>
           </button>
-          <nav aria-label="Workspace" className="topbar-nav">
-            <button
-              className="btn ghost"
-              aria-current={route.area === "chat" ? "page" : undefined}
-              onClick={() => go("chat")}
-            >
-              <Icon name="chat" />
-              Ask {PRODUCT_NAME}
-            </button>
-            <button
-              className="btn ghost"
-              aria-current={route.area === "actions" ? "page" : undefined}
-              onClick={() => go("actions")}
-            >
-              <Icon name="inbox" />
-              Inbox{pending > 0 && <span className="nav-count">{pending}</span>}
-            </button>
-            <button
-              className="btn ghost"
-              aria-current={
-                ["jobs", "detail"].includes(route.area) ? "page" : undefined
-              }
-              onClick={() => go("jobs")}
-            >
-              <Icon name="jobs" />
-              Jobs
-            </button>
-            <button
-              className="btn ghost"
-              aria-current={route.area === "connections" ? "page" : undefined}
-              onClick={() => go("connections")}
-            >
-              <Icon name="connect" />
-              Connections
-            </button>
-          </nav>
+          <PrimaryNav
+            active={
+              route.area === "chat"
+                ? "chat"
+                : route.area === "actions"
+                  ? "actions"
+                  : route.area === "jobs" || route.area === "detail"
+                    ? "jobs"
+                    : null
+            }
+            items={[
+              {
+                id: "chat",
+                label: `Ask ${PRODUCT_NAME}`,
+                icon: <Icon name="chat" />,
+                onClick: () => go("chat"),
+              },
+              {
+                id: "actions",
+                label: "Inbox",
+                icon: <Icon name="inbox" />,
+                count: pending,
+                onClick: () => go("actions"),
+              },
+              {
+                id: "jobs",
+                label: "Jobs",
+                icon: <Icon name="jobs" />,
+                onClick: () => go("jobs"),
+              },
+            ]}
+          />
           <div className="topbar-tools">
             <div ref={setHistorySlot} className="topbar-history-slot" />
             <button
-              className="btn ghost topbar-search"
+              className="topbar-search"
               onClick={showPalette}
               aria-label="Search jobs and navigate"
-              title="Search jobs"
+              aria-haspopup="dialog"
             >
               <Icon name="search" />
-              <span className="search-label">Search jobs</span>
-              <span className="search-label-compact">Search</span>
-              <kbd>⌘ K</kbd>
+              <span className="search-label">Search</span>
+              <kbd>⌘K</kbd>
             </button>
             <button
-              className="btn ghost topbar-settings"
-              onClick={() => go("setup")}
-              aria-label="Workspace setup"
-              title="Workspace setup"
-              aria-current={route.area === "setup" ? "page" : undefined}
-            >
-              <Icon name="settings" />
-              <span className="topbar-settings-label">Setup</span>
-            </button>
-            <button
-              className="btn primary topbar-new"
+              className="icon-circle primary topbar-new"
               aria-label="New job"
-              title="New job"
+              data-tip="New job"
+              aria-current={route.area === "new" ? "page" : undefined}
               onClick={() => go("new")}
             >
               <Icon name="plus" />
-              <span className="new-job-label">New job</span>
             </button>
           </div>
         </header>
@@ -362,11 +381,11 @@ export function App() {
               </button>
             </div>
           )}
-          {route.area === "jobs" && (
-            <>
+          {visited.current.has("jobs") && (
+            <div className="view-pane" data-view="jobs" hidden={route.area !== "jobs"}>
               <div className="page-heading">
                 <div>
-                  <h1 ref={first} tabIndex={-1}>
+                  <h1 tabIndex={-1}>
                     Jobs
                   </h1>
                 </div>
@@ -454,12 +473,13 @@ export function App() {
                 <Icon name="check" />
                 External actions remain subject to their approval gates.
               </div>
-            </>
+            </div>
           )}
-          {route.area === "detail" &&
-            (!job ? (
+          {route.area === "detail" && (
+            <div className="view-pane" data-view="detail">
+            {!job ? (
               <div className="empty-state">
-                <h1 ref={first} tabIndex={-1}>
+                <h1 tabIndex={-1}>
                   {loaded ? "Job not available" : "Loading job…"}
                 </h1>
                 <p>This job may not exist or may no longer be accessible.</p>
@@ -475,7 +495,7 @@ export function App() {
                     <span>Plan</span>
                   </div>
                   <div className="document-title-row">
-                    <h1 ref={first} tabIndex={-1}>{jobTitle(job)}</h1>
+                    <h1 tabIndex={-1}>{jobTitle(job)}</h1>
                     <button type="button" className="btn small assistant-action" onClick={() => setChatOpen(true)}>
                       Explain it to me<Icon name="arrow" />
                     </button>
@@ -623,12 +643,14 @@ export function App() {
                   {route.tab === "audit" && <CompletionPanel jobId={jobId!} />}
                 </div>
               </>
-            ))}
-          {route.area === "actions" && (
-            <>
+            )}
+            </div>
+          )}
+          {visited.current.has("actions") && (
+            <div className="view-pane" data-view="actions" hidden={route.area !== "actions"}>
               <div className="page-heading">
                 <div>
-                  <h1 ref={first} tabIndex={-1}>
+                  <h1 tabIndex={-1}>
                     Review inbox
                   </h1>
                 </div>
@@ -639,9 +661,10 @@ export function App() {
               <ManagerInbox
                 jobs={jobs}
                 selectedRef={route.request}
-                onSelect={(item) =>
-                  go("actions", item.job_id, "summary", item.ref)
-                }
+                onSelect={(item) => {
+                  if (route.area === "actions") go("actions", item.job_id, "summary", item.ref);
+                  else inboxPick.current = item;
+                }}
                 onOpenJob={(id, workflow) =>
                   id
                     ? go("detail", id, workflow ? "dag" : "summary")
@@ -681,26 +704,25 @@ export function App() {
                   </ul>
                 </section>
               )}
-            </>
+            </div>
           )}
-          {route.area === "connections" && (
-            <>
-              <div className="page-heading">
-                <div>
-                  <h1 ref={first} tabIndex={-1}>
-                    Connections
-                  </h1>
-                </div>
-              </div>
-              <ConnectionsPanel />
-            </>
+          {visited.current.has("settings") && (
+            <div className="view-pane" data-view="settings" hidden={route.area !== "settings"}>
+              <Settings
+                section={route.section}
+                onSection={(section) => go("settings", route.job, "summary", null, section)}
+                onJobCreated={openJob}
+                project={project}
+                setProject={setProject}
+              />
+            </div>
           )}
           {route.area === "new" && (
-            <>
+            <div className="view-pane" data-view="new">
               <div className="page-heading">
                 <div>
                   <div className="overline">Delegate work</div>
-                  <h1 ref={first} tabIndex={-1}>
+                  <h1 tabIndex={-1}>
                     Start with an outcome
                   </h1>
                   <p>
@@ -715,90 +737,127 @@ export function App() {
                 }}
                 project={project}
               />
-            </>
-          )}
-          {route.area === "setup" && (
-            <>
-              <div className="page-heading">
-                <h1 ref={first} tabIndex={-1}>
-                  Workspace setup
-                </h1>
-              </div>
-              <Onboarding
-                onJobCreated={openJob}
-                project={project}
-                setProject={setProject}
-              />
-            </>
+            </div>
           )}
         </main>
       </div>
       <div className="workspace-floats">
-        <ActivityDock
-          jobs={jobs}
-          refreshRevision={workspaceRevision}
-          onOpenJob={openJob}
-          onOpenInbox={() => go("actions")}
-          onOpenRequest={(item) =>
-            item.kind === "failed_step"
-              ? go("detail", item.job_id, "dag")
-              : go("actions", item.job_id, "summary", item.ref)
-          }
-        />
+        <div className="float-start">
+          <ActivityDock
+            jobs={jobs}
+            refreshRevision={workspaceRevision}
+            onOpenJob={openJob}
+            onOpenInbox={() => go("actions")}
+            onOpenRequest={(item) =>
+              item.kind === "failed_step"
+                ? go("detail", item.job_id, "dag")
+                : go("actions", item.job_id, "summary", item.ref)
+            }
+          />
+          <button
+            type="button"
+            className="icon-circle topbar-settings"
+            aria-label="Settings"
+            data-tip="Settings"
+            data-tip-pos="top"
+            aria-current={route.area === "settings" ? "page" : undefined}
+            onClick={() => go("settings")}
+          >
+            <Icon name="gear" />
+          </button>
+        </div>
         <div className="workspace-source"><DemoControls onActed={changed} /></div>
       </div>
       <dialog
         ref={palette}
         className="command-palette"
         aria-label="Search jobs and navigate"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+        onClose={() => {
+          if (!paletteNavigated.current) paletteTrigger.current?.focus();
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+          const stops = [
+            ...e.currentTarget.querySelectorAll<HTMLElement>(".command-input input, .command-results button"),
+          ];
+          const at = stops.indexOf(document.activeElement as HTMLElement);
+          const next = stops[(at + (e.key === "ArrowDown" ? 1 : -1) + stops.length) % stops.length];
+          e.preventDefault();
+          next?.focus();
+        }}
       >
-        <div className="command-input">
-          <Icon name="search" />
-          <input
-            autoFocus
-            aria-label="Search commands"
-            placeholder="Find a job or go to…"
-            value={command}
-            onChange={(e) => setCommand(e.target.value)}
-          />
-          <button
-            className="btn ghost small"
-            onClick={() => palette.current?.close()}
-          >
-            Esc
-          </button>
-        </div>
-        <div className="command-results">
-          {(
-            [
-              ["jobs", "All jobs"],
-              ["actions", "Inbox"],
-              ["connections", "Connections"],
-              ["new", "Create a job"],
-              ["setup", "Workspace setup"],
-            ] as [Area, string][]
-          )
-            .filter(([, name]) =>
-              name.toLowerCase().includes(command.toLowerCase()),
-            )
-            .map(([id, name]) => (
-              <button key={id} onClick={() => go(id)}>
-                <Icon name={id === "new" ? "plus" : "jobs"} />
-                {name}
-                <Icon name="arrow" />
-              </button>
-            ))}
-          {jobs
-            .filter((j) =>
-              jobTitle(j).toLowerCase().includes(command.toLowerCase()),
-            )
-            .map((j) => (
-              <button key={j.job_id} onClick={() => openJob(j.job_id)}>
-                <Icon name="file" />
-                {jobTitle(j)}
-                <span className="muted">Job</span>
-              </button>
-            ))}
+        <div className="command-sheet">
+          <div className="command-input">
+            <Icon name="search" />
+            <input
+              autoFocus
+              aria-label="Search commands"
+              placeholder="Find a job or go to…"
+              value={command}
+              onChange={(e) => setCommand(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter")
+                  palette.current?.querySelector<HTMLButtonElement>(".command-results button")?.click();
+              }}
+            />
+            <button
+              className="command-esc"
+              type="button"
+              aria-label="Close search"
+              onClick={() => palette.current?.close()}
+            >
+              Esc
+            </button>
+          </div>
+          {(() => {
+            const needle = command.toLowerCase();
+            const destinations = (
+              [
+                ["chat", "Ask " + PRODUCT_NAME, "chat", ""],
+                ["actions", "Inbox", "inbox", ""],
+                ["jobs", "All jobs", "jobs", ""],
+                ["new", "Create a job", "plus", ""],
+                ["connections", "Connections", "connect", "Settings"],
+                ["setup", "Workspace setup", "settings", "Settings"],
+              ] as [Area | "connections" | "setup", string, string, string][]
+            ).filter(([, name]) => name.toLowerCase().includes(needle));
+            const matches = jobs.filter((j) => jobTitle(j).toLowerCase().includes(needle));
+            return (
+              <div className="command-results">
+                {destinations.length > 0 && (
+                  <section aria-label="Go to">
+                    <h2 className="command-label">Go to</h2>
+                    {destinations.map(([id, name, icon, hint]) => (
+                      <button key={id} type="button" onClick={() => go(id)}>
+                        <Icon name={icon} />
+                        <span className="command-name">{name}</span>
+                        {hint && <span className="command-hint">{hint}</span>}
+                        <Icon name="arrow" />
+                      </button>
+                    ))}
+                  </section>
+                )}
+                {matches.length > 0 && (
+                  <section aria-label="Jobs">
+                    <h2 className="command-label">Jobs</h2>
+                    {matches.map((j) => (
+                      <button key={j.job_id} type="button" onClick={() => openJob(j.job_id)}>
+                        <Icon name="file" />
+                        <span className="command-name">{jobTitle(j)}</span>
+                        <span className="command-hint">Job</span>
+                      </button>
+                    ))}
+                  </section>
+                )}
+                {!destinations.length && !matches.length && (
+                  <p className="command-empty">Nothing matches “{command}”.</p>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </dialog>
     </div>

@@ -40,7 +40,7 @@ def main() -> None:
         brand.screenshot(path=str(a.out / "topbar-logo.png"))
         nav = pg.get_by_role("navigation", name="Workspace")
         seen = []
-        for label in (f"Ask {PRODUCT_NAME}", "Inbox", "Jobs", "Connections"):
+        for label in (f"Ask {PRODUCT_NAME}", "Inbox", "Jobs"):
             nav.get_by_role("button", name=label).click()
             pg.wait_for_timeout(500)
             text = pg.evaluate("document.body.innerText + ' ' + [...document.querySelectorAll('[aria-label],[placeholder],[title]')].map(e=>(e.getAttribute('aria-label')||'')+' '+(e.getAttribute('placeholder')||'')+' '+(e.getAttribute('title')||'')).join(' ')")

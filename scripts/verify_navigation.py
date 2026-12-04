@@ -74,7 +74,7 @@ with sync_playwright() as p:
     dialog.get_by_role('button',name=finished['goal_text'],exact=False).click()
     expect(page.get_by_role('heading',name=finished['goal_text'],exact=True)).to_be_visible()
     nav=page.get_by_role('navigation',name='Workspace')
-    nav.get_by_role('button',name='Connections',exact=True).click()
+    page.get_by_role('button',name='Settings',exact=True).click()
     expect(page.get_by_role('heading',name='Connections',exact=True)).to_be_visible()
     nav.get_by_role('button',name='Jobs',exact=True).click()
     expect(page.get_by_role('heading',name='Jobs',exact=True)).to_be_visible()
