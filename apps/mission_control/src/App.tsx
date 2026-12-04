@@ -182,10 +182,12 @@ export function App() {
         n.node_type === "procurement.award_approval" && n.status === "STALE",
     ),
   );
-  const changed = () => {
+  const [workspaceRevision, setWorkspaceRevision] = useState(0);
+  const changed = useCallback(() => {
     data.refresh();
     loadJobs();
-  };
+    setWorkspaceRevision((old) => old + 1);
+  }, [data.refresh, loadJobs]);
   const selectTab = (tab: Tab) => go("detail", jobId, tab);
   const openJob = (id: string) => {
     go("detail", id);
@@ -348,6 +350,7 @@ export function App() {
               )
             }
             onReopen={(action) => go("detail", action.job_id ?? null, "hitl")}
+            onWorkspaceChanged={changed}
           />
           {listError && (
             <div className="banner banner-err" role="alert">
@@ -731,6 +734,7 @@ export function App() {
       <div className="workspace-footer">
         <ActivityDock
           jobs={jobs}
+          refreshRevision={workspaceRevision}
           onOpenJob={openJob}
           onOpenInbox={() => go("actions")}
           onOpenRequest={(item) =>

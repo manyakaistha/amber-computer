@@ -90,7 +90,7 @@ function Chips({ items, disabled, onSend }: { items: Suggestion[]; disabled: boo
   ))}</div>;
 }
 
-export function Conversation({ visible, drawer, context, jobTitle, historySlot, onClose, onAction, onReopen }: {
+export function Conversation({ visible, drawer, context, jobTitle, historySlot, onClose, onAction, onReopen, onWorkspaceChanged }: {
   visible: boolean;
   drawer: boolean;
   context: Context;
@@ -99,6 +99,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   onClose(): void;
   onAction(action: ChatAction): void;
   onReopen(action: ChatAction): void;
+  onWorkspaceChanged?(): void;
 }) {
   const key = context.job_id || "workspace";
   const [sessions, setSessions] = useState<Record<string, Session>>({});
@@ -281,14 +282,16 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   }, [inThread]);
 
   useLayoutEffect(() => {
-    if (voice.state !== "pending-send") {
-      pendingHovered.current = false;
-      return;
-    }
+    if (voice.state !== "pending-send") return;
     const mic = compact.current?.querySelector("button");
-    if (pendingHovered.current) voice.pausePending(true);
+    const hovered = pendingHovered.current || Boolean(pendingVoice.current?.matches(":hover"));
+    pendingHovered.current = hovered;
+    if (hovered) voice.pausePending(true);
     if (document.activeElement === mic && mic?.matches(":focus-visible")) {
       pendingVoice.current?.focus({ preventScroll: true });
+    }
+    if (pendingVoice.current?.contains(document.activeElement)) {
+      voice.pausePending(true);
     }
   }, [voice.state]);
 
@@ -402,6 +405,13 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         }
       }
       setRevision((old) => old + 1);
+      const outcomeKind = answer.outcome?.kind;
+      if (
+        (answer.executed && answer.executed.length > 0) ||
+        (outcomeKind && outcomeKind !== "none" && outcomeKind !== "staged")
+      ) {
+        onWorkspaceChanged?.();
+      }
       if (inputMode === "text" && session.threadId) void refreshActionStates(session.threadId);
       if (inputMode === "voice" && voiceVisible.current === key) {
         const currentVoice = voiceCleanup.current;
@@ -448,14 +458,26 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       : "You’re caught up on reviews"
     : "Checking your workspace…");
   const home = !drawer && !inThread;
-  const receiptsByAction = useMemo(() => {
-    const map = new Map<string, NonNullable<Reply["executed"]>[number]>();
-    for (const turn of session.turns) {
+  const { receiptsByAction, reviewsByAction, lastTurnByAction } = useMemo(() => {
+    const receipts = new Map<string, NonNullable<Reply["executed"]>[number]>();
+    const reviews = new Map<string, NonNullable<Reply["review"]>>();
+    const lastTurn = new Map<string, number>();
+    session.turns.forEach((turn, turnIndex) => {
       for (const receipt of turn.answer?.executed ?? []) {
-        if (typeof receipt.action_id === "string") map.set(receipt.action_id, receipt);
+        if (typeof receipt.action_id === "string") receipts.set(receipt.action_id, receipt);
       }
-    }
-    return map;
+      const turnActions = turn.answer?.actions ?? [];
+      for (const action of turnActions) {
+        lastTurn.set(action.id, turnIndex);
+      }
+      if (turn.answer?.review) {
+        const staged = turnActions.filter((item) => item.money && item.state === "staged");
+        const money = turnActions.filter((item) => item.money);
+        const target = staged.length === 1 ? staged[0] : (!staged.length && money.length === 1 ? money[0] : undefined);
+        if (target) reviews.set(target.id, turn.answer.review);
+      }
+    });
+    return { receiptsByAction: receipts, reviewsByAction: reviews, lastTurnByAction: lastTurn };
   }, [session.turns]);
   const resetConversation = () => {
     historyLoad.current?.abort();
@@ -545,7 +567,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       {inThread && (
         <div className="chat-scroll">
           <div className="chat-transcript" aria-label="Conversation">
-            {session.turns.map((turn) => (
+            {session.turns.map((turn, turnIndex) => (
               <article className="chat-turn" key={turn.id}>
                 {turn.question && <p className="user-message">{turn.question}</p>}
                 {turn.answer ? (
@@ -560,15 +582,20 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                       const reviewTarget = stagedActions?.length === 1
                         ? stagedActions[0]
                         : (!stagedActions?.length && moneyActions?.length === 1 ? moneyActions[0] : undefined);
-                      const review = reviewTarget?.id === action.id ? turn.answer?.review : undefined;
+                      const review = (reviewTarget?.id === action.id ? turn.answer?.review : undefined)
+                        ?? (action.money && action.state === "staged" ? reviewsByAction.get(action.id) : undefined);
                       return <ActionCard key={action.id} action={action} threadId={session.threadId} disabled={busy} review={review} suppliers={action.job_id ? supplierNamesFor(brief?.requests ?? [], action.job_id) : suppliers}
+                        hideReceipt={lastTurnByAction.get(action.id) !== turnIndex}
                         progress={receipt ? { ...actions[actionKey], state: "done", receipt } : actions[actionKey]}
                         onProgress={(value) => {
                           setActions((old) => ({ ...old, [actionKey]: value }));
                           setRevision((old) => old + 1);
+                          if (value.state === "done" || value.receipt) {
+                            onWorkspaceChanged?.();
+                          }
                         }} onOpen={openReview} onReopen={onReopen} />;
                     })}
-                    {turn.answer.executed?.filter((receipt) => !turn.answer?.actions?.some((action) => action.id === receipt.action_id))
+                    {turn.answer.executed?.filter((receipt) => !(typeof receipt.action_id === "string" && lastTurnByAction.has(receipt.action_id)))
                       .map((receipt, index) => <ReceiptView key={index} receipt={receipt} />)}
                     {turn.answer.outcome?.receipt_ids?.length && !turn.answer.executed?.length
                       ? <ReceiptView receipt={{ receipt_ids: turn.answer.outcome.receipt_ids }} /> : null}

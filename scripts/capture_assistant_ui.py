@@ -495,6 +495,8 @@ def main() -> None:
             (receipt,) = approved["executed"]
         assert receipt["status"] == "APPROVED" and receipt["job_id"] == job_id, receipt
         expect(page.locator(".chat-receipt").last).to_contain_text("approved")
+        expect(page.locator(".topbar-nav .nav-count")).to_have_count(0, timeout=2000)
+        expect(page.locator(".activity-count")).to_have_count(0, timeout=2000)
         capture("receipt", ".chat-receipt")
         expect(page.locator(".money-card").last.get_by_role("button", name="Confirm", exact=True)).to_have_count(0)
         _, repeated = ask("confirm")

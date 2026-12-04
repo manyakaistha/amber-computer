@@ -9,11 +9,13 @@ import { Icon } from "./Icon";
 
 export function ActivityDock({
   jobs,
+  refreshRevision = 0,
   onOpenJob,
   onOpenRequest,
   onOpenInbox,
 }: {
   jobs: Job[];
+  refreshRevision?: number;
   onOpenJob: (id: string) => void;
   onOpenRequest: (request: NextAction) => void;
   onOpenInbox: () => void;
@@ -21,7 +23,7 @@ export function ActivityDock({
   const revision = jobs
     .map((job) => `${job.job_id}:${job.last_event_seq}`)
     .join("|");
-  const requests = useAsync(() => ws.nextActions(), [revision], 10000);
+  const requests = useAsync(() => ws.nextActions(), [revision, refreshRevision], 10000);
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 600px)").matches);
@@ -68,7 +70,7 @@ export function ActivityDock({
     const abort = new AbortController();
     void call<Brief>("brief?view=actions", { signal: abort.signal }).then(setBrief).catch(() => {});
     return () => abort.abort();
-  }, [open, revision]);
+  }, [open, revision, refreshRevision]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       if (root.current && !root.current.contains(event.target as Node)) {
@@ -90,7 +92,8 @@ export function ActivityDock({
       onPointerEnter={(event) => {
         clearClose();
         if (
-          !mobile && event.pointerType !== "touch" &&
+          !window.matchMedia("(max-width: 600px)").matches &&
+          event.pointerType !== "touch" &&
           window.matchMedia("(hover: hover)").matches
         )
           setOpen(true);
@@ -101,7 +104,9 @@ export function ActivityDock({
       }}
       onFocus={() => {
         clearClose();
-        if (!mobile && !restoringFocus.current) setOpen(true);
+        const isMobile = window.matchMedia("(max-width: 600px)").matches;
+        if (isMobile !== mobile) setMobile(isMobile);
+        if (!isMobile && !restoringFocus.current) setOpen(true);
       }}
       onBlur={(event) => {
         if (!root.current?.contains(event.relatedTarget as Node) && !pinned)
