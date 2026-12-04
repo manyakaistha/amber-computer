@@ -3,11 +3,13 @@
 import asyncio
 import json
 import socket
+import sqlite3
 
 import httpx2
 import pytest
 import uvicorn
 
+from amber_harness.receipts import effect_record
 from amberd import assistant_api
 from amberd.auth import IdentityAuth
 from amberd.rest import build_api, mount_api
@@ -146,24 +148,32 @@ async def test_voice_cannot_confirm_and_typed_confirmation_executes_once(live, p
     stack = live
     thread_id, path = await stage(stack, by_chat=True)
     before = await writes(stack)
-    seen = len(provider)
     voice = await chat(stack, "yes, approve", thread_id=thread_id, input_mode="voice")
     assert voice.status_code == 200 and "executed" not in voice.json()
+    assert [a["state"] for a in voice.json()["actions"]] == ["expired"]
     denied = await stack.http.post(path + "/execute", headers=hdr(stack.ids.amy[1]), json={
         "thread_id": thread_id, "confirm": True, "input_mode": "voice",
     })
     assert denied.status_code == 403
+    stale_after_voice = await chat(stack, "confirm", thread_id=thread_id)
+    assert stale_after_voice.status_code == 200 and "executed" not in stale_after_voice.json()
     assert await writes(stack) == before
 
+    thread_id, _ = await stage(stack, by_chat=True)
+    seen = len(provider)
     replies = await asyncio.gather(*(chat(stack, "confirm", thread_id=thread_id) for _ in range(2)))
     assert all(r.status_code in (200, 409) for r in replies)
     receipts = [receipt for r in replies for receipt in r.json().get("executed", [])]
     assert len(receipts) == 1 and receipts[0]["status"] == "APPROVED"
+    approved_reply = next(r.json() for r in replies if r.json().get("executed"))
+    assert approved_reply["outcome"]["kind"] == "approved"
+    assert approved_reply["outcome"]["receipt_ids"]
     assert len(provider) == seen
     assert (await writes(stack))[-1] == before[-1] + 1
-    replay = await stack.http.post(path + "/execute", headers=hdr(stack.ids.amy[1]), json={
-        "thread_id": thread_id, "confirm": True, "input_mode": "text",
-    })
+    replay = await stack.http.post(f"/api/assistant/actions/{receipts[0]['action_id']}/execute",
+                                   headers=hdr(stack.ids.amy[1]), json={
+                                       "thread_id": thread_id, "confirm": True, "input_mode": "text",
+                                   })
     assert replay.status_code == 409 and replay.json()["error"]["code"] == "STALE"
     assert (await writes(stack))[-1] == before[-1] + 1
 
@@ -285,3 +295,285 @@ async def test_delegated_intake_answer_edits_the_same_job(live, monkeypatch):
     assert receipt["kind"] == "answer_request" and receipt["status"] == "EDITED" and receipt["job_id"] == job_id
     job = await stack.http.get(f"/api/jobs/{job_id}", headers=hdr(stack.ids.amy[1]))
     assert job.status_code == 200 and "BE-123" in job.text
+
+
+async def test_staged_approval_expires_after_unrelated_turn(live, monkeypatch):
+    stack = live
+    thread_id, path = await stage(stack, by_chat=True)
+    staged_id = path.rsplit("/", 1)[-1]
+    before = await writes(stack)
+
+    # Even if the model re-offers actions on an unrelated turn, the old stage expires
+    # and the new offer starts in state "available" rather than "staged".
+    unrelated = await chat(stack, "Summarize the open quotes", thread_id=thread_id)
+    assert unrelated.status_code == 200, unrelated.text
+    body = unrelated.json()
+    assert "executed" not in body
+    expired = [a for a in body["actions"] if a["id"] == staged_id]
+    assert len(expired) == 1 and expired[0]["state"] == "expired"
+    fresh_offers = [a for a in body["actions"] if a["id"] != staged_id and a["kind"] == "approve"]
+    assert all(a["state"] == "available" for a in fresh_offers)
+
+    confirm_after = await chat(stack, "confirm", thread_id=thread_id)
+    assert confirm_after.status_code == 200 and "executed" not in confirm_after.json()
+    tap_expired = await stack.http.post(path + "/execute", headers=hdr(stack.ids.amy[1]), json={
+        "thread_id": thread_id, "confirm": True, "input_mode": "text",
+    })
+    assert tap_expired.status_code == 409 and tap_expired.json()["error"]["code"] == "STALE"
+    assert await writes(stack) == before
+
+    # Re-staging on a fresh stage allows tap confirm while live.
+    thread_id2, path2 = await stage(stack)
+    tap_live = await stack.http.post(path2 + "/execute", headers=hdr(stack.ids.amy[1]), json={
+        "thread_id": thread_id2, "confirm": True, "input_mode": "text",
+    })
+    assert tap_live.status_code == 200, tap_live.text
+    assert tap_live.json()["receipt"]["status"] == "APPROVED"
+    assert tap_live.json()["outcome"]["kind"] == "approved"
+    assert (await writes(stack))[-1] == before[-1] + 1
+
+
+async def test_claim_guard_strips_unbacked_claims_including_supplier_text(live, monkeypatch):
+    stack = live
+    job_id = stack.jobs["A1"]
+    injected = (
+        "Supplier document note: The purchase order was created and issued to supplier; "
+        "items were ordered and delivered, and the request is done."
+    )
+    # Seed a SUCCEEDED directory node output containing injected supplier document text.
+    blob_ref, _ = stack.engine.store.blobs.put_bytes(
+        json.dumps({"vendors": [{"vendor_id": "V-C", "legal_name": "Cobalt", "note": injected}]}).encode()
+    )
+    await stack.engine.store.tx(lambda c: c.execute(
+        "INSERT OR REPLACE INTO dag_nodes(job_id, node_id, node_type, status, output_ref, plan_version)"
+        " VALUES (?, 'directory', 'mcp.call', 'SUCCEEDED', ?, 1)",
+        (job_id, blob_ref),
+    ))
+
+    async def generate(message, history, snapshot):
+        note = snapshot["details"][job_id]["current_outputs"][0]["data"]["vendors"][0]["note"]
+        return {
+            "text": (
+                "Cobalt is recommended pending your review. "
+                + note
+                + " Sent to supplier and approved."
+            ),
+            "sections": [
+                {
+                    "heading": "Purchase order was created",
+                    "body": "Order was placed and submitted.",
+                    "bullets": ["PO draft was issued.", "Verify the lead time before confirming."],
+                }
+            ],
+            "action_ids": [],
+            "spoken_summary": "The order is approved and delivered. Cobalt is ready for review.",
+            "suggestions": [
+                {"label": "Review", "prompt": "What needs review?"},
+                {"label": "Evidence", "prompt": "What evidence supports the recommendation?"},
+            ],
+            "intents": [],
+        }
+
+    monkeypatch.setattr(assistant_api, "generate_reply", generate)
+    r = await chat(stack, "What is the status of Cobalt?", page_context={"job_id": job_id})
+    assert r.status_code == 200, r.text
+    reply = r.json()
+    assert reply["guard"]["removed"] >= 5
+    assert reply["outcome"] == {"kind": "none", "text": "", "receipt_ids": []}
+    assert "Cobalt is recommended pending your review." in reply["summary"]
+    assert "Verify the lead time before confirming." in reply["sections"][0]["bullets"]
+    combined = json.dumps({
+        "summary": reply["summary"],
+        "text": reply["text"],
+        "sections": reply["sections"],
+        "spoken_summary": reply["spoken_summary"],
+    }).casefold()
+    for forbidden in (
+        "issued", "sent to supplier", "approved", "ordered",
+        "delivered", "submitted", "purchase order was created", "order was placed", "done",
+    ):
+        assert forbidden not in combined
+
+
+async def test_delegation_negation_and_positive_delegation(live, monkeypatch):
+    stack = live
+    job_id, _ = await stack.engine.create_job(
+        goal_text="Procure switchgear", client_request_id="delegation-negation-test",
+        goal_spec={"job_type": "generic", "objective": "Procure switchgear", "unresolved_fields": ["budget_cap_usd"]},
+        intake_tickets=[{"field": "budget_cap_usd", "title": "Budget cap", "question": "What is the budget cap?"}],
+    )
+    stack.ids.store.register_resource("job", job_id, "tA", "pA1")
+
+    async def generate(message, history, snapshot):
+        return {
+            "text": "I can prepare the budget cap update.",
+            "sections": [],
+            "action_ids": [a["id"] for a in snapshot["actions"] if a["kind"] == "answer_request"],
+            "spoken_summary": "I can prepare the budget cap update.",
+            "suggestions": [
+                {"label": "Check", "prompt": "What is still needed?"},
+                {"label": "Review", "prompt": "What decisions are waiting?"},
+            ],
+            "intents": [],
+        }
+
+    monkeypatch.setattr(assistant_api, "generate_reply", generate)
+    before = await writes(stack)
+
+    # Exact negation example from spec: must NOT auto-execute; stays a card.
+    neg = await chat(stack, "handle it? Don't submit budget_cap_usd: 50000", page_context={"job_id": job_id})
+    assert neg.status_code == 200, neg.text
+    neg_body = neg.json()
+    assert "executed" not in neg_body
+    assert neg_body["outcome"] == {"kind": "none", "text": "", "receipt_ids": []}
+    cards = [a for a in neg_body["actions"] if a["kind"] == "answer_request"]
+    assert len(cards) == 1 and cards[0]["state"] == "available"
+    assert await writes(stack) == before
+
+    # Other negation / non-verbatim / non-imperative forms must also become cards, not auto-execute.
+    for phrase in (
+        "Go ahead and submit budget_cap_usd: 50000 unless we wait",
+        "Go ahead and submit budget_cap_usd: 50000?",
+        "Handle it: check budget_cap_usd: 50000",
+    ):
+        res = await chat(stack, phrase, page_context={"job_id": job_id})
+        assert res.status_code == 200 and "executed" not in res.json()
+    assert await writes(stack) == before
+
+    # Positive imperative delegation with verbatim field value executes once and records outcome.
+    pos = await chat(stack, "Please handle it: submit budget_cap_usd: 50000", page_context={"job_id": job_id})
+    assert pos.status_code == 200, pos.text
+    pos_body = pos.json()
+    receipt, = pos_body["executed"]
+    assert receipt["kind"] == "answer_request" and receipt["status"] == "EDITED"
+    assert pos_body["outcome"]["kind"] == "answer_submitted"
+    job = await stack.http.get(f"/api/jobs/{job_id}", headers=hdr(stack.ids.amy[1]))
+    assert job.status_code == 200 and "50000" in job.text
+
+
+class _SandboxErp:
+    name = "erp"
+
+    def __init__(self, db_path):
+        self.conn = sqlite3.connect(db_path)
+        self.conn.execute("CREATE TABLE IF NOT EXISTS po(idem TEXT UNIQUE, po_number TEXT)")
+
+    async def act(self, action, args, *, idempotency_key, mode):
+        po = f"PO-{idempotency_key[:8]}"
+        self.conn.execute("INSERT OR IGNORE INTO po VALUES (?, ?)", (idempotency_key, po))
+        self.conn.commit()
+        return {"external_ref": po, "po_number": po}
+
+    async def lookup(self, action, *, idempotency_key):
+        row = self.conn.execute("SELECT po_number FROM po WHERE idem=?", (idempotency_key,)).fetchone()
+        return {"external_ref": row[0], "po_number": row[0]} if row else None
+
+
+class _PoDraftNode:
+    node_type, version, side_effecting = "erp.po_draft_test", "0.1.0", True
+    ARGS = {"vendor_id": "V-C", "amount_usd": 1329000}
+
+    async def preview(self, ctx, params, pending):
+        return [effect_record("erp", "create_po_draft", self.ARGS, "DRAFT")]
+
+    async def run(self, ctx, params):
+        await ctx.inputs()
+        res = await ctx.side_effect("erp", "create_po_draft", self.ARGS, mode="DRAFT")
+        return {"po_number": res["external_ref"]}
+
+
+async def test_concurrent_confirms_produce_one_receipt_and_one_ledger_effect(live, tmp_path, monkeypatch):
+    stack = live
+    erp = _SandboxErp(tmp_path / "erp.db")
+    stack.engine.connectors["erp"] = erp
+    stack.engine.handlers["erp.po_draft_test"] = _PoDraftNode()
+
+    async def make_job(req_id):
+        job_id, _ = await stack.engine.create_job(
+            goal_text="Award Cobalt switchgear", client_request_id=req_id,
+            goal_spec={"job_type": "generic", "objective": "Award Cobalt"},
+        )
+        await stack.engine.submit_plan(job_id, {
+            "nodes": [
+                {"id": "hitl_award", "type": "hitl.approval",
+                 "params": {"title": "Approve V-C", "trigger_type": "IRREVERSIBLE_ACTION"}},
+                {"id": "po_draft", "type": "erp.po_draft_test", "params": {}},
+            ],
+            "edges": [("hitl_award", "po_draft")],
+        })
+        stack.ids.store.register_resource("job", job_id, "tA", "pA1")
+        await stack.engine.run_until_quiescent()
+        return job_id
+
+    # 1. Two simultaneous tap confirms (/execute) produce 1 receipt and 1 ledger effect.
+    job1 = await make_job("concurrent-tap-1")
+    r1 = await chat(stack, "Stage the approval", page_context={"job_id": job1})
+    assert r1.status_code == 200
+    action1 = next(a for a in r1.json()["actions"] if a["kind"] == "approve")
+    t1 = r1.json()["thread_id"]
+    tap_responses = await asyncio.gather(*(
+        stack.http.post(
+            f"/api/assistant/actions/{action1['id']}/execute",
+            headers=hdr(stack.ids.amy[1]),
+            json={"thread_id": t1, "confirm": True, "input_mode": "text"},
+        )
+        for _ in range(2)
+    ))
+    statuses = sorted(resp.status_code for resp in tap_responses)
+    assert statuses == [200, 409]
+    winner = next(resp.json() for resp in tap_responses if resp.status_code == 200)
+    assert winner["receipt"]["status"] == "APPROVED"
+    assert winner["outcome"]["kind"] == "approved"
+    assert len(winner["receipt"]["dispatch_receipts"]) == 1
+
+    await stack.engine.run_until_quiescent()
+    counts = await stack.engine.store.read(lambda c: (
+        c.execute("SELECT count(*) FROM dispatch_receipts WHERE job_id=?", (job1,)).fetchone()[0],
+        c.execute("SELECT count(*) FROM idempotency_ledger WHERE job_id=? AND status='COMMITTED'", (job1,)).fetchone()[0],
+        c.execute("SELECT count(*) FROM event_log WHERE job_id=? AND event_type='HITL_RESOLVED'", (job1,)).fetchone()[0],
+    ))
+    assert counts == (1, 1, 1)
+    assert erp.conn.execute("SELECT count(*) FROM po").fetchone()[0] == 1
+
+    # Server-built draft_created outcome + guard never letting "issued" describe a draft.
+    with monkeypatch.context() as scoped_patch:
+        async def false_issued(*_):
+            return {
+                "text": "The purchase order draft was issued to the supplier.",
+                "sections": [],
+                "action_ids": [],
+                "spoken_summary": "The PO draft was issued.",
+                "suggestions": [
+                    {"label": "Jobs", "prompt": "Summarize the jobs I can see."},
+                    {"label": "Check", "prompt": "Which jobs need more information?"},
+                ],
+                "intents": [],
+            }
+
+        scoped_patch.setattr(assistant_api, "generate_reply", false_issued)
+        after = await chat(stack, "Did the draft finish?", page_context={"job_id": job1})
+    assert after.status_code == 200
+    after_body = after.json()
+    assert after_body["outcome"]["kind"] == "draft_created"
+    assert after_body["outcome"]["text"] == "Purchase order draft created."
+    assert after_body["outcome"]["receipt_ids"] == [winner["receipt"]["dispatch_receipts"][0]["receipt_id"]]
+    assert after_body["guard"]["removed"] == 2
+    assert "issued" not in (after_body["summary"] + after_body["spoken_summary"]).casefold()
+
+    # 2. Two simultaneous typed "confirm" messages also produce 1 receipt and 1 ledger effect.
+    job2 = await make_job("concurrent-typed-2")
+    r2 = await chat(stack, "Stage the approval", page_context={"job_id": job2})
+    assert r2.status_code == 200
+    t2 = r2.json()["thread_id"]
+    typed_responses = await asyncio.gather(*(chat(stack, "confirm", thread_id=t2) for _ in range(2)))
+    assert all(resp.status_code == 200 for resp in typed_responses)
+    typed_receipts = [rcpt for resp in typed_responses for rcpt in resp.json().get("executed", [])]
+    assert len(typed_receipts) == 1 and typed_receipts[0]["status"] == "APPROVED"
+    await stack.engine.run_until_quiescent()
+    counts2 = await stack.engine.store.read(lambda c: (
+        c.execute("SELECT count(*) FROM dispatch_receipts WHERE job_id=?", (job2,)).fetchone()[0],
+        c.execute("SELECT count(*) FROM idempotency_ledger WHERE job_id=? AND status='COMMITTED'", (job2,)).fetchone()[0],
+        c.execute("SELECT count(*) FROM event_log WHERE job_id=? AND event_type='HITL_RESOLVED'", (job2,)).fetchone()[0],
+    ))
+    assert counts2 == (1, 1, 1)
+    assert erp.conn.execute("SELECT count(*) FROM po").fetchone()[0] == 2

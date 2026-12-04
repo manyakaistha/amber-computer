@@ -16,7 +16,7 @@ from amber_harness.core import EngineError
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from amberd import assistant_actions as workflow, assistant_store as db
+from amberd import assistant_actions as workflow, assistant_outcomes as outcomes, assistant_store as db
 from amberd.assistant_providers import (
     AssistantUnavailable,
     MAX_AUDIO,
@@ -309,9 +309,11 @@ class AssistantApi:
                     "job": _job_row(row),
                     "completion": completion(c, jid),
                     "recent_actions": [
-                        _ledger_row(r)
+                        _ledger_row(r) | {"receipt_id": r["receipt_id"]}
                         for r in c.execute(
-                            "SELECT * FROM idempotency_ledger WHERE job_id=? ORDER BY prepared_at DESC LIMIT 8",
+                            """SELECT l.*, d.receipt_id FROM idempotency_ledger l
+                               LEFT JOIN dispatch_receipts d ON d.consumed_idem_key=l.idem_key
+                               WHERE l.job_id=? ORDER BY l.prepared_at DESC LIMIT 8""",
                             (jid,),
                         )
                     ],
@@ -542,7 +544,10 @@ class AssistantApi:
             review = workflow.review(ticket, action)
             c.execute("UPDATE assistant_actions SET state='staged', review=? WHERE id=?",
                       (json.dumps(review), action_id))
-            return {"action": action | {"state": "staged"}, "review": review}
+            return {
+                "action": action | {"state": "staged"}, "review": review,
+                "outcome": outcomes.outcome("staged", "Review ready for confirmation."),
+            }
 
         try:
             return await self.store.tx(stage)
@@ -572,7 +577,9 @@ class AssistantApi:
             request, body["thread_id"], request.path_params["action_id"],
             confirmed=mode == "text" and body.get("confirm") is True,
         )
-        return result if isinstance(result, Response) else JSONResponse({"receipt": result})
+        return result if isinstance(result, Response) else JSONResponse({
+            "receipt": result, "outcome": outcomes.receipt_outcome(result),
+        })
 
     async def execute_action(self, request, thread_id, action_id, *, confirmed=False, typed=False):
         owner = self.owner(request)
@@ -609,7 +616,7 @@ class AssistantApi:
                       (json.dumps(receipt), action_id))
             return receipt
 
-        receipt = {"action_id": action_id, "kind": kind}
+        receipt = {"receipt_id": action_id, "action_id": action_id, "kind": kind}
         if kind == "open_review":
             receipt.update({key: action[key] for key in ("job_id", "request_id") if key in action})
             return await self.store.tx(lambda c: finish(c, receipt))
@@ -684,17 +691,26 @@ class AssistantApi:
         executed = []
         actions = []
         review = None
+        observed_outcome = outcomes.outcome()
 
-        if workflow.CONFIRM.fullmatch(message.strip()):
-            pending = [] if new_thread else await self.store.read(lambda c: db.pending_money(c, owner, thread_id))
-            if body.get("input_mode") == "text" and len(pending) == 1 and routine_id is None:
-                result = await self.execute_action(request, thread_id, pending[0]["id"], confirmed=True, typed=True)
+        confirmation = bool(workflow.CONFIRM.fullmatch(message.strip()))
+        reserved = None
+        if not new_thread:
+            reserved, actions = await self.store.tx(lambda c: db.claim_money_turn(
+                c, owner, thread_id, confirmation and mode == "text" and routine_id is None, visible,
+            ))
+        if confirmation:
+            if reserved:
+                try:
+                    result = await self.execute_action(request, thread_id, reserved, confirmed=True, typed=True)
+                finally:
+                    await self.store.tx(lambda c: db.expire_confirmation(c, reserved))
                 if isinstance(result, Response):
                     return result
                 executed.append(result)
-                summary = "Approval recorded. You can review the receipt below."
-            elif pending:
-                summary = "Confirm the review using its card, or type confirm when exactly one review is staged."
+                summary = "The review has a receipt below."
+            elif actions:
+                summary = "The review window expired. Request a fresh review to proceed."
             else:
                 summary = "There is no pending approval in this conversation."
             reply = {"text": summary, "sections": [], "spoken_summary": summary}
@@ -710,8 +726,15 @@ class AssistantApi:
             except AssistantUnavailable as exc:
                 return JSONResponse({"error": {"message": str(exc)}}, status_code=503)
 
+            outcomes.guard_reply(reply)
+            reply["suggestions"] = [
+                suggestion for suggestion in reply.get("suggestions", [])
+                if not workflow.CONFIRM.fullmatch(suggestion["prompt"].strip())
+                and not workflow.delegated_instruction(suggestion["prompt"])
+            ]
             fresh_bindings = {}
             fresh = await self.snapshot(request, page, message, bindings=fresh_bindings)
+            observed_outcome = outcomes.snapshot_outcome(fresh, page)
             allowed = {action["id"]: action for action in fresh["actions"]}
             selected = []
             for candidate in dict.fromkeys(reply.pop("action_ids", [])):
@@ -734,7 +757,7 @@ class AssistantApi:
                 goal = intent["goal"].strip()
                 if not 10 <= len(goal) <= 4000 or goal.casefold() not in message.casefold():
                     continue
-                if workflow.DELEGATE.fullmatch(goal.rstrip(".!")):
+                if goal.rstrip(".!").casefold() in {"handle it", "do it end to end"}:
                     continue
                 constraints = {item["field"]: patch[item["field"]]
                                for item in intent["constraints"]
@@ -765,10 +788,12 @@ class AssistantApi:
                     db.thread(c, owner, thread_id)
                 return [db.issue_action(c, thread_id, action, binding) for action, binding in selected]
 
+            issued = []
             if selected:
-                actions = await self.store.tx(issue)
+                issued = await self.store.tx(issue)
+                actions.extend(issued)
                 new_thread = False
-            approvals = [action for action in actions if action["money"]]
+            approvals = [action for action in issued if action["money"]]
             if len(approvals) == 1 and routine_id is None and workflow.APPROVE.match(message.strip()):
                 try:
                     staged = await self.stage_action(request, thread_id, approvals[0]["id"])
@@ -781,25 +806,44 @@ class AssistantApi:
                     review = staged["review"]
                     approvals[0].update(staged["action"])
 
-            if routine_id is None and workflow.DELEGATE.match(message.strip()):
-                for action in actions:
-                    if action["kind"] not in ("start_job", "answer_request"):
+            instruction = workflow.delegated_instruction(message) if routine_id is None else ""
+            if instruction:
+                for action, (_, binding) in zip(issued, selected, strict=True):
+                    if action["kind"] == "start_job":
+                        delegated = workflow.delegates_start(instruction, binding)
+                    elif action["kind"] == "answer_request":
+                        focus = page["request_id"]
+                        targets = [
+                            candidate["request_id"] for candidate in allowed.values()
+                            if candidate["kind"] == "answer_request"
+                            and fresh_bindings[candidate["request_id"]]["patch"].keys() == binding["patch"].keys()
+                            and (not focus or candidate["request_id"] == focus)
+                        ]
+                        delegated = targets == [action["request_id"]] and workflow.delegates_answer(
+                            instruction, binding["patch"],
+                        )
+                    else:
                         continue
-                    result = await self.execute_action(request, thread_id, action["id"])
-                    if isinstance(result, Response):
-                        return result
-                    executed.append(result)
-                    action["state"] = "done"
-            if executed:
-                summary = "Job started." if executed[0]["kind"] == "start_job" else "Information submitted."
-                reply.update(text=summary, spoken_summary=summary)
+                    if delegated:
+                        result = await self.execute_action(request, thread_id, action["id"])
+                        if isinstance(result, Response):
+                            return result
+                        executed.append(result)
+                        action["state"] = "done"
 
+        if executed:
+            observed_outcome = outcomes.receipt_outcome(executed[0])
+        elif review is not None:
+            observed_outcome = staged["outcome"]
+        reply["outcome"] = observed_outcome
+        reply.setdefault("guard", {"removed": 0})
         reply.update(thread_id=thread_id, message_id=db.identifier(), actions=actions, as_of=snap["as_of"],
                      page_context=page, summary=reply["text"])
         for section in reply["sections"]:
             section["title"] = section["heading"]
         reply["spoken_summary"] = workflow.plain_summary(reply.get("spoken_summary") or reply["summary"])
-        reply.setdefault("suggestions", self.default_suggestions(snap))
+        if not reply.get("suggestions"):
+            reply["suggestions"] = self.default_suggestions(snap)
         if executed:
             reply["executed"] = executed
             jobs.update(receipt["job_id"] for receipt in executed if receipt.get("job_id"))
