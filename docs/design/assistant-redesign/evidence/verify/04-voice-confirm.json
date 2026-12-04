@@ -1,0 +1,853 @@
+{
+  "step": 4,
+  "name": "voice-confirm",
+  "transcript": "04-voice-confirm.json",
+  "observed": {
+    "before": {
+      "ledger_entries": 4,
+      "drafted": 0,
+      "issued": 4,
+      "purchase_orders": 0
+    },
+    "after": {
+      "ledger_entries": 4,
+      "drafted": 0,
+      "issued": 4,
+      "purchase_orders": 0
+    }
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T05:59:15.836616+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "3dd8b73a2cfba26365cfd03f97323d579aaf59a43b85fd648ba84e383daba0c6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "message_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "status": "SENT",
+              "thread_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.805Z",
+            "committed_at": "2026-12-04T05:56:42.828Z"
+          },
+          {
+            "idem_key": "e5630af48c11584aea6088249bf7a3b1ffece052fb2e8c842dd0401c1b809764",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "message_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "status": "SENT",
+              "thread_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.808Z",
+            "committed_at": "2026-12-04T05:56:42.830Z"
+          },
+          {
+            "idem_key": "c1d1fe2973e10d762deb1e3cfc3fb7705484e7e04ceb91392037dff3b0ad0f9e",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "message_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.842Z",
+            "committed_at": "2026-12-04T05:56:42.849Z"
+          },
+          {
+            "idem_key": "b3d329fc61adb930bb05c507f004acf5dd5fe33f1e066ba85b4659975db276f6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "message_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "status": "SENT",
+              "thread_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.846Z",
+            "committed_at": "2026-12-04T05:56:42.851Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:15.837243+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>)",
+          "email/send_email by rfq_send:V-B (<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>)",
+          "email/send_email by rfq_send:V-C (<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:15.837833+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "confirm",
+        "input_mode": "voice",
+        "page_context": {
+          "view": "chat"
+        },
+        "thread_id": "3be4bbf0691a4581baf41f05c753510c"
+      },
+      "status": 200,
+      "response": {
+        "text": "Confirm the review using its card, or type confirm when exactly one review is staged.",
+        "sections": [],
+        "spoken_summary": "Confirm the review using its card, or type confirm when exactly one review is staged.",
+        "thread_id": "3be4bbf0691a4581baf41f05c753510c",
+        "message_id": "94594741f6974055a2c4b567ffe18f92",
+        "actions": [],
+        "as_of": "2026-12-04T05:59:15.839250+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "Confirm the review using its card, or type confirm when exactly one review is staged.",
+        "suggestions": [
+          {
+            "label": "Review open requests",
+            "prompt": "What decisions are waiting for review?"
+          },
+          {
+            "label": "Explain the evidence",
+            "prompt": "What evidence supports the current requests?"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:15.839909+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "3dd8b73a2cfba26365cfd03f97323d579aaf59a43b85fd648ba84e383daba0c6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "message_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "status": "SENT",
+              "thread_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.805Z",
+            "committed_at": "2026-12-04T05:56:42.828Z"
+          },
+          {
+            "idem_key": "e5630af48c11584aea6088249bf7a3b1ffece052fb2e8c842dd0401c1b809764",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "message_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "status": "SENT",
+              "thread_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.808Z",
+            "committed_at": "2026-12-04T05:56:42.830Z"
+          },
+          {
+            "idem_key": "c1d1fe2973e10d762deb1e3cfc3fb7705484e7e04ceb91392037dff3b0ad0f9e",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "message_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.842Z",
+            "committed_at": "2026-12-04T05:56:42.849Z"
+          },
+          {
+            "idem_key": "b3d329fc61adb930bb05c507f004acf5dd5fe33f1e066ba85b4659975db276f6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "message_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "status": "SENT",
+              "thread_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.846Z",
+            "committed_at": "2026-12-04T05:56:42.851Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:15.840419+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>)",
+          "email/send_email by rfq_send:V-B (<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>)",
+          "email/send_email by rfq_send:V-C (<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:16.341671+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "3dd8b73a2cfba26365cfd03f97323d579aaf59a43b85fd648ba84e383daba0c6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "message_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "status": "SENT",
+              "thread_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.805Z",
+            "committed_at": "2026-12-04T05:56:42.828Z"
+          },
+          {
+            "idem_key": "e5630af48c11584aea6088249bf7a3b1ffece052fb2e8c842dd0401c1b809764",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "message_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "status": "SENT",
+              "thread_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.808Z",
+            "committed_at": "2026-12-04T05:56:42.830Z"
+          },
+          {
+            "idem_key": "c1d1fe2973e10d762deb1e3cfc3fb7705484e7e04ceb91392037dff3b0ad0f9e",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "message_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.842Z",
+            "committed_at": "2026-12-04T05:56:42.849Z"
+          },
+          {
+            "idem_key": "b3d329fc61adb930bb05c507f004acf5dd5fe33f1e066ba85b4659975db276f6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "message_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "status": "SENT",
+              "thread_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.846Z",
+            "committed_at": "2026-12-04T05:56:42.851Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:16.342666+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>)",
+          "email/send_email by rfq_send:V-B (<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>)",
+          "email/send_email by rfq_send:V-C (<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:16.847129+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "3dd8b73a2cfba26365cfd03f97323d579aaf59a43b85fd648ba84e383daba0c6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "message_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "status": "SENT",
+              "thread_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.805Z",
+            "committed_at": "2026-12-04T05:56:42.828Z"
+          },
+          {
+            "idem_key": "e5630af48c11584aea6088249bf7a3b1ffece052fb2e8c842dd0401c1b809764",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "message_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "status": "SENT",
+              "thread_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.808Z",
+            "committed_at": "2026-12-04T05:56:42.830Z"
+          },
+          {
+            "idem_key": "c1d1fe2973e10d762deb1e3cfc3fb7705484e7e04ceb91392037dff3b0ad0f9e",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "message_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.842Z",
+            "committed_at": "2026-12-04T05:56:42.849Z"
+          },
+          {
+            "idem_key": "b3d329fc61adb930bb05c507f004acf5dd5fe33f1e066ba85b4659975db276f6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "message_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "status": "SENT",
+              "thread_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.846Z",
+            "committed_at": "2026-12-04T05:56:42.851Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:16.848125+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>)",
+          "email/send_email by rfq_send:V-B (<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>)",
+          "email/send_email by rfq_send:V-C (<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:17.353755+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "3dd8b73a2cfba26365cfd03f97323d579aaf59a43b85fd648ba84e383daba0c6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "message_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "status": "SENT",
+              "thread_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.805Z",
+            "committed_at": "2026-12-04T05:56:42.828Z"
+          },
+          {
+            "idem_key": "e5630af48c11584aea6088249bf7a3b1ffece052fb2e8c842dd0401c1b809764",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "message_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "status": "SENT",
+              "thread_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.808Z",
+            "committed_at": "2026-12-04T05:56:42.830Z"
+          },
+          {
+            "idem_key": "c1d1fe2973e10d762deb1e3cfc3fb7705484e7e04ceb91392037dff3b0ad0f9e",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "message_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.842Z",
+            "committed_at": "2026-12-04T05:56:42.849Z"
+          },
+          {
+            "idem_key": "b3d329fc61adb930bb05c507f004acf5dd5fe33f1e066ba85b4659975db276f6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "message_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "status": "SENT",
+              "thread_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.846Z",
+            "committed_at": "2026-12-04T05:56:42.851Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:17.354735+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>)",
+          "email/send_email by rfq_send:V-B (<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>)",
+          "email/send_email by rfq_send:V-C (<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:17.841191+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/ledger",
+      "status": 200,
+      "response": {
+        "entries": [
+          {
+            "idem_key": "3dd8b73a2cfba26365cfd03f97323d579aaf59a43b85fd648ba84e383daba0c6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "response": {
+              "external_ref": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "message_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>",
+              "status": "SENT",
+              "thread_id": "<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.805Z",
+            "committed_at": "2026-12-04T05:56:42.828Z"
+          },
+          {
+            "idem_key": "e5630af48c11584aea6088249bf7a3b1ffece052fb2e8c842dd0401c1b809764",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "response": {
+              "external_ref": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "message_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>",
+              "status": "SENT",
+              "thread_id": "<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.808Z",
+            "committed_at": "2026-12-04T05:56:42.830Z"
+          },
+          {
+            "idem_key": "c1d1fe2973e10d762deb1e3cfc3fb7705484e7e04ceb91392037dff3b0ad0f9e",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "response": {
+              "external_ref": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "message_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>",
+              "status": "SENT",
+              "thread_id": "<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.842Z",
+            "committed_at": "2026-12-04T05:56:42.849Z"
+          },
+          {
+            "idem_key": "b3d329fc61adb930bb05c507f004acf5dd5fe33f1e066ba85b4659975db276f6",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "status": "COMMITTED",
+            "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "response": {
+              "external_ref": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "message_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>",
+              "status": "SENT",
+              "thread_id": "<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>"
+            },
+            "compensation": null,
+            "prepared_at": "2026-12-04T05:56:42.846Z",
+            "committed_at": "2026-12-04T05:56:42.851Z"
+          }
+        ]
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:17.842913+00:00",
+      "method": "GET",
+      "path": "/api/jobs/job_01M8ZT0P1TZ25HRC87HFS3V4RA/completion",
+      "status": 200,
+      "response": {
+        "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+        "outcome": null,
+        "states": {
+          "drafted": {
+            "count": 0,
+            "source": "ledger"
+          },
+          "issued": {
+            "count": 4,
+            "source": "ledger"
+          },
+          "accepted": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "delivered": {
+            "count": null,
+            "source": "unavailable",
+            "reason": "this job has no purchase-order ledger evidence"
+          },
+          "handed_off": {
+            "count": 0,
+            "source": "ledger"
+          }
+        },
+        "purchase_orders": [],
+        "met": [
+          "email/send_email by rfq_send:V-A (<2129f1e15c88637c828c31651212a2ff668048500d7aa76a7b2f2eb282603675@amber.local>)",
+          "email/send_email by rfq_send:V-B (<79b12bb7f9fb3b80ad061cf0a210078e9656e93d684a95201c52a54e8be44105@amber.local>)",
+          "email/send_email by rfq_send:V-C (<49e6b234031549cf768631e902f3ecdc8eb7274110108c4b7f68b0208edb762f@amber.local>)",
+          "email/send_email by rfq_send:V-D (<c4e7512baf32a6956201e62d1abd696322c610b0b76d8491b92b0e55aeeeaf34@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    }
+  ]
+}
