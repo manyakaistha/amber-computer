@@ -87,12 +87,12 @@
   height: 100%;
   border-radius: 999px;
   overflow: hidden;
-  /* Static CSS fallback matching the VoiceBead lavender-to-amber palette */
+  /* Reactive CSS fallback matching the VoiceBead lavender-to-amber palette */
   background:
     radial-gradient(
-      ellipse at 28% 26%,
-      rgba(255, 240, 220, 0.85),
-      transparent 44%
+      ellipse 56% 52% at var(--voice-spec-x, 28%) var(--voice-spec-y, 26%),
+      rgba(255, 242, 222, calc(0.78 + var(--voice-level, 0) * 0.2)),
+      transparent 52%
     ),
     linear-gradient(125deg, #aa86bb, #f0aa61);
   box-shadow:
@@ -100,9 +100,21 @@
     inset -2px -3px 6px rgba(105, 72, 108, 0.34),
     0 1px 3px rgba(98, 66, 83, 0.22);
   transition:
-    transform 120ms ease-out,
-    filter 180ms ease,
     opacity 180ms ease;
+}
+
+.voice-pill-bead::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.voice-pill--css-fallback .voice-pill-bead::before {
+  opacity: 1;
 }
 
 .voice-pill-bead canvas {
@@ -145,17 +157,38 @@
 /* State: listening */
 .voice-pill[data-state="listening"] {
   --voice-rim: var(--amber);
-  --voice-halo: 0 0 0 3px color-mix(in srgb, var(--amber) 22%, transparent);
+  --voice-halo: 0 0 0 calc(2.5px + var(--voice-level, 0) * 3.5px)
+    color-mix(in srgb, var(--amber) calc(22% + var(--voice-level, 0) * 44%), transparent);
 }
 
 .voice-pill[data-state="listening"] .voice-pill-bead {
-  transform: scale(calc(1 + var(--voice-level, 0) * 0.035));
+  transform: scale(calc(1 + var(--voice-level, 0) * 0.032));
+  background:
+    radial-gradient(
+      ellipse calc(38% + var(--voice-level, 0) * 18%) calc(54% + var(--voice-level, 0) * 22%) at var(--voice-spec-x, 28%) var(--voice-spec-y, 26%),
+      rgba(255, 245, 224, calc(0.55 + var(--voice-level, 0) * 0.42)),
+      transparent 66%
+    ),
+    radial-gradient(
+      ellipse calc(56% + var(--voice-level, 0) * 28%) calc(74% + var(--voice-level, 0) * 30%) at var(--voice-flow-x, 72%) var(--voice-flow-y, 60%),
+      rgba(248, 162, 62, calc(0.76 + var(--voice-level, 0) * 0.24)),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse calc(54% + var(--voice-level, 0) * 26%) calc(72% + var(--voice-level, 0) * 28%) at var(--voice-flow2-x, 26%) var(--voice-flow2-y, 40%),
+      rgba(166, 112, 204, calc(0.78 + var(--voice-level, 0) * 0.2)),
+      transparent 70%
+    ),
+    linear-gradient(125deg, #9f70ba, #f2a452);
+}
+
+.voice-pill--css-fallback[data-state="listening"] .voice-pill-bead {
+  filter: hue-rotate(var(--voice-hue-shift, 0deg))
+    brightness(calc(1 + var(--voice-level, 0) * 0.22))
+    saturate(calc(1 + var(--voice-level, 0) * 0.35));
 }
 
 /* State: transcribing */
-.voice-pill[data-state="transcribing"],
-.voice-pill[data-state="pending-send"],
-
 .voice-pill[data-state="transcribing"] .voice-pill-bead {
   background:
     radial-gradient(
@@ -164,6 +197,17 @@
       transparent 44%
     ),
     linear-gradient(125deg, #9f94bd, #dfb184);
+}
+
+.voice-pill--css-fallback[data-state="transcribing"] .voice-pill-bead::before {
+  background: linear-gradient(
+    110deg,
+    transparent 24%,
+    rgba(235, 248, 250, 0.56) 50%,
+    transparent 76%
+  );
+  background-size: 220% 100%;
+  background-position: var(--voice-shimmer-x, -50%) 0;
 }
 
 .voice-pill-cue-transcribing {
@@ -208,6 +252,27 @@
 }
 
 /* State: pending-send */
+.voice-pill[data-state="pending-send"] .voice-pill-bead {
+  background:
+    radial-gradient(
+      ellipse at 28% 26%,
+      rgba(255, 242, 222, 0.78),
+      transparent 44%
+    ),
+    linear-gradient(125deg, #a88ec0, #edc07a);
+}
+
+.voice-pill--css-fallback[data-state="pending-send"] .voice-pill-bead::before {
+  background: linear-gradient(
+    110deg,
+    transparent 26%,
+    rgba(255, 246, 224, 0.45) 50%,
+    transparent 74%
+  );
+  background-size: 220% 100%;
+  background-position: var(--voice-shimmer-x, -50%) 0;
+}
+
 .voice-pill[data-state="pending-send"] .voice-pill-cue-pending {
   animation: voice-pill-settle 420ms ease-out;
 }
@@ -216,11 +281,16 @@
 .voice-pill[data-state="speaking"] .voice-pill-bead {
   background:
     radial-gradient(
-      ellipse at 28% 26%,
-      rgba(255, 240, 220, 0.78),
-      transparent 42%
+      ellipse calc(55% + var(--voice-speak-pulse, 0) * 20%) 65% at var(--voice-flow-x, 50%) 50%,
+      rgba(96, 200, 206, calc(0.45 + var(--voice-speak-pulse, 0) * 0.35)),
+      transparent 66%
     ),
-    linear-gradient(125deg, #3c7c8d, #e7a76c);
+    radial-gradient(
+      ellipse 52% 58% at var(--voice-flow2-x, 72%) 55%,
+      rgba(242, 168, 92, 0.65),
+      transparent 68%
+    ),
+    linear-gradient(125deg, #2d6f7e, #e7a76c);
   animation: voice-pill-breathe 2.2s ease-in-out infinite;
 }
 
@@ -358,6 +428,7 @@
 @media (prefers-reduced-motion: reduce) {
   .voice-pill,
   .voice-pill[data-state] .voice-pill-bead,
+  .voice-pill[data-state] .voice-pill-bead::before,
   .voice-pill[data-state] .voice-pill-sheen,
   .voice-pill[data-state] .voice-pill-cue,
   .voice-pill-cue-transcribing > span,
@@ -366,8 +437,44 @@
     animation: none;
   }
 
-  .voice-pill:active .voice-pill-bead,
+  .voice-pill--css-fallback .voice-pill-bead::before {
+    opacity: 0;
+  }
+
+  .voice-pill:active .voice-pill-bead {
+    transform: none;
+  }
+
+  .voice-pill[data-state="listening"] {
+    --voice-rim: var(--amber);
+    --voice-halo: 0 0 0 calc(2px + var(--voice-level, 0) * 4px)
+      color-mix(in srgb, var(--amber) calc(22% + var(--voice-level, 0) * 70%), transparent);
+  }
+
   .voice-pill[data-state="listening"] .voice-pill-bead {
     transform: none;
+    background:
+      radial-gradient(
+        ellipse 56% 52% at 28% 26%,
+        rgba(255, 240, 220, calc(0.78 + var(--voice-level, 0) * 0.18)),
+        transparent 52%
+      ),
+      linear-gradient(125deg, #aa86bb, #f0aa61);
+    filter: brightness(calc(1 + var(--voice-level, 0) * 0.10));
+  }
+
+  .voice-pill--css-fallback[data-state="listening"] .voice-pill-bead {
+    filter: brightness(calc(1 + var(--voice-level, 0) * 0.22));
+  }
+
+  .voice-pill[data-state="listening"] .voice-pill-bead::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 calc(1.5px + var(--voice-level, 0) * 2.5px)
+      rgba(255, 240, 198, calc(0.16 + var(--voice-level, 0) * 0.76));
   }
 }

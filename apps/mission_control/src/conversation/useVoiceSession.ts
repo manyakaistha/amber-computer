@@ -41,8 +41,9 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const SPEECH_ONSET_RMS = 0.015;
 const SPEECH_HOLD_RMS = 0.012;
 const SPEECH_ONSET_MIN_MS = 60;
-const LEVEL_GAIN = 5.5;
-const LEVEL_SMOOTHING = 0.35;
+const LEVEL_GAIN = 6.5;
+const LEVEL_ATTACK_MS = 35;
+const LEVEL_RELEASE_MS = 160;
 
 function pickEnglishVoice(
   voices: SpeechSynthesisVoice[],
@@ -137,7 +138,10 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
 
   const setLevel = useCallback((next: number) => {
     const clamped = next < 0.004 ? 0 : Math.min(1, next);
-    if (Math.abs(clamped - levelRef.current) < 0.002 && clamped === levelRef.current)
+    if (
+      clamped === levelRef.current ||
+      (clamped > 0 && Math.abs(clamped - levelRef.current) < 0.003)
+    )
       return;
     levelRef.current = clamped;
     if (mountedRef.current) setLevelValue(clamped);
@@ -508,7 +512,9 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
         }
         const rms = Math.sqrt(sum / samples.length);
         const scaled = Math.min(1, rms * LEVEL_GAIN);
-        smoothed = smoothed * (1 - LEVEL_SMOOTHING) + scaled * LEVEL_SMOOTHING;
+        const tau = scaled >= smoothed ? LEVEL_ATTACK_MS : LEVEL_RELEASE_MS;
+        const alpha = 1 - Math.exp(-Math.max(1, dt) / tau);
+        smoothed = smoothed + (scaled - smoothed) * alpha;
         setLevel(smoothed);
 
         if (!speechDetected) {

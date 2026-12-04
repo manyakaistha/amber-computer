@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type BeadSurface, setupBead } from "./VoiceBead";
 import type { VoiceState } from "./useVoiceSession";
 import "./VoicePill.css";
@@ -25,13 +25,95 @@ const DEFAULT_ARIA_LABELS: Record<VoiceState, string> = {
 
 const STATE_MODES: Record<VoiceState, number> = {
   idle: 0,
-  listening: 0,
   transcribing: 1,
   "pending-send": 2,
   speaking: 3,
   error: 4,
   denied: 5,
+  listening: 6,
 };
+
+const ATTACK_TAU_S = 0.035;
+const RELEASE_TAU_S = 0.16;
+
+function applyCssVars(
+  button: HTMLElement | null,
+  state: VoiceState,
+  level: number,
+  flowPhase: number,
+  huePhase: number,
+  shimmerPhase: number,
+  speakPhase: number,
+  reduced: boolean,
+): void {
+  if (!button) return;
+  const s = button.style;
+  const clamped = Math.max(0, Math.min(1, level));
+  s.setProperty("--voice-level", state === "listening" ? clamped.toFixed(4) : "0");
+
+  if (
+    reduced ||
+    state === "idle" ||
+    state === "error" ||
+    state === "denied"
+  ) {
+    s.setProperty("--voice-flow-x", "72%");
+    s.setProperty("--voice-flow-y", "60%");
+    s.setProperty("--voice-flow2-x", "26%");
+    s.setProperty("--voice-flow2-y", "40%");
+    s.setProperty("--voice-spec-x", "28%");
+    s.setProperty("--voice-spec-y", "26%");
+    s.setProperty("--voice-hue-shift", "0deg");
+    s.setProperty("--voice-shimmer-x", "-50%");
+    s.setProperty("--voice-speak-pulse", "0");
+    return;
+  }
+
+  if (state === "listening") {
+    s.setProperty(
+      "--voice-flow-x",
+      `${(50 + 36 * Math.sin(flowPhase * 0.82)).toFixed(2)}%`,
+    );
+    s.setProperty(
+      "--voice-flow-y",
+      `${(50 + 30 * Math.cos(flowPhase * 0.61)).toFixed(2)}%`,
+    );
+    s.setProperty(
+      "--voice-flow2-x",
+      `${(50 + 38 * Math.cos(flowPhase * 0.69 + 2.1)).toFixed(2)}%`,
+    );
+    s.setProperty(
+      "--voice-flow2-y",
+      `${(50 + 32 * Math.sin(flowPhase * 0.91 + 0.7)).toFixed(2)}%`,
+    );
+    s.setProperty(
+      "--voice-spec-x",
+      `${(50 + 36 * Math.sin(flowPhase * 0.68)).toFixed(2)}%`,
+    );
+    s.setProperty(
+      "--voice-spec-y",
+      `${(36 - 18 * Math.cos(flowPhase * 0.96)).toFixed(2)}%`,
+    );
+    s.setProperty(
+      "--voice-hue-shift",
+      `${(Math.sin(huePhase * 0.9) * (6 + clamped * 22)).toFixed(2)}deg`,
+    );
+  } else if (state === "transcribing" || state === "pending-send") {
+    const sweep = (shimmerPhase % 1) * 220 - 60;
+    s.setProperty("--voice-shimmer-x", `${sweep.toFixed(2)}%`);
+  } else if (state === "speaking") {
+    const pulse = 0.5 + 0.5 * Math.sin(speakPhase * 2.1);
+    s.setProperty("--voice-speak-pulse", pulse.toFixed(4));
+    s.setProperty(
+      "--voice-flow-x",
+      `${(50 + 24 * Math.sin(speakPhase * 1.05)).toFixed(2)}%`,
+    );
+    s.setProperty(
+      "--voice-flow2-x",
+      `${(50 - 24 * Math.sin(speakPhase * 1.05)).toFixed(2)}%`,
+    );
+  }
+}
 
 function canvasDimensions(size: VoicePillSize): {
   width: number;
@@ -115,6 +197,7 @@ export function VoicePill({
   onActivate,
   "aria-label": ariaLabelProp,
 }: VoicePillProps) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const surfaceRef = useRef<BeadSurface | null>(null);
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -129,6 +212,11 @@ export function VoicePill({
     : 0;
   const levelRef = useRef(clampedLevel);
   levelRef.current = clampedLevel;
+  const smoothedLevelRef = useRef(clampedLevel);
+  const flowPhaseRef = useRef(0);
+  const huePhaseRef = useRef(0);
+  const shimmerPhaseRef = useRef(0);
+  const speakPhaseRef = useRef(0);
   const stateRef = useRef(state);
   stateRef.current = state;
   const reducedRef = useRef(reducedMotion);
@@ -152,7 +240,16 @@ export function VoicePill({
     const surface = setupBead(canvas);
     surfaceRef.current = surface;
     setHasWebGL(Boolean(surface));
-    surface?.draw(0, { phase: 0, mode: STATE_MODES[stateRef.current] });
+    surface?.draw(
+      stateRef.current === "listening" ? smoothedLevelRef.current : 0,
+      {
+        phase: flowPhaseRef.current,
+        mode: STATE_MODES[stateRef.current],
+        huePhase: huePhaseRef.current,
+        shimmer: shimmerPhaseRef.current,
+        reduced: reducedRef.current ? 1 : 0,
+      },
+    );
     return () => {
       surface?.dispose();
       surfaceRef.current = null;
@@ -161,46 +258,151 @@ export function VoicePill({
 
   useEffect(() => {
     const surface = surfaceRef.current;
-    if (!surface) return;
     const mode = STATE_MODES[state];
 
-    if (
-      reducedMotion ||
-      state === "idle" ||
-      state === "error" ||
-      state === "denied"
-    ) {
-      surface.draw(reducedMotion ? 0 : clampedLevel, { phase: 0, mode });
+    if (state === "idle" || state === "error" || state === "denied") {
+      smoothedLevelRef.current = 0;
+      surface?.draw(0, {
+        phase: 0,
+        mode,
+        huePhase: 0,
+        shimmer: 0,
+        reduced: reducedMotion ? 1 : 0,
+      });
+      applyCssVars(buttonRef.current, state, 0, 0, 0, 0, 0, reducedMotion);
       return;
     }
 
-    let raf = 0;
-    const startAt = performance.now();
-    const render = (now: number) => {
-      const elapsed = (now - startAt) / 1000;
-      const syntheticLevel =
-        state === "speaking"
-          ? 0.24 + 0.14 * Math.sin(elapsed * 3.1)
-          : state === "transcribing"
-            ? 0.12
-            : state === "pending-send"
-              ? 0.08
-              : levelRef.current;
-      surface.draw(reducedRef.current ? 0 : syntheticLevel, {
-        phase: elapsed * 1.4,
-        mode: STATE_MODES[stateRef.current],
+    if (reducedMotion) {
+      const target = state === "listening" ? levelRef.current : 0;
+      if (state === "listening" && smoothedLevelRef.current === 0 && target > 0) {
+        smoothedLevelRef.current = target;
+      } else if (state !== "listening") {
+        smoothedLevelRef.current = 0;
+      }
+      surface?.draw(smoothedLevelRef.current, {
+        phase: 0,
+        mode,
+        huePhase: 0,
+        shimmer: 0,
+        reduced: 1,
       });
+      applyCssVars(
+        buttonRef.current,
+        state,
+        smoothedLevelRef.current,
+        0,
+        0,
+        0,
+        0,
+        true,
+      );
+      return;
+    }
+
+    if (state === "listening" && smoothedLevelRef.current === 0 && levelRef.current > 0) {
+      smoothedLevelRef.current = levelRef.current;
+    }
+
+    let raf = 0;
+    let lastNow = performance.now();
+    const render = (now: number) => {
+      const dt = document.hidden
+        ? 0
+        : Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
+
+      const curState = stateRef.current;
+      const curMode = STATE_MODES[curState];
+      let drawLevel = 0;
+      let phase = 0;
+
+      if (curState === "listening") {
+        const target = levelRef.current;
+        const cur = smoothedLevelRef.current;
+        const tau = target >= cur ? ATTACK_TAU_S : RELEASE_TAU_S;
+        const alpha = dt > 0 ? 1 - Math.exp(-dt / tau) : 0;
+        let next = cur + (target - cur) * alpha;
+        if (target === 0 && next < 0.002) next = 0;
+        smoothedLevelRef.current = next;
+        drawLevel = next;
+        flowPhaseRef.current += dt * (0.65 + next * 4.4);
+        huePhaseRef.current += dt * (0.45 + next * 1.8);
+        phase = flowPhaseRef.current;
+      } else if (curState === "speaking") {
+        speakPhaseRef.current += dt * 1.85;
+        drawLevel = 0.25 + 0.15 * Math.sin(speakPhaseRef.current * 2.1);
+        phase = speakPhaseRef.current;
+      } else if (curState === "transcribing") {
+        shimmerPhaseRef.current += dt * 0.55;
+        drawLevel = 0.12;
+      } else if (curState === "pending-send") {
+        shimmerPhaseRef.current += dt * 0.42;
+        drawLevel = 0.08;
+      }
+
+      surface?.draw(drawLevel, {
+        phase,
+        mode: curMode,
+        huePhase: huePhaseRef.current,
+        shimmer: shimmerPhaseRef.current,
+        reduced: 0,
+      });
+      applyCssVars(
+        buttonRef.current,
+        curState,
+        drawLevel,
+        flowPhaseRef.current,
+        huePhaseRef.current,
+        shimmerPhaseRef.current,
+        speakPhaseRef.current,
+        false,
+      );
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [state, clampedLevel, reducedMotion]);
+  }, [state, reducedMotion, hasWebGL]);
 
-  const visualLevel = reducedMotion ? 0 : clampedLevel;
+  // Under reduced motion, smoothly track mic level into ring/brightness without travelling animation
+  useEffect(() => {
+    if (!reducedMotion || state !== "listening") return;
+    const surface = surfaceRef.current;
+    const mode = STATE_MODES.listening;
+
+    if (Math.abs(smoothedLevelRef.current - clampedLevel) < 0.002) {
+      smoothedLevelRef.current = clampedLevel;
+      surface?.draw(clampedLevel, { phase: 0, mode, reduced: 1 });
+      applyCssVars(buttonRef.current, "listening", clampedLevel, 0, 0, 0, 0, true);
+      return;
+    }
+
+    let raf = 0;
+    let lastNow = performance.now();
+    const settle = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
+      const target = levelRef.current;
+      const cur = smoothedLevelRef.current;
+      const tau = target >= cur ? ATTACK_TAU_S : RELEASE_TAU_S;
+      const alpha = 1 - Math.exp(-dt / tau);
+      let next = cur + (target - cur) * alpha;
+      const done = Math.abs(target - next) < 0.002;
+      if (done) next = target;
+      smoothedLevelRef.current = next;
+      surface?.draw(next, { phase: 0, mode, reduced: 1 });
+      applyCssVars(buttonRef.current, "listening", next, 0, 0, 0, 0, true);
+      if (!done) raf = requestAnimationFrame(settle);
+    };
+    raf = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(raf);
+  }, [clampedLevel, state, reducedMotion, hasWebGL]);
+
   const accessibleName = ariaLabelProp ?? DEFAULT_ARIA_LABELS[state];
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={`voice-pill voice-pill--${size}${hasWebGL ? "" : " voice-pill--css-fallback"}`}
       data-state={state}
@@ -210,7 +412,6 @@ export function VoicePill({
       title={size === "compact" ? accessibleName : undefined}
       aria-pressed={state === "listening" || state === "speaking"}
       aria-busy={state === "transcribing"}
-      style={{ "--voice-level": visualLevel.toFixed(4) } as CSSProperties}
       onClick={onActivate}
     >
       <span className="voice-pill-bezel" aria-hidden="true">
