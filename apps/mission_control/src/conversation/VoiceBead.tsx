@@ -14,8 +14,16 @@ export interface VoiceBeadProps {
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_MS = 90_000;
 
+export interface BeadDrawOptions {
+  phase?: number;
+  mode?: number;
+  huePhase?: number;
+  shimmer?: number;
+  reduced?: number;
+}
+
 export interface BeadSurface {
-  draw: (level: number, options?: { phase?: number; mode?: number }) => void;
+  draw: (level: number, options?: BeadDrawOptions) => void;
   dispose: () => void;
 }
 
@@ -45,37 +53,134 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
     uniform vec2 resolution;
     uniform float phase;
     uniform float stateMode;
+    uniform float huePhase;
+    uniform float shimmer;
+    uniform float reduced;
+
+    float blobField(vec2 p, vec2 center, vec2 radii) {
+      vec2 d = (p - center) / radii;
+      return exp(-dot(d, d));
+    }
+
     void main(){
-      vec2 uv=(gl_FragCoord.xy/resolution)*2.0-1.0;
-      float aspect=resolution.x/max(resolution.y,1.0);
-      vec2 p=vec2(uv.x*aspect,uv.y);
-      float span=max(0.0,aspect-1.0);
-      vec2 q=vec2(p.x-clamp(p.x,-span,span),p.y);
-      float r=length(q);
-      float angle=atan(q.y,q.x);
-      float radius=.96+level*(.03*sin(angle*3.0+level*4.0+phase)+.015*cos(angle*5.0-phase*.7));
-      float edge=1.0-smoothstep(radius-.05,radius+.01,r);
-      float xNorm=p.x/max(aspect,1.0);
-      float w=clamp((xNorm-p.y)*.33+.43+level*.16+.05*sin(phase*.8),0.0,1.0);
-      vec3 c=mix(vec3(.68,.46,.76),vec3(.96,.64,.31),w);
-      vec2 specPos=vec2(-span*.55-.30,.37);
-      vec2 specDelta=p-specPos;
-      specDelta.x/=(1.0+span*.35);
-      c=mix(c,vec3(1.0,.91,.76),pow(max(0.0,1.0-length(specDelta)*1.55),3.0)*.8);
-      if(stateMode>2.5&&stateMode<3.5){
-        c=mix(c,vec3(.16,.44,.52),(1.0-w)*.36);
-      }else if(stateMode>0.5&&stateMode<1.5){
-        c=mix(c,vec3(.78,.86,.88),.24+.06*sin(phase*1.6));
-      }else if(stateMode>1.5&&stateMode<2.5){
-        c=mix(c,vec3(.98,.82,.56),.20);
-      }else if(stateMode>3.5&&stateMode<4.5){
-        c=mix(c,vec3(.72,.31,.32),.50);
-      }else if(stateMode>4.5){
-        float lum=dot(c,vec3(.299,.587,.114));
-        c=mix(vec3(lum),vec3(.55,.58,.61),.55);
+      vec2 uv = (gl_FragCoord.xy / resolution) * 2.0 - 1.0;
+      float aspect = resolution.x / max(resolution.y, 1.0);
+      vec2 p = vec2(uv.x * aspect, uv.y);
+      float span = max(0.0, aspect - 1.0);
+      vec2 q = vec2(p.x - clamp(p.x, -span, span), p.y);
+      float r = length(q);
+      float angle = atan(q.y, q.x);
+      float activeListen = (stateMode > 5.5) ? 1.0 : 0.0;
+      float radius = 0.965 + (1.0 - reduced) * activeListen * level *
+        (0.024 * sin(angle * 3.0 + phase * 1.4) + 0.012 * cos(angle * 5.0 - phase * 0.9));
+      float edge = 1.0 - smoothstep(radius - 0.05, radius + 0.01, r);
+
+      float xNorm = p.x / max(aspect, 1.0);
+      vec2 np = vec2(xNorm, p.y);
+      float baseW = clamp((xNorm - p.y) * 0.34 + 0.46, 0.0, 1.0);
+      vec3 lavender = vec3(0.66, 0.45, 0.76);
+      vec3 amber = vec3(0.95, 0.64, 0.31);
+      vec3 c = mix(lavender, amber, baseW);
+
+      vec2 restSpecPos = vec2(-span * 0.55 - 0.30, 0.37);
+      vec2 restSpecDelta = p - restSpecPos;
+      restSpecDelta.x /= (1.0 + span * 0.35);
+      float restSpec = pow(max(0.0, 1.0 - length(restSpecDelta) * 1.55), 3.0) * 0.75;
+
+      if (stateMode > 5.5) {
+        if (reduced < 0.5) {
+          float energy = clamp(level, 0.0, 1.0);
+          float warpAmp = 0.10 + energy * 0.32;
+          vec2 wp = np + vec2(
+            warpAmp * sin(np.y * 2.6 + phase * 1.15) + warpAmp * 0.45 * cos(np.x * 3.1 - phase * 0.8),
+            warpAmp * 0.70 * cos(np.x * 2.8 - phase * 1.05)
+          );
+
+          vec2 c1 = vec2(sin(phase * 0.82) * 0.76, cos(phase * 0.61) * 0.46);
+          vec2 c2 = vec2(cos(phase * 0.69 + 2.1) * 0.78, sin(phase * 0.91 + 0.7) * 0.48);
+          vec2 c3 = vec2(sin(phase * 1.17 + 4.0) * 0.68, cos(phase * 0.85 + 2.5) * 0.42);
+
+          float rScale = mix(0.92, 0.66, energy);
+          float w1 = blobField(wp, c1, vec2(0.75 * rScale, 0.85 * rScale)) * (0.75 + energy * 0.95);
+          float w2 = blobField(wp, c2, vec2(0.78 * rScale, 0.88 * rScale)) * (0.75 + energy * 0.85);
+          float w3 = blobField(wp, c3, vec2(0.62 * rScale, 0.74 * rScale)) * (0.45 + energy * 1.25);
+          float wBase = 0.45;
+          float wSum = w1 + w2 + w3 + wBase;
+
+          float h1 = 0.5 + 0.5 * sin(huePhase * 0.9);
+          float h2 = 0.5 + 0.5 * cos(huePhase * 0.7 + 1.4);
+          vec3 col1 = mix(vec3(0.97, 0.62, 0.24), vec3(1.00, 0.78, 0.34), clamp(h1 * 0.6 + energy * 0.5, 0.0, 1.0));
+          vec3 col2 = mix(vec3(0.64, 0.42, 0.82), vec3(0.86, 0.44, 0.66), clamp(h2 * 0.65 + energy * 0.35, 0.0, 1.0));
+          vec3 col3 = mix(vec3(0.96, 0.48, 0.38), vec3(1.00, 0.70, 0.42), energy);
+          vec3 colBase = mix(lavender, amber, 0.5 + 0.35 * sin(wp.x * 1.4 + phase * 0.5));
+
+          c = (col1 * w1 + col2 * w2 + col3 * w3 + colBase * wBase) / max(wSum, 0.001);
+
+          vec2 specPos = vec2(sin(phase * 0.68) * (span * 0.82 + 0.48), 0.24 + 0.26 * cos(phase * 0.96));
+          vec2 specDelta = p - specPos;
+          specDelta.x /= (1.0 + span * 0.35);
+          float travelSpec = pow(max(0.0, 1.0 - length(specDelta) * mix(1.45, 1.15, energy)), 2.6) * (0.55 + energy * 0.55);
+
+          float ribbon = exp(-pow(sin(xNorm * 2.2 - phase * 1.25 + p.y * 0.9), 2.0) * 5.0) * (0.06 + energy * 0.26);
+          c = mix(c, vec3(1.0, 0.95, 0.82), clamp(travelSpec + ribbon, 0.0, 0.92));
+
+          float rimGlow = smoothstep(0.55, 0.97, r) * energy * 0.24;
+          c = c * (0.98 + energy * 0.20) + vec3(1.0, 0.82, 0.48) * rimGlow;
+        } else {
+          c = mix(c, vec3(1.0, 0.91, 0.72), restSpec);
+          c = mix(c, vec3(1.0, 0.84, 0.50), level * 0.14);
+          c *= (1.0 + level * 0.07);
+          float ringBand = smoothstep(0.72, 0.86, r) * (1.0 - smoothstep(0.93, 0.99, r));
+          c = mix(c, vec3(1.0, 0.92, 0.68), ringBand * (0.12 + level * 0.78));
+        }
+      } else if (stateMode > 2.5 && stateMode < 3.5) {
+        vec3 tealDeep = vec3(0.14, 0.44, 0.52);
+        vec3 tealBright = vec3(0.30, 0.68, 0.74);
+        vec3 goldWarm = vec3(0.96, 0.68, 0.34);
+        if (reduced < 0.5) {
+          float cadence = 0.5 + 0.5 * sin(phase * 2.1);
+          float harmonic = 0.5 + 0.5 * cos(phase * 4.2 + 0.6);
+          float wave = cos(xNorm * 3.14159 * (1.1 + 0.2 * cadence) - phase * 0.4) * 0.5 + 0.5;
+          float radialPulse = exp(-dot(np * vec2(1.0 - 0.25 * cadence, 1.1), np) * (1.8 - 0.6 * cadence));
+          c = mix(tealDeep, goldWarm, clamp(baseW * 0.65 + wave * 0.35, 0.0, 1.0));
+          c = mix(c, tealBright, radialPulse * (0.35 + 0.35 * cadence));
+          c = mix(c, vec3(0.86, 0.97, 0.96), pow(radialPulse, 2.0) * (0.18 + 0.26 * harmonic));
+          c = mix(c, vec3(1.0, 0.94, 0.84), restSpec * (0.65 + 0.25 * cadence));
+        } else {
+          c = mix(tealDeep, goldWarm, clamp(baseW * 0.7 + 0.15, 0.0, 1.0));
+          c = mix(c, vec3(1.0, 0.92, 0.80), restSpec * 0.8);
+        }
+      } else if (stateMode > 0.5 && stateMode < 1.5) {
+        vec3 misty = mix(vec3(0.62, 0.57, 0.75), vec3(0.88, 0.70, 0.53), baseW);
+        c = mix(misty, vec3(1.0, 0.94, 0.84), restSpec * 0.75);
+        if (reduced < 0.5) {
+          float sweepPos = fract(shimmer) * 2.6 - 1.3;
+          float dSweep = (xNorm - p.y * 0.25) - sweepPos;
+          float band = exp(-dSweep * dSweep * 8.5);
+          c = mix(c, vec3(0.92, 0.97, 0.98), band * 0.42);
+        }
+      } else if (stateMode > 1.5 && stateMode < 2.5) {
+        vec3 settled = mix(vec3(0.68, 0.56, 0.74), vec3(0.96, 0.74, 0.44), baseW);
+        c = mix(settled, vec3(1.0, 0.93, 0.80), restSpec * 0.8);
+        if (reduced < 0.5) {
+          float sweepPos = fract(shimmer) * 2.6 - 1.3;
+          float dSweep = (xNorm - p.y * 0.20) - sweepPos;
+          float band = exp(-dSweep * dSweep * 6.5);
+          c = mix(c, vec3(1.0, 0.96, 0.86), band * 0.32);
+        }
+      } else if (stateMode > 3.5 && stateMode < 4.5) {
+        c = mix(c, vec3(0.72, 0.31, 0.32), 0.50);
+        c = mix(c, vec3(1.0, 0.91, 0.76), restSpec * 0.75);
+      } else if (stateMode > 4.5) {
+        float lum = dot(c, vec3(0.299, 0.587, 0.114));
+        c = mix(vec3(lum), vec3(0.55, 0.58, 0.61), 0.55);
+        c = mix(c, vec3(0.95, 0.96, 0.96), restSpec * 0.65);
+      } else {
+        c = mix(c, vec3(1.0, 0.91, 0.76), restSpec);
       }
-      c*=.82+.18*sqrt(max(0.0,1.0-min(1.0,r*r)));
-      gl_FragColor=vec4(c*edge,edge);
+
+      c *= 0.84 + 0.16 * sqrt(max(0.0, 1.0 - min(1.0, r * r)));
+      gl_FragColor = vec4(c * edge, edge);
     }`,
   );
   if (!vertex || !fragment) {
@@ -116,17 +221,23 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
   const resolutionUniform = gl.getUniformLocation(program, "resolution");
   const phaseUniform = gl.getUniformLocation(program, "phase");
   const modeUniform = gl.getUniformLocation(program, "stateMode");
+  const huePhaseUniform = gl.getUniformLocation(program, "huePhase");
+  const shimmerUniform = gl.getUniformLocation(program, "shimmer");
+  const reducedUniform = gl.getUniformLocation(program, "reduced");
   const w = canvas.width || 64;
   const h = canvas.height || 64;
   gl.viewport(0, 0, w, h);
   gl.uniform2f(resolutionUniform, w, h);
   return {
-    draw: (level: number, options?: { phase?: number; mode?: number }) => {
+    draw: (level: number, options?: BeadDrawOptions) => {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform1f(levelUniform, level);
       gl.uniform1f(phaseUniform, options?.phase ?? 0);
       gl.uniform1f(modeUniform, options?.mode ?? 0);
+      gl.uniform1f(huePhaseUniform, options?.huePhase ?? 0);
+      gl.uniform1f(shimmerUniform, options?.shimmer ?? 0);
+      gl.uniform1f(reducedUniform, options?.reduced ?? 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     },
     dispose: () => {
@@ -154,7 +265,7 @@ export function VoiceBead({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const onActiveChangeRef = useRef(onActiveChange);
   onActiveChangeRef.current = onActiveChange;
-  const drawRef = useRef<((level: number) => void) | null>(null);
+  const drawRef = useRef<BeadSurface["draw"] | null>(null);
   const generation = useRef(0);
   const stream = useRef<MediaStream | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -341,6 +452,10 @@ export function VoiceBead({
         const reduced = window.matchMedia(
           "(prefers-reduced-motion: reduce)",
         ).matches;
+        let smoothed = 0;
+        let flowPhase = 0;
+        let huePhase = 0;
+        let lastAt = performance.now();
         const render = () => {
           if (
             run !== generation.current ||
@@ -348,13 +463,28 @@ export function VoiceBead({
             document.hidden
           )
             return;
+          const now = performance.now();
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastAt) / 1000));
+          lastAt = now;
           analyser.getByteTimeDomainData(samples);
           let sum = 0;
           for (const sample of samples) sum += ((sample - 128) / 128) ** 2;
           const rms = Math.sqrt(sum / samples.length);
+          const scaled = Math.min(1, rms * 6.5);
+          const tau = scaled >= smoothed ? 0.035 : 0.16;
+          smoothed += (scaled - smoothed) * (1 - Math.exp(-dt / tau));
+          if (!reduced) {
+            flowPhase += dt * (0.65 + smoothed * 4.4);
+            huePhase += dt * (0.45 + smoothed * 1.8);
+          }
           if (buttonRef.current)
             buttonRef.current.dataset.level = rms.toFixed(4);
-          drawRef.current?.(reduced ? 0 : Math.min(1, rms * 6));
+          drawRef.current?.(smoothed, {
+            phase: flowPhase,
+            mode: 6,
+            huePhase,
+            reduced: reduced ? 1 : 0,
+          });
           animation.current = requestAnimationFrame(render);
         };
         render();
