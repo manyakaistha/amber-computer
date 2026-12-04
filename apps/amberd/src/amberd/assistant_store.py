@@ -93,17 +93,42 @@ def messages(c, owner, thread_id, visible, *, history=False):
             if row["reply"]:
                 reply = json.loads(row["reply"])
                 if "guard" not in reply:
-                    outcomes.guard_reply(reply)
+                    outcomes.guard_reply(reply, {"details": {}, "page_context": {}})
                     reply["outcome"] = (
                         outcomes.receipt_outcome(reply["executed"][0]) if reply.get("executed") else outcomes.outcome()
                     )
                     message["content"] = reply["summary"]
+                executed = list(reply.get("executed") or [])
+                seen_action_ids = {
+                    item.get("action_id")
+                    for item in executed
+                    if isinstance(item, dict) and item.get("action_id")
+                }
+                new_receipts = []
                 for action in reply["actions"]:
-                    current = c.execute("SELECT state, review FROM assistant_actions WHERE id=?", (action["id"],)).fetchone()
+                    current = c.execute(
+                        "SELECT state, review, receipt FROM assistant_actions WHERE id=?",
+                        (action["id"],),
+                    ).fetchone()
                     if current:
                         action["state"] = "expired" if current["state"] == "confirming" else current["state"]
                         if current["review"]:
                             reply.setdefault("review", json.loads(current["review"]))
+                        if current["receipt"]:
+                            receipt = json.loads(current["receipt"])
+                            action["receipt"] = receipt
+                            if receipt.get("action_id") not in seen_action_ids:
+                                executed.append(receipt)
+                                if receipt.get("action_id"):
+                                    seen_action_ids.add(receipt["action_id"])
+                            new_receipts.append(receipt)
+                if executed:
+                    reply["executed"] = executed
+                if new_receipts:
+                    reply["outcome"] = next(
+                        (out for r in executed if (out := outcomes.receipt_outcome(r))["kind"] != "none"),
+                        outcomes.receipt_outcome(executed[0]),
+                    )
                 message["reply"] = reply
         result.append(message)
     return result

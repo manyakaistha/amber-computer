@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import socket
 import sqlite3
 
@@ -583,3 +584,219 @@ async def test_concurrent_confirms_produce_one_receipt_and_one_ledger_effect(liv
     ))
     assert counts2 == (1, 1, 1)
     assert erp.conn.execute("SELECT count(*) FROM po").fetchone()[0] == 2
+
+
+async def test_receipts_survive_thread_reload_for_tap_and_typed_confirm(live, tmp_path):
+    stack = live
+    erp = _SandboxErp(tmp_path / "reload-erp.db")
+    stack.engine.connectors["erp"] = erp
+    stack.engine.handlers["erp.po_draft_test"] = _PoDraftNode()
+
+    async def make_job(req_id):
+        job_id, _ = await stack.engine.create_job(
+            goal_text="Award Cobalt switchgear", client_request_id=req_id,
+            goal_spec={"job_type": "generic", "objective": "Award Cobalt"},
+        )
+        await stack.engine.submit_plan(job_id, {
+            "nodes": [
+                {"id": "hitl_award", "type": "hitl.approval",
+                 "params": {"title": "Approve V-C", "trigger_type": "IRREVERSIBLE_ACTION"}},
+                {"id": "po_draft", "type": "erp.po_draft_test", "params": {}},
+            ],
+            "edges": [("hitl_award", "po_draft")],
+        })
+        stack.ids.store.register_resource("job", job_id, "tA", "pA1")
+        await stack.engine.run_until_quiescent()
+        return job_id
+
+    # 1. Tap execution receipt survives thread reload.
+    job1 = await make_job("reload-tap-1")
+    r1 = await chat(stack, "Stage the approval", page_context={"job_id": job1})
+    assert r1.status_code == 200
+    t1 = r1.json()["thread_id"]
+    a1 = next(a for a in r1.json()["actions"] if a["kind"] == "approve")
+    tap = await stack.http.post(
+        f"/api/assistant/actions/{a1['id']}/execute",
+        headers=hdr(stack.ids.amy[1]),
+        json={"thread_id": t1, "confirm": True, "input_mode": "text"},
+    )
+    assert tap.status_code == 200, tap.text
+    tap_receipt = tap.json()["receipt"]
+    assert tap_receipt["status"] == "APPROVED"
+
+    reloaded_tap = await stack.http.get(f"/api/assistant/threads/{t1}", headers=hdr(stack.ids.amy[1]))
+    assert reloaded_tap.status_code == 200
+    assistant_msg = next(m for m in reloaded_tap.json()["messages"] if m["role"] == "assistant")
+    replayed_action = next(a for a in assistant_msg["reply"]["actions"] if a["id"] == a1["id"])
+    assert replayed_action["state"] == "done"
+    assert replayed_action["receipt"] == tap_receipt
+    assert assistant_msg["reply"]["executed"] == [tap_receipt]
+    assert assistant_msg["reply"]["outcome"]["kind"] == "approved"
+    assert assistant_msg["reply"]["outcome"]["receipt_ids"]
+
+    # 2. Typed-confirm execution receipt survives thread reload.
+    job2 = await make_job("reload-typed-2")
+    r2 = await chat(stack, "Stage the approval", page_context={"job_id": job2})
+    assert r2.status_code == 200
+    t2 = r2.json()["thread_id"]
+    a2 = next(a for a in r2.json()["actions"] if a["kind"] == "approve")
+    typed = await chat(stack, "confirm", thread_id=t2)
+    assert typed.status_code == 200, typed.text
+    typed_receipt = typed.json()["executed"][0]
+    assert typed_receipt["status"] == "APPROVED"
+
+    reloaded_typed = await stack.http.get(f"/api/assistant/threads/{t2}", headers=hdr(stack.ids.amy[1]))
+    assert reloaded_typed.status_code == 200
+    msgs = [m for m in reloaded_typed.json()["messages"] if m["role"] == "assistant"]
+    assert len(msgs) == 2
+    staged_msg, confirm_msg = msgs
+    replayed_a2 = next(a for a in staged_msg["reply"]["actions"] if a["id"] == a2["id"])
+    assert replayed_a2["state"] == "done"
+    assert replayed_a2["receipt"] == typed_receipt
+    assert staged_msg["reply"]["executed"] == [typed_receipt]
+    assert staged_msg["reply"]["outcome"]["kind"] == "approved"
+    assert confirm_msg["reply"]["executed"] == [typed_receipt]
+    assert confirm_msg["reply"]["outcome"]["kind"] == "approved"
+
+
+class _AwardReviewStub:
+    node_type, version, side_effecting, approval = "test.award_review", "0.1.0", False, True
+
+    async def run(self, ctx, params):
+        packet = {
+            "recommended_vendor": "V-C",
+            "recommended_rev": "A",
+            "recommended_price_usd": 1329000,
+            "owner_adders_usd": 0,
+            "recommended_total_usd": 1329000,
+            "dates": {
+                "as_of": "2026-12-04",
+                "as_of_clock": "engine clock (UTC date)",
+                "planned_award_date": "2027-01-11",
+                "order_by_date": None,
+                "need_date": "2027-12-01",
+            },
+            "flags": ["V-A:quote_expires_before_award:2027-01-05<2027-01-11"],
+            "effects": params["effects"],
+        }
+        res = await ctx.ask_human(
+            trigger_type="IRREVERSIBLE_ACTION",
+            severity="HIGH",
+            title="Approve V-C Rev A",
+            question=(
+                "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). "
+                "Owner adders USD 0 give the leveled comparison total USD 1,329,000. "
+                "Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date))."
+            ),
+            options=[{"option_id": "approve", "label": "Approve", "effect": "Create the draft"}],
+            proposed_diff=packet,
+        )
+        return res
+
+
+async def test_human_readable_review_facts_consequences_and_vendor_names(live, monkeypatch):
+    stack = live
+    stack.engine.handlers["test.award_review"] = _AwardReviewStub()
+
+    async def seed_review_job(req_id, effects):
+        job_id, _ = await stack.engine.create_job(
+            goal_text="Procure Alpha switchgear package",
+            client_request_id=req_id,
+            goal_spec={
+                "job_type": "procure_package",
+                "objective": "Procure Alpha switchgear package",
+                "budget_cap_usd": 1450000,
+                "required_on_site_date": "2027-12-01",
+            },
+        )
+        await stack.engine.submit_plan(job_id, {
+            "nodes": [{"id": "hitl_award", "type": "test.award_review", "params": {"effects": effects}}],
+            "edges": [],
+        })
+        blob_ref, _ = stack.engine.store.blobs.put_bytes(
+            json.dumps({
+                "vendors": [
+                    {"vendor_id": "V-A", "legal_name": "Northline Electrical Supply"},
+                    {"vendor_id": "V-C", "legal_name": "Cobalt Switchgear Co."},
+                ]
+            }).encode()
+        )
+        await stack.engine.store.tx(lambda c: c.execute(
+            "INSERT OR REPLACE INTO dag_nodes(job_id, node_id, node_type, status, output_ref, plan_version)"
+            " VALUES (?, 'directory', 'mcp.call', 'SUCCEEDED', ?, 1)",
+            (job_id, blob_ref),
+        ))
+        stack.ids.store.register_resource("job", job_id, "tA", "pA1")
+        await stack.engine.run_until_quiescent()
+        return job_id
+
+    draft_job = await seed_review_job(
+        "polish-draft-job",
+        [{"connector": "erp", "action": "create_po_draft", "mode": "DRAFT", "vendor_id": "V-C", "amount_usd": 1329000}],
+    )
+    issue_job = await seed_review_job(
+        "polish-issue-job",
+        [
+            {"connector": "erp", "action": "issue_po", "mode": "COMMIT", "po_number": "PO-101"},
+            {"connector": "email", "action": "send_email", "mode": "COMMIT", "to_addrs": ["c@x.example"]},
+        ],
+    )
+
+    brief = await stack.http.get(f"/api/assistant/brief?job={draft_job}", headers=hdr(stack.ids.amy[1]))
+    assert brief.status_code == 200, brief.text
+    req = next(r for r in brief.json()["requests"] if r["job_id"] == draft_job)
+    assert req["title"] == "Approve Cobalt Switchgear Co. Revision A"
+    assert req["display_title"] == "Review Cobalt Switchgear Co. quote"
+
+    async def generate(message, history, snapshot):
+        return {
+            "text": "Cobalt Switchgear Co. Revision A is ready for review.",
+            "sections": [],
+            "action_ids": [
+                a["id"]
+                for a in snapshot["actions"]
+                if a["kind"] in ("approve", "review_request", "open_job")
+            ],
+            "spoken_summary": "Cobalt Switchgear Co. Revision A is ready for review.",
+            "suggestions": [
+                {"label": "Approve V-C Rev A", "prompt": "Compare V-C Rev A with V-A"},
+                {"label": "Check dates", "prompt": "Explain the need date"},
+            ],
+            "intents": [],
+        }
+
+    monkeypatch.setattr(assistant_api, "generate_reply", generate)
+    r = await chat(stack, "Stage the Cobalt Switchgear approval", page_context={"job_id": draft_job})
+    assert r.status_code == 200, r.text
+    body = r.json()
+
+    approve = next(a for a in body["actions"] if a["kind"] == "approve")
+    assert approve["label"] == "Approve Cobalt Switchgear Co. Revision A"
+    assert approve["title"] == "Approve Cobalt Switchgear Co. Revision A"
+    assert approve["consequence"] == "Approval creates an unissued draft. No supplier notification."
+
+    review_open = next(a for a in body["actions"] if a["kind"] == "open_review" and a.get("request_id"))
+    assert review_open["consequence"] == "Decide whether to approve Cobalt Switchgear Co.'s $1,329,000 quote."
+    job_open = next(a for a in body["actions"] if a["kind"] == "open_review" and not a.get("request_id"))
+    assert job_open["consequence"] == ""
+    assert all(a["consequence"] != "Open the current review or job details." for a in body["actions"])
+
+    assert body["suggestions"][0] == {
+        "label": "Approve Cobalt Switchgear Co. Revision A",
+        "prompt": "Compare Cobalt Switchgear Co. Revision A with Northline Electrical Supply",
+    }
+
+    facts_text = "\n".join(body["review"]["facts"])
+    assert not re.search(r"\bV-[A-Z]\b|engine clock|UTC|adders|leveled", facts_text)
+    for expected in ("Cobalt Switchgear Co.", "Revision A", "$1,329,000", "$1,450,000", "Jan 11, 2027", "Dec 1, 2027"):
+        assert expected in facts_text
+    assert body["review"]["consequence"] == "Approval creates an unissued draft. No supplier notification."
+    details_text = "\n".join(body["review"]["details"])
+    assert "V-C" in details_text and "engine clock" in details_text and "USD 1,329,000" in details_text
+
+    # Non-draft money actions derive consequence from their actual effects rather than hardcoding draft copy.
+    r_issue = await chat(stack, "Stage the approval", page_context={"job_id": issue_job})
+    assert r_issue.status_code == 200, r_issue.text
+    issue_approve = next(a for a in r_issue.json()["actions"] if a["kind"] == "approve")
+    assert issue_approve["consequence"] == "Approval issues the purchase order and notifies the supplier."
+    assert r_issue.json()["review"]["consequence"] == "Approval issues the purchase order and notifies the supplier."

@@ -172,6 +172,86 @@ class AssistantApi:
             )
             return set(store.list_resources("job", actor.tenant_id, projects))
 
+    async def _load_job_outputs(self, nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        outputs = []
+        for node in nodes:
+            if (
+                node["output_ref"]
+                and node["status"] == "SUCCEEDED"
+                and (
+                    node["node_id"]
+                    in {
+                        "directory",
+                        "level_bids",
+                        "recommend",
+                        "need_date",
+                        "allowances",
+                    }
+                    or "forecast" in node["node_type"]
+                )
+            ):
+                data = await self.api.blob_json(node["output_ref"])
+                if data is not None and len(json.dumps(data)) < 18000:
+                    outputs.append(
+                        {
+                            "node_id": node["node_id"],
+                            "ref": node["output_ref"],
+                            "data": data,
+                        }
+                    )
+        return outputs[:8]
+
+    @staticmethod
+    def _collect_vendor_names(outputs: list[dict[str, Any]], names: dict[str, str] | None = None) -> dict[str, str]:
+        resolved = {} if names is None else names
+
+        def walk(value: Any) -> None:
+            if isinstance(value, dict):
+                if isinstance(value.get("vendor_id"), str) and isinstance(value.get("legal_name"), str):
+                    resolved[value["vendor_id"]] = value["legal_name"]
+                for child in value.values():
+                    walk(child)
+            elif isinstance(value, list):
+                for child in value:
+                    walk(child)
+
+        walk(outputs)
+        return resolved
+
+    @staticmethod
+    def _extract_need_date(outputs: list[dict[str, Any]]) -> str | None:
+        for item in outputs:
+            data = item.get("data")
+            if not isinstance(data, dict):
+                continue
+            if item.get("node_id") == "need_date":
+                result = data.get("result") if isinstance(data.get("result"), dict) else data
+                if isinstance(result.get("need_date"), str):
+                    return result["need_date"]
+            if item.get("node_id") == "recommend" and isinstance(data.get("dates"), dict):
+                if isinstance(data["dates"].get("need_date"), str):
+                    return data["dates"]["need_date"]
+        return None
+
+    async def _job_review_context(self, job_id: str) -> dict[str, Any]:
+        def read_job(c: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+            job = c.execute("SELECT goal_spec FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+            nodes = c.execute(
+                """SELECT node_id, node_type, status, output_ref FROM dag_nodes
+                   WHERE job_id=? ORDER BY node_id""",
+                (job_id,),
+            ).fetchall()
+            spec = json.loads(job["goal_spec"]) if job and job["goal_spec"] else {}
+            return spec, [dict(n) for n in nodes]
+
+        goal_spec, nodes = await self.api._read(read_job)
+        outputs = await self._load_job_outputs(nodes)
+        return {
+            "names": self._collect_vendor_names(outputs),
+            "need_date": goal_spec.get("required_on_site_date") or self._extract_need_date(outputs),
+            "budget_cap_usd": goal_spec.get("budget_cap_usd"),
+        }
+
     async def snapshot(self, request: Request, page: dict, question: str = "", *, bindings=None) -> dict:
         from amberd.rest import _job_row, _hitl_row, _ledger_row
         from amber_harness.completion import completion
@@ -350,54 +430,30 @@ class AssistantApi:
         snap = await self.api._read(read)
         # Only output blobs from selected, authorized jobs. Keep current reference alongside data.
         for detail in snap["details"].values():
-            outputs = []
-            for node in detail["nodes"]:
-                if (
-                    node["output_ref"]
-                    and node["status"] == "SUCCEEDED"
-                    and (
-                        node["node_id"]
-                        in {
-                            "directory",
-                            "level_bids",
-                            "recommend",
-                            "need_date",
-                            "allowances",
-                        }
-                        or "forecast" in node["node_type"]
-                    )
-                ):
-                    data = await self.api.blob_json(node["output_ref"])
-                    if data is not None and len(json.dumps(data)) < 18000:
-                        outputs.append(
-                            {
-                                "node_id": node["node_id"],
-                                "ref": node["output_ref"],
-                                "data": data,
-                            }
-                        )
-            detail["current_outputs"] = outputs[:8]
-        names = {}
-
-        def vendor_names(value):
-            if isinstance(value, dict):
-                if isinstance(value.get("vendor_id"), str) and isinstance(
-                    value.get("legal_name"), str
-                ):
-                    names[value["vendor_id"]] = value["legal_name"]
-                for child in value.values():
-                    vendor_names(child)
-            elif isinstance(value, list):
-                for child in value:
-                    vendor_names(child)
-
+            detail["current_outputs"] = await self._load_job_outputs(detail["nodes"])
+        names: dict[str, str] = {}
         for detail in snap["details"].values():
-            vendor_names(detail["current_outputs"])
+            self._collect_vendor_names(detail["current_outputs"], names)
+        extra_jobs = sorted({t["job_id"] for t in snap["requests"]} - set(snap["details"]))
+        if extra_jobs:
+            extra_nodes = await self.api._read(
+                lambda c: [
+                    dict(r)
+                    for r in c.execute(
+                        "SELECT node_id, node_type, status, output_ref FROM dag_nodes"
+                        " WHERE job_id IN (" + ",".join("?" for _ in extra_jobs) + ")"
+                        " AND node_id='directory' AND status='SUCCEEDED' AND output_ref IS NOT NULL",
+                        extra_jobs,
+                    )
+                ]
+            )
+            self._collect_vendor_names(await self._load_job_outputs(extra_nodes), names)
         snap["supplier_names"] = names
         actions = []
         for ticket in snap["requests"]:
             proposal = ticket.get("proposed_diff") or {}
             vendor = proposal.get("recommended_vendor") if isinstance(proposal, dict) else None
+            ticket["title"] = workflow.humanize_text(ticket["title"], names)
             ticket["display_title"] = (
                 "Review " + names[vendor] + " quote" if vendor in names else ticket["title"]
             )
@@ -413,7 +469,7 @@ class AssistantApi:
                 # Conservatively require confirmation for all irreversible approvals.
                 actions.append({
                     "id": "approve:" + request_id, "kind": "approve", "label": ticket["title"],
-                    "consequence": "Approve this request and release the steps listed in the review.",
+                    "title": ticket["title"], "consequence": workflow.money_consequence(ticket),
                     "money": True, **destination,
                 })
             if ticket["trigger_type"] == "MISSING_DATA" and ticket["node_id"].startswith("intake:"):
@@ -429,7 +485,7 @@ class AssistantApi:
         for job in snap["jobs"][:30]:
             actions.append({
                 "id": "job:" + job["job_id"], "kind": "open_job", "label": "Open job",
-                "title": job["goal_text"], "job_id": job["job_id"],
+                "title": workflow.humanize_text(job["goal_text"], names), "job_id": job["job_id"],
             })
         snap.update(
             {
@@ -535,13 +591,14 @@ class AssistantApi:
         if not action["money"]:
             raise EngineError("INVALID_INPUT", "This action does not require a confirmation")
         await self.write_request(request, "hitl", binding["request_id"])
+        context = await self._job_review_context(binding["job_id"])
 
         def stage(c):
             row = db.action_row(c, owner, thread_id, action_id)
             if row["state"] not in ("available", "staged"):
                 raise workflow.stale()
             ticket = workflow.checked_ticket(c, binding)
-            review = workflow.review(ticket, action)
+            review = workflow.review(ticket, action, context=context)
             c.execute("UPDATE assistant_actions SET state='staged', review=? WHERE id=?",
                       (json.dumps(review), action_id))
             return {
@@ -737,15 +794,21 @@ class AssistantApi:
             except AssistantUnavailable as exc:
                 return JSONResponse({"error": {"message": str(exc)}}, status_code=503)
 
+            fresh_bindings = {}
+            fresh = await self.snapshot(request, page, message, bindings=fresh_bindings)
+            names = fresh["supplier_names"]
             reply["suggestions"] = [
-                suggestion for suggestion in reply.get("suggestions", [])
+                {
+                    "label": workflow.humanize_text(suggestion["label"], names),
+                    "prompt": workflow.humanize_text(suggestion["prompt"], names),
+                }
+                for suggestion in reply.get("suggestions", [])
                 if not workflow.CONFIRM.fullmatch(suggestion["prompt"].strip())
                 and not workflow.delegated_instruction(suggestion["prompt"])
             ]
-            fresh_bindings = {}
-            fresh = await self.snapshot(request, page, message, bindings=fresh_bindings)
             observed_outcome = outcomes.snapshot_outcome(fresh, page)
             allowed = {action["id"]: action for action in fresh["actions"]}
+            tickets_by_id = {ticket["hitl_id"]: ticket for ticket in fresh["requests"]}
             selected = []
             for candidate in dict.fromkeys(reply.pop("action_ids", [])):
                 action = allowed.get(candidate)
@@ -757,8 +820,12 @@ class AssistantApi:
                     continue
                 kind = action["kind"]
                 if kind in ("review_request", "open_job"):
-                    action = {**action, "kind": "open_review", "money": False,
-                              "consequence": "Open the current review or job details."}
+                    consequence = (
+                        workflow.open_review_consequence(tickets_by_id[request_id], names)
+                        if kind == "review_request" and request_id in tickets_by_id
+                        else ""
+                    )
+                    action = {**action, "kind": "open_review", "money": False, "consequence": consequence}
                 selected.append((action, binding or {"job_id": action["job_id"]}))
             for intent in reply.pop("intents", [])[:1]:
                 if intent["kind"] != "start_job":
