@@ -1,13 +1,19 @@
 import { useState } from "react";
+import { PRODUCT_NAME } from "../brand";
 import { ws } from "../api";
 import { QUARANTINE_FIXTURE } from "../fixtures";
 import { EmptyState, Resource, useAsync } from "../resilience";
-import { humanize, Json, Panel, workspaceTime } from "../ui";
+import { humanize, Json, Panel, workspaceCopy, workspaceTime } from "../ui";
 
 const mailReasons: Record<string, string> = {
   UNMATCHED_THREAD: "No matching job",
   PARSE_FAILED: "Message could not be read",
 };
+
+function serviceReason(reason: string) {
+  const cleaned = workspaceCopy(reason).replace(/\bamberd\b/gi, `${PRODUCT_NAME} service`);
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
 
 export function ConnectionsPanel() {
   const health = useAsync(() => ws.health(), []);
@@ -32,8 +38,8 @@ export function ConnectionsPanel() {
         <Resource res={health} rows={2}>{(value) => (
           !Object.keys(value.specialists).length ? (
             <>
-              <EmptyState title="No services are reporting" hint="Connection status will appear here when services connect." />
-              {value.reason && <details className="inspect"><summary>Details</summary><p>{value.reason}</p></details>}
+              <EmptyState title="No connected services yet" hint="Connection status will appear here when services connect." />
+              {value.reason && <details className="inspect"><summary>Details</summary><p>{serviceReason(value.reason)}</p></details>}
             </>
           ) : (
             <ul className="tickets">{Object.entries(value.specialists).map(([name, service]) => (
@@ -66,7 +72,7 @@ export function ConnectionsPanel() {
           const rows = live ? value.items : QUARANTINE_FIXTURE;
           return (
             <>
-              {!live && <p className="banner banner-stale" role="note">Sample messages. Work mail is disconnected.</p>}
+              {!live && <p className="banner banner-stale" role="note">Sample messages. Work mail is not connected yet.</p>}
               {actionErr && <p className="error" role="alert">{actionErr}</p>}
               {rows.length === 0 ? (
                 <EmptyState title="No messages awaiting assignment" hint="Unmatched messages appear here for review." />

@@ -1111,8 +1111,75 @@ ul.plain {
   border: 1px solid var(--raised-edge);
   padding: var(--s-6);
   color: var(--text);
-  max-height: 85vh;
+  max-height: min(86dvh, calc(100dvh - 32px));
   overflow: auto;
+}
+.approval-confirm[open]:has(.approval-confirm-body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.approval-confirm-head {
+  flex: none;
+  padding: var(--s-5) var(--s-6) var(--s-3);
+  border-bottom: 1px solid var(--edge-soft);
+}
+.approval-confirm-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s-4) var(--s-6);
+}
+.approval-confirm-body > p {
+  font-size: var(--type-13);
+  margin: var(--s-4) 0;
+  line-height: 1.7;
+}
+.approval-confirm-body > .review-brief {
+  margin-top: 0;
+}
+.approval-confirm-body.has-scrolled {
+  box-shadow: inset 0 8px 10px -10px #162d3038;
+}
+.confirm-scroll-cue {
+  position: sticky;
+  bottom: calc(-1 * var(--s-4));
+  margin: var(--s-3) calc(-1 * var(--s-6)) calc(-1 * var(--s-4));
+  padding: var(--s-5) var(--s-6) var(--s-2);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, #f1f6f2eb 58%, #eef4f0 100%);
+}
+.confirm-scroll-cue > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--edge);
+  background: var(--bg-surface);
+  box-shadow: var(--raised-compact);
+  color: var(--text-2);
+  font-size: var(--type-12);
+  font-weight: 500;
+}
+.approval-confirm-foot {
+  flex: none;
+  padding: var(--s-3) var(--s-6) var(--s-5);
+  border-top: 1px solid var(--edge-soft);
+  background: linear-gradient(180deg, #f3f7f4eb, #ebf2ed);
+  display: grid;
+  gap: var(--s-3);
+}
+.approval-confirm-foot > .banner {
+  margin: 0;
+}
+.approval-confirm-foot > .row {
+  justify-content: flex-end;
 }
 .approval-confirm > p {
   font-size: var(--type-13);
@@ -1122,6 +1189,22 @@ ul.plain {
 .approval-confirm > .row {
   margin-top: var(--s-5);
   justify-content: flex-end;
+}
+@media (max-width: 600px) {
+  .approval-confirm-head {
+    padding: var(--s-4) var(--s-4) var(--s-3);
+  }
+  .approval-confirm-body {
+    padding: var(--s-3) var(--s-4);
+  }
+  .confirm-scroll-cue {
+    bottom: calc(-1 * var(--s-3));
+    margin: var(--s-3) calc(-1 * var(--s-4)) calc(-1 * var(--s-3));
+    padding: var(--s-5) var(--s-4) var(--s-2);
+  }
+  .approval-confirm-foot {
+    padding: var(--s-3) var(--s-4) var(--s-4);
+  }
 }
 .upload-evidence {
   display: flex;

@@ -40,7 +40,10 @@ def main():
             request.click()
             card = page.locator('.ticket.tk-OPEN')
             expect(card.locator('.decision-offer')).to_contain_text('$1,329,000',timeout=15000)
-            expect(card.locator('.decision-offer')).to_contain_text('Cobalt Switchgear Co. Synthetic',timeout=15000)
+            expect(card.locator('.decision-offer')).to_contain_text('Cobalt Switchgear Co. Sample',timeout=15000)
+            expect(card.locator('.sample-tag')).to_have_count(1)
+            expect(card.locator('.sample-tag')).to_have_attribute('title', 'Sample supplier from the demo data set')
+            expect(card.locator('.sample-tag')).to_have_attribute('aria-description', 'Sample supplier from the demo data set')
             expect(card.get_by_text('The only eligible supplier in the current comparison.',exact=True)).to_be_visible()
             expect(card.locator('.decision-actions')).to_contain_text('Approval creates an unissued draft. No supplier notification.')
             comparison = card.locator('.supplier-comparison')
@@ -124,6 +127,26 @@ def main():
         expect(page.get_by_role('heading', name='Review requests')).to_be_visible()
         page.locator('.tickets .ticket.tk-OPEN .decision-actions .btn.primary').first.click()
         expect(page.get_by_role('dialog', name='Confirm approval')).to_be_visible()
+        for w, h in [(1440, 1000), (820, 960), (390, 844)]:
+            page.set_viewport_size({'width': w, 'height': h})
+            page.wait_for_timeout(100)
+            hits = page.evaluate("""() => {
+                const dlg = document.querySelector('dialog.approval-confirm[open]');
+                const btns = [...dlg.querySelectorAll('button')].filter(b => ['Cancel', 'Confirm approval'].includes(b.textContent.trim()));
+                return btns.map(b => {
+                    const r = b.getBoundingClientRect();
+                    const cx = r.left + r.width / 2;
+                    const cy = r.top + r.height / 2;
+                    const el = document.elementFromPoint(cx, cy);
+                    return {
+                        text: b.textContent.trim(),
+                        inViewport: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
+                        hittable: el === b || b.contains(el),
+                    };
+                });
+            }""")
+            assert len(hits) == 2 and all(x['inViewport'] and x['hittable'] for x in hits), (w, h, hits)
+        page.set_viewport_size({'width': 1440, 'height': 1000})
         page.screenshot(path=str(out/'approval-confirmation.png'), full_page=True)
         page.get_by_role('button', name='Cancel', exact=True).click()
         state = page.evaluate("async()=>{const {api}=await import('/src/api.ts');const j=(await api.jobs()).find(j=>j.job_type==='procure_package');return {j,tickets:await api.hitl(j.job_id)}}")
@@ -176,6 +199,30 @@ def main():
         page.keyboard.press('Escape')
         expect(page.get_by_role('dialog',name='Recent activity',exact=True)).not_to_be_visible()
         checks.append('390px layout has no overflow; top navigation and activity open/Escape work')
+        page.get_by_role('navigation', name='Workspace').get_by_role('button', name='Connections', exact=True).click()
+        expect(page.get_by_role('heading', name='Connections', exact=True)).to_be_visible()
+        expect(page.get_by_text('No connected services yet', exact=True)).to_be_visible()
+        page.locator('.connection-panels details.inspect summary').first.click()
+        expect(page.locator('.connection-panels details.inspect').first).to_contain_text('Tern service')
+        conn_clearance = page.evaluate("""() => {
+            const main = document.getElementById('workspace-main');
+            main.scrollTop = main.scrollHeight;
+            const panels = document.querySelector('.connection-panels');
+            const last = panels.lastElementChild.getBoundingClientRect();
+            const activity = document.querySelector('.activity-trigger').getBoundingClientRect();
+            const sandbox = document.querySelector('.demo-source').getBoundingClientRect();
+            return {
+                lastBottom: last.bottom,
+                activityTop: activity.top,
+                sandboxTop: sandbox.top,
+                clearsActivity: last.bottom <= activity.top - 16,
+                clearsSandbox: last.bottom <= sandbox.top - 16,
+            };
+        }""")
+        assert conn_clearance['clearsActivity'] and conn_clearance['clearsSandbox'], conn_clearance
+        checks.append('390px Connections last element clears floating Activity and Sandbox pills')
+        page.go_back()
+        expect(page.locator('.property-list')).to_contain_text('Cobalt Switchgear', timeout=15000)
         page.set_viewport_size({'width':1440,'height':1000})
         page.screenshot(path=str(out/'detail-desktop.png'),full_page=True)
         # Local replay scenario: revise evidence and exercise the current approval through the UI.

@@ -202,14 +202,16 @@ dialog {
 dialog::backdrop { background: var(--scrim); }
 dialog:not([open]) { display: none; }
 :where(h1,h2,h3)[tabindex="-1"]:focus { outline: none; }
+.sample-tag,
 .synthetic-tag {
   display: inline-block;
-  padding: 1px var(--s-1);
+  padding: 1px var(--s-2);
   border-radius: var(--radius-8);
   background: var(--teal-wash);
   color: var(--teal-strong);
   font: 500 var(--type-12)/1.4 var(--font);
   vertical-align: baseline;
+  cursor: help;
 }
 @media (max-width: 750px), (pointer: coarse) {
   :is(button, input:not([type="hidden"]), textarea, select, summary, [role="button"], [role="tab"]) {
