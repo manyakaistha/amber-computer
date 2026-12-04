@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import type { ReactNode } from "react";
 import type { Citation, Job, Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
@@ -120,7 +121,7 @@ export function ReviewBrief({
               aria-labelledby={`why-${ticket.hitl_id}`}
             >
               <h4 id={`why-${ticket.hitl_id}`}>
-                Why Amber recommends this supplier
+                Why {PRODUCT_NAME} recommends this supplier
               </h4>
               <p className="recommendation-reason">
                 {selected?.eligible

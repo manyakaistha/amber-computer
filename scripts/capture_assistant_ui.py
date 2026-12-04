@@ -12,6 +12,7 @@ from time import monotonic, time
 from urllib.parse import urlparse
 
 from playwright.sync_api import Page, Request, Response, expect, sync_playwright
+from brand import PRODUCT_NAME
 
 SIZES = [(1440, 1000), (820, 960), (390, 844)]
 BRIEF_PROMPT = "What needs my review? Show the current supplier decision, a Review request action, and suggested next steps."
@@ -267,7 +268,7 @@ def main() -> None:
             resize(*SIZES[0])
 
         def ask(prompt: str) -> tuple[int, dict]:
-            page.get_by_role("textbox", name="Message Amber").fill(prompt)
+            page.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").fill(prompt)
             with page.expect_response(
                 lambda response: response.url.endswith("/api/assistant/chat"),
                 timeout=120000,
@@ -290,7 +291,7 @@ def main() -> None:
                 expect(page.locator(".amber-message").last).to_be_visible()
                 region = page.locator('[data-answer-announcement][aria-live="polite"]')
                 expect(region).to_have_count(1)
-                expect(region).to_contain_text("Amber’s reply is complete.")
+                expect(region).to_contain_text(f"{PRODUCT_NAME}’s reply is complete.")
                 summary = page.locator(".answer-summary").last.inner_text()
                 expect(region).to_contain_text(re.sub(r"\s+", " ", summary).strip())
             page.wait_for_timeout(500)
@@ -379,7 +380,7 @@ def main() -> None:
         resize(*SIZES[0])
 
         page.get_by_role("button", name="Explain it to me", exact=True).click()
-        dialog = page.get_by_role("dialog", name="Ask Amber in context")
+        dialog = page.get_by_role("dialog", name=f"Ask {PRODUCT_NAME} in context")
         expect(dialog).to_be_visible()
         expect(dialog.locator(".context-chat-heading")).to_contain_text("Procure")
         with page.expect_request(lambda request: request.url.endswith("/api/assistant/chat")) as contextual:
@@ -401,7 +402,7 @@ def main() -> None:
         expect(page.get_by_text("No sends to reconcile")).to_be_visible()
         capture("connections")
         resize(*SIZES[-1])
-        nav.get_by_role("button", name="Ask Amber").click()
+        nav.get_by_role("button", name=f"Ask {PRODUCT_NAME}").click()
         page.get_by_role("button", name=re.compile("Recent activity")).click()
         activity = page.get_by_role("dialog", name="Recent activity")
         expect(activity).to_be_visible()
@@ -413,7 +414,7 @@ def main() -> None:
         resize(*SIZES[0])
 
         # 4. Simulated 503 unavailable state
-        nav.get_by_role("button", name="Ask Amber").click()
+        nav.get_by_role("button", name=f"Ask {PRODUCT_NAME}").click()
         trace.simulated = True
         page.route(
             "**/api/assistant/chat",
@@ -425,7 +426,7 @@ def main() -> None:
         )
         status_503, _ = ask("What needs my review?")
         assert status_503 == 503
-        expect(page.get_by_role("alert").filter(has_text="Amber can’t answer right now.")).to_be_visible()
+        expect(page.get_by_role("alert").filter(has_text=f"{PRODUCT_NAME} can’t answer right now.")).to_be_visible()
         expect(page.get_by_role("button", name="Retry")).to_be_visible()
         expect(page.locator('[data-answer-announcement][aria-live="polite"]')).to_have_count(1)
         shot(page, "unavailable", 1440)
@@ -473,8 +474,8 @@ def main() -> None:
         vpage.set_viewport_size({"width": 1440, "height": 1000})
         voice_device.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
         vpage.keyboard.press("Enter")
-        expect(vpage.get_by_role("textbox", name="Message Amber")).not_to_be_empty()
-        voice_transcribed_text = vpage.get_by_role("textbox", name="Message Amber").input_value()
+        expect(vpage.get_by_role("textbox", name=f"Message {PRODUCT_NAME}")).not_to_be_empty()
+        voice_transcribed_text = vpage.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").input_value()
         vpage.locator(".compact-voice button").click()
         expect(vpage.locator(".voice-status")).to_contain_text("Sending…", timeout=60000)
         edit.hover()

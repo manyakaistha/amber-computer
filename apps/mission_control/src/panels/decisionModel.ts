@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import type { Ticket } from "../types";
 import { workspaceDate } from "../ui";
 import type { ApprovalPacket } from "../workspaceTypes";
@@ -120,10 +121,10 @@ export function decisionLabels(ticket: Ticket, packet?: ApprovalPacket) {
         ? "Your answer is recorded and returned to the connected tool."
         : (approve?.effect ??
           (packet?.effects.length
-            ? "Amber can proceed with the exact actions below."
-            : "Amber records your decision; no external action is authorized by this request.")),
+            ? `${PRODUCT_NAME} can proceed with the exact actions below.`
+            : `${PRODUCT_NAME} records your decision; no external action is authorized by this request.`)),
     reject:
       decline?.effect ??
-      "Amber records that you declined. This action will not receive approval.",
+      `${PRODUCT_NAME} records that you declined. This action will not receive approval.`,
   };
 }

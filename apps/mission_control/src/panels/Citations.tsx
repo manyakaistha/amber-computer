@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport, RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -272,7 +273,7 @@ export function CitationsPanel({ jobId, dag, citations, selected, onSelect }: {
                   <ul className="cite-list">{list.map((c) => <CiteRow key={c.citation_id} c={c} active={selected?.citation_id === c.citation_id} onSelect={onSelect} />)}</ul>
                 </li>
               ))}
-            {!kind && citations.length === 0 && <li className="empty">No citations yet. They appear as Amber reads documents.</li>}
+            {!kind && citations.length === 0 && <li className="empty">No citations yet. They appear as {PRODUCT_NAME} reads documents.</li>}
           </ul>
         </div>
         <div className="split-main"><CitationView citation={selected} suppliers={suppliers} /></div>

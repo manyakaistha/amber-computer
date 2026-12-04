@@ -24,6 +24,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from capture_assistant_ui import MONEY_PROMPT, SIZES, assert_layout  # noqa: E402
+from brand import PRODUCT_NAME
 
 ROUTINE_PROMPTS = [
     "Summarize the current open jobs and statuses.",
@@ -77,7 +78,7 @@ def run_gap3_history_and_routines(
             page.set_viewport_size({"width": width, "height": height})
 
         def ask(prompt: str) -> dict:
-            page.get_by_role("textbox", name="Message Amber").fill(prompt)
+            page.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").fill(prompt)
             with page.expect_response(
                 lambda r: r.url.endswith("/api/assistant/chat"),
                 timeout=120000,
@@ -93,7 +94,7 @@ def run_gap3_history_and_routines(
 
         # Create 4 distinct conversations (including 3 near-identical prompts for routine detection).
         prompts = [
-            "What has Amber completed so far?",
+            f"What has {PRODUCT_NAME} completed so far?",
             *ROUTINE_PROMPTS,
         ]
         thread_ids: list[str] = []
@@ -203,7 +204,7 @@ def run_gap1_and_gap2_voice_cannot_confirm_and_shell_refresh(
         expect(activity_badge).to_have_text("1")
 
         # Stage the Cobalt money card by typing.
-        page.get_by_role("textbox", name="Message Amber").fill(MONEY_PROMPT)
+        page.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").fill(MONEY_PROMPT)
         with page.expect_response(lambda r: r.url.endswith("/api/assistant/chat"), timeout=120000) as stage_ev:
             page.get_by_role("button", name="Send message").click()
         assert stage_ev.value.status == 200, (stage_ev.value.status, stage_ev.value.text())
@@ -240,7 +241,7 @@ def run_gap1_and_gap2_voice_cannot_confirm_and_shell_refresh(
         page.screenshot(path=str(out / "voice-confirm-rejected-1440.png"))
 
         # Now type "confirm" and assert exactly one receipt appears AND shell badges drop immediately.
-        page.get_by_role("textbox", name="Message Amber").fill("confirm")
+        page.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").fill("confirm")
         with page.expect_response(lambda r: r.url.endswith("/api/assistant/chat"), timeout=120000) as typed_ev:
             page.get_by_role("button", name="Send message").click()
         assert typed_ev.value.status == 200, (typed_ev.value.status, typed_ev.value.text())

@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useEffect, useRef, useState } from "react";
 import { type BeadSurface, setupBead } from "./VoiceBead";
 import type { VoiceState } from "./useVoiceSession";
@@ -14,11 +15,11 @@ export interface VoicePillProps {
 }
 
 const DEFAULT_ARIA_LABELS: Record<VoiceState, string> = {
-  idle: "Talk to Amber",
+  idle: `Talk to ${PRODUCT_NAME}`,
   listening: "Cancel listening",
   transcribing: "Transcribing speech",
   "pending-send": "Sending voice message",
-  speaking: "Amber is speaking — tap to stop",
+  speaking: `${PRODUCT_NAME} is speaking — tap to stop`,
   error: "Voice unavailable — tap to try again",
   denied: "Microphone access denied",
 };
@@ -435,7 +436,7 @@ export function VoicePill({
               ? "Microphone denied"
               : state === "error"
                 ? "Voice unavailable"
-                : "Talk to Amber"}
+                : `Talk to ${PRODUCT_NAME}`}
       </span>}
     </button>
   );

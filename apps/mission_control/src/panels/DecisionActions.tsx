@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useState } from "react";
 import type { Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
@@ -95,11 +96,11 @@ export function DecisionActions({
               },
               label: "Save information and recheck",
               consequence:
-                "Amber saves this value and rechecks the job. It does not approve the previous proposal.",
+                `${PRODUCT_NAME} saves this value and rechecks the job. It does not approve the previous proposal.`,
             });
           }}
         >
-          <h4>Information Amber needs</h4>
+          <h4>Information {PRODUCT_NAME} needs</h4>
           <label className="field">
             <span>{definition.label}</span>
             <input
@@ -118,7 +119,7 @@ export function DecisionActions({
         </form>
       ) : choices.length > 0 ? (
         <fieldset className="decision-options">
-          <legend>Choose how Amber should proceed</legend>
+          <legend>Choose how {PRODUCT_NAME} should proceed</legend>
           {choices.map((option) => (
             <label key={option.option_id ?? option.id}>
               <input
@@ -179,7 +180,7 @@ export function DecisionActions({
       </div>
       {infeasible && (
         <details className="constraint-change">
-          <summary>Change a constraint and ask Amber to recheck</summary>
+          <summary>Change a constraint and ask {PRODUCT_NAME} to recheck</summary>
           <p>
             A changed constraint creates a new review. It does not authorize the
             current action.
@@ -195,7 +196,7 @@ export function DecisionActions({
                 },
                 label: "Change constraint and recheck",
                 consequence:
-                  "Amber saves the changed constraint and recomputes affected work. Any new action needs its own current approval.",
+                  `${PRODUCT_NAME} saves the changed constraint and recomputes affected work. Any new action needs its own current approval.`,
               });
             }}
           >

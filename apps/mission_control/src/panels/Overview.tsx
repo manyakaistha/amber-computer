@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Job } from "../types";
@@ -212,7 +213,7 @@ export function Overview({
           <span>
             Updated evidence received.{" "}
             {stale
-              ? "Amber is rechecking affected steps."
+              ? `${PRODUCT_NAME} is rechecking affected steps.`
               : "The current recommendation reflects the latest processed evidence."}{" "}
             Superseded approvals cannot be reused.
           </span>
