@@ -562,7 +562,9 @@ async def test_concurrent_confirms_produce_one_receipt_and_one_ledger_effect(liv
     assert after_body["outcome"]["text"] == "Purchase order draft created."
     assert after_body["outcome"]["receipt_ids"] == [winner["receipt"]["dispatch_receipts"][0]["receipt_id"]]
     assert after_body["guard"]["removed"] == 2
-    assert "issued" not in (after_body["summary"] + after_body["spoken_summary"]).casefold()
+    correction = "A purchase-order draft was created; it has not been issued."
+    assert after_body["summary"] == correction
+    assert after_body["spoken_summary"] == correction
 
     # 2. Two simultaneous typed "confirm" messages also produce 1 receipt and 1 ledger effect.
     job2 = await make_job("concurrent-typed-2")

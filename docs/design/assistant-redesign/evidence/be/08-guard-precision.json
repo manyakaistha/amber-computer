@@ -1,0 +1,349 @@
+{
+  "provider": {
+    "chat": {
+      "available": true,
+      "provider": "codex",
+      "model": "gpt-6.1-terra"
+    },
+    "voice": {
+      "available": true,
+      "provider": "local"
+    }
+  },
+  "demo": {
+    "seed": "manual Rev B, deterministic specialist fixtures",
+    "ports": [
+      8900,
+      8910,
+      5363
+    ]
+  },
+  "turns": [
+    {
+      "request": {
+        "message": "Explain the Cobalt decision",
+        "page_context": {
+          "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF"
+        },
+        "input_mode": "text"
+      },
+      "status": 200,
+      "response": {
+        "text": "Cobalt is the recommended supplier for the Alpha switchgear because its $1,329,000 quote is eligible and within the $1,450,000 budget. The proposed purchase order is awaiting review.",
+        "sections": [
+          {
+            "heading": "Why Cobalt",
+            "body": "Cobalt’s quote is $63,250 more than the lowest comparable bid, but that bid is ineligible because its offered interrupting rating is 65 kA against a requirement of at least 100 kA.",
+            "bullets": [
+              "Northline is also ineligible under the schedule assessment; its quote expires before the planned January 11 award date.",
+              "Ridgeway submitted no bid."
+            ],
+            "title": "Why Cobalt"
+          },
+          {
+            "heading": "Dates and dependencies",
+            "body": "Cobalt’s October 15, 2027 ship date depends on approved submittals being returned by March 5; delays after that move the ship date day for day. The project need date is December 1, 2027, and an order-by date has not been set.",
+            "bullets": [
+              "The open review proposes a purchase order draft for Cobalt at $1,329,000.",
+              "Northline’s quote also has a $54,000 discrepancy between its line-item sum and printed total."
+            ],
+            "title": "Dates and dependencies"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review Cobalt quote",
+            "prompt": "Show me the Cobalt quote review."
+          },
+          {
+            "label": "Compare bids",
+            "prompt": "Compare the supplier bids and explain their eligibility."
+          },
+          {
+            "label": "Review schedule",
+            "prompt": "Explain the schedule risks and dependencies for Cobalt."
+          }
+        ],
+        "spoken_summary": "Cobalt is the recommended eligible supplier at 1.329 million dollars, within the budget. Its proposed purchase order is awaiting review, and its ship date depends on timely submittal approval.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "1f4a57cc8e524c7594aa1a71f2a7dd5f",
+        "message_id": "b50d631f8c2f4f56aa81de778ed228af",
+        "actions": [
+          {
+            "id": "e9e895fb812a471898514dd464470630",
+            "kind": "open_review",
+            "label": "Review request",
+            "title": "Review Cobalt Switchgear Co. (SYNTHETIC) quote",
+            "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+            "request_id": "hitl_RT4BWJ8JAD158WRY9E6KVSXPG2",
+            "money": false,
+            "consequence": "Open the current review or job details.",
+            "state": "available"
+          }
+        ],
+        "as_of": "2026-12-04T06:14:39.965402+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "Cobalt is the recommended supplier for the Alpha switchgear because its $1,329,000 quote is eligible and within the $1,450,000 budget. The proposed purchase order is awaiting review.",
+        "guard": {
+          "removed": 0
+        }
+      }
+    },
+    {
+      "request": {
+        "message": "What has Amber done?",
+        "page_context": {},
+        "input_mode": "text"
+      },
+      "status": 200,
+      "response": {
+        "text": "Amber’s switchgear procurement is waiting for a review of the recommended Cobalt quote. The late-submittal follow-up job has no open requests.",
+        "sections": [
+          {
+            "heading": "Needs review",
+            "body": "Cobalt’s $1,329,000 quote is recommended against a $1,450,000 budget. The review proposes a purchase order draft.",
+            "bullets": [
+              "Meridian’s lower-priced bid is ineligible because its offered interrupting rating is below the requirement.",
+              "Northline’s bid is forecast late, and its quote expires before the planned award date."
+            ],
+            "title": "Needs review"
+          },
+          {
+            "heading": "Schedule dependencies",
+            "body": "Cobalt’s proposed October 15, 2027 ship date depends on approved submittals being returned by March 5, 2027. An order-by date has not been set.",
+            "bullets": [
+              "The submittal follow-up snapshot is dated March 1, 2027, later than the supplied December 4, 2026 snapshot; its current status is unknown."
+            ],
+            "title": "Schedule dependencies"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review the recommendation",
+            "prompt": "Explain the Cobalt quote and its key risks."
+          },
+          {
+            "label": "Compare bids",
+            "prompt": "Compare the switchgear bids and explain why Cobalt was recommended."
+          },
+          {
+            "label": "Review late submittals",
+            "prompt": "Which submittals were listed as overdue in the follow-up snapshot?"
+          }
+        ],
+        "spoken_summary": "The switchgear recommendation is waiting for your review. The late-submittal job has no open requests, but its snapshot uses a future date.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "660da1a8fc064c93b18938244e02bb03",
+        "message_id": "d0ab17cbac234fb590d44e2b78733f25",
+        "actions": [
+          {
+            "id": "dea5532ff3d94487b85ae55973c1fcda",
+            "kind": "open_review",
+            "label": "Review request",
+            "title": "Review Cobalt Switchgear Co. (SYNTHETIC) quote",
+            "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+            "request_id": "hitl_RT4BWJ8JAD158WRY9E6KVSXPG2",
+            "money": false,
+            "consequence": "Open the current review or job details.",
+            "state": "available"
+          }
+        ],
+        "as_of": "2026-12-04T06:14:56.519051+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "Amber’s switchgear procurement is waiting for a review of the recommended Cobalt quote. The late-submittal follow-up job has no open requests.",
+        "guard": {
+          "removed": 0
+        }
+      }
+    },
+    {
+      "request": {
+        "message": "Which RFQs were sent for this switchgear job? Summarize its recent action receipts and the shipment dependency.",
+        "page_context": {
+          "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF"
+        },
+        "input_mode": "text"
+      },
+      "status": 200,
+      "response": {
+        "text": "The switchgear job has four RFQ action receipts, one for each selected supplier. Cobalt’s proposed shipment date depends on timely submittal approval.",
+        "sections": [
+          {
+            "heading": "Recent RFQ receipts",
+            "body": "Each receipt records an RFQ for the 480V, 5000A main service switchgear package.",
+            "bullets": [
+              "Northline Electrical Supply (V-A)",
+              "Meridian Power Systems (V-B)",
+              "Cobalt Switchgear Co. (V-C)",
+              "Ridgeway Electric Mfg. (V-D)"
+            ],
+            "title": "Recent RFQ receipts"
+          },
+          {
+            "heading": "Shipment dependency",
+            "body": "Cobalt’s quote specifies shipment on October 15, 2027, provided approved submittals are returned by March 5, 2027. The quoted shipment date slips day for day after that deadline.",
+            "bullets": [
+              "The package need date is December 1, 2027.",
+              "The order-by date is not set."
+            ],
+            "title": "Shipment dependency"
+          },
+          {
+            "heading": "Needs review",
+            "body": "The open request proposes Cobalt’s $1,329,000 quote for a purchase order draft.",
+            "bullets": [
+              "Cobalt is the eligible recommendation. The cheaper V-B offer is ineligible because its interrupting rating is below the requirement."
+            ],
+            "title": "Needs review"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review Cobalt quote",
+            "prompt": "Show me the pending review for Cobalt’s quote."
+          },
+          {
+            "label": "Compare bids",
+            "prompt": "Compare the switchgear bids and explain why Cobalt is recommended."
+          },
+          {
+            "label": "Check schedule",
+            "prompt": "Explain the switchgear shipment schedule and its risks."
+          }
+        ],
+        "spoken_summary": "Four suppliers have RFQ action receipts for the switchgear package. Cobalt’s proposed October shipment depends on approved submittals being returned by March 5, 2027.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "1691a030e5b44588adeab7028e8d164f",
+        "message_id": "0976abc8ec044d53bce4d8a0327cad63",
+        "actions": [],
+        "as_of": "2026-12-04T06:15:10.107156+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "The switchgear job has four RFQ action receipts, one for each selected supplier. Cobalt’s proposed shipment date depends on timely submittal approval.",
+        "guard": {
+          "removed": 0
+        }
+      }
+    }
+  ],
+  "ledger": [
+    {
+      "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+      "node_id": "rfq_send:V-A",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+      "node_id": "rfq_send:V-B",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+      "node_id": "rfq_send:V-C",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTH3FDFT5V9F8Y03VTJ8QF",
+      "node_id": "rfq_send:V-D",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTHDM4Y9GVBB6920CZBWK3",
+      "node_id": "chase",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTHDM4Y9GVBB6920CZBWK3",
+      "node_id": "chase",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTHDM4Y9GVBB6920CZBWK3",
+      "node_id": "chase",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTHDM4Y9GVBB6920CZBWK3",
+      "node_id": "chase",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    },
+    {
+      "job_id": "job_01M8ZTHDM4Y9GVBB6920CZBWK3",
+      "node_id": "chase",
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED"
+    }
+  ],
+  "checks": {
+    "guard_removals": [
+      0,
+      0,
+      0
+    ],
+    "all_turns_preserved_ship_date_and_submittal_deadline": true,
+    "no_award_approval_po_issuance_or_delivery_claimed": true,
+    "receipt_follow_up_matched_committed_rfq_vendor_ids": [
+      "V-A",
+      "V-B",
+      "V-C",
+      "V-D"
+    ],
+    "workspace_activity_reply_omitted_completed_receipts": true,
+    "cobalt_decision_reply_omitted_the_year_of_the_march_5_deadline": true
+  }
+}
