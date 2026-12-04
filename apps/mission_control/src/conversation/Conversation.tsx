@@ -463,7 +463,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const activateVoice = () => {
     if (brief?.status?.voice.available === false) return;
     if (voice.state === "speaking") voice.stopSpeaking();
-    else if (voice.state === "listening") voice.stop();
+    else if (voice.state === "listening") finishVoice();
     else if (voice.state === "pending-send") voice.cancelPending();
     else if (!busy && voice.state !== "transcribing") voice.start();
   };
@@ -513,6 +513,11 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     setAnnouncement("");
     input.current?.focus({ preventScroll: true });
   };
+  // Tap or Enter: end the turn and send what was said. Esc (cancelVoice) discards it.
+  const finishVoice = () => {
+    voice.finish();
+    form.current?.querySelector<HTMLButtonElement>(".voice-gem-button, .voice-cover-hit")?.focus({ preventScroll: true });
+  };
   const cancelVoice = () => {
     voice.stop();
     form.current?.querySelector<HTMLButtonElement>(".voice-gem-button, .voice-cover-hit")?.focus({ preventScroll: true });
@@ -530,6 +535,12 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const content = (
     <div className={`conversation ${inThread ? "is-thread" : "is-stage"}${drawer ? " is-contextual" : ""}`}
       onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && voice.state === "listening") {
+          event.preventDefault();
+          event.stopPropagation();
+          finishVoice();
+          return;
+        }
         if (event.key === "Escape" && ["listening", "transcribing", "pending-send"].includes(voice.state)) {
           event.preventDefault();
           event.stopPropagation();
@@ -699,7 +710,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           covered={voiceCovered}
           disabled={brief?.status?.voice.available === false}
           onActivate={activateVoice}
-          onStop={cancelVoice}
+          onStop={voice.state === "listening" ? finishVoice : cancelVoice}
           composerRef={form}
         />
         <textarea ref={input} inert={voiceCovered} aria-hidden={voiceCovered || undefined} aria-label={`Message ${PRODUCT_NAME}`} placeholder={context.job_id ? "Ask about this job…" : `Message ${PRODUCT_NAME}…`} rows={1} maxLength={8000} value={session.draft}

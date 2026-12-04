@@ -9,10 +9,19 @@ export type VoiceState =
   | "error"
   | "denied";
 
+/**
+ * Voice session: the USER ends the turn, never a silence timer.
+ *
+ * `start()` opens the mic and keeps listening through any pause until:
+ *   - `finish()`  (tap the covered pill / press Enter): end and send. The recording
+ *                  is transcribed and held in the pending-send window (Cancel/Edit).
+ *   - `stop()`    (Escape): cancel and discard everything.
+ *   - `maxMs`     (safety cap, default 90s): ends gracefully, exactly like `finish()`.
+ * Speaking (TTS) gates the mic and listening does not resume by itself afterwards.
+ */
 export interface UseVoiceSessionOptions {
   transcribe(blob: Blob): Promise<string>;
   onSend(text: string): void;
-  silenceMs?: number;
   autoSendDelayMs?: number;
   maxMs?: number;
 }
@@ -24,6 +33,9 @@ export interface VoiceSession {
   pendingText: string;
   error?: string;
   start(): void;
+  /** End the turn and send what was said (transcribe, then pending-send). */
+  finish(): void;
+  /** Cancel and discard. */
   stop(): void;
   cancelPending(): void;
   pausePending(paused: boolean): void;
@@ -34,12 +46,10 @@ export interface VoiceSession {
   setMuted(m: boolean): void;
 }
 
-const DEFAULT_SILENCE_MS = 1200;
 const DEFAULT_AUTO_SEND_DELAY_MS = 2000;
 const DEFAULT_MAX_MS = 90_000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const SPEECH_ONSET_RMS = 0.015;
-const SPEECH_HOLD_RMS = 0.012;
 const SPEECH_ONSET_MIN_MS = 60;
 const LEVEL_GAIN = 6.5;
 const LEVEL_ATTACK_MS = 35;
@@ -96,7 +106,6 @@ function pickRecorderMimeType(): string | undefined {
 }
 
 export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
-  const silenceMs = opts.silenceMs ?? DEFAULT_SILENCE_MS;
   const autoSendDelayMs = opts.autoSendDelayMs ?? DEFAULT_AUTO_SEND_DELAY_MS;
   const maxMs = opts.maxMs ?? DEFAULT_MAX_MS;
 
@@ -111,7 +120,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
   const levelRef = useRef(0);
   const pendingTextRef = useRef("");
   const mutedRef = useRef(false);
-  const handsFreeRef = useRef(false);
   const mountedRef = useRef(true);
 
   const transcribeRef = useRef(opts.transcribe);
@@ -219,19 +227,13 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     }
   }, []);
 
-  const startCaptureRef = useRef<() => Promise<void>>(async () => {});
-
   const setMuted = useCallback(
     (m: boolean) => {
       mutedRef.current = m;
       if (mountedRef.current) setMutedState(m);
       if (m && stateRef.current === "speaking") {
         cancelSpeechInternal();
-        if (handsFreeRef.current) {
-          void startCaptureRef.current();
-        } else {
-          setState("idle");
-        }
+        setState("idle");
       }
     },
     [cancelSpeechInternal, setState],
@@ -282,16 +284,11 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
           releaseCaptureMedia();
           setError("Recording could not be finalized.");
           setState("error");
-          handsFreeRef.current = false;
         }
       } else {
         recorderRef.current = null;
         releaseCaptureMedia();
-        if (handsFreeRef.current) {
-          void startCaptureRef.current();
-        } else {
-          setState("idle");
-        }
+        setState("idle");
       }
       releaseCaptureMedia();
     },
@@ -305,7 +302,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === "undefined"
     ) {
-      handsFreeRef.current = false;
       setError("Microphone recording is not supported in this browser.");
       setState("error");
       return;
@@ -323,7 +319,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       input = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (err) {
       if (!mountedRef.current || run !== captureGenRef.current) return;
-      handsFreeRef.current = false;
       let denied = isPermissionDeniedError(err);
       if (
         !denied &&
@@ -371,7 +366,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     } catch (err) {
       input.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
-      handsFreeRef.current = false;
       setError(
         err instanceof Error && err.message
           ? err.message
@@ -391,7 +385,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       totalBytes += event.data.size;
       if (totalBytes > MAX_BYTES) {
         abortCapture();
-        handsFreeRef.current = false;
         setError("Recording exceeded 8 MB. Please try a shorter message.");
         setState("error");
         return;
@@ -402,7 +395,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     rec.onerror = () => {
       if (run !== captureGenRef.current) return;
       abortCapture();
-      handsFreeRef.current = false;
       setError("Recording failed. Please try again.");
       setState("error");
     };
@@ -413,11 +405,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       releaseCaptureMedia();
 
       if (!chunks.length) {
-        if (handsFreeRef.current && mountedRef.current) {
-          void startCaptureRef.current();
-        } else {
-          setState("idle");
-        }
+        setState("idle");
         return;
       }
 
@@ -428,17 +416,12 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
         if (!mountedRef.current || run !== captureGenRef.current) return;
         const clean = transcript.trim();
         if (!clean) {
-          if (handsFreeRef.current) {
-            void startCaptureRef.current();
-          } else {
-            setState("idle");
-          }
+          setState("idle");
           return;
         }
         beginPendingSend(clean);
       } catch (err) {
         if (!mountedRef.current || run !== captureGenRef.current) return;
-        handsFreeRef.current = false;
         setError(
           err instanceof Error && err.message
             ? err.message
@@ -452,7 +435,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       rec.start(250);
     } catch (err) {
       abortCapture();
-      handsFreeRef.current = false;
       setError(
         err instanceof Error && err.message
           ? err.message
@@ -467,13 +449,8 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     maxTimerRef.current = setTimeout(() => {
       if (run !== captureGenRef.current || stateRef.current !== "listening")
         return;
-      if (speechDetected) {
-        finishTurnAndTranscribe(run);
-      } else {
-        abortCapture();
-        handsFreeRef.current = false;
-        setState("idle");
-      }
+      // Safety cap: end gracefully, exactly as if the user had tapped finish.
+      finishTurnAndTranscribe(run);
     }, maxMs);
 
     try {
@@ -490,7 +467,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       let smoothed = 0;
       let speechOnsetAccumMs = 0;
       let lastFrameAt = performance.now();
-      let lastSpeechAt = lastFrameAt;
 
       const tick = () => {
         if (
@@ -523,19 +499,12 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
             if (speechOnsetAccumMs >= SPEECH_ONSET_MIN_MS) {
               speechDetected = true;
               setHeardSpeech(true);
-              lastSpeechAt = now;
             }
           } else {
             speechOnsetAccumMs = 0;
           }
-        } else {
-          if (rms >= SPEECH_HOLD_RMS) {
-            lastSpeechAt = now;
-          } else if (now - lastSpeechAt >= silenceMs) {
-            finishTurnAndTranscribe(run);
-            return;
-          }
         }
+        // No silence-based end of turn: pauses never stop the session.
 
         rafRef.current = requestAnimationFrame(tick);
       };
@@ -554,10 +523,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     setLevel,
     setPendingText,
     setState,
-    silenceMs,
   ]);
-
-  startCaptureRef.current = startCapture;
 
   const start = useCallback(() => {
     if (
@@ -571,12 +537,15 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     }
     clearAutoSendTimer();
     setPendingText("");
-    handsFreeRef.current = true;
     void startCapture();
   }, [cancelSpeechInternal, clearAutoSendTimer, setPendingText, startCapture]);
 
+  const finish = useCallback(() => {
+    if (stateRef.current !== "listening") return;
+    finishTurnAndTranscribe(captureGenRef.current);
+  }, [finishTurnAndTranscribe]);
+
   const stop = useCallback(() => {
-    handsFreeRef.current = false;
     clearAutoSendTimer();
     cancelSpeechInternal();
     abortCapture();
@@ -593,7 +562,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
 
   const cancelPending = useCallback(() => {
     clearAutoSendTimer();
-    handsFreeRef.current = false;
     setPendingText("");
     if (stateRef.current === "pending-send") {
       setState("idle");
@@ -602,7 +570,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
 
   const takePendingForEdit = useCallback(() => {
     clearAutoSendTimer();
-    handsFreeRef.current = false;
     const text = pendingTextRef.current;
     setPendingText("");
     if (stateRef.current === "pending-send") {
@@ -639,11 +606,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
         if (stateRef.current === "speaking") {
           cancelSpeechInternal();
         }
-        if (handsFreeRef.current) {
-          void startCapture();
-        } else {
-          setState("idle");
-        }
+        setState("idle");
         return;
       }
 
@@ -658,11 +621,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
           clearTimeout(speakSafetyTimerRef.current);
           speakSafetyTimerRef.current = null;
         }
-        if (handsFreeRef.current) {
-          void startCapture();
-        } else {
-          setState("idle");
-        }
+        setState("idle");
       };
 
       try {
@@ -701,7 +660,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       clearAutoSendTimer,
       setPendingText,
       setState,
-      startCapture,
     ],
   );
 
@@ -709,7 +667,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      handsFreeRef.current = false;
       clearAutoSendTimer();
       cancelSpeechInternal();
       abortCapture();
@@ -723,6 +680,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     pendingText,
     error,
     start,
+    finish,
     stop,
     cancelPending,
     pausePending,

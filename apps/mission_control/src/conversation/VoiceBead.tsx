@@ -49,7 +49,11 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
   );
   const fragment = shader(
     gl.FRAGMENT_SHADER,
-    `precision mediump float;
+    `#ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
     uniform float level;
     uniform vec2 resolution;
     uniform float phase;
@@ -59,9 +63,8 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
     uniform float reduced;
     uniform float cornerRatio;
 
-    float blobField(vec2 p, vec2 center, vec2 radii) {
-      vec2 d = (p - center) / radii;
-      return exp(-dot(d, d));
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
     }
 
     void main(){
@@ -88,13 +91,9 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
 
       float xNorm = p.x / max(aspect, 1.0);
       float baseW = clamp((xNorm - p.y) * 0.34 + 0.46, 0.0, 1.0);
-      // Idle: the brand teal-green. Working: blue to indigo. Speaking: cyan to sky.
+      // Idle: the brand teal-green gem (unchanged).
       vec3 idleLight = vec3(0.56, 0.84, 0.73);
       vec3 idleDeep = vec3(0.07, 0.38, 0.40);
-      vec3 workLight = vec3(0.50, 0.66, 0.99);
-      vec3 workDeep = vec3(0.25, 0.26, 0.74);
-      vec3 talkLight = vec3(0.34, 0.84, 0.90);
-      vec3 talkDeep = vec3(0.24, 0.46, 0.90);
       vec3 c = mix(idleLight, idleDeep, baseW);
 
       vec2 restSpecPos = vec2(-span * 0.55 - 0.30, 0.37);
@@ -102,46 +101,98 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
       restSpecDelta.x /= (1.0 + span * 0.35);
       float restSpec = pow(max(0.0, 1.0 - length(restSpecDelta) * 1.55), 3.0) * 0.75;
 
-      // Soft vertical waves: standing modes that only rise and fall in place.
-      float waveT = (stateMode > 5.5) ? phase : (stateMode > 2.5 && stateMode < 3.5) ? phase * 1.6 : shimmer * 4.0;
-      float calm = (stateMode > 5.5) ? clamp(level, 0.0, 1.0) : (stateMode > 2.5 && stateMode < 3.5) ? 0.34 + 0.22 * (0.5 + 0.5 * sin(phase * 2.1)) : (stateMode > 1.5 && stateMode < 2.5) ? 0.10 : 0.28;
-      float amp = 0.16 + calm * 0.62;
-      float rise = 0.55 * cos(p.x * 1.55) * sin(waveT * 1.7)
-        + 0.32 * cos(p.x * 3.35 + 0.6) * sin(waveT * 2.3 + 1.1)
-        + 0.22 * cos(p.x * 5.9 + 1.3) * sin(waveT * 3.1 + 2.0);
-      float surface = -0.34 + calm * 0.46 + amp * rise;
-      if (reduced > 0.5) surface = -0.40 + calm * 0.95;
-      float lit = smoothstep(surface + 0.30, surface - 0.20, p.y);
-      float crest = exp(-pow((p.y - surface) / 0.15, 2.0));
+      bool listeningMode = stateMode > 5.5;
+      bool speakingMode = stateMode > 2.5 && stateMode < 3.5;
+      bool workingMode = listeningMode || speakingMode || (stateMode > 0.5 && stateMode < 2.5);
 
-      if (stateMode > 5.5) {
-        c = mix(workLight, workDeep, clamp(baseW * 0.85 + (1.0 - lit) * 0.18, 0.0, 1.0));
-        c = mix(c, workLight, lit * (0.40 + calm * 0.40));
-        c = mix(c, vec3(0.90, 0.95, 1.0), crest * (0.18 + calm * 0.40));
-        c = mix(c, vec3(0.92, 0.96, 1.0), restSpec * 0.40);
-      } else if (stateMode > 2.5 && stateMode < 3.5) {
-        c = mix(talkLight, talkDeep, clamp(baseW * 0.8 + (1.0 - lit) * 0.2, 0.0, 1.0));
-        c = mix(c, talkLight, lit * 0.50);
-        c = mix(c, vec3(0.92, 0.99, 1.0), crest * 0.40 + restSpec * 0.35);
-      } else if (stateMode > 0.5 && stateMode < 1.5) {
-        c = mix(workLight, workDeep, clamp(baseW * 0.85 + (1.0 - lit) * 0.16, 0.0, 1.0));
-        c = mix(c, workLight, lit * 0.35);
-        c = mix(c, vec3(0.92, 0.96, 1.0), crest * 0.26 + restSpec * 0.32);
-      } else if (stateMode > 1.5 && stateMode < 2.5) {
-        c = mix(workLight, workDeep, clamp(baseW * 0.9 + 0.05, 0.0, 1.0));
-        c = mix(c, vec3(0.92, 0.96, 1.0), crest * 0.16 + restSpec * 0.40);
+      if (workingMode) {
+        // Glowing orb surface: four large blurred metaballs drifting through a
+        // domain-warped field. Mic level swells the blobs, brightens the glow and
+        // (through phase, driven on the CPU) quickens the drift. No lines or bands.
+        float lvl = clamp(level, 0.0, 1.0);
+        vec3 colA; vec3 colB; vec3 colC; vec3 colD; vec3 base; float tScale;
+        if (listeningMode) {
+          colA = vec3(0.10, 0.55, 1.00);  // vivid azure
+          colB = vec3(0.17, 0.27, 1.00);  // electric blue
+          colC = vec3(0.56, 0.26, 0.98);  // violet
+          colD = vec3(0.06, 0.84, 1.00);  // a touch of cyan
+          base = vec3(0.04, 0.07, 0.50);
+          tScale = 0.46;
+        } else if (speakingMode) {
+          colA = vec3(0.02, 0.80, 0.72);  // teal
+          colB = vec3(0.05, 0.70, 1.00);  // cyan
+          colC = vec3(0.20, 0.46, 1.00);  // sky blue
+          colD = vec3(0.30, 0.97, 0.78);  // mint
+          base = vec3(0.02, 0.26, 0.50);
+          tScale = 0.30;
+        } else {
+          colA = vec3(0.30, 0.56, 1.00);  // cooler, calmer azure
+          colB = vec3(0.24, 0.34, 0.94);
+          colC = vec3(0.46, 0.44, 0.98);  // soft indigo
+          colD = vec3(0.52, 0.80, 1.00);  // silvery sky
+          base = vec3(0.06, 0.12, 0.52);
+          tScale = (stateMode > 1.5) ? 0.30 : 0.36;
+        }
+        float t = (stateMode > 0.5 && stateMode < 2.5) ? shimmer : phase;
+        t = (reduced > 0.5) ? 0.0 : t * tScale;
+        float grow = (reduced > 0.5) ? 0.0 : lvl;
+
+        float ax = max(1.0, aspect / (1.0 + (aspect - 1.0) * 0.5));
+        vec2 q = vec2(p.x / (1.0 + (aspect - 1.0) * 0.5), p.y);
+        q += 0.20 * vec2(sin(q.y * 2.4 + t * 1.3 + 1.7), sin(q.x * 1.7 / ax - t * 1.1));
+
+        vec2 c0 = vec2(ax * (-0.72 + 0.20 * sin(t * 0.83 + 0.4)), 0.42 * sin(t * 1.07 + 0.2));
+        vec2 c1 = vec2(ax * (-0.24 + 0.24 * sin(t * 0.67 + 2.1)), 0.48 * sin(t * 0.93 + 3.3));
+        vec2 c2 = vec2(ax * ( 0.26 + 0.24 * sin(t * 0.71 + 4.0)), 0.46 * sin(t * 1.21 + 1.1));
+        vec2 c3 = vec2(ax * ( 0.74 + 0.20 * sin(t * 0.79 + 5.2)), 0.42 * sin(t * 0.99 + 4.6));
+        float sc = 1.0 + 0.26 * grow;
+        float rA = 0.82 * sc; float rB = 0.74 * sc; float rC = 0.78 * sc; float rD = 0.70 * sc;
+        vec2 e0 = (q - c0) / vec2(rA * (0.55 + 0.45 * ax), rA);
+        vec2 e1 = (q - c1) / vec2(rB * (0.55 + 0.45 * ax), rB);
+        vec2 e2 = (q - c2) / vec2(rC * (0.55 + 0.45 * ax), rC);
+        vec2 e3 = (q - c3) / vec2(rD * (0.55 + 0.45 * ax), rD);
+        float w0 = exp(-dot(e0, e0) * 1.25);
+        float w1 = exp(-dot(e1, e1) * 1.25);
+        float w2 = exp(-dot(e2, e2) * 1.25);
+        float w3 = exp(-dot(e3, e3) * 1.25);
+        float W = w0 + w1 + w2 + w3;
+        // Squared weights keep the colours distinct where fields overlap, so a swell
+        // stays saturated instead of averaging toward pale.
+        float v0 = w0 * w0; float v1 = w1 * w1; float v2 = w2 * w2; float v3 = w3 * w3;
+        vec3 field = (colA * v0 + colB * v1 + colC * v2 + colD * v3) / max(v0 + v1 + v2 + v3, 0.0001);
+
+        float cover = 1.0 - exp(-W * 1.7);
+        vec3 o = mix(base, field, cover);
+        float glow = 0.10 + 0.14 * lvl;
+        // Luminous core where fields overlap, softly whitened.
+        float core = clamp(W - 0.55, 0.0, 1.6) / 1.6;
+        o += field * core * core * glow;
+        o = mix(o, vec3(0.88, 0.94, 1.0), smoothstep(1.3, 2.8, W) * (0.04 + 0.08 * lvl));
+        // Inner glow hugging the pill edge, concentric with its radii.
+        float rim = smoothstep(0.55, 1.0, r);
+        o += mix(field, vec3(0.86, 0.92, 1.0), 0.45) * rim * rim * (0.12 + 0.22 * lvl);
+        // Gentle top light, as on the other glass layers.
+        o += vec3(0.85, 0.92, 1.0) * restSpec * 0.07;
+        // Level brightens the whole surface; saturation stays rich.
+        o *= 0.93 + 0.14 * lvl;
+        float lum = dot(o, vec3(0.299, 0.587, 0.114));
+        o = mix(vec3(lum), o, 1.18);
+        c = clamp(o, 0.0, 1.0);
+        c += (hash(gl_FragCoord.xy) - 0.5) / 120.0;
       } else if (stateMode > 3.5 && stateMode < 4.5) {
         c = mix(c, vec3(0.72, 0.31, 0.32), 0.50);
         c = mix(c, vec3(1.0, 0.91, 0.86), restSpec * 0.60);
+        c *= 0.84 + 0.16 * sqrt(max(0.0, 1.0 - min(1.0, r * r)));
       } else if (stateMode > 4.5) {
         float lum = dot(c, vec3(0.299, 0.587, 0.114));
         c = mix(vec3(lum), vec3(0.55, 0.58, 0.61), 0.55);
         c = mix(c, vec3(0.95, 0.96, 0.96), restSpec * 0.65);
+        c *= 0.84 + 0.16 * sqrt(max(0.0, 1.0 - min(1.0, r * r)));
       } else {
         c = mix(c, vec3(0.93, 1.0, 0.96), restSpec);
+        c *= 0.84 + 0.16 * sqrt(max(0.0, 1.0 - min(1.0, r * r)));
       }
 
-      c *= 0.84 + 0.16 * sqrt(max(0.0, 1.0 - min(1.0, r * r)));
       gl_FragColor = vec4(c * edge, edge);
     }`,
   );
