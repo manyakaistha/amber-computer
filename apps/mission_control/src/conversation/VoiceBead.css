@@ -18,8 +18,8 @@
     rgba(231, 225, 238, 0.58)
   );
   box-shadow:
-    inset 1px 2px 4px rgba(92, 73, 90, 0.14),
-    inset -1px -1px 2px rgba(255, 255, 255, 0.8);
+    inset 2px 3px 6px #5c495a38,
+    inset -2px -2px 4px #fffcf5e0;
   color: var(--text, #242728);
   font: inherit;
   cursor: pointer;
@@ -32,6 +32,16 @@
 .voice-bead-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+.voice-bead-button:not(:disabled):active,
+.voice-bead-cancel:active {
+  box-shadow: var(--pressed);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice-bead-button:not(:disabled):active,
+  .voice-bead-cancel:active {
+    translate: 0 1px;
+  }
 }
 .voice-bead-orb {
   position: relative;
@@ -101,9 +111,10 @@
   color: #694637;
 }
 .voice-bead-cancel {
-  border: 1px solid #c9d5d1;
-  background: #edf2ee;
-  color: #53685f;
+  border: 1px solid var(--well-edge);
+  background: var(--bg-recess);
+  color: var(--text-2);
+  box-shadow: var(--recess);
   margin-left: 3px;
   border-radius: 12px;
   padding: 0 12px;

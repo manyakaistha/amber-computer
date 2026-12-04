@@ -22,8 +22,12 @@
 .voice-pill--hero {
   width: 148px;
   height: 64px;
-  padding: 5px;
-  --voice-depth: var(--well-depth);
+  padding: 7px;
+  --voice-rim: #aac3b8;
+  --voice-cradle: inset 1px 4px 7px #133b3260, inset -2px -3px 5px #fcfffaeb;
+  --voice-outer-rim: 0 0 0 2px #f9fcf8, 2px 5px 10px #274c3f48, -3px -3px 7px #ffffffea;
+  --voice-depth: var(--voice-cradle), var(--voice-outer-rim);
+  background: var(--well-fill);
 }
 
 .voice-pill--compact {
@@ -40,6 +44,14 @@
   --voice-depth: var(--pressed);
 }
 
+.voice-pill--hero:active {
+  --voice-depth: var(--pressed), var(--voice-outer-rim);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-pill:active { translate: 0 1px; }
+}
+
 .voice-pill:active .voice-pill-bead {
   transform: scale(0.985);
 }
@@ -50,11 +62,22 @@
 }
 
 .voice-pill-bezel {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
   border-radius: 999px;
   overflow: hidden;
+}
+
+.voice-pill--hero .voice-pill-bezel::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 3px 6px #34283956, inset 0 -1px 1px #ffffff73;
+  pointer-events: none;
 }
 
 .voice-pill-bead {
@@ -334,9 +357,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .voice-pill,
-  .voice-pill-bead,
-  .voice-pill-sheen,
-  .voice-pill-cue,
+  .voice-pill[data-state] .voice-pill-bead,
+  .voice-pill[data-state] .voice-pill-sheen,
+  .voice-pill[data-state] .voice-pill-cue,
   .voice-pill-cue-transcribing > span,
   .voice-pill-cue-speaking > span {
     transition: none;

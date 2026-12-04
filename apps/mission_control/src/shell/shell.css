@@ -1,8 +1,23 @@
 .workspace-app {
   --page-inset: clamp(16px, 4vw, 48px);
+  --sheet-inset: clamp(5px, 1.15vw, 16px);
+  --sheet-radius: clamp(16px, 2vw, 28px);
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100dvh;
+  padding: var(--sheet-inset);
+}
+.workspace-app::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--sheet-inset);
+  border-radius: var(--sheet-radius);
+  background: var(--sheet-fill);
+  box-shadow: var(--sheet-depth);
+  pointer-events: none;
 }
 .workspace-stage {
   display: grid;
@@ -27,9 +42,10 @@
   gap: var(--s-6);
   min-width: 0;
   padding: var(--s-2) var(--page-inset);
-  border-bottom: 1px solid var(--edge);
-  background: var(--bg-surface);
-  box-shadow: var(--bevel);
+  border-bottom: 1px solid var(--raised-edge);
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  background: linear-gradient(180deg, #fcfefb, #eff5f0);
+  box-shadow: var(--bevel), 0 4px 9px #274c3f15;
 }
 .topbar-brand.btn {
   --button-fill: transparent;
@@ -60,10 +76,10 @@
   position: absolute;
   inset: -2px -3px;
   z-index: -1;
-  border: 1px solid var(--edge-soft);
+  border: 1px solid var(--well-edge);
   border-radius: var(--radius-pill);
-  background: var(--bg-recess);
-  box-shadow: var(--recess);
+  background: var(--well-fill);
+  box-shadow: var(--well-depth);
   pointer-events: none;
 }
 .topbar-nav .btn {
@@ -75,9 +91,10 @@
   --button-fill: var(--raised-selected);
   --button-depth: var(--raised-compact);
 }
+.topbar-nav .btn:not(:disabled):active { background: var(--teal-wash); }
 .topbar-search.btn {
   --button-fill: var(--well-fill);
-  --button-depth: var(--ghost-well);
+  --button-depth: var(--recess);
 }
 .topbar-tools { margin-left: auto; }
 .topbar-search kbd { margin-left: var(--s-2); font: var(--type-12)/1 var(--font); color: var(--text-3); }
@@ -129,9 +146,10 @@
   width: 100%;
   min-width: 0;
   padding: var(--s-1) var(--page-inset) max(var(--s-1), env(safe-area-inset-bottom));
-  background: var(--bg-surface);
+  background: linear-gradient(180deg, #f4f8f4, #e9f0eb);
   box-shadow: var(--bevel);
-  border-top: 1px solid var(--edge-soft);
+  border-top: 1px solid var(--raised-edge);
+  border-radius: 0 0 var(--sheet-radius) var(--sheet-radius);
 }
 .activity-trigger.btn { min-height: 44px; border-radius: var(--radius-pill); }
 .activity-orb, .activity-caret { display: flex; }
@@ -148,7 +166,7 @@
   padding: 0;
   width: min(360px, calc(100vw - 32px));
   max-height: min(560px, calc(100dvh - 108px));
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-12);
 }
 .activity-popover > header, .activity-popover > footer {
@@ -204,6 +222,7 @@
   .topbar-history svg { display: none; }
 }
 @media (max-width: 600px) {
+  .workspace-app { --page-inset: calc(clamp(16px, 4vw, 48px) - var(--sheet-inset)); }
   .activity-popover[open] {
     position: fixed;
     inset: auto 0 0;

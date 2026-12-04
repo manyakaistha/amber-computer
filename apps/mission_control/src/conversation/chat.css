@@ -48,7 +48,7 @@
   position: relative;
   flex: none;
   background: var(--well-fill);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--well-edge);
   border-radius: var(--radius-20);
   padding: var(--s-3);
   box-shadow: var(--well-depth);
@@ -99,19 +99,20 @@
   min-width: 0;
   text-align: left;
   background: var(--bg-surface);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-12);
   box-shadow: var(--surface-depth);
   padding: var(--s-3) var(--s-4);
 }
 @media (prefers-reduced-motion: no-preference) {
   button.home-request { transition: var(--tactile-transition); }
+  button.home-request:active { translate: 0 1px; }
 }
-button.home-request:active { box-shadow: var(--pressed); }
 button.home-request:hover {
   border-color: var(--teal);
   background: color-mix(in srgb, var(--bg-surface), var(--teal) 4%);
 }
+button.home-request:active { background: var(--well-fill); box-shadow: var(--pressed); }
 .home-request > span:nth-child(2), .home-request > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .home-request strong { font-size: var(--type-13); font-weight: 600; color: var(--text); }
 .home-request small, .home-request p { font-size: var(--type-13); color: var(--text-2); }
@@ -120,6 +121,7 @@ button.home-request:hover {
 .assistant-action.btn { text-align: left; }
 .chat-chip.btn {
   --button-fill: var(--bg-surface);
+  --button-border: var(--raised-edge);
   --button-depth: var(--raised-compact);
 }
 .assistant-action svg { width: 13px; height: 13px; }
@@ -162,14 +164,19 @@ button.home-request:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-12);
-  background: var(--bg-surface);
+  background: linear-gradient(155deg, var(--bg-surface), #f1f6f1);
   box-shadow: var(--surface-depth);
   padding: var(--s-4);
   overflow-wrap: anywhere;
 }
-.money-card { background: var(--warm-wash); }
+.money-card {
+  border-color: #d8c9ad;
+  background: linear-gradient(150deg, #fffbf1, var(--warm-wash));
+  box-shadow: var(--bevel), 1px 3px 4px #57432e29,
+    7px 10px 24px #57432e36, -6px -5px 14px #fffffff0;
+}
 .assistant-card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .assistant-card-heading {
   display: grid;
@@ -227,6 +234,7 @@ button.home-request:hover {
   max-width: calc(100vw - 24px);
   padding: 0;
   background: var(--glass);
+  border-color: var(--raised-edge);
   backdrop-filter: var(--glass-filter);
   box-shadow: var(--overlay-depth);
   overflow: auto;
@@ -295,7 +303,7 @@ button.home-request:hover {
   max-width: none;
   max-height: none;
   padding: 0;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--raised-edge);
   border-radius: var(--radius-20);
 }
 .context-dialog[open] { display: flex; }
@@ -349,7 +357,11 @@ button.home-request:hover {
   .chat-chips[data-fade-left="true"] { --fade-start: transparent; }
   .chat-chips[data-fade-right="true"] { --fade-end: transparent; }
   .chat-chips::-webkit-scrollbar { display: none; }
-  .chat-chip { flex: none; max-width: min(82vw, 300px); }
+  .chat-chip.btn {
+    --button-depth: var(--bevel), 1px 2px 3px #274c3f45, -1px -1px 3px #fffffff0;
+    flex: none;
+    max-width: min(82vw, 300px);
+  }
   .chat-chip:focus-visible { outline-offset: -3px; }
   .assistant-card-heading { grid-template-columns: auto minmax(0, 1fr); }
   .review-badge { grid-column: 2; margin-left: 0; }

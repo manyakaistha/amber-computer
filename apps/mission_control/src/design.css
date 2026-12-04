@@ -5,13 +5,13 @@
   --bg-recess: #e8efeb;
   --text: #162d30;
   --text-2: #405b5d;
-  --text-3: #546c6d;
+  --text-3: #456061;
   --edge: #cddbd5;
   --edge-soft: #dbe5df;
   --teal: #15545a;
   --teal-strong: #0d4247;
   --teal-wash: #dbece6;
-  --focus: #26797d;
+  --focus: #216c71;
   --on-teal: #fff;
   --cyan: var(--teal);
   --green: #326b54;
@@ -47,29 +47,40 @@
   --radius-pill: 999px;
   --focus-ring: 2px solid var(--focus);
   /* Light falls from the upper left across the canvas and into the wells. */
-  --bevel: inset 0 1px 0 #ffffffed;
-  --surface-depth: var(--bevel), 4px 5px 13px #234c4023, -4px -4px 10px #fffffff2;
+  --bevel: inset 0 1px 0 #fffffff5;
+  --sheet-canvas: #dbe4df;
+  --sheet-fill: linear-gradient(155deg, #f9fbf8 15%, #edf3ee 100%);
+  --sheet-depth: var(--bevel), inset 0 -1px 0 #43685b44,
+    0 20px 48px #25473b3d, 0 4px 12px #25473b29, -4px -4px 16px #fafffbd9;
+  --raised-edge: #bccfc5;
+  --well-edge: #afc6bb;
+  --surface-depth: var(--bevel), 1px 2px 3px #274c3f25,
+    6px 9px 22px #274c3f32, -5px -5px 13px #ffffffe6;
   --raised-selected: color-mix(in srgb, var(--bg-surface), var(--teal-wash) 28%);
-  --raised-compact: var(--bevel), 2px 3px 5px #234c402b, -2px -2px 5px #fffffff2;
-  --recess: inset 2px 2px 5px #24504326, inset -2px -2px 4px #ffffffd9;
-  --well-fill: color-mix(in srgb, var(--bg-recess), var(--bg-canvas) 60%);
-  --well-depth: inset 3px 4px 10px #24504327, inset -3px -3px 7px #ffffffdc;
-  --pressed: inset 2px 3px 5px #153d3448, inset -1px -1px 3px #ffffffb3;
-  --primary-well: inset 1px 2px 4px #061e2399, inset -1px -1px 2px #b4e8df45;
-  --primary-pressed: inset 2px 3px 5px #061e23cc, inset -1px -1px 2px #b4e8df36;
+  --raised-compact: var(--bevel), 2px 4px 7px #274c3f40, -2px -2px 6px #fffffff0;
+  --recess: inset 1px 2px 4px #244c413b, inset -1px -2px 4px #ffffffd9;
+  --well-fill: #dfebe5;
+  --well-depth: inset 1px 2px 3px #244c4130, inset 4px 6px 12px #244c4138,
+    inset -3px -4px 9px #fafffbe6;
+  --pressed: inset 2px 4px 7px #153d3463, inset -2px -2px 4px #ffffffcc;
+  --primary-well: inset 1px 3px 6px #061e23ad, inset 0 4px 8px #d2f5ec38,
+    inset -1px -2px 3px #b4e8df59;
+  --primary-pressed: inset 2px 4px 8px #061e23de, inset -1px -2px 3px #b4e8df52;
   --ghost-fill: color-mix(in srgb, var(--bg-recess) 65%, transparent);
-  --ghost-well: inset 1px 1px 3px #24504318, inset -1px -1px 2px #ffffffbb;
-  --overlay-depth: var(--bevel), 0 12px 32px #203b3533, 0 2px 6px #203b3514;
-  --glass: #f8fbf8ec;
-  --glass-filter: blur(16px) saturate(115%);
-  --tactile-transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  --ghost-well: inset 1px 2px 4px #24504329, inset -1px -1px 3px #ffffffca;
+  --overlay-depth: inset 0 0 0 1px #ffffffb3, var(--bevel),
+    0 18px 44px #203b354a, 0 4px 12px #203b3533, -3px -3px 10px #ffffff99;
+  --glass: linear-gradient(155deg, #fcfffcf7, #eaf4eee4);
+  --glass-filter: blur(20px) saturate(115%);
+  --tactile-transition: background-color 150ms ease, border-color 150ms ease,
+    box-shadow 150ms ease, translate 120ms ease;
   --scrim: #162d3040;
   --ease-open: cubic-bezier(.2,.8,.2,1);
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
 body {
-  background: var(--bg-canvas);
+  background: var(--sheet-canvas);
   color: var(--text);
   font: var(--type-15)/1.55 var(--font);
   -webkit-font-smoothing: antialiased;
@@ -118,6 +129,9 @@ button:disabled { opacity: .52; cursor: not-allowed; }
   .btn, .document-nav > nav > button, .list-filters > button, .tab {
     transition: var(--tactile-transition);
   }
+  :is(.btn, .document-nav > nav > button, .list-filters > button, .tab):not(:disabled):active {
+    translate: 0 1px;
+  }
 }
 .btn:not(:disabled):hover { background: color-mix(in srgb, var(--button-fill), var(--teal) 8%); }
 :is(.btn, .document-nav > nav > button, .list-filters > button, .tab):not(:disabled):active {
@@ -151,10 +165,10 @@ button:disabled { opacity: .52; cursor: not-allowed; }
   min-height: 40px;
   max-width: 100%;
   padding: var(--s-2) var(--s-3);
-  border: 1px solid var(--edge);
+  border: 1px solid var(--well-edge);
   border-radius: var(--radius-8);
-  background: var(--bg-recess);
-  box-shadow: var(--recess);
+  background: var(--well-fill);
+  box-shadow: var(--well-depth);
 }
 .field { display: flex; flex-direction: column; gap: var(--s-2); font-size: var(--type-13); }
 .field.inline { flex-direction: row; align-items: center; }
