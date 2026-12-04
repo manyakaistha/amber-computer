@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from amber_harness.llm import LlmUnavailable
+from amber_harness.brand import PRODUCT_NAME
 from amber_harness.planner import ir as ir_mod
 from amber_harness.planner.authority import AuthorityGate, check_plan_authority
 from amber_harness.planner.capabilities import CapabilityCatalog
@@ -138,8 +139,8 @@ def capability_gap_ticket(goal_spec: dict[str, Any], *, reason: str, missing: li
     if unauthorized:
         parts.append(f"capabilities you are not authorized to use {unauthorized}")
     why = "; ".join(parts) or reason
-    return {"field": "capability_gap", "severity": "HIGH", "title": "CAPABILITY_GAP: Amber cannot plan this job safely",
-            "question": (f"Amber cannot plan \"{str(goal_spec.get('objective', ''))[:200]}\": {why}. "
+    return {"field": "capability_gap", "severity": "HIGH", "title": f"CAPABILITY_GAP: {PRODUCT_NAME} cannot plan this job safely",
+            "question": (f"{PRODUCT_NAME} cannot plan \"{str(goal_spec.get('objective', ''))[:200]}\": {why}. "
                          + (" ".join(errors[:3]) + " " if errors else "")
                          + "Nothing was sent, ordered or recorded. To reroute, resolve with decision=edit and constraint_patch "
                            "{\"job_type\": \"<supported type>\"}; otherwise reject to cancel this job."),

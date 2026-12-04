@@ -1,5 +1,7 @@
 # Assistant redesign (PR #66, stacked on #61)
 
+The product is now called **Tern**. The latest verification, with screenshots at 1440 and 390 px, is in [evidence/tern-final/](evidence/tern-final/README.md).
+
 This branch follows the owner's 4 Dec direction; see [SPEC.md](SPEC.md). Where the two disagree, it overrides [CHAT-AND-VOICE.md](../independent-workspace/CHAT-AND-VOICE.md) on three points: hands-free auto-send, spoken replies, and chat-executed actions.
 
 ## What changed
@@ -13,11 +15,11 @@ This branch follows the owner's 4 Dec direction; see [SPEC.md](SPEC.md). Where t
   - The pill sits in the centre and carries no "Dictate" label.
   - The chat eases open when the user starts speaking.
   - A pause sends the message, after a 2-second window where the user can Cancel or Edit. The window pauses on focus or hover, and Esc cancels.
-  - Amber speaks a short summary of its reply, and the microphone is closed while it speaks. A mute control sits beside the composer.
+  - Tern speaks a short summary of its reply, and the microphone is closed while it speaks. A mute control sits beside the composer.
 - **Agentic actions.**
   - Chat can start jobs, answer intake questions, and stage reviews. An explicit, un-negated "handle it" runs non-money steps end to end.
   - Money actions show a review card with plain-language facts and the consequence "Approval creates an unissued draft. No supplier notification." They run only after a typed `confirm` (the user's very next typed turn) or a tap.
-  - A spoken "confirm" never approves; Amber asks for a typed or tapped confirmation instead.
+  - A spoken "confirm" never approves; Tern asks for a typed or tapped confirmation instead.
   - The existing nonce, evidence and stale checks still apply (409 STALE). Receipts are persisted and shown again after a reload.
   - A server-built `outcome` and an evidence-checked claim guard stop the model asserting success, or calling a draft "issued".
 - **History and routines.**
@@ -30,6 +32,9 @@ This branch follows the owner's 4 Dec direction; see [SPEC.md](SPEC.md). Where t
   - The voice pill sits in a cradle with a raised rim. The drawer, Activity panel and dialogs use frosted glass with a raised edge.
   - Text contrast is AA or better (lowest measured 5.54:1) and focus rings are at least 3.50:1. See [evidence/neo2](evidence/neo2/).
 - **Chat reliability.** The occasional "can't answer" (503) was a Codex CLI call that ran past amberd's 90-second limit. Codex now gets 50 s, then one 40 s retry after a timeout, inside the same 95-second API deadline. The stalled process is reaped first. See [evidence/final-503](evidence/final-503/).
+- **Tern rename.** The UI, voice label, chat avatar, favicon and HITL ticket text say Tern, using one shared name (`brand.ts`, `amber_harness/brand.py`, `scripts/brand.py`). The mark is the new swept-wing icon ([evidence/brand/](evidence/brand/)). Internal identifiers (`amberd`, `AMBER_*`, `X-Amber-Project`, `amber_*` packages) are unchanged on purpose.
+- **Shell polish.** The app sheet keeps an even edge margin with squircle corners, and Activity is a floating control that opens as a card (desktop) or sheet (390 px) over the content instead of taking a column.
+- **Flowing voice pill.** The pill's gradient flows and reacts to the microphone level, stays static at rest, and has a reduced-motion fallback ([evidence/pill2/](evidence/pill2/)).
 - **Copy and consistency.**
   - A pending decision is always called "Needs your decision", and revisions are always called "Revision A".
   - Vendor codes are replaced by names, and fixture names carry a "Synthetic" tag.
@@ -55,6 +60,8 @@ All of this ran on the Mac Mini against `scripts/demo.py --manual-rev-b --ui dev
 - **Legacy scripts (omarchy, with the fix):** `verify_navigation`, `verify_manager_requests` and `verify_independent_ui` (normal and stale) passed.
 - **Independent reviews:** a Terra UX/accessibility review, a Terra contract/safety review, and Haiku usability probes before and after. They are in [probes/](probes/), and their findings were applied in later commits.
 
+- **Tern final (`87a1b70`):** build, the 5 focused eval files (106 passed), the full suite (727 passed, 1 known baseline failure) and all live verifiers passed on fresh demos. `verify_conversation` failed on the base head until a voice auto-send bug was fixed. See [evidence/tern-final/](evidence/tern-final/README.md) for the per-check table and the 1440/390 screenshots.
+
 ## Limitations (not complete; do not present as such)
 
 - **Routines** replay saved prompts. They do not generate parameterised multi-step plans or new tools automatically.
@@ -62,7 +69,10 @@ All of this ran on the Mac Mini against `scripts/demo.py --manual-rev-b --ui dev
 - **Spoken replies** use browser `speechSynthesis`, whose quality varies by OS. One headed Chromium run with real speech observed the reply ending, the mic tracks closing and listening resuming. Headless runs use a labelled shim.
 - **Transcription quality** was not tested with real speakers. A fixture phrase was misheard once ("Brief" became "Breathe"), which is why Edit stays easy to reach. No human-microphone session or screen-reader session has been run.
 - **Hosted transcription** (Grok/Groq) still needs credentialed testing.
-- **The Codex CLI provider** depends on the owner's ChatGPT plan quota. When the quota is exhausted, chat honestly returns "Amber can't answer right now". The timeout retry has had 4 clean runs after the fix, a small sample for an intermittent fault.
+- **The Codex CLI provider** depends on the owner's ChatGPT plan quota. When the quota is exhausted, chat honestly returns "Tern can’t answer right now". The timeout retry has had 4 clean runs after the fix, a small sample for an intermittent fault.
 - **The history rail** repeats a chat's preview as its title.
 - **Routine timers** (2-day detection and weekly audit) have not been observed firing on schedule; detection was triggered manually.
 - **Integration:** not reconciled with `integration/54-followup`. #61 already conflicts there, and this branch inherits those conflicts. Nothing is merged or deployed.
+- **PDF citations need a recent browser.** pdf.js uses `Map.prototype.getOrInsertComputed`, which Chromium 143 (Playwright 1.57's bundled browser) lacks, so `verify_independent_ui.py` only passes on Chrome 158. Older browsers would show a broken PDF viewer.
+- **Tern rename scope.** Outbound email and tracker markers (`Amber reference:`, `Amber transition:`) and the MCP server instructions still say Amber, because reconcile matches the marker and the server name is frozen.
+- **Not re-checked in this pass:** human-microphone and screen-reader sessions, hosted transcription, and routine timers firing on schedule.

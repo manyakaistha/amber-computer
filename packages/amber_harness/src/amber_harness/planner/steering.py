@@ -8,6 +8,7 @@ from datetime import date
 from amber_connectors_sdk.tools import ToolFailure
 
 from amber_harness import core
+from amber_harness.brand import PRODUCT_NAME
 from amber_harness.budget_guard import BudgetExceeded
 from amber_harness.planner.adaptive import adaptive_planner_enabled, plan_adaptive
 
@@ -23,7 +24,7 @@ def parse_instruction(text: str) -> dict:
     negotiate = {item.upper() for item in _NEGOTIATE.findall(text)}
     if shared := sorted(holds & negotiate):
         return {"parsed_actions": [{"action": "ADD_NOTE", "args": {
-            "question": f"Should Amber hold {shared[0]} or negotiate with that vendor?",
+            "question": f"Should {PRODUCT_NAME} hold {shared[0]} or negotiate with that vendor?",
         }}], "applied": False}
     candidates = set(_ISO_DATE.findall(text))
     if _DATE.search(text) and len(candidates) == 1 and not holds and not negotiate:
