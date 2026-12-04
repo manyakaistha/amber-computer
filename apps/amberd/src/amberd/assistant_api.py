@@ -726,7 +726,6 @@ class AssistantApi:
             except AssistantUnavailable as exc:
                 return JSONResponse({"error": {"message": str(exc)}}, status_code=503)
 
-            outcomes.guard_reply(reply)
             reply["suggestions"] = [
                 suggestion for suggestion in reply.get("suggestions", [])
                 if not workflow.CONFIRM.fullmatch(suggestion["prompt"].strip())
@@ -836,9 +835,12 @@ class AssistantApi:
         elif review is not None:
             observed_outcome = staged["outcome"]
         reply["outcome"] = observed_outcome
-        reply.setdefault("guard", {"removed": 0})
         reply.update(thread_id=thread_id, message_id=db.identifier(), actions=actions, as_of=snap["as_of"],
                      page_context=page, summary=reply["text"])
+        if confirmation:
+            reply["guard"] = {"removed": 0}
+        else:
+            outcomes.guard_reply(reply, fresh, executed)
         for section in reply["sections"]:
             section["title"] = section["heading"]
         reply["spoken_summary"] = workflow.plain_summary(reply.get("spoken_summary") or reply["summary"])
