@@ -84,6 +84,28 @@ def grab_image(locator) -> Image.Image:
     return Image.open(io.BytesIO(locator.screenshot())).convert("RGB")
 
 
+def grab_padded_image(
+    page,
+    locator,
+    pad_x: int | None = None,
+    pad_top: int | None = None,
+    pad_bottom: int | None = None,
+) -> Image.Image:
+    box = locator.bounding_box()
+    assert box is not None
+    is_hero = box["height"] > 50
+    px = pad_x if pad_x is not None else (10 if is_hero else 6)
+    pt = pad_top if pad_top is not None else (10 if is_hero else 6)
+    pb = pad_bottom if pad_bottom is not None else (6 if is_hero else 6)
+    clip = {
+        "x": max(0.0, box["x"] - px),
+        "y": max(0.0, box["y"] - pt),
+        "width": box["width"] + px * 2,
+        "height": box["height"] + pt + pb,
+    }
+    return Image.open(io.BytesIO(page.screenshot(clip=clip))).convert("RGB")
+
+
 def mount_motion_harness_script() -> str:
     return r"""
     async () => {
@@ -460,19 +482,10 @@ def main() -> None:
         assert speaking_mean > 0.25, f"Speaking state should have clear rhythmic cadence, got {speaking_mean:.4f}"
         page.evaluate("window.__voiceApi.stop()")
 
-        # Save evidence PNGs, sprite sheet, and GIF
+        # Save evidence PNGs and flow GIF (padded crops over real background)
         peak_idx = max(speech_indices, key=lambda i: listen_samples[i]["level"])
         first_sil_idx = silence_indices[1] if len(silence_indices) > 1 else silence_indices[0]
-        idle_samples[0]["images"]["hero"].save(args.out / "hero-idle.png")
-        listen_samples[first_sil_idx]["images"]["hero"].save(args.out / "hero-silence.png")
-        listen_samples[peak_idx]["images"]["hero"].save(args.out / "hero-speech.png")
-        speaking_samples[1]["images"]["hero"].save(args.out / "hero-speaking.png")
-        pending_samples[1]["images"]["hero"].save(args.out / "hero-pending-send.png")
-
-        idle_samples[0]["images"]["compact"].save(args.out / "compact-idle.png")
-        listen_samples[first_sil_idx]["images"]["compact"].save(args.out / "compact-silence.png")
-        listen_samples[peak_idx]["images"]["compact"].save(args.out / "compact-speech.png")
-        listen_samples[peak_idx]["images"]["fallback"].save(args.out / "css-fallback-speech.png")
+        grab_padded_image(page, fallback_pill).save(args.out / "css-fallback-speech-tmp.png")
 
         gif_frames = (
             [idle_samples[0]["images"]["hero"]] * 3
@@ -480,6 +493,20 @@ def main() -> None:
             + [s["images"]["hero"] for s in speaking_samples]
         )
         build_gif(gif_frames, args.out / "hero-listening-flow.gif", duration_ms=150)
+
+        # Capture padded CSS fallback speech frame cleanly at peak
+        css_fb_speech_img = grab_padded_image(page, fallback_pill)
+        # Re-open brief listening on fallback for padded speech capture
+        hero_pill.click()
+        expect(hero_pill).to_have_attribute("data-state", "listening", timeout=10000)
+        page.wait_for_function(
+            "() => parseFloat(document.querySelector('#css-fallback-box button.voice-pill')?.dataset.level || '0') >= 0.35",
+            polling="raf",
+            timeout=10000,
+        )
+        css_fb_speech_img = grab_padded_image(page, fallback_pill)
+        css_fb_speech_img.save(args.out / "css-fallback-speech.png")
+        page.evaluate("window.__voiceApi.stop()")
 
         assert not page_errors, page_errors
         ctx.close()
@@ -549,10 +576,13 @@ def main() -> None:
 
         r_sil[1]["img"].save(args.out / "hero-reduced-silence.png")
         r_peak["img"].save(args.out / "hero-reduced-speech.png")
+        r_reduced_speech_padded = grab_padded_image(rpage, r_steady_loud)
+        r_reduced_speech_padded.save(args.out / "hero-reduced-speech.png")
+        grab_padded_image(rpage, r_steady_silent).save(args.out / "hero-reduced-silence.png")
         assert not rerrors, rerrors
         rctx.close()
 
-        # ---- 3) Live app flow verification (Home hero -> Compact in-thread) ----
+        # ---- 3) Live app flow verification (Home hero -> Compact in-thread) over real page background ----
         lctx = browser.new_context(viewport={"width": 1440, "height": 1000}, permissions=["microphone"])
         lpage = lctx.new_page()
         lerrors: list[str] = []
@@ -568,16 +598,47 @@ def main() -> None:
         live_idle_frames = [grab_image(live_hero) for _ in range(3)]
         live_idle_diff = float(np.mean(consecutive_diffs(live_idle_frames)))
         assert live_idle_diff < 0.25, f"Live app idle hero must be static, got {live_idle_diff}"
+        live_hero_idle_img = grab_padded_image(lpage, live_hero)
+        live_hero_idle_img.save(args.out / "hero-idle.png")
 
-        # Click Talk to Amber -> wait through speech transition into compact pill -> cancel pending -> test full compact turn
+        # Click Talk to Amber -> capture Hero silence, then capture 1440 Home mid-speech on speech onset
         live_hero.click()
+        expect(live_hero).to_have_attribute("data-state", "listening", timeout=10000)
+        lpage.wait_for_timeout(200)
+        live_hero_sil_img = grab_padded_image(lpage, live_hero)
+        live_hero_sil_img.save(args.out / "hero-silence.png")
+
+        lpage.wait_for_function(
+            "() => { const b = document.querySelector('.hero-voice button.voice-pill'); return b && parseFloat(b.dataset.level || '0') >= 0.08; }",
+            polling="raf",
+            timeout=10000,
+        )
+        home_png_bytes = lpage.screenshot(path=str(args.out / "home-mid-speech-1440.png"))
+        home_full_img = Image.open(io.BytesIO(home_png_bytes)).convert("RGB")
+        # Crop Hero speech tile directly from the 1440 Home frame using live_hero_box
+        crop_box = (
+            max(0, int(round(live_hero_box["x"] - 10))),
+            max(0, int(round(live_hero_box["y"] - 10))),
+            int(round(live_hero_box["x"] + live_hero_box["width"] + 10)),
+            int(round(live_hero_box["y"] + live_hero_box["height"] + 6)),
+        )
+        live_hero_speech_img = home_full_img.crop(crop_box)
+        live_hero_speech_img.save(args.out / "hero-speech.png")
+        home_mid_speech_on_home = True
+
+        # Transition to compact pill -> wait through pending-send -> cancel -> capture compact idle + full listening turn
         expect(lpage.locator(".compact-voice button.voice-pill")).to_be_visible(timeout=15000)
         expect(lpage.locator(".voice-status")).to_contain_text("Sending…", timeout=20000)
-        lpage.locator(".voice-status").get_by_role("button", name="Cancel").click()
         live_compact = lpage.locator(".compact-voice button.voice-pill")
+        live_compact_pending_img = grab_padded_image(lpage, live_compact)
+        live_compact_pending_img.save(args.out / "compact-pending-send.png")
+
+        lpage.locator(".voice-status").get_by_role("button", name="Cancel").click()
         expect(live_compact).to_have_attribute("data-state", "idle")
         live_compact_box = live_compact.bounding_box()
         assert live_compact_box and round(live_compact_box["width"]) == 44 and round(live_compact_box["height"]) == 44, live_compact_box
+        live_compact_idle_img = grab_padded_image(lpage, live_compact)
+        live_compact_idle_img.save(args.out / "compact-idle.png")
 
         # Start a full listening turn directly on the live compact pill
         live_compact.click()
@@ -589,9 +650,10 @@ def main() -> None:
             t0 = time.monotonic()
             lvl = float(live_compact.get_attribute("data-level") or "0")
             img = grab_image(live_compact)
+            padded = grab_padded_image(lpage, live_compact)
             if live_compact.get_attribute("data-state") != "listening":
                 break
-            live_compact_samples.append({"level": lvl, "img": img})
+            live_compact_samples.append({"level": lvl, "img": img, "padded": padded})
             elapsed_ms = (time.monotonic() - t0) * 1000.0
             if 150 - elapsed_ms > 2:
                 lpage.wait_for_timeout(int(150 - elapsed_ms))
@@ -614,19 +676,42 @@ def main() -> None:
         assert lc_sp_mean > lc_sil_mean * 1.5 and lc_sp_mean > 1.0, (
             f"Live app compact speech ({lc_sp_mean:.4f}) must exceed silence ({lc_sil_mean:.4f})"
         )
+
+        lc_sil_pick = lc_sil_idx[1] if len(lc_sil_idx) > 1 else lc_sil_idx[0]
+        lc_peak_pick = max(lc_sp_idx, key=lambda i: live_compact_samples[i]["level"])
+        live_compact_samples[lc_sil_pick]["padded"].save(args.out / "compact-silence.png")
+        live_compact_samples[lc_peak_pick]["padded"].save(args.out / "compact-speech.png")
+
+        # Also ensure home-mid-speech-1440.png exists and shows Hero mid-speech on Home
+        if not home_mid_speech_on_home:
+            lpage.goto(args.url)
+            expect(lpage.locator(".hero-voice button.voice-pill")).to_be_visible(timeout=20000)
+            live_hero = lpage.locator(".hero-voice button.voice-pill")
+            live_hero.click()
+            lpage.wait_for_function(
+                "() => { const b = document.querySelector('.hero-voice button.voice-pill'); return b && parseFloat(b.dataset.level || '0') >= 0.08; }",
+                polling="raf",
+                timeout=10000,
+            )
+            live_hero_speech_img = grab_padded_image(lpage, live_hero)
+            live_hero_speech_img.save(args.out / "hero-speech.png")
+            lpage.screenshot(path=str(args.out / "home-mid-speech-1440.png"))
+
+        # Clean up tmp file if any
+        (args.out / "css-fallback-speech-tmp.png").unlink(missing_ok=True)
         assert not lerrors, lerrors
         lctx.close()
 
-        # Build visual sprite sheet comparing all key states
+        # Build visual sprite sheet from live app hero & compact over real page background
         sprite_tiles = [
-            ("1. Hero Idle", idle_samples[0]["images"]["hero"]),
-            ("2. Hero Silence", listen_samples[first_sil_idx]["images"]["hero"]),
-            ("3. Hero Speech", listen_samples[peak_idx]["images"]["hero"]),
-            ("4. Hero Speaking", speaking_samples[1]["images"]["hero"]),
-            ("5. Pending-Send", pending_samples[1]["images"]["hero"]),
-            ("6. Compact Speech", listen_samples[peak_idx]["images"]["compact"]),
-            ("7. CSS Fallback", listen_samples[peak_idx]["images"]["fallback"]),
-            ("8. Reduced Speech", r_peak["img"]),
+            ("1. Live Hero Idle", live_hero_idle_img),
+            ("2. Live Hero Silence", live_hero_sil_img),
+            ("3. Live Hero Speech", live_hero_speech_img),
+            ("4. Live Compact Idle", live_compact_idle_img),
+            ("5. Live Compact Silence", live_compact_samples[lc_sil_pick]["padded"]),
+            ("6. Live Compact Speech", live_compact_samples[lc_peak_pick]["padded"]),
+            ("7. CSS Fallback Speech", css_fb_speech_img),
+            ("8. Reduced Speech", r_reduced_speech_padded),
         ]
         build_sprite_sheet(sprite_tiles, args.out / "pill-motion-sheet.png")
 

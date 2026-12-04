@@ -96,7 +96,7 @@ function applyCssVars(
     );
     s.setProperty(
       "--voice-hue-shift",
-      `${(Math.sin(huePhase * 0.9) * (6 + clamped * 22)).toFixed(2)}deg`,
+      `${(Math.sin(huePhase * 0.9) * (3 + clamped * 8)).toFixed(2)}deg`,
     );
   } else if (state === "transcribing" || state === "pending-send") {
     const sweep = (shimmerPhase % 1) * 220 - 60;
