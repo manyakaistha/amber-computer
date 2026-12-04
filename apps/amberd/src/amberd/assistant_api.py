@@ -716,8 +716,12 @@ class AssistantApi:
         return body
 
     async def chat(self, request):
-        body = await self.read_body(request, 150_000)
-        return await self.turn(request, body)
+        try:
+            body = await self.read_body(request, 150_000)
+            return await self.turn(request, body)
+        except Exception as exc:
+            log.warning("Assistant chat failed before response: %s", type(exc).__name__)
+            raise
 
     async def turn(self, request, body, *, routine_id=None):
         await self.initialize()
@@ -783,15 +787,24 @@ class AssistantApi:
                 summary = "There is no pending approval in this conversation."
             reply = {"text": summary, "sections": [], "spoken_summary": summary}
         else:
+            started = asyncio.get_running_loop().time()
             try:
                 reply = await until_disconnect(
                     request, asyncio.wait_for(generate_reply(message, history, snap), 95),
                 )
             except ClientDisconnected:
+                level = logging.WARNING if os.getenv("AMBER_ASSISTANT_DIAGNOSTICS_DIR") else logging.INFO
+                log.log(level, "Assistant chat disconnected: ClientDisconnected")
                 return JSONResponse({}, status_code=499)
-            except asyncio.TimeoutError:
+            except asyncio.TimeoutError as exc:
+                log.warning("Assistant chat deadline: %s", type(exc).__name__)
                 return JSONResponse({"error": {"message": "Amber took too long to respond. Try again."}}, status_code=503)
             except AssistantUnavailable as exc:
+                log.warning(
+                    "Assistant chat provider failure after %.2fs: %s (cause: %s)",
+                    asyncio.get_running_loop().time() - started,
+                    type(exc).__name__, type(exc.__cause__).__name__,
+                )
                 return JSONResponse({"error": {"message": str(exc)}}, status_code=503)
 
             fresh_bindings = {}
