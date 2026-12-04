@@ -18,11 +18,18 @@ Branch `design/assistant-redesign`, based on `design/independent-workspace@34e51
 - Tenant/project filtering happens before any model input. **Decision nonces never enter model context.**
 - The model never executes anything. It may only reference **server-issued action IDs** from the current snapshot. Suggested CTAs and follow-up chips are either server-issued action IDs or plain prompt text that the user sends as a new message.
 - Executing an action goes through `POST /api/assistant/actions/{action_id}/execute`. The server re-reads state, binds to the **current** HITL nonce and evidence state, and calls the same internal path as `/api/hitl/{id}/resolve`. A stale nonce or changed evidence is rejected (`409 STALE`), and the UI must show that.
-- A money action is first **staged** as a pending confirmation record that is bound to request ID, nonce and evidence hash. It executes only when (a) the user taps Confirm on that card, or (b) the user's next **typed** message matches the confirmation grammar *and* exactly one pending money confirmation exists in that thread. The server matches this deterministically and never asks the model. A voice-originated message (`input_mode: "voice"`) can never confirm money.
+- A money action is first **staged** as a pending confirmation record that is bound to request ID, nonce and evidence hash. It executes only when (a) the user taps Confirm on that card, or (b) the user's next **typed** message matches the confirmation grammar *and* exactly one pending money confirmation exists in that thread. The server matches this deterministically and never asks the model. A voice-originated message (`input_mode: "voice"`) can never confirm money. *(As shipped: a spoken "confirm" leaves the stage live, and Amber replies that a typed or tapped confirmation is needed. Any other next turn expires the stage, which the UI shows as `"expired"` with "Review again".)*
 - A draft is not an issued PO. Workflow completion is not proof of external delivery. Pending feedback comes before server-confirmed success, and every success shows the actual receipt.
 - Recording never approves anything. Track cleanup, cancel and permission-denied states stay intact.
 
 ## API contract (new and changed; all under `/api`, same bearer/identity boundary)
+
+> **As shipped (differences from the plan below):**
+> - Chat replies carry `text` (the summary), `sections[].heading`, `provider` and `model`. They also carry the optional `review {facts[], details[], consequence, citation_ids[]}`, `routine_id`, `outcome {kind, text, receipt_ids}` and `guard {removed}` fields.
+> - `actions[].state` adds `"confirming"` and `"expired"`.
+> - `actions[].receipt` persists and replays through `GET /assistant/threads/{id}`.
+> - Assistant-side `reject` is not implemented; rejecting stays in the existing review flow.
+> - Routines replay a saved prompt; they do not generate multi-step plans.
 
 ```
 POST /assistant/chat
