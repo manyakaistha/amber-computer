@@ -213,7 +213,7 @@ def main():
         checks.append("Two review threads staged without effects; the live review survives reload")
 
         status = page.locator(".voice-status")
-        pill = page.locator(".compact-voice .voice-pill")
+        pill = page.locator(".chat-composer .voice-pill")
 
         def record_to_pending():
             page.get_by_role("button", name=f"Talk to {PRODUCT_NAME}", exact=True).click()
@@ -262,7 +262,7 @@ def main():
         assert not page.evaluate("amberVoiceProbe.hasLiveTrack()")
         page.evaluate("amberVoiceProbe.finishSpeech()")
         expect(pill).to_have_attribute("data-state", "listening")
-        pill.click()
+        page.locator(".voice-cover-stop").click()
         expect(pill).to_have_attribute("data-state", "idle")
         assert not page.evaluate("amberVoiceProbe.hasLiveTrack()")
         levels = page.evaluate("[...new Set(amberVoiceProbe.levels)].filter(level => level > 0)")

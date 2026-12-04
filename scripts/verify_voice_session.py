@@ -196,19 +196,69 @@ def mount_voice_harness_script() -> str:
                 background: 'linear-gradient(140deg, #eef5f4, #f9fcfa)',
                 border: '1px solid #c4d6d9',
                 borderRadius: '24px',
-                padding: '24px',
+                padding: '44px 24px 24px',
                 display: 'grid',
                 gap: '16px',
                 justifyItems: 'center',
               },
             },
             React.createElement('h2', { style: { margin: 0, fontSize: '16px' } }, 'Live Voice Session'),
-            React.createElement(VoicePill, {
-              state: session.state,
-              level: session.level,
-              size: 'hero',
-              onActivate,
-            }),
+            React.createElement(
+              'form',
+              {
+                className: 'chat-composer',
+                onSubmit: (e) => e.preventDefault(),
+                style: {
+                  width: 'min(100%, 640px)',
+                  position: 'relative',
+                  background: '#dfebe5',
+                  border: '1px solid #afc6bb',
+                  borderRadius: '30px',
+                  padding: '26px 14px 12px 18px',
+                },
+              },
+              React.createElement(VoicePill, {
+                state: session.state,
+                level: session.level,
+                size: 'gem',
+                onActivate,
+                onStop: () => session.stop(),
+              }),
+              React.createElement('textarea', {
+                rows: 1,
+                readOnly: true,
+                placeholder: 'Message Tern…',
+                style: {
+                  width: '100%',
+                  minHeight: '44px',
+                  border: 0,
+                  background: 'transparent',
+                  resize: 'none',
+                  outline: 'none',
+                },
+              }),
+              React.createElement(
+                'div',
+                { style: { display: 'flex', justifyContent: 'flex-end', marginTop: '4px' } },
+                React.createElement(
+                  'button',
+                  {
+                    type: 'button',
+                    disabled: true,
+                    'aria-label': 'Send message',
+                    style: {
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '999px',
+                      border: '1px solid #82a09b',
+                      background: '#98b4af',
+                      color: '#fff',
+                    },
+                  },
+                  '↑',
+                ),
+              ),
+            ),
             React.createElement(
               'div',
               {
@@ -270,17 +320,16 @@ def mount_voice_harness_script() -> str:
                 gap: '20px',
               },
             },
-            React.createElement('h2', { style: { margin: 0, fontSize: '16px' } }, 'VoicePill States (Hero & Compact)'),
+            React.createElement('h2', { style: { margin: 0, fontSize: '16px' } }, 'VoicePill Gem & Covered States'),
             React.createElement(
               'div',
               {
                 id: 'gallery-grid',
                 style: {
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(7, minmax(168px, 1fr))',
-                  gap: '14px',
-                  alignItems: 'center',
-                  justifyItems: 'center',
+                  gridTemplateColumns: 'repeat(4, minmax(220px, 1fr))',
+                  gap: '18px',
+                  alignItems: 'start',
                 },
               },
               STATES.map((st) =>
@@ -292,33 +341,45 @@ def mount_voice_harness_script() -> str:
                     'data-gallery-state': st,
                     style: {
                       display: 'grid',
-                      gap: '14px',
+                      gap: '18px',
                       justifyItems: 'center',
-                      padding: '14px 8px',
+                      padding: '16px 14px 18px',
                       borderRadius: '16px',
                       background: '#f1f4f3',
                     },
                   },
-                  React.createElement('span', { style: { fontSize: '11px', fontWeight: 600 } }, st),
+                  React.createElement('span', { style: { fontSize: '12px', fontWeight: 600 } }, st),
                   React.createElement(
                     'div',
-                    { 'data-shot': 'hero-' + st, style: { padding: '6px' } },
-                    React.createElement(VoicePill, {
-                      state: st,
-                      level: st === 'listening' ? 0.62 : 0,
-                      size: 'hero',
-                      onActivate: () => {},
-                    }),
-                  ),
-                  React.createElement(
-                    'div',
-                    { 'data-shot': 'compact-' + st, style: { padding: '6px' } },
-                    React.createElement(VoicePill, {
-                      state: st,
-                      level: st === 'listening' ? 0.62 : 0,
-                      size: 'compact',
-                      onActivate: () => {},
-                    }),
+                    {
+                      'data-shot': 'gem-' + st,
+                      style: {
+                        width: '100%',
+                        paddingTop: '28px',
+                      },
+                    },
+                    React.createElement(
+                      'div',
+                      {
+                        className: 'chat-composer',
+                        style: {
+                          position: 'relative',
+                          width: '100%',
+                          minHeight: '84px',
+                          background: '#dfebe5',
+                          border: '1px solid #afc6bb',
+                          borderRadius: '28px',
+                          padding: '24px 14px 12px',
+                        },
+                      },
+                      React.createElement(VoicePill, {
+                        state: st,
+                        level: st === 'listening' ? 0.62 : 0,
+                        size: 'gem',
+                        onActivate: () => {},
+                        onStop: () => {},
+                      }),
+                    ),
                   ),
                 ),
               ),
@@ -383,39 +444,41 @@ def main() -> None:
         assert mounted["mounted"] is True
 
         live_panel = page.locator("#live-voice-panel")
-        live_pill = live_panel.locator("button.voice-pill")
+        live_pill = live_panel.locator(".voice-pill")
+        live_gem_btn = live_pill.locator("button.voice-gem-button")
         expect(live_pill).to_be_visible()
         expect(live_pill).to_have_attribute("data-state", "idle")
-        assert live_pill.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
+        expect(live_pill).to_have_attribute("data-covered", "false")
+        assert live_gem_btn.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
         assert "dictate" not in (live_pill.inner_text() or "").lower()
-        assert "dictate" not in (live_pill.get_attribute("aria-label") or "").lower()
+        assert "dictate" not in (live_gem_btn.get_attribute("aria-label") or "").lower()
 
-        # Verify hero and compact dimensions
-        hero_box = live_pill.bounding_box()
-        compact_box = page.locator("[data-shot='compact-idle'] button.voice-pill").bounding_box()
-        assert hero_box and 120 <= hero_box["width"] <= 160, hero_box
-        assert compact_box and 40 <= compact_box["width"] <= 48, compact_box
+        # Verify gem dimensions and top-edge alignment
+        gem_box = live_pill.bounding_box()
+        comp_box = live_panel.locator(".chat-composer").bounding_box()
+        assert gem_box and 44 <= gem_box["width"] <= 52 and 44 <= gem_box["height"] <= 52, gem_box
+        assert comp_box and abs((gem_box["x"] + gem_box["width"] / 2) - (comp_box["x"] + comp_box["width"] / 2)) <= 2, (gem_box, comp_box)
+        assert abs((gem_box["y"] + gem_box["height"] / 2) - comp_box["y"]) <= 2, (gem_box, comp_box)
         checks.append(
-            f"VoicePill dimensions verified: hero={hero_box['width']}x{hero_box['height']}, compact={compact_box['width']}x{compact_box['height']}; no Dictate text"
+            f"VoicePill gem dimensions verified: {gem_box['width']}x{gem_box['height']} centered on composer top edge; no Dictate text"
         )
 
-        # Capture all 7 state screenshots (gallery + individual hero & compact shots)
+        # Capture all 7 state screenshots (gallery + individual state shots)
         gallery = page.locator("#pill-gallery")
         gallery.screenshot(path=str(args.out / "voice-pill-gallery.png"))
         for st in STATES:
-            page.locator(f"[data-shot='hero-{st}']").screenshot(
-                path=str(args.out / f"hero-{st}.png")
-            )
-            page.locator(f"[data-shot='compact-{st}']").screenshot(
-                path=str(args.out / f"compact-{st}.png")
+            page.locator(f"[data-shot='gem-{st}']").screenshot(
+                path=str(args.out / f"gem-{st}.png")
             )
 
-        # Keyboard focus & Space activation check
-        live_pill.focus()
+        # Keyboard focus & Space activation check -> Stop button gets focus when covered
+        live_gem_btn.focus()
         page.screenshot(path=str(args.out / "hero-focus-ring.png"))
         page.keyboard.press("Space")
         expect(live_pill).to_have_attribute("data-state", "listening", timeout=10000)
-        checks.append("VoicePill keyboard focus ring and Space activation enter listening")
+        expect(live_pill).to_have_attribute("data-covered", "true")
+        expect(live_pill.locator("button.voice-cover-stop")).to_be_focused()
+        checks.append("VoicePill keyboard focus ring and Space activation enter covered listening and focus Stop")
 
         # 1) Assert level > 0 while speaking into fake mic
         levels: list[float] = []
@@ -429,8 +492,9 @@ def main() -> None:
         live_panel.screenshot(path=str(args.out / "live-listening.png"))
         checks.append(f"Live AnalyserNode RMS level > 0 while speaking (max={max(levels):.4f})")
 
-        # 2) Assert auto-send happens after 1200ms silence, with pending window visible for 2000ms
+        # 2) Assert auto-send happens after 1200ms silence, with pending window visible for 2000ms and gem shrunk back
         expect(live_pill).to_have_attribute("data-state", "pending-send", timeout=30000)
+        expect(live_pill).to_have_attribute("data-covered", "false")
         expect(page.locator("#pending-window")).to_be_visible()
         pending_text = page.locator("#pending-text").inner_text()
         assert len(pending_text.replace("Sending…", "").strip()) > 0, pending_text
@@ -444,11 +508,11 @@ def main() -> None:
         assert len(sends_after) == 1 and len(sends_after[0].strip()) > 0, sends_after
         expect(live_pill).to_have_attribute("data-state", "idle")
         checks.append(
-            f"Hands-free VAD end-of-turn -> real /api/assistant/transcribe -> visible 2000ms pending-send -> auto-send ({sends_after[0]!r})"
+            f"Hands-free VAD end-of-turn -> real /api/assistant/transcribe -> visible 2000ms pending-send (gem shrunk) -> auto-send ({sends_after[0]!r})"
         )
 
         # 3) Assert cancel prevents the send
-        live_pill.click()
+        live_gem_btn.click()
         expect(live_pill).to_have_attribute("data-state", "listening", timeout=10000)
         expect(live_pill).to_have_attribute("data-state", "pending-send", timeout=30000)
         expect(page.locator("#pending-cancel")).to_be_visible()
@@ -460,7 +524,7 @@ def main() -> None:
         checks.append("cancelPending() aborts pending-send and prevents onSend")
 
         # 3b) Assert takePendingForEdit() returns text without sending
-        live_pill.click()
+        live_gem_btn.click()
         expect(live_pill).to_have_attribute("data-state", "listening", timeout=10000)
         expect(live_pill).to_have_attribute("data-state", "pending-send", timeout=30000)
         expect(page.locator("#pending-edit")).to_be_visible()
@@ -472,8 +536,8 @@ def main() -> None:
         assert len(page.evaluate("window.__voiceSends")) == 1, "takePendingForEdit() must not send"
         checks.append(f"takePendingForEdit() returns pendingText ({edited_text!r}) without sending")
 
-        # 4) Assert mic track is ended while speak() runs (using clearly labeled speechSynthesis shim)
-        live_pill.click()
+        # 4) Assert mic track is ended while speak() runs (using clearly labeled speechSynthesis shim) and gem stays small
+        live_gem_btn.click()
         expect(live_pill).to_have_attribute("data-state", "listening", timeout=10000)
         has_live_track = page.evaluate(
             "window.__amberStreams.some(s => s.getTracks().some(t => t.readyState === 'live'))"
@@ -482,6 +546,7 @@ def main() -> None:
 
         page.evaluate("window.__voiceApi.speak('Alpha review is waiting on your approval.')")
         expect(live_pill).to_have_attribute("data-state", "speaking", timeout=5000)
+        expect(live_pill).to_have_attribute("data-covered", "false")
         tracks_ended_during_speak = page.evaluate(
             "window.__amberStreams.every(s => s.getTracks().every(t => t.readyState === 'ended'))"
         )
@@ -489,7 +554,7 @@ def main() -> None:
         synth_calls = page.evaluate("window.__voiceSynthShim.calls")
         assert any(c["type"] == "speak" and "Alpha review" in c["text"] for c in synth_calls), synth_calls
         checks.append(
-            "speak() stops capture first (all mic tracks ended while speaking) via labeled speechSynthesis shim"
+            "speak() stops capture first (all mic tracks ended while speaking, gem stays small) via labeled speechSynthesis shim"
         )
 
         # Finish speech -> hands-free session resumes listening
@@ -549,8 +614,8 @@ def main() -> None:
             },
         )
         denied_page.evaluate(mount_voice_harness_script())
-        denied_pill = denied_page.locator("#live-voice-panel button.voice-pill")
-        denied_pill.click()
+        denied_pill = denied_page.locator("#live-voice-panel .voice-pill")
+        denied_pill.locator("button.voice-gem-button").click()
         expect(denied_pill).to_have_attribute("data-state", "denied", timeout=10000)
         denied_browser.close()
         checks.append("Microphone permission denial maps to state 'denied'")

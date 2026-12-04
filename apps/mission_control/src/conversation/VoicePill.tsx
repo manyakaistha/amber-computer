@@ -1,16 +1,20 @@
 import { PRODUCT_NAME } from "../brand";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type BeadSurface, setupBead } from "./VoiceBead";
 import type { VoiceState } from "./useVoiceSession";
 import "./VoicePill.css";
 
-export type VoicePillSize = "hero" | "compact";
+export type VoicePillSize = "gem" | "hero" | "compact";
 
 export interface VoicePillProps {
   state: VoiceState;
   level: number;
-  size: VoicePillSize;
+  size?: VoicePillSize;
+  covered?: boolean;
+  disabled?: boolean;
   onActivate: () => void;
+  onStop?: () => void;
+  composerRef?: React.RefObject<HTMLElement | null>;
   "aria-label"?: string;
 }
 
@@ -36,9 +40,121 @@ const STATE_MODES: Record<VoiceState, number> = {
 
 const ATTACK_TAU_S = 0.035;
 const RELEASE_TAU_S = 0.16;
+const GEM_SIZE = 48;
+const GROW_DURATION_MS = 560;
+const SHRINK_DURATION_MS = 500;
+const REDUCED_FADE_MS = 140;
+
+function dampedSpring(tSec: number, zeta: number, omegaN: number): number {
+  const omegaD = omegaN * Math.sqrt(Math.max(0.0001, 1 - zeta * zeta));
+  const decay = Math.exp(-zeta * omegaN * tSec);
+  return (
+    1 -
+    decay *
+      (Math.cos(omegaD * tSec) +
+        (zeta / Math.sqrt(Math.max(0.0001, 1 - zeta * zeta))) *
+          Math.sin(omegaD * tSec))
+  );
+}
+
+function buildGrowKeyframes(
+  compW: number,
+  compH: number,
+  compR: number,
+  borderLeft: number,
+  borderTop: number,
+): Keyframe[] {
+  const gemW = GEM_SIZE;
+  const gemH = GEM_SIZE;
+  const gemR = GEM_SIZE / 2;
+  const gemCy = 0;
+  const covCy = compH / 2;
+  const steps = 30;
+  const frames: Keyframe[] = [];
+  const durationS = GROW_DURATION_MS / 1000;
+
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const s = i === steps ? 1 : dampedSpring(u * durationS, 0.7, 19.6);
+    let w: number;
+    let h: number;
+    let cy: number;
+    let r: number;
+    if (s <= 1) {
+      w = gemW + (compW - gemW) * s;
+      h = gemH + (compH - gemH) * s;
+      cy = gemCy + (covCy - gemCy) * s;
+      r = gemR + (compR - gemR) * s;
+    } else {
+      const over = s - 1;
+      w = compW * (1 + over);
+      h = compH * (1 + over);
+      cy = covCy;
+      r = compR * (1 + over * 0.45);
+    }
+    frames.push({
+      left: `${(compW / 2 - w / 2 - borderLeft).toFixed(2)}px`,
+      top: `${(cy - h / 2 - borderTop).toFixed(2)}px`,
+      width: `${w.toFixed(2)}px`,
+      height: `${h.toFixed(2)}px`,
+      borderRadius: `${Math.max(gemR, r).toFixed(2)}px`,
+    });
+  }
+  return frames;
+}
+
+function buildShrinkKeyframes(
+  startW: number,
+  startH: number,
+  compW: number,
+  compH: number,
+  compR: number,
+  borderLeft: number,
+  borderTop: number,
+): Keyframe[] {
+  const gemW = GEM_SIZE;
+  const gemH = GEM_SIZE;
+  const gemR = GEM_SIZE / 2;
+  const gemCy = 0;
+  const startCy = startH / 2;
+  const steps = 28;
+  const frames: Keyframe[] = [];
+  const durationS = SHRINK_DURATION_MS / 1000;
+  const finalW = Math.max(compW, gemW);
+  void compH;
+
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const sRev = i === steps ? 0 : 1 - dampedSpring(u * durationS, 0.78, 21.0);
+    let w: number;
+    let h: number;
+    let cy: number;
+    let r: number;
+    if (sRev >= 0) {
+      w = gemW + (startW - gemW) * sRev;
+      h = gemH + (startH - gemH) * sRev;
+      cy = gemCy + (startCy - gemCy) * sRev;
+      r = gemR + (compR - gemR) * sRev;
+    } else {
+      const bounce = sRev * 1.6;
+      w = gemW * (1 + bounce);
+      h = gemH * (1 + bounce);
+      cy = gemCy;
+      r = w / 2;
+    }
+    frames.push({
+      left: `${(finalW / 2 - w / 2 - borderLeft).toFixed(2)}px`,
+      top: `${(cy - h / 2 - borderTop).toFixed(2)}px`,
+      width: `${w.toFixed(2)}px`,
+      height: `${h.toFixed(2)}px`,
+      borderRadius: `${Math.max(r, 12).toFixed(2)}px`,
+    });
+  }
+  return frames;
+}
 
 function applyCssVars(
-  button: HTMLElement | null,
+  container: HTMLElement | null,
   state: VoiceState,
   level: number,
   flowPhase: number,
@@ -47,8 +163,8 @@ function applyCssVars(
   speakPhase: number,
   reduced: boolean,
 ): void {
-  if (!button) return;
-  const s = button.style;
+  if (!container) return;
+  const s = container.style;
   const clamped = Math.max(0, Math.min(1, level));
   s.setProperty("--voice-level", state === "listening" ? clamped.toFixed(4) : "0");
 
@@ -116,25 +232,7 @@ function applyCssVars(
   }
 }
 
-function canvasDimensions(size: VoicePillSize): {
-  width: number;
-  height: number;
-} {
-  return size === "hero"
-    ? { width: 276, height: 108 }
-    : { width: 72, height: 72 };
-}
-
 function StateCue({ state }: { state: VoiceState }) {
-  if (state === "transcribing") {
-    return (
-      <span className="voice-pill-cue voice-pill-cue-transcribing" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </span>
-    );
-  }
   if (state === "speaking") {
     return (
       <span className="voice-pill-cue voice-pill-cue-speaking" aria-hidden="true">
@@ -151,7 +249,7 @@ function StateCue({ state }: { state: VoiceState }) {
           <path
             d="M3.5 8.5L6.5 11.5L12.5 5"
             stroke="currentColor"
-            strokeWidth="1.8"
+            strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -194,19 +292,34 @@ function StateCue({ state }: { state: VoiceState }) {
 export function VoicePill({
   state,
   level,
-  size,
+  size = "gem",
+  covered: coveredProp,
+  disabled = false,
   onActivate,
+  onStop,
+  composerRef,
   "aria-label": ariaLabelProp,
 }: VoicePillProps) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const beadRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const gemButtonRef = useRef<HTMLButtonElement>(null);
+  const stopButtonRef = useRef<HTMLButtonElement>(null);
   const surfaceRef = useRef<BeadSurface | null>(null);
+  const animRef = useRef<Animation | null>(null);
+
+  const isCovered =
+    coveredProp ??
+    (size === "gem" && (state === "listening" || state === "transcribing"));
+
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
       : false,
   );
   const [hasWebGL, setHasWebGL] = useState(true);
+  const [liveStatus, setLiveStatus] = useState("");
+  const [morphUntil, setMorphUntil] = useState(0);
 
   const clampedLevel = Number.isFinite(level)
     ? Math.max(0, Math.min(1, level))
@@ -222,8 +335,10 @@ export function VoicePill({
   stateRef.current = state;
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
-
-  const dims = canvasDimensions(size);
+  const prevCoveredRef = useRef(isCovered);
+  const prevStateRef = useRef<VoiceState>(state);
+  const coveredRectRef = useRef<{ width: number; height: number } | null>(null);
+  const hadCoverFocusRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function")
@@ -235,12 +350,33 @@ export function VoicePill({
     return () => mq.removeEventListener("change", update);
   }, []);
 
+  const syncCanvasGeometry = useCallback((): number => {
+    const bead = beadRef.current;
+    const canvas = canvasRef.current;
+    if (!bead || !canvas) return 1.0;
+    const rect = bead.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return 1.0;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const targetW = Math.max(48, Math.round(rect.width * dpr));
+    const targetH = Math.max(48, Math.round(rect.height * dpr));
+    if (Math.abs(canvas.width - targetW) > 1 || Math.abs(canvas.height - targetH) > 1) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const radiusPx =
+      parseFloat(getComputedStyle(bead).borderTopLeftRadius) ||
+      rect.height * 0.5;
+    const halfMin = Math.max(1, Math.min(rect.width, rect.height) * 0.5);
+    return Math.max(0.1, Math.min(1.0, radiusPx / halfMin));
+  }, []);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const surface = setupBead(canvas);
     surfaceRef.current = surface;
     setHasWebGL(Boolean(surface));
+    const cornerRatio = syncCanvasGeometry();
     surface?.draw(
       stateRef.current === "listening" ? smoothedLevelRef.current : 0,
       {
@@ -249,28 +385,169 @@ export function VoicePill({
         huePhase: huePhaseRef.current,
         shimmer: shimmerPhaseRef.current,
         reduced: reducedRef.current ? 1 : 0,
+        cornerRatio,
       },
     );
     return () => {
       surface?.dispose();
       surfaceRef.current = null;
     };
-  }, [dims.width, dims.height]);
+  }, [syncCanvasGeometry]);
+
+  // Announce voice state changes cleanly for screen readers.
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = state;
+    if (prev === state) return;
+    if (state === "listening") {
+      setLiveStatus("Listening started");
+    } else if (state === "transcribing") {
+      setLiveStatus("Transcribing speech");
+    } else if (state === "speaking") {
+      setLiveStatus(`${PRODUCT_NAME} is speaking`);
+    } else if (state === "denied") {
+      setLiveStatus("Microphone access denied");
+    } else if (state === "error") {
+      setLiveStatus("Voice unavailable");
+    } else if (state === "pending-send") {
+      setLiveStatus("");
+    } else if (
+      state === "idle" &&
+      (prev === "listening" || prev === "transcribing" || prev === "speaking")
+    ) {
+      setLiveStatus("Voice stopped");
+    } else {
+      setLiveStatus("");
+    }
+  }, [state]);
+
+  // Track covered composer dimensions while covered so shrink starts seamlessly.
+  useEffect(() => {
+    if (!isCovered) return;
+    const container = containerRef.current;
+    const composer =
+      composerRef?.current ??
+      container?.closest<HTMLElement>(".chat-composer") ??
+      container?.parentElement;
+    if (!composer) return;
+    const record = () => {
+      const r = composer.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        coveredRectRef.current = { width: r.width, height: r.height };
+      }
+    };
+    record();
+    const ro = new ResizeObserver(record);
+    ro.observe(composer);
+    return () => ro.disconnect();
+  }, [isCovered, composerRef]);
+
+  // Morph animation & focus handoff between gem and covered composer surface.
+  useLayoutEffect(() => {
+    const wasCovered = prevCoveredRef.current;
+    prevCoveredRef.current = isCovered;
+    if (wasCovered === isCovered) return;
+
+    const container = containerRef.current;
+    const composer =
+      composerRef?.current ??
+      container?.closest<HTMLElement>(".chat-composer") ??
+      container?.parentElement;
+
+    if (isCovered) {
+      hadCoverFocusRef.current = true;
+      stopButtonRef.current?.focus({ preventScroll: true });
+    } else {
+      if (hadCoverFocusRef.current) {
+        hadCoverFocusRef.current = false;
+        gemButtonRef.current?.focus({ preventScroll: true });
+      }
+    }
+
+    if (!container || !composer) return;
+    animRef.current?.cancel();
+    animRef.current = null;
+
+    if (reducedMotion) {
+      if (isCovered) {
+        animRef.current = container.animate(
+          [{ opacity: 0.25 }, { opacity: 1 }],
+          { duration: REDUCED_FADE_MS, easing: "ease-out" },
+        );
+      } else {
+        animRef.current = container.animate(
+          [{ opacity: 0.65 }, { opacity: 1 }],
+          { duration: REDUCED_FADE_MS, easing: "ease-out" },
+        );
+      }
+      return;
+    }
+
+    const compRect = composer.getBoundingClientRect();
+    const cs = getComputedStyle(composer);
+    const compR = parseFloat(cs.borderTopLeftRadius) || 30;
+    const borderLeft = parseFloat(cs.borderLeftWidth) || 0;
+    const borderTop = parseFloat(cs.borderTopWidth) || 0;
+
+    if (isCovered) {
+      coveredRectRef.current = { width: compRect.width, height: compRect.height };
+      const keyframes = buildGrowKeyframes(
+        compRect.width,
+        compRect.height,
+        compR,
+        borderLeft,
+        borderTop,
+      );
+      const anim = container.animate(keyframes, {
+        duration: GROW_DURATION_MS,
+        easing: "linear",
+      });
+      animRef.current = anim;
+      setMorphUntil(performance.now() + GROW_DURATION_MS + 40);
+    } else {
+      const prev = coveredRectRef.current ?? {
+        width: compRect.width,
+        height: compRect.height,
+      };
+      const keyframes = buildShrinkKeyframes(
+        prev.width,
+        prev.height,
+        compRect.width,
+        compRect.height,
+        compR,
+        borderLeft,
+        borderTop,
+      );
+      const anim = container.animate(keyframes, {
+        duration: SHRINK_DURATION_MS,
+        easing: "linear",
+      });
+      animRef.current = anim;
+      setMorphUntil(performance.now() + SHRINK_DURATION_MS + 40);
+    }
+  }, [isCovered, reducedMotion, composerRef]);
 
   useEffect(() => {
     const surface = surfaceRef.current;
     const mode = STATE_MODES[state];
+    const now = performance.now();
+    const morphActive = !reducedMotion && morphUntil > now;
 
-    if (state === "idle" || state === "error" || state === "denied") {
+    if (
+      !morphActive &&
+      (state === "idle" || state === "error" || state === "denied")
+    ) {
       smoothedLevelRef.current = 0;
+      const cornerRatio = syncCanvasGeometry();
       surface?.draw(0, {
         phase: 0,
         mode,
         huePhase: 0,
         shimmer: 0,
         reduced: reducedMotion ? 1 : 0,
+        cornerRatio,
       });
-      applyCssVars(buttonRef.current, state, 0, 0, 0, 0, 0, reducedMotion);
+      applyCssVars(containerRef.current, state, 0, 0, 0, 0, 0, reducedMotion);
       return;
     }
 
@@ -281,15 +558,17 @@ export function VoicePill({
       } else if (state !== "listening") {
         smoothedLevelRef.current = 0;
       }
+      const cornerRatio = syncCanvasGeometry();
       surface?.draw(smoothedLevelRef.current, {
         phase: 0,
         mode,
         huePhase: 0,
         shimmer: 0,
         reduced: 1,
+        cornerRatio,
       });
       applyCssVars(
-        buttonRef.current,
+        containerRef.current,
         state,
         smoothedLevelRef.current,
         0,
@@ -307,11 +586,11 @@ export function VoicePill({
 
     let raf = 0;
     let lastNow = performance.now();
-    const render = (now: number) => {
+    const render = (tickNow: number) => {
       const dt = document.hidden
         ? 0
-        : Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
-      lastNow = now;
+        : Math.min(0.05, Math.max(0.001, (tickNow - lastNow) / 1000));
+      lastNow = tickNow;
 
       const curState = stateRef.current;
       const curMode = STATE_MODES[curState];
@@ -327,8 +606,8 @@ export function VoicePill({
         if (target === 0 && next < 0.002) next = 0;
         smoothedLevelRef.current = next;
         drawLevel = next;
-        flowPhaseRef.current += dt * (0.65 + next * 4.4);
-        huePhaseRef.current += dt * (0.45 + next * 1.8);
+        flowPhaseRef.current += dt * (0.45 + next * 5.2);
+        huePhaseRef.current += dt * (0.4 + next * 2.0);
         phase = flowPhaseRef.current;
       } else if (curState === "speaking") {
         speakPhaseRef.current += dt * 1.85;
@@ -340,17 +619,21 @@ export function VoicePill({
       } else if (curState === "pending-send") {
         shimmerPhaseRef.current += dt * 0.42;
         drawLevel = 0.08;
+      } else {
+        smoothedLevelRef.current = 0;
       }
 
+      const cornerRatio = syncCanvasGeometry();
       surface?.draw(drawLevel, {
         phase,
         mode: curMode,
         huePhase: huePhaseRef.current,
         shimmer: shimmerPhaseRef.current,
         reduced: 0,
+        cornerRatio,
       });
       applyCssVars(
-        buttonRef.current,
+        containerRef.current,
         curState,
         drawLevel,
         flowPhaseRef.current,
@@ -359,11 +642,17 @@ export function VoicePill({
         speakPhaseRef.current,
         false,
       );
+
+      const staticResting =
+        curState === "idle" || curState === "error" || curState === "denied";
+      if (staticResting && tickNow >= morphUntil) {
+        return;
+      }
       raf = requestAnimationFrame(render);
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [state, reducedMotion, hasWebGL]);
+  }, [state, reducedMotion, hasWebGL, morphUntil, syncCanvasGeometry]);
 
   // Under reduced motion, smoothly track mic level into ring/brightness without travelling animation
   useEffect(() => {
@@ -373,8 +662,9 @@ export function VoicePill({
 
     if (Math.abs(smoothedLevelRef.current - clampedLevel) < 0.002) {
       smoothedLevelRef.current = clampedLevel;
-      surface?.draw(clampedLevel, { phase: 0, mode, reduced: 1 });
-      applyCssVars(buttonRef.current, "listening", clampedLevel, 0, 0, 0, 0, true);
+      const cornerRatio = syncCanvasGeometry();
+      surface?.draw(clampedLevel, { phase: 0, mode, reduced: 1, cornerRatio });
+      applyCssVars(containerRef.current, "listening", clampedLevel, 0, 0, 0, 0, true);
       return;
     }
 
@@ -391,53 +681,124 @@ export function VoicePill({
       const done = Math.abs(target - next) < 0.002;
       if (done) next = target;
       smoothedLevelRef.current = next;
-      surface?.draw(next, { phase: 0, mode, reduced: 1 });
-      applyCssVars(buttonRef.current, "listening", next, 0, 0, 0, 0, true);
+      const cornerRatio = syncCanvasGeometry();
+      surface?.draw(next, { phase: 0, mode, reduced: 1, cornerRatio });
+      applyCssVars(containerRef.current, "listening", next, 0, 0, 0, 0, true);
       if (!done) raf = requestAnimationFrame(settle);
     };
     raf = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(raf);
-  }, [clampedLevel, state, reducedMotion, hasWebGL]);
+  }, [clampedLevel, state, reducedMotion, hasWebGL, syncCanvasGeometry]);
+
+  // Keep canvas geometry crisp when composer resizes under reduced motion or idle
+  useEffect(() => {
+    const bead = beadRef.current;
+    if (!bead) return;
+    const ro = new ResizeObserver(() => {
+      const cornerRatio = syncCanvasGeometry();
+      const cur = stateRef.current;
+      surfaceRef.current?.draw(
+        cur === "listening" ? smoothedLevelRef.current : 0,
+        {
+          phase: flowPhaseRef.current,
+          mode: STATE_MODES[cur],
+          huePhase: huePhaseRef.current,
+          shimmer: shimmerPhaseRef.current,
+          reduced: reducedRef.current ? 1 : 0,
+          cornerRatio,
+        },
+      );
+    });
+    ro.observe(bead);
+    return () => ro.disconnect();
+  }, [syncCanvasGeometry]);
 
   const accessibleName = ariaLabelProp ?? DEFAULT_ARIA_LABELS[state];
+  const handleStop = onStop ?? onActivate;
 
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      className={`voice-pill voice-pill--${size}${hasWebGL ? "" : " voice-pill--css-fallback"}`}
+    <div
+      ref={containerRef}
+      className={`voice-pill voice-pill--${size}${isCovered ? " voice-pill--covered" : ""}${hasWebGL ? "" : " voice-pill--css-fallback"}`}
       data-state={state}
       data-size={size}
+      data-covered={isCovered ? "true" : "false"}
       data-level={clampedLevel.toFixed(4)}
-      aria-label={accessibleName}
-      title={size === "compact" ? accessibleName : undefined}
-      aria-pressed={state === "listening" || state === "speaking"}
-      aria-busy={state === "transcribing"}
-      onClick={onActivate}
+      onFocus={() => {
+        if (isCovered) hadCoverFocusRef.current = true;
+      }}
+      onBlur={(event) => {
+        if (
+          isCovered &&
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget as Node)
+        ) {
+          hadCoverFocusRef.current = false;
+        }
+      }}
     >
       <span className="voice-pill-bezel" aria-hidden="true">
-        <span className="voice-pill-bead">
+        <span ref={beadRef} className="voice-pill-bead">
           <canvas
             ref={canvasRef}
-            width={dims.width}
-            height={dims.height}
+            width={96}
+            height={96}
             aria-hidden="true"
           />
           <span className="voice-pill-sheen" />
-          <StateCue state={state} />
+          {!isCovered && <StateCue state={state} />}
         </span>
       </span>
-      {size === "hero" && <span className="voice-pill-label" aria-hidden="true">
-        {state === "listening"
-          ? "Listening… · Cancel"
-          : state === "transcribing"
-            ? "Transcribing…"
-            : state === "denied"
-              ? "Microphone denied"
-              : state === "error"
-                ? "Voice unavailable"
-                : `Talk to ${PRODUCT_NAME}`}
-      </span>}
-    </button>
+
+      {!isCovered ? (
+        <button
+          ref={gemButtonRef}
+          type="button"
+          className="voice-gem-button"
+          disabled={disabled}
+          aria-label={accessibleName}
+          title={accessibleName}
+          aria-pressed={state === "speaking"}
+          aria-busy={false}
+          onClick={onActivate}
+        />
+      ) : (
+        <div className="voice-cover-ui">
+          <div className="voice-cover-status">
+            {state === "listening" ? (
+              <>
+                <span className="voice-cover-pulse" aria-hidden="true" />
+                <span>Listening — speak now</span>
+              </>
+            ) : (
+              <>
+                <span className="voice-pill-cue-transcribing voice-cover-dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span>Transcribing…</span>
+              </>
+            )}
+          </div>
+          <div className="voice-cover-actions">
+            <button
+              ref={stopButtonRef}
+              type="button"
+              className="voice-cover-stop"
+              aria-label={state === "transcribing" ? "Cancel" : "Stop"}
+              onClick={handleStop}
+            >
+              <span>{state === "transcribing" ? "Cancel" : "Stop"}</span>
+              <kbd className="voice-cover-esc" aria-hidden="true">Esc</kbd>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <span className="sr" role="status" aria-live="polite" aria-atomic="true" data-voice-announcement>
+        {liveStatus}
+      </span>
+    </div>
   );
 }

@@ -40,16 +40,6 @@ function chatCopy(text: string) {
   return text.replace(/\bNo services are reporting\b/gi, "Connection status is unavailable");
 }
 
-function ListeningCue({ level, onStop }: { level: number; onStop(): void }) {
-  return <div className="voice-listening">
-    <div>
-      <span role="status">Listening — speak now</span>
-      <meter aria-label="Microphone level" min={0} max={1} value={level} />
-    </div>
-    <button type="button" className="btn small" onClick={onStop}>Stop</button>
-  </div>;
-}
-
 function restore(messages: StoredMessage[]): Turn[] {
   const turns: Turn[] = [];
   for (const message of messages) {
@@ -126,16 +116,13 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  const hero = useRef<HTMLDivElement>(null);
-  const compact = useRef<HTMLDivElement>(null);
   const pendingVoice = useRef<HTMLDivElement>(null);
   const pendingHovered = useRef(false);
-  const transferVoiceFocus = useRef(false);
   const scroll = useRef<HTMLDivElement>(null);
   const newestReply = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
-  const origin = useRef<{ composer: DOMRect; voice?: DOMRect } | null>(null);
+  const origin = useRef<{ composer: DOMRect } | null>(null);
   const sendVoice = useRef<(text: string) => void>(() => {});
   const voice = useVoiceSession({ transcribe, onSend: (text) => sendVoice.current(text) });
   const session = sessions[key] ?? emptySession;
@@ -248,13 +235,12 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
 
   function rememberLayout() {
     if (!inThread && form.current && !reducedMotion()) {
-      origin.current = { composer: form.current.getBoundingClientRect(), voice: hero.current?.getBoundingClientRect() };
+      origin.current = { composer: form.current.getBoundingClientRect() };
     }
   }
 
   useLayoutEffect(() => {
     if (voice.heardSpeech && visible && !inThread) {
-      transferVoiceFocus.current = hero.current?.contains(document.activeElement) ?? false;
       rememberLayout();
       setVoiceThread(true);
     }
@@ -263,30 +249,12 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   useLayoutEffect(() => {
     const before = origin.current;
     origin.current = null;
-    if (inThread && transferVoiceFocus.current) {
-      transferVoiceFocus.current = false;
-      compact.current?.querySelector("button")?.focus({ preventScroll: true });
-    }
-    if (!inThread || !before || reducedMotion()) return;
-    const animateFrom = (element: HTMLElement | null, from?: DOMRect, scale = false) => {
-      if (!element || !from) return;
-      const to = element.getBoundingClientRect();
-      const transform = `translate(${from.x - to.x}px,${from.y - to.y}px)`;
-      const size = scale ? ` scale(${from.width / to.width},${from.height / to.height})` : "";
-      element.animate([{ transform: transform + size }, { transform: "none" }], motion);
-    };
-    // FLIP the pill independently of the form that contains its dock.
-    const dock = compact.current?.getBoundingClientRect();
-    const target = form.current?.getBoundingClientRect();
-    animateFrom(form.current, before.composer);
-    if (before.voice && dock && target && compact.current) {
-      const x = before.voice.x - dock.x - (before.composer.x - target.x);
-      const y = before.voice.y - dock.y - (before.composer.y - target.y);
-      compact.current.animate(
-        [{ transform: `translate(${x}px,${y}px) scale(${before.voice.width / dock.width}, ${before.voice.height / dock.height})` }, { transform: "none" }],
-        motion,
-      );
-    }
+    if (!inThread || !before || reducedMotion() || !form.current) return;
+    const to = form.current.getBoundingClientRect();
+    form.current.animate(
+      [{ transform: `translate(${before.composer.x - to.x}px,${before.composer.y - to.y}px)` }, { transform: "none" }],
+      motion,
+    );
   }, [inThread]);
 
   useLayoutEffect(() => {
@@ -294,7 +262,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       pendingHovered.current = false;
       return;
     }
-    const mic = compact.current?.querySelector("button");
+    const mic = form.current?.querySelector<HTMLButtonElement>(".voice-gem-button");
     const hovered = Boolean(pendingVoice.current?.matches(":hover"));
     pendingHovered.current = hovered;
     if (hovered) voice.pausePending(true);
@@ -492,8 +460,10 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     if (brief?.status?.voice.available === false) return;
     if (voice.state === "speaking") voice.stopSpeaking();
     else if (voice.state === "listening") voice.stop();
-    else if (!busy && voice.state !== "transcribing" && voice.state !== "pending-send") voice.start();
+    else if (voice.state === "pending-send") voice.cancelPending();
+    else if (!busy && voice.state !== "transcribing") voice.start();
   };
+  const voiceCovered = voice.state === "listening" || voice.state === "transcribing";
   const openReview = (action: ChatAction) => {
     if (action.job_id) onAction(action);
   };
@@ -541,7 +511,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   };
   const cancelVoice = () => {
     voice.stop();
-    (home ? hero : compact).current?.querySelector("button")?.focus({ preventScroll: true });
+    form.current?.querySelector<HTMLButtonElement>(".voice-gem-button")?.focus({ preventScroll: true });
   };
 
   if (!visible) return null;
@@ -607,12 +577,6 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         <div className="home-intro">
           <h1>How can I help?</h1>
           <p role="status">{status}</p>
-          <div className="home-voice">
-            <div className="hero-voice amber-voice-shell" ref={hero}>
-              <VoicePill size="hero" state={voice.state} level={voice.level} onActivate={activateVoice} />
-            </div>
-            {voice.state === "listening" && <ListeningCue level={voice.level} onStop={cancelVoice} />}
-          </div>
         </div>
       )}
       {inThread && !drawer && !threads.length && session.turns.length > 0 && (
@@ -719,8 +683,18 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         <button type="button" className="btn small" onClick={jumpToLatest}>Jump to latest</button>
       </div>}
       {drawer && !inThread && <div className="context-suggestions"><Chips items={jobSuggestions} disabled={pending} onSend={(prompt) => void send(prompt)} /></div>}
-      <form className="chat-composer" ref={form} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
-        <textarea ref={input} aria-label={`Message ${PRODUCT_NAME}`} placeholder={context.job_id ? "Ask about this job…" : `Message ${PRODUCT_NAME}…`} rows={1} maxLength={8000} value={session.draft}
+      <form className="chat-composer" ref={form} data-voice-covered={voiceCovered ? "true" : "false"} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
+        <VoicePill
+          size="gem"
+          state={voice.state}
+          level={voice.level}
+          covered={voiceCovered}
+          disabled={brief?.status?.voice.available === false}
+          onActivate={activateVoice}
+          onStop={cancelVoice}
+          composerRef={form}
+        />
+        <textarea ref={input} inert={voiceCovered} aria-hidden={voiceCovered || undefined} aria-label={`Message ${PRODUCT_NAME}`} placeholder={context.job_id ? "Ask about this job…" : `Message ${PRODUCT_NAME}…`} rows={1} maxLength={8000} value={session.draft}
           onChange={(event) => {
             const draft = event.currentTarget.value;
             patch((s) => ({ ...s, draft, draftMode: draft.trim() ? s.draftMode : undefined }));
@@ -732,7 +706,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             }
           }}
         />
-        <div ref={pendingVoice} className="voice-status"
+        <div ref={pendingVoice} className="voice-status" inert={voiceCovered} aria-hidden={voiceCovered || undefined}
           tabIndex={voice.state === "pending-send" ? -1 : undefined}
           onFocus={() => voice.pausePending(true)}
           onBlur={(event) => {
@@ -748,7 +722,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             if (!event.currentTarget.contains(document.activeElement)) voice.pausePending(false);
           }}>
           <span aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `Sending… ${voice.pendingText}` :
-            voice.error || { idle: "", listening: "", transcribing: "Transcribing…", speaking: `${PRODUCT_NAME} is speaking…`, error: "", denied: "" }[voice.state]}</span>
+            voice.error || { idle: "", listening: "", transcribing: "", speaking: `${PRODUCT_NAME} is speaking…`, error: "", denied: "" }[voice.state]}</span>
           {voice.state === "pending-send" && <>
             <button type="button" className="btn ghost small" onClick={cancelVoice}>Cancel</button>
             <button type="button" className="btn ghost small" onClick={() => {
@@ -758,17 +732,11 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             }}>Edit</button>
           </>}
         </div>
-        <div className="composer-controls">
+        <div className="composer-controls" inert={voiceCovered} aria-hidden={voiceCovered || undefined}>
           {(inThread || drawer) && <button type="button" className="btn ghost icon-only chat-mute" aria-label="Mute voice" title={voice.muted ? "Unmute voice" : "Mute voice"}
             aria-pressed={voice.muted} onClick={() => voice.setMuted(!voice.muted)}><Icon name={voice.muted ? "speaker-off" : "speaker"} /></button>}
           {!available ? <span className="chat-error">{PRODUCT_NAME} can’t answer right now</span>
             : brief?.status?.voice.available === false ? <span className="chat-error">Voice is unavailable</span> : null}
-          {!home && (
-            <div className="compact-voice amber-voice-shell" ref={compact}>
-              <VoicePill size="compact" state={voice.state} level={voice.level} onActivate={activateVoice} />
-            </div>
-          )}
-          {!home && voice.state === "listening" && <ListeningCue level={voice.level} onStop={cancelVoice} />}
           {busy ? <button type="button" className="btn small chat-stop" onClick={() => {
             controller.current?.abort();
             voice.stop();

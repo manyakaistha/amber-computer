@@ -340,15 +340,15 @@ def main() -> None:
                 job_id,
             )
 
-        # 1. Home stage (only hero pill, no compact pill, no rail)
+        # 1. Home stage (single gem on composer top edge, no rail)
         page.goto(args.url)
         expect(page.locator(".home-request").first).to_be_visible(timeout=45000)
         expect(page.locator(".history-rail")).to_have_count(0)
-        expect(page.locator(".voice-pill")).to_have_count(1)
-        expect(page.locator(".compact-voice")).to_have_count(0)
+        expect(page.locator(".chat-composer .voice-pill")).to_have_count(1)
+        expect(page.locator(".voice-gem-button")).to_have_count(1)
         capture("home")
 
-        # 2. Mid-transition (hero pill shrinking into composer)
+        # 2. Mid-transition (gem covered on home -> composer sliding into thread)
         for width, height in SIZES:
             mctx = browser.new_context(
                 viewport={"width": width, "height": height},
@@ -356,12 +356,12 @@ def main() -> None:
                 has_touch=width == 390,
                 timezone_id="Asia/Kolkata",
             )
-            # Freeze the real FLIP animations at creation, before Playwright can miss the frame.
+            # Freeze the real FLIP animation at creation, before Playwright can miss the frame.
             mctx.add_init_script("""(() => {
                 const animate = Element.prototype.animate;
                 Element.prototype.animate = function (keyframes, options) {
                     const animation = animate.call(this, keyframes, options);
-                    if (options?.duration === 420 && this.matches(".chat-composer, .compact-voice")) {
+                    if (options?.duration === 420 && this.matches(".chat-composer")) {
                         animation.pause();
                         animation.currentTime = 90;
                     }
@@ -372,27 +372,27 @@ def main() -> None:
             trace.watch(motion, "transition")
             motion.on("pageerror", lambda error: errors.append(f"transition pageerror: {error}"))
             motion.goto(args.url)
-            expect(motion.locator(".hero-voice button")).to_be_visible(timeout=20000)
+            expect(motion.locator(".voice-gem-button")).to_be_visible(timeout=20000)
             expect(motion.get_by_role("heading", name="Needs your decision")).to_be_visible(timeout=20000)
-            pill = motion.locator(".hero-voice button")
-            pill.press("Enter")
+            gem_btn = motion.locator(".voice-gem-button")
+            gem_btn.press("Enter")
             expect(motion.get_by_text("Listening — speak now", exact=True)).to_be_visible(timeout=15000)
             expect(motion.get_by_role("heading", name="How can I help?")).to_be_in_viewport()
             expect(motion.get_by_role("heading", name="Needs your decision")).to_be_in_viewport()
-            expect(motion.get_by_role("button", name="Stop", exact=True)).to_be_visible()
-            expect(motion.get_by_role("meter", name="Microphone level")).to_be_visible()
-            expect(pill).to_be_focused()
-            expect(pill).to_have_accessible_name("Cancel listening")
+            stop_btn = motion.locator("button.voice-cover-stop")
+            expect(stop_btn).to_be_visible()
+            expect(stop_btn).to_be_focused()
+            expect(motion.locator(".voice-pill")).to_have_attribute("data-covered", "true")
             shot(motion, "home-listening", width)
-            expect(motion.locator(".compact-voice button")).to_be_focused(timeout=15000)
-            assert motion.evaluate("document.activeElement !== document.body")
-            motion.evaluate(
+            motion.wait_for_function(
                 """() => {
-                    const pill = document.querySelector('.compact-voice');
-                    const flip = pill.getAnimations().find(a => a.currentTime === 90 && a.playState === 'paused');
-                    if (!flip) throw new Error('Voice FLIP did not run at speech onset');
-                }"""
+                    const comp = document.querySelector('.chat-composer');
+                    return comp && comp.getAnimations().some(a => a.currentTime === 90 && a.playState === 'paused');
+                }""",
+                timeout=15000,
             )
+            expect(stop_btn).to_be_focused()
+            assert motion.evaluate("document.activeElement !== document.body")
             shot(motion, "transition", width)
             mctx.close()
 
@@ -497,10 +497,11 @@ def main() -> None:
         trace.watch(vpage, "voice")
         vpage.on("pageerror", lambda error: errors.append(f"voice pageerror: {error}"))
         vpage.goto(args.url)
-        expect(vpage.locator(".hero-voice button")).to_be_visible(timeout=20000)
-        vpage.locator(".hero-voice button").press("Enter")
-        expect(vpage.locator(".compact-voice button")).to_be_focused(timeout=15000)
+        expect(vpage.locator(".voice-gem-button")).to_be_visible(timeout=20000)
+        vpage.locator(".voice-gem-button").press("Enter")
+        expect(vpage.locator("button.voice-cover-stop")).to_be_focused(timeout=15000)
         expect(vpage.locator(".voice-status")).to_contain_text("Sending…", timeout=60000)
+        expect(vpage.locator(".voice-pill")).to_have_attribute("data-covered", "false")
         expect(vpage.locator('.voice-status [aria-live="polite"]')).to_contain_text("Sending…")
         cancel = vpage.locator(".voice-status").get_by_role("button", name="Cancel")
         edit = vpage.locator(".voice-status").get_by_role("button", name="Edit")
@@ -520,14 +521,14 @@ def main() -> None:
         vpage.keyboard.press("Enter")
         expect(vpage.get_by_role("textbox", name=f"Message {PRODUCT_NAME}")).not_to_be_empty()
         voice_transcribed_text = vpage.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").input_value()
-        vpage.locator(".compact-voice button").click()
+        vpage.locator(".voice-gem-button").click()
         expect(vpage.locator(".voice-status")).to_contain_text("Sending…", timeout=60000)
         edit.hover()
         vpage.wait_for_timeout(2200)
         expect(edit).to_be_visible()
         vpage.keyboard.press("Escape")
         expect(edit).to_have_count(0)
-        expect(vpage.locator(".compact-voice button")).to_be_focused()
+        expect(vpage.locator(".voice-gem-button")).to_be_focused()
         vctx.close()
 
         # 5. Live chat thread + action card + suggestions + money review + history + receipt + stale
