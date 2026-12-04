@@ -220,7 +220,7 @@ def issue_action(c, thread_id, action, binding):
     return action
 
 
-_STOP_WORDS = {"a", "an", "the", "please", "me", "can", "could", "you", "amber", "to", "for", "of", "my"}
+_STOP_WORDS = {"a", "an", "the", "please", "me", "can", "could", "you", "tern", "amber", "to", "for", "of", "my"}
 
 
 def normalize(prompt):

@@ -16,7 +16,7 @@ _VERB = (
     r"|answered|drafted|ordered|shipped|notified|completed?|done"
 )
 _PREDICATE = rf"(?P<verb>{_VERB})\b"
-_SUBJECT = r"\b(?:i|we|amber)(?:['’](?:ve|s)|\s+(?:have|has))?\s+"
+_SUBJECT = r"\b(?:i|we|tern|amber)(?:['’](?:ve|s)|\s+(?:have|has))?\s+"
 _MODIFIERS = r"(?:(?:just|already|now|successfully|officially|finally)\s+)*"
 _BE = rf"(?:was|were|is|are|got|(?:has|have|had)\s+{_MODIFIERS}been)"
 _BOUNDARY = r"(?:^|[;:]\s*|\b(?:and|that)\s+)"

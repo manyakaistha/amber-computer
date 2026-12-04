@@ -97,7 +97,7 @@ def tile_svg(mark_paths: str, size: int | None = None, *, bleed: bool = False, s
         "</defs>"
         f'<g fill="url(#t)">{shape}</g>'
         f'<g fill="url(#g)">{shape}</g>'
-        f'<g fill="none" stroke="url(#e)" stroke-width="1.6" transform="translate(50 50) scale(.984) translate(-50 -50)">{shape}</g>'
+        + ("" if bleed else f'<g fill="none" stroke="url(#e)" stroke-width="1.6" transform="translate(50 50) scale(.984) translate(-50 -50)">{shape}</g>')
         + (f'<g fill="url(#m)" stroke="url(#m)" stroke-width="2.6" stroke-linejoin="round"{fattr}>{mark_paths}</g>' if filled else
            f'<g fill="none" stroke="url(#m)" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"{fattr}>{mark_paths}</g>')
         + "</svg>"

@@ -358,6 +358,7 @@ class AssistantApi:
                 "and",
                 "explain",
                 "please",
+                "tern",
                 "amber",
                 "needs",
                 "attention",
