@@ -92,6 +92,11 @@ const kind = (j: Job) =>
 export function App() {
   const [route, setRoute] = useState(readRoute);
   const [chatOpen, setChatOpen] = useState(false);
+  const [explainNonce, setExplainNonce] = useState(0);
+  const explainIt = useCallback(() => {
+    setChatOpen(true);
+    setExplainNonce((n) => n + 1);
+  }, []);
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -355,6 +360,7 @@ export function App() {
             visible={route.area === "chat" || chatOpen}
             drawer={route.area !== "chat"}
             historySlot={historySlot}
+            explainNonce={explainNonce}
             context={{
               job_id:
                 route.area === "detail"
@@ -495,7 +501,7 @@ export function App() {
                   </div>
                   <div className="document-title-row">
                     <h1 tabIndex={-1}>{jobTitle(job)}</h1>
-                    <button type="button" className="btn small assistant-action" onClick={() => setChatOpen(true)}>
+                    <button type="button" className="btn small assistant-action" onClick={explainIt}>
                       Explain it to me<Icon name="arrow" />
                     </button>
                   </div>
@@ -647,7 +653,7 @@ export function App() {
                     Review inbox
                   </h1>
                 </div>
-                {route.job && <button type="button" className="btn small assistant-action" onClick={() => setChatOpen(true)}>
+                {route.job && <button type="button" className="btn small assistant-action" onClick={explainIt}>
                   Explain it to me<Icon name="arrow" />
                 </button>}
               </div>

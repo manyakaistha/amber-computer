@@ -1,13 +1,22 @@
+/*
+ * Voice gem. Every layer is a circle (or, when covering the composer, a full pill):
+ * container radius = height / 2, and each nested layer is the radius of the layer
+ * outside it minus the 6px between them (1px border + 5px padding). The idle gem is
+ * therefore a perfect circle in a perfect circular cradle, and the covered pill is
+ * exactly the composer's size with the same concentric rings.
+ */
 .voice-pill {
   --voice-gem-size: 48px;
+  --voice-radius: calc(var(--voice-gem-size) / 2);
+  --voice-inset: 6px;
   --voice-rim: #aac3b8;
   --voice-cradle: inset 1px 3px 6px #133b3252, inset -2px -2px 4px #fcfffaeb;
-  --voice-outer-rim: 0 0 0 2.5px #f7fbf8, 0 4px 12px #274c3f3d, -2px -2px 6px #ffffffea;
+  --voice-outer-rim: 0 0 0 2px #f7fbf8, 0 3px 9px #274c3f33, -2px -2px 5px #ffffffd9;
   --voice-halo: 0 0 0 0 transparent;
   --voice-depth: var(--voice-cradle), var(--voice-outer-rim);
   position: absolute;
-  left: calc(50% - (var(--voice-gem-size) / 2));
-  top: calc(-1 * (var(--voice-gem-size) / 2) - 1px);
+  right: 60px;
+  bottom: 5px;
   z-index: 4;
   display: flex;
   align-items: center;
@@ -15,22 +24,35 @@
   width: var(--voice-gem-size);
   height: var(--voice-gem-size);
   padding: 5px;
-  border-radius: 999px;
+  border-radius: var(--voice-radius);
   corner-shape: round;
   border: 1px solid var(--voice-rim);
   background: linear-gradient(155deg, #f3f8f5, #d9e7e0);
   box-shadow: var(--voice-depth), var(--voice-halo);
   color: var(--text-2);
   user-select: none;
+  scale: 1;
   transition:
+    scale 240ms var(--ease-open),
     background-color 150ms ease,
     border-color 150ms ease,
     box-shadow 150ms ease;
 }
 
-.voice-pill[data-covered="false"]:hover {
+/* The shared circle hover: spring up past 1.1, settle slightly larger; leaving eases back to 1. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .voice-pill[data-covered="false"]:is(:hover, :has(.voice-gem-button:focus-visible)):not(:has(.voice-gem-button:disabled)) {
+    scale: 1.08;
+    transition:
+      scale 640ms var(--circle-spring),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+}
+.voice-pill[data-covered="false"]:is(:hover, :has(.voice-gem-button:focus-visible)):not(:has(.voice-gem-button:disabled)) {
   --voice-rim: #7ea89d;
-  --voice-outer-rim: 0 0 0 2.5px #ffffff, 0 5px 14px #1d463947, -2px -2px 6px #fffffff2;
+  --voice-outer-rim: 0 0 0 2px #ffffff, 0 4px 12px #1d463940, -2px -2px 5px #fffffff2;
 }
 
 .voice-pill[data-covered="false"]:active {
@@ -39,26 +61,18 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .voice-pill[data-covered="false"]:active {
-    transform: translateY(1px) scale(0.96);
+    translate: 0 1px;
   }
 }
 
-.voice-pill[data-covered="false"],
-.voice-pill[data-covered="false"] .voice-pill-bezel,
-.voice-pill[data-covered="false"] .voice-pill-bezel::after,
-.voice-pill[data-covered="false"] .voice-pill-bead {
-  corner-shape: round;
-}
-
 .voice-pill[data-covered="true"] {
+  --voice-radius: var(--composer-radius, 30px);
   inset: -1px;
   width: auto;
   height: auto;
-  padding: 5px;
   z-index: 5;
-  border-radius: var(--composer-radius, 30px);
-  corner-shape: var(--continuous-corner);
-  --voice-outer-rim: 0 4px 18px #274c3f2e, 0 0 0 1px #f8fbf9;
+  scale: 1;
+  --voice-outer-rim: 0 3px 14px #1f2f7a30, 0 0 0 1px #f8fbf9;
   --voice-depth: var(--voice-cradle), var(--voice-outer-rim);
 }
 
@@ -67,8 +81,8 @@
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
-  corner-shape: var(--continuous-corner);
+  border-radius: calc(var(--voice-radius) - var(--voice-inset));
+  corner-shape: round;
   overflow: hidden;
 }
 
@@ -78,13 +92,9 @@
   z-index: 2;
   inset: 0;
   border-radius: inherit;
-  corner-shape: var(--continuous-corner);
+  corner-shape: round;
   box-shadow: inset 0 2px 5px #34283948, inset 0 -1px 1px #ffffff73;
   pointer-events: none;
-}
-
-.voice-pill[data-covered="true"] .voice-pill-bezel {
-  border-radius: calc(var(--composer-radius, 30px) - 4px);
 }
 
 .voice-pill-bead {
@@ -93,20 +103,20 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  corner-shape: var(--continuous-corner);
+  corner-shape: round;
   overflow: hidden;
-  /* Reactive CSS fallback matching the VoiceBead lavender-to-amber palette */
+  /* CSS stand-in for the shader: brand teal-green at rest. */
   background:
     radial-gradient(
-      ellipse 56% 52% at var(--voice-spec-x, 28%) var(--voice-spec-y, 26%),
-      rgba(255, 242, 222, calc(0.78 + var(--voice-level, 0) * 0.2)),
+      ellipse 56% 52% at 28% 26%,
+      rgba(238, 255, 246, 0.78),
       transparent 52%
     ),
-    linear-gradient(125deg, #aa86bb, #f0aa61);
+    linear-gradient(125deg, #8fd6ba, #17686a);
   box-shadow:
     inset 1px 2px 4px rgba(255, 255, 255, 0.52),
-    inset -2px -3px 6px rgba(105, 72, 108, 0.34),
-    0 1px 3px rgba(98, 66, 83, 0.22);
+    inset -2px -3px 6px rgba(8, 56, 56, 0.34),
+    0 1px 3px rgba(12, 64, 62, 0.22);
 }
 
 .voice-pill-bead::before {
@@ -157,19 +167,23 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  color: rgba(255, 251, 246, 0.96);
-  filter: drop-shadow(0 1px 2px rgba(20, 34, 38, 0.45));
+  color: rgba(255, 255, 255, 0.96);
+  filter: drop-shadow(0 1px 2px rgba(10, 36, 40, 0.45));
 }
 
-.voice-gem-button {
+.voice-gem-button,
+.voice-cover-hit {
   position: absolute;
   inset: 0;
   z-index: 5;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: inherit;
+  corner-shape: round;
   background: transparent;
   cursor: pointer;
   appearance: none;
@@ -181,165 +195,19 @@
   opacity: 0.6;
 }
 
-.voice-gem-button:focus-visible {
+/* One focus ring for every circular control. */
+.voice-gem-button:focus-visible,
+.voice-cover-hit:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 3px;
 }
 
-/* Covered overlay UI */
-.voice-pill[data-covered="true"] {
-  container-type: inline-size;
-}
-
-.voice-cover-ui {
-  position: absolute;
-  inset: 5px;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  padding: 12px 16px;
-  border-radius: calc(var(--composer-radius, 30px) - 4px);
-  corner-shape: var(--continuous-corner);
-  pointer-events: none;
-  animation: voice-cover-ui-enter 180ms 160ms ease-out both;
-}
-
-.voice-cover-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgba(16, 34, 38, 0.76);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 2px 10px rgba(12, 26, 30, 0.2);
-  color: #fbfdfb;
-  font: 600 var(--type-13)/1.25 var(--font);
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-}
-
-.voice-cover-pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-  background: #ffd18a;
-  box-shadow: 0 0 0 calc(2px + var(--voice-level, 0) * 5px) rgba(255, 209, 138, 0.34);
-  transform: scale(calc(0.95 + var(--voice-level, 0) * 0.35));
-}
-
-.voice-cover-dots {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-}
-
-.voice-cover-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  flex: none;
-  pointer-events: auto;
-}
-
-.voice-cover-stop {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  min-width: 44px;
-  padding: 0 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(16, 34, 38, 0.86);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 2px 10px rgba(12, 26, 30, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  font: 600 var(--type-13)/1 var(--font);
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.voice-cover-stop:hover {
-  background: rgba(12, 26, 29, 0.95);
-  border-color: rgba(255, 255, 255, 0.45);
-}
-
-.voice-cover-stop:active {
-  transform: translateY(1px) scale(0.98);
-}
-
-.voice-cover-stop:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--focus), 0 2px 10px rgba(12, 26, 30, 0.28);
-}
-
-.voice-cover-esc {
-  padding: 2px 5px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.86);
-  font: 600 11px/1.1 var(--font);
-}
-
-@container (max-width: 340px) {
-  .voice-cover-ui {
-    padding: 8px 10px;
-    gap: 6px;
-  }
-  .voice-cover-status {
-    padding: 5px 10px;
-    font-size: 12px;
-  }
-  .voice-cover-esc {
-    display: none;
-  }
-}
-
-@media (max-width: 520px) {
-  .voice-cover-ui {
-    padding: 10px 12px;
-  }
-  .voice-cover-status {
-    padding: 6px 11px;
-    font-size: 12.5px;
-  }
-  .voice-cover-esc {
-    display: none;
-  }
-}
-
-@media (max-width: 750px), (pointer: coarse) {
-  .voice-cover-stop {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 16px;
-  }
-}
-
-@keyframes voice-cover-ui-enter {
-  from {
-    opacity: 0.004;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* State: listening */
-.voice-pill[data-state="listening"] {
-  --voice-rim: #d9a166;
-  --voice-halo: 0 0 0 2px rgba(240, 170, 97, calc(0.16 + var(--voice-level, 0) * 0.24));
+/* Working states share the blue family; the shader draws the same palette. */
+.voice-pill[data-state="listening"],
+.voice-pill[data-state="transcribing"],
+.voice-pill[data-state="pending-send"] {
+  --voice-rim: #8a97e6;
+  --voice-halo: 0 0 0 2px rgba(91, 110, 230, calc(0.14 + var(--voice-level, 0) * 0.26));
 }
 
 .voice-pill[data-state="listening"] .voice-pill-bezel::before {
@@ -348,148 +216,48 @@
   inset: 0;
   z-index: 3;
   border-radius: inherit;
-  corner-shape: var(--continuous-corner);
+  corner-shape: round;
   pointer-events: none;
   box-shadow: inset 0 0 0 calc(1.5px + var(--voice-level, 0) * 2px)
-    rgba(255, 230, 178, calc(0.28 + var(--voice-level, 0) * 0.56));
+    rgba(214, 224, 255, calc(0.28 + var(--voice-level, 0) * 0.56));
 }
 
-.voice-pill[data-state="listening"] .voice-pill-bead {
+.voice-pill[data-state="listening"] .voice-pill-bead,
+.voice-pill[data-state="transcribing"] .voice-pill-bead,
+.voice-pill[data-state="pending-send"] .voice-pill-bead {
   background:
+    linear-gradient(0deg, rgba(196, 214, 255, 0.78) 0, rgba(196, 214, 255, 0) var(--voice-rise, 24%)),
     radial-gradient(
-      ellipse calc(38% + var(--voice-level, 0) * 18%) calc(54% + var(--voice-level, 0) * 22%) at var(--voice-spec-x, 28%) var(--voice-spec-y, 26%),
-      rgba(255, 245, 228, calc(0.48 + var(--voice-level, 0) * 0.36)),
-      transparent 66%
+      ellipse 56% 52% at 28% 26%,
+      rgba(236, 242, 255, 0.5),
+      transparent 52%
     ),
-    radial-gradient(
-      ellipse calc(56% + var(--voice-level, 0) * 26%) calc(74% + var(--voice-level, 0) * 28%) at var(--voice-flow-x, 72%) var(--voice-flow-y, 60%),
-      rgba(240, 168, 96, calc(0.66 + var(--voice-level, 0) * 0.24)),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse calc(54% + var(--voice-level, 0) * 24%) calc(72% + var(--voice-level, 0) * 26%) at var(--voice-flow2-x, 26%) var(--voice-flow2-y, 40%),
-      rgba(176, 124, 188, calc(0.64 + var(--voice-level, 0) * 0.22)),
-      transparent 70%
-    ),
-    linear-gradient(125deg, #a87fb8, #e8a363);
+    linear-gradient(125deg, #7fa3fb, #3f41b8);
 }
 
 .voice-pill--css-fallback[data-state="listening"] .voice-pill-bead {
-  filter: hue-rotate(var(--voice-hue-shift, 0deg))
-    brightness(calc(1 + var(--voice-level, 0) * 0.14))
-    saturate(calc(0.90 + var(--voice-level, 0) * 0.18));
-}
-
-/* State: transcribing */
-.voice-pill[data-state="transcribing"] {
-  --voice-rim: #9b96ba;
-  --voice-halo: 0 0 0 2px rgba(155, 150, 186, 0.2);
-}
-
-.voice-pill[data-state="transcribing"] .voice-pill-bead {
-  background:
-    radial-gradient(
-      ellipse at 28% 26%,
-      rgba(255, 240, 220, 0.72),
-      transparent 44%
-    ),
-    linear-gradient(125deg, #8e86b8, #dba97b);
-}
-
-.voice-pill--css-fallback[data-state="transcribing"] .voice-pill-bead::before {
-  background: linear-gradient(
-    110deg,
-    transparent 24%,
-    rgba(235, 248, 250, 0.56) 50%,
-    transparent 76%
-  );
-  background-size: 220% 100%;
-  background-position: var(--voice-shimmer-x, -50%) 0;
-}
-
-.voice-pill-cue-transcribing {
-  gap: 4px;
-}
-
-.voice-pill-cue-transcribing > span {
-  display: block;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(255, 252, 247, 0.94);
-  animation: voice-pill-dot 1.2s ease-in-out infinite;
-}
-
-.voice-pill-cue-transcribing > span:nth-child(2) {
-  animation-delay: 180ms;
-}
-
-.voice-pill-cue-transcribing > span:nth-child(3) {
-  animation-delay: 360ms;
-}
-
-.voice-pill[data-state="transcribing"] .voice-pill-sheen {
-  background: linear-gradient(
-    105deg,
-    rgba(255, 255, 255, 0) 20%,
-    rgba(244, 251, 252, 0.44) 50%,
-    rgba(255, 255, 255, 0) 80%
-  );
-  background-size: 200% 100%;
-  animation: voice-pill-sweep 1.8s ease-in-out infinite;
-}
-
-/* State: pending-send */
-.voice-pill[data-state="pending-send"] {
-  --voice-rim: #b795be;
-  --voice-halo: 0 0 0 2px rgba(183, 149, 190, 0.22);
-}
-
-.voice-pill[data-state="pending-send"] .voice-pill-bead {
-  background:
-    radial-gradient(
-      ellipse at 28% 26%,
-      rgba(255, 242, 222, 0.78),
-      transparent 44%
-    ),
-    linear-gradient(125deg, #a88ec0, #edc07a);
-}
-
-.voice-pill--css-fallback[data-state="pending-send"] .voice-pill-bead::before {
-  background: linear-gradient(
-    110deg,
-    transparent 26%,
-    rgba(255, 246, 224, 0.45) 50%,
-    transparent 74%
-  );
-  background-size: 220% 100%;
-  background-position: var(--voice-shimmer-x, -50%) 0;
+  filter: brightness(calc(1 + var(--voice-level, 0) * 0.14));
 }
 
 .voice-pill[data-state="pending-send"] .voice-pill-cue-pending {
   animation: voice-pill-settle 420ms ease-out;
 }
 
-/* State: speaking */
+/* Speaking: cyan to sky, a related but distinct hue. */
 .voice-pill[data-state="speaking"] {
-  --voice-rim: #3a8b94;
-  --voice-halo: 0 0 0 2px rgba(58, 139, 148, 0.22);
+  --voice-rim: #4aa6c4;
+  --voice-halo: 0 0 0 2px rgba(58, 170, 205, 0.22);
 }
 
 .voice-pill[data-state="speaking"] .voice-pill-bead {
   background:
+    linear-gradient(0deg, rgba(200, 244, 252, 0.7) 0, rgba(200, 244, 252, 0) var(--voice-rise, 40%)),
     radial-gradient(
-      ellipse calc(55% + var(--voice-speak-pulse, 0) * 20%) 65% at var(--voice-flow-x, 50%) 50%,
-      rgba(96, 200, 206, calc(0.45 + var(--voice-speak-pulse, 0) * 0.35)),
-      transparent 66%
+      ellipse 56% 52% at 28% 26%,
+      rgba(238, 252, 255, 0.5),
+      transparent 52%
     ),
-    radial-gradient(
-      ellipse 52% 58% at var(--voice-flow2-x, 72%) 55%,
-      rgba(242, 168, 92, 0.65),
-      transparent 68%
-    ),
-    linear-gradient(125deg, #2d6f7e, #e7a76c);
-  animation: voice-pill-breathe 2.2s ease-in-out infinite;
+    linear-gradient(125deg, #55d4e4, #3e74e6);
 }
 
 .voice-pill-cue-speaking {
@@ -501,7 +269,7 @@
   width: 2.5px;
   height: 7px;
   border-radius: 999px;
-  background: rgba(255, 251, 246, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   animation: voice-pill-bar 1.1s ease-in-out infinite;
 }
 
@@ -552,25 +320,6 @@
   color: rgba(255, 255, 255, 0.94);
 }
 
-@keyframes voice-pill-sweep {
-  0% {
-    background-position: 140% 0;
-  }
-  100% {
-    background-position: -40% 0;
-  }
-}
-
-@keyframes voice-pill-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.03);
-  }
-}
-
 @keyframes voice-pill-bar {
   0%,
   100% {
@@ -580,18 +329,6 @@
   50% {
     transform: scaleY(1.15);
     opacity: 1;
-  }
-}
-
-@keyframes voice-pill-dot {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(0.85);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
   }
 }
 
@@ -607,14 +344,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-pill,
+  .voice-pill {
+    scale: 1;
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  }
+
   .voice-pill[data-state] .voice-pill-bead,
   .voice-pill[data-state] .voice-pill-bead::before,
-  .voice-pill[data-state] .voice-pill-sheen,
   .voice-pill[data-state] .voice-pill-cue,
-  .voice-pill-cue-transcribing > span,
-  .voice-pill-cue-speaking > span,
-  .voice-cover-ui {
+  .voice-pill-cue-speaking > span {
     transition: none;
     animation: none;
   }
@@ -623,40 +361,7 @@
     opacity: 0;
   }
 
-  .voice-pill[data-covered="false"]:active {
-    transform: none;
-  }
-
-  .voice-cover-pulse {
-    transform: none;
-    box-shadow: 0 0 0 calc(2px + var(--voice-level, 0) * 6px) rgba(255, 209, 138, calc(0.25 + var(--voice-level, 0) * 0.55));
-  }
-
   .voice-pill[data-state="listening"] .voice-pill-bead {
-    transform: none;
-    background:
-      radial-gradient(
-        ellipse 56% 52% at 28% 26%,
-        rgba(255, 240, 220, calc(0.76 + var(--voice-level, 0) * 0.20)),
-        transparent 52%
-      ),
-      linear-gradient(125deg, #aa86bb, #f0aa61);
     filter: brightness(calc(1 + var(--voice-level, 0) * 0.10));
-  }
-
-  .voice-pill--css-fallback[data-state="listening"] .voice-pill-bead {
-    filter: brightness(calc(1 + var(--voice-level, 0) * 0.18));
-  }
-
-  .voice-pill[data-state="listening"] .voice-pill-bead::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    border-radius: inherit;
-    corner-shape: var(--continuous-corner);
-    pointer-events: none;
-    box-shadow: inset 0 0 0 calc(2px + var(--voice-level, 0) * 3.5px)
-      rgba(255, 240, 198, calc(0.18 + var(--voice-level, 0) * 0.78));
   }
 }
