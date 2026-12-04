@@ -1,0 +1,708 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export type VoiceState =
+  | "idle"
+  | "listening"
+  | "transcribing"
+  | "pending-send"
+  | "speaking"
+  | "error"
+  | "denied";
+
+export interface UseVoiceSessionOptions {
+  transcribe(blob: Blob): Promise<string>;
+  onSend(text: string): void;
+  silenceMs?: number;
+  autoSendDelayMs?: number;
+  maxMs?: number;
+}
+
+export interface VoiceSession {
+  state: VoiceState;
+  level: number;
+  pendingText: string;
+  error?: string;
+  start(): void;
+  stop(): void;
+  cancelPending(): void;
+  takePendingForEdit(): string;
+  speak(text: string): void;
+  stopSpeaking(): void;
+  muted: boolean;
+  setMuted(m: boolean): void;
+}
+
+const DEFAULT_SILENCE_MS = 1200;
+const DEFAULT_AUTO_SEND_DELAY_MS = 2000;
+const DEFAULT_MAX_MS = 90_000;
+const MAX_BYTES = 8 * 1024 * 1024;
+const SPEECH_ONSET_RMS = 0.015;
+const SPEECH_HOLD_RMS = 0.012;
+const SPEECH_ONSET_MIN_MS = 60;
+const LEVEL_GAIN = 5.5;
+const LEVEL_SMOOTHING = 0.35;
+
+function pickEnglishVoice(
+  voices: SpeechSynthesisVoice[],
+): SpeechSynthesisVoice | null {
+  const english = voices.filter((v) =>
+    v.lang.toLowerCase().startsWith("en"),
+  );
+  if (!english.length) return null;
+  let best = english[0];
+  let bestScore = -1;
+  for (const voice of english) {
+    let score = 0;
+    const name = voice.name.toLowerCase();
+    const lang = voice.lang.toLowerCase();
+    if (/natural|neural|premium|enhanced/.test(name)) score += 4;
+    if (
+      /samantha|ava|allison|serena|daniel|karen|google us english|google uk english|aria|jenny|libby|sonia/.test(
+        name,
+      )
+    )
+      score += 3;
+    if (lang === "en-us" || lang === "en-gb") score += 2;
+    if (voice.default) score += 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = voice;
+    }
+  }
+  return best;
+}
+
+function isPermissionDeniedError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const name = "name" in err ? String((err as { name?: unknown }).name) : "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return true;
+  }
+  const msg =
+    "message" in err ? String((err as { message?: unknown }).message) : "";
+  return /permission\s*denied|not\s*allowed/i.test(msg);
+}
+
+function pickRecorderMimeType(): string | undefined {
+  if (typeof MediaRecorder === "undefined") return undefined;
+  return [
+    "audio/webm;codecs=opus",
+    "audio/ogg;codecs=opus",
+    "audio/mp4",
+  ].find((type) => MediaRecorder.isTypeSupported(type));
+}
+
+export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
+  const silenceMs = opts.silenceMs ?? DEFAULT_SILENCE_MS;
+  const autoSendDelayMs = opts.autoSendDelayMs ?? DEFAULT_AUTO_SEND_DELAY_MS;
+  const maxMs = opts.maxMs ?? DEFAULT_MAX_MS;
+
+  const [state, setStateValue] = useState<VoiceState>("idle");
+  const [level, setLevelValue] = useState(0);
+  const [pendingText, setPendingTextValue] = useState("");
+  const [error, setError] = useState<string | undefined>(undefined);
+  const [muted, setMutedState] = useState(false);
+
+  const stateRef = useRef<VoiceState>("idle");
+  const levelRef = useRef(0);
+  const pendingTextRef = useRef("");
+  const mutedRef = useRef(false);
+  const handsFreeRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const transcribeRef = useRef(opts.transcribe);
+  transcribeRef.current = opts.transcribe;
+  const onSendRef = useRef(opts.onSend);
+  onSendRef.current = opts.onSend;
+
+  const captureGenRef = useRef(0);
+  const speakGenRef = useRef(0);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef(0);
+  const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speakSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const setState = useCallback((next: VoiceState) => {
+    stateRef.current = next;
+    if (mountedRef.current) setStateValue(next);
+  }, []);
+
+  const setLevel = useCallback((next: number) => {
+    const clamped = next < 0.004 ? 0 : Math.min(1, next);
+    if (Math.abs(clamped - levelRef.current) < 0.002 && clamped === levelRef.current)
+      return;
+    levelRef.current = clamped;
+    if (mountedRef.current) setLevelValue(clamped);
+  }, []);
+
+  const setPendingText = useCallback((next: string) => {
+    pendingTextRef.current = next;
+    if (mountedRef.current) setPendingTextValue(next);
+  }, []);
+
+  const clearAutoSendTimer = useCallback(() => {
+    if (autoSendTimerRef.current) {
+      clearTimeout(autoSendTimerRef.current);
+      autoSendTimerRef.current = null;
+    }
+  }, []);
+
+  const releaseCaptureMedia = useCallback(() => {
+    if (maxTimerRef.current) {
+      clearTimeout(maxTimerRef.current);
+      maxTimerRef.current = null;
+    }
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          /* ignore */
+        }
+      });
+      streamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      const ctx = audioCtxRef.current;
+      audioCtxRef.current = null;
+      void ctx.close().catch(() => {});
+    }
+    setLevel(0);
+  }, [setLevel]);
+
+  const abortCapture = useCallback(() => {
+    captureGenRef.current++;
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    if (rec && rec.state !== "inactive") {
+      rec.ondataavailable = null;
+      rec.onstop = null;
+      rec.onerror = null;
+      try {
+        rec.stop();
+      } catch {
+        /* ignore */
+      }
+    }
+    releaseCaptureMedia();
+  }, [releaseCaptureMedia]);
+
+  const cancelSpeechInternal = useCallback(() => {
+    speakGenRef.current++;
+    if (speakSafetyTimerRef.current) {
+      clearTimeout(speakSafetyTimerRef.current);
+      speakSafetyTimerRef.current = null;
+    }
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        /* ignore */
+      }
+    }
+  }, []);
+
+  const startCaptureRef = useRef<() => Promise<void>>(async () => {});
+
+  const setMuted = useCallback(
+    (m: boolean) => {
+      mutedRef.current = m;
+      if (mountedRef.current) setMutedState(m);
+      if (m && stateRef.current === "speaking") {
+        cancelSpeechInternal();
+        if (handsFreeRef.current) {
+          void startCaptureRef.current();
+        } else {
+          setState("idle");
+        }
+      }
+    },
+    [cancelSpeechInternal, setState],
+  );
+
+  const beginPendingSend = useCallback(
+    (text: string) => {
+      clearAutoSendTimer();
+      setPendingText(text);
+      setState("pending-send");
+      autoSendTimerRef.current = setTimeout(() => {
+        autoSendTimerRef.current = null;
+        if (!mountedRef.current || stateRef.current !== "pending-send") return;
+        const payload = pendingTextRef.current;
+        setPendingText("");
+        setState("idle");
+        if (payload) {
+          onSendRef.current(payload);
+        }
+      }, autoSendDelayMs);
+    },
+    [autoSendDelayMs, clearAutoSendTimer, setPendingText, setState],
+  );
+
+  const finishTurnAndTranscribe = useCallback(
+    (run: number) => {
+      if (run !== captureGenRef.current || stateRef.current !== "listening")
+        return;
+      setState("transcribing");
+      const rec = recorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {
+          recorderRef.current = null;
+          releaseCaptureMedia();
+          setError("Recording could not be finalized.");
+          setState("error");
+          handsFreeRef.current = false;
+        }
+      } else {
+        recorderRef.current = null;
+        releaseCaptureMedia();
+        if (handsFreeRef.current) {
+          void startCaptureRef.current();
+        } else {
+          setState("idle");
+        }
+      }
+      releaseCaptureMedia();
+    },
+    [releaseCaptureMedia, setState],
+  );
+
+  const startCapture = useCallback(async () => {
+    if (!mountedRef.current) return;
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      handsFreeRef.current = false;
+      setError("Microphone recording is not supported in this browser.");
+      setState("error");
+      return;
+    }
+
+    abortCapture();
+    clearAutoSendTimer();
+    setPendingText("");
+    setError(undefined);
+
+    const run = ++captureGenRef.current;
+
+    let input: MediaStream;
+    try {
+      input = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      if (!mountedRef.current || run !== captureGenRef.current) return;
+      handsFreeRef.current = false;
+      let denied = isPermissionDeniedError(err);
+      if (
+        !denied &&
+        typeof navigator !== "undefined" &&
+        navigator.permissions?.query
+      ) {
+        try {
+          const status = await navigator.permissions.query({
+            name: "microphone" as PermissionName,
+          });
+          if (status.state === "denied") {
+            denied = true;
+          }
+        } catch {
+          /* Permissions API may not support 'microphone' on all engines. */
+        }
+      }
+      if (!mountedRef.current || run !== captureGenRef.current) return;
+      if (denied) {
+        setError("Microphone permission was denied.");
+        setState("denied");
+      } else {
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : "Microphone access failed. Check your browser permissions.",
+        );
+        setState("error");
+      }
+      return;
+    }
+
+    if (!mountedRef.current || run !== captureGenRef.current) {
+      input.getTracks().forEach((track) => track.stop());
+      return;
+    }
+
+    streamRef.current = input;
+    const mimeType = pickRecorderMimeType();
+    let rec: MediaRecorder;
+    try {
+      rec = mimeType
+        ? new MediaRecorder(input, { mimeType })
+        : new MediaRecorder(input);
+    } catch (err) {
+      input.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      handsFreeRef.current = false;
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not start audio recorder.",
+      );
+      setState("error");
+      return;
+    }
+
+    recorderRef.current = rec;
+    const chunks: Blob[] = [];
+    let totalBytes = 0;
+    let speechDetected = false;
+
+    rec.ondataavailable = (event: BlobEvent) => {
+      if (run !== captureGenRef.current || !event.data.size) return;
+      totalBytes += event.data.size;
+      if (totalBytes > MAX_BYTES) {
+        abortCapture();
+        handsFreeRef.current = false;
+        setError("Recording exceeded 8 MB. Please try a shorter message.");
+        setState("error");
+        return;
+      }
+      chunks.push(event.data);
+    };
+
+    rec.onerror = () => {
+      if (run !== captureGenRef.current) return;
+      abortCapture();
+      handsFreeRef.current = false;
+      setError("Recording failed. Please try again.");
+      setState("error");
+    };
+
+    rec.onstop = async () => {
+      if (run !== captureGenRef.current) return;
+      recorderRef.current = null;
+      releaseCaptureMedia();
+
+      if (!chunks.length) {
+        if (handsFreeRef.current && mountedRef.current) {
+          void startCaptureRef.current();
+        } else {
+          setState("idle");
+        }
+        return;
+      }
+
+      const blobType = rec.mimeType?.split(";")[0] || "audio/webm";
+      const audioBlob = new Blob(chunks, { type: blobType });
+      try {
+        const transcript = await transcribeRef.current(audioBlob);
+        if (!mountedRef.current || run !== captureGenRef.current) return;
+        const clean = transcript.trim();
+        if (!clean) {
+          if (handsFreeRef.current) {
+            void startCaptureRef.current();
+          } else {
+            setState("idle");
+          }
+          return;
+        }
+        beginPendingSend(clean);
+      } catch (err) {
+        if (!mountedRef.current || run !== captureGenRef.current) return;
+        handsFreeRef.current = false;
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : "Could not transcribe that recording. Please try again.",
+        );
+        setState("error");
+      }
+    };
+
+    try {
+      rec.start(250);
+    } catch (err) {
+      abortCapture();
+      handsFreeRef.current = false;
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not start recording.",
+      );
+      setState("error");
+      return;
+    }
+
+    setState("listening");
+
+    maxTimerRef.current = setTimeout(() => {
+      if (run !== captureGenRef.current || stateRef.current !== "listening")
+        return;
+      if (speechDetected) {
+        finishTurnAndTranscribe(run);
+      } else {
+        abortCapture();
+        handsFreeRef.current = false;
+        setState("idle");
+      }
+    }, maxMs);
+
+    try {
+      const ctx = new AudioContext();
+      audioCtxRef.current = ctx;
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      ctx.createMediaStreamSource(input).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+
+      let smoothed = 0;
+      let speechOnsetAccumMs = 0;
+      let lastFrameAt = performance.now();
+      let lastSpeechAt = lastFrameAt;
+
+      const tick = () => {
+        if (
+          !mountedRef.current ||
+          run !== captureGenRef.current ||
+          stateRef.current !== "listening"
+        )
+          return;
+
+        const now = performance.now();
+        const dt = Math.max(0, Math.min(200, now - lastFrameAt));
+        lastFrameAt = now;
+
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const norm = (samples[i] - 128) / 128;
+          sum += norm * norm;
+        }
+        const rms = Math.sqrt(sum / samples.length);
+        const scaled = Math.min(1, rms * LEVEL_GAIN);
+        smoothed = smoothed * (1 - LEVEL_SMOOTHING) + scaled * LEVEL_SMOOTHING;
+        setLevel(smoothed);
+
+        if (!speechDetected) {
+          if (rms >= SPEECH_ONSET_RMS) {
+            speechOnsetAccumMs += dt;
+            if (speechOnsetAccumMs >= SPEECH_ONSET_MIN_MS) {
+              speechDetected = true;
+              lastSpeechAt = now;
+            }
+          } else {
+            speechOnsetAccumMs = 0;
+          }
+        } else {
+          if (rms >= SPEECH_HOLD_RMS) {
+            lastSpeechAt = now;
+          } else if (now - lastSpeechAt >= silenceMs) {
+            finishTurnAndTranscribe(run);
+            return;
+          }
+        }
+
+        rafRef.current = requestAnimationFrame(tick);
+      };
+
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      /* AudioContext analyser failed; recording remains capped by maxMs/stop. */
+    }
+  }, [
+    abortCapture,
+    beginPendingSend,
+    clearAutoSendTimer,
+    finishTurnAndTranscribe,
+    maxMs,
+    releaseCaptureMedia,
+    setLevel,
+    setPendingText,
+    setState,
+    silenceMs,
+  ]);
+
+  startCaptureRef.current = startCapture;
+
+  const start = useCallback(() => {
+    if (
+      stateRef.current === "listening" ||
+      stateRef.current === "transcribing"
+    ) {
+      return;
+    }
+    if (stateRef.current === "speaking") {
+      cancelSpeechInternal();
+    }
+    clearAutoSendTimer();
+    setPendingText("");
+    handsFreeRef.current = true;
+    void startCapture();
+  }, [cancelSpeechInternal, clearAutoSendTimer, setPendingText, startCapture]);
+
+  const stop = useCallback(() => {
+    handsFreeRef.current = false;
+    clearAutoSendTimer();
+    cancelSpeechInternal();
+    abortCapture();
+    setPendingText("");
+    setError(undefined);
+    setState("idle");
+  }, [
+    abortCapture,
+    cancelSpeechInternal,
+    clearAutoSendTimer,
+    setPendingText,
+    setState,
+  ]);
+
+  const cancelPending = useCallback(() => {
+    clearAutoSendTimer();
+    handsFreeRef.current = false;
+    setPendingText("");
+    if (stateRef.current === "pending-send") {
+      setState("idle");
+    }
+  }, [clearAutoSendTimer, setPendingText, setState]);
+
+  const takePendingForEdit = useCallback(() => {
+    clearAutoSendTimer();
+    handsFreeRef.current = false;
+    const text = pendingTextRef.current;
+    setPendingText("");
+    if (stateRef.current === "pending-send") {
+      setState("idle");
+    }
+    return text;
+  }, [clearAutoSendTimer, setPendingText, setState]);
+
+  const stopSpeaking = useCallback(() => {
+    cancelSpeechInternal();
+    if (stateRef.current === "speaking") {
+      setState("idle");
+    }
+  }, [cancelSpeechInternal, setState]);
+
+  const speak = useCallback(
+    (text: string) => {
+      // Never allow the microphone to remain open while speaking.
+      abortCapture();
+      clearAutoSendTimer();
+      setPendingText("");
+
+      const clean = text.trim();
+      const synth =
+        typeof window !== "undefined" ? window.speechSynthesis : undefined;
+      const canSynthesize =
+        !mutedRef.current &&
+        Boolean(clean) &&
+        synth != null &&
+        typeof synth.speak === "function" &&
+        typeof SpeechSynthesisUtterance !== "undefined";
+
+      if (!canSynthesize || !synth) {
+        if (stateRef.current === "speaking") {
+          cancelSpeechInternal();
+        }
+        if (handsFreeRef.current) {
+          void startCapture();
+        } else {
+          setState("idle");
+        }
+        return;
+      }
+
+      cancelSpeechInternal();
+
+      const speakGen = ++speakGenRef.current;
+      setState("speaking");
+
+      const finishSpeak = () => {
+        if (!mountedRef.current || speakGen !== speakGenRef.current) return;
+        if (speakSafetyTimerRef.current) {
+          clearTimeout(speakSafetyTimerRef.current);
+          speakSafetyTimerRef.current = null;
+        }
+        if (handsFreeRef.current) {
+          void startCapture();
+        } else {
+          setState("idle");
+        }
+      };
+
+      try {
+        const utterance = new SpeechSynthesisUtterance(clean);
+        const voices =
+          typeof synth.getVoices === "function" ? synth.getVoices() : [];
+        const voice = pickEnglishVoice(voices);
+        if (voice) {
+          try {
+            utterance.voice = voice;
+          } catch {
+            /* Shim or non-native voice object; fall back to lang-only utterance. */
+          }
+          utterance.lang = voice.lang;
+        } else {
+          utterance.lang = "en-US";
+        }
+        utterance.rate = 1;
+        utterance.pitch = 1;
+        utterance.onend = finishSpeak;
+        utterance.onerror = finishSpeak;
+
+        speakSafetyTimerRef.current = setTimeout(
+          finishSpeak,
+          Math.max(20_000, clean.length * 160),
+        );
+
+        synth.speak(utterance);
+      } catch {
+        finishSpeak();
+      }
+    },
+    [
+      abortCapture,
+      cancelSpeechInternal,
+      clearAutoSendTimer,
+      setPendingText,
+      setState,
+      startCapture,
+    ],
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      handsFreeRef.current = false;
+      clearAutoSendTimer();
+      cancelSpeechInternal();
+      abortCapture();
+    };
+  }, [abortCapture, cancelSpeechInternal, clearAutoSendTimer]);
+
+  return {
+    state,
+    level,
+    pendingText,
+    error,
+    start,
+    stop,
+    cancelPending,
+    takePendingForEdit,
+    speak,
+    stopSpeaking,
+    muted,
+    setMuted,
+  };
+}
