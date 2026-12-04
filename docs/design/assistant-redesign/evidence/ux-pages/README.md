@@ -44,7 +44,7 @@ Each verifier ran on a fresh `scripts/demo.py --manual-rev-b --ui dev` instance:
 | --- | --- | --- |
 | `npm --prefix apps/mission_control run build` | PASS | `tsc --noEmit && vite build` clean (`361ms`). |
 | `scripts/verify_navigation.py` | PASS | 0 page errors, 0 layout failures at `1440`, `1024`, `820`, `390`. |
-| `scripts/verify_independent_ui.py` | PASS | Includes updated `"Sample"` + tooltip/description assertions, `elementFromPoint` hit-testing at `1440×1000`, `820×960`, `390×844`, and `390×844` Connections pill clearance; run with Google Chrome `158.0.8127.108` (`pdfjs-dist@6.5.438` requires `Map.prototype.getOrInsertComputed`, unavailable in older bundled Chromium 143). |
+| `scripts/verify_independent_ui.py` | PASS | Includes updated `"Sample"` + tooltip/description assertions, `elementFromPoint` hit-testing at `1440×1000`, `820×960`, `390×844`, and `390×844` Connections pill clearance; passed on Playwright's bundled `Chromium 143.0.7499.4` after switching [Citations.tsx](../../../../apps/mission_control/src/panels/Citations.tsx) to `pdfjs-dist/legacy/build/pdf.mjs` and `pdf.worker.min.mjs`. |
 | `scripts/verify_independent_ui.py --stale-only` | PASS | Confirmed `STALE_NONCE` rejection and read-only superseded history (`before: 1, after: 1`). |
 | `scripts/verify_manager_requests.py` | PASS | Intake constraint edit + multi-option selection persisted with `0` external effects and `0` page errors. |
 | `scripts/capture_assistant_ui.py --skip-live-chat` | PASS | Live Codex chat returned `503 Assistant provider failed` (provider quota unavailable); `--skip-live-chat` verified home, transition, jobs, job detail, evidence, decisions, inbox, connections, activity, 503 state, and voice pending-send at `1440`, `820`, `390`. |
