@@ -40,15 +40,19 @@
 }
 
 /* The shared circle hover: spring up past 1.1, settle slightly larger; leaving eases back to 1. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .voice-pill[data-covered="false"]:is(:hover, :has(.voice-gem-button:focus-visible)):not(:has(.voice-gem-button:disabled)) {
+    scale: 1.08;
+    transition:
+      scale 640ms var(--circle-spring),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+}
 .voice-pill[data-covered="false"]:is(:hover, :has(.voice-gem-button:focus-visible)):not(:has(.voice-gem-button:disabled)) {
-  scale: 1.08;
   --voice-rim: #7ea89d;
   --voice-outer-rim: 0 0 0 2px #ffffff, 0 4px 12px #1d463940, -2px -2px 5px #fffffff2;
-  transition:
-    scale 640ms var(--circle-spring),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
 }
 
 .voice-pill[data-covered="false"]:active {
@@ -340,8 +344,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-pill,
-  .voice-pill[data-covered="false"]:is(:hover, :has(.voice-gem-button:focus-visible)) {
+  .voice-pill {
     scale: 1;
     transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
   }
