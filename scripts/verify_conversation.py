@@ -172,15 +172,36 @@ with sync_playwright() as w:
     checks.append(
         "Simulated provider outage keeps the question and offers retry; no canned answer"
     )
-    # Browser permission denial, without replacing getUserMedia.
-    cdp = context.new_cdp_session(page)
+    # Use a second browser without --use-fake-ui-for-media-stream: that flag
+    # deliberately grants microphone access even when a permission is denied.
+    denied_browser = w.chromium.launch(
+        executable_path="/usr/bin/chromium",
+        args=["--no-sandbox", "--use-fake-device-for-media-stream"],
+    )
+    denied_context = denied_browser.new_context()
+    denied_page = denied_context.new_page()
+    denied_page.goto(a.url)
+    cdp = denied_browser.new_browser_cdp_session()
+    contexts = cdp.send("Target.getBrowserContexts")["browserContextIds"]
+    assert len(contexts) == 1
     cdp.send(
         "Browser.setPermission",
-        {"permission": {"name": "audioCapture"}, "setting": "denied", "origin": a.url},
+        {
+            "browserContextId": contexts[0],
+            "permission": {"name": "microphone"},
+            "setting": "denied",
+            "origin": a.url,
+        },
     )
-    voice.get_by_role("button", name="Dictate", exact=True).click()
-    expect(voice).to_have_attribute("data-phase", "error", timeout=10000)
-    expect(voice).to_contain_text("Microphone access failed")
+    denied_voice = denied_page.locator(".conversation-home .voice-bead-control")
+    expect(
+        denied_voice.get_by_role("button", name="Dictate", exact=True)
+    ).to_be_enabled()
+    denied_voice.get_by_role("button", name="Dictate", exact=True).click()
+    expect(denied_voice).to_have_attribute("data-phase", "error", timeout=10000)
+    expect(denied_voice).to_contain_text("Microphone access failed")
+    denied_page.screenshot(path=str(a.out / "microphone-denied.png"))
+    denied_browser.close()
     checks.append("Browser microphone denial gives a recoverable error")
     assert not errors, errors
     (a.out / "conversation-verification.json").write_text(

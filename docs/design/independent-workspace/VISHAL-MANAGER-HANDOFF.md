@@ -23,6 +23,8 @@ The owner’s latest direction: do not spoon-feed navigation instructions. Let t
 
 Maintain these interaction rules: saved request plus current nonce gates each decision; changed evidence invalidates old approval; changed constraints require a new review; draft is never described as issued; an uncertain action is reconciled rather than resent; pending feedback precedes server-confirmed success; source inspection returns to the same request. Verify actual receipts, not just status badges.
 
+Watcher audit on 4 December: the local duplicate `Amber design #56 owner feedback observer` is disabled. Vishal’s latest issue report says his single loop resumed, but that remote loop’s current execution was not independently confirmed here. Keep ownership explicit; do not report an active loop from an old comment.
+
 For ongoing implementation, use the existing authorized 15-minute feedback mechanism if one is already active. Check for it before adding a duplicate watcher. Post each meaningful design revision to issue #56 with exact branch/SHA, before/after PNGs, source/fixture labels, the task exercised, and remaining limitations. Do not announce a screenshot without attaching/embedding it. Do not stop the other design effort.
 
 ## Short prompt for a new thread
