@@ -210,8 +210,10 @@ export function CitationView({ citation, suppliers }: { citation: Citation | nul
   );
 }
 
-export function CitationsPanel({ jobId, dag, citations, selected, onSelect }: {
+export function CitationsPanel({ jobId, dag, citations, selected, onSelect, initialReport }: {
   jobId: string; dag?: Dag | null; citations: Citation[]; selected: Citation | null; onSelect: (c: Citation) => void;
+  /** Opens this verified report on arrival, e.g. the bid tab from a review brief. */
+  initialReport?: string | null;
 }) {
   const { names: suppliers } = useDecisionContext(jobId, dag);
   const [kind, setKind] = useState<(typeof REPORT_KINDS)[number][0] | "">("");
@@ -229,6 +231,16 @@ export function CitationsPanel({ jobId, dag, citations, selected, onSelect }: {
     } finally { setLoading(false); }
   };
 
+  useEffect(() => {
+    const wanted = REPORT_KINDS.find(([k]) => k === initialReport)?.[0];
+    if (wanted) {
+      void openReport(wanted);
+      requestAnimationFrame(() => document.getElementById("source-evidence")?.scrollIntoView({ block: "start" }));
+    }
+    // Only when arriving with a requested report; later choices belong to the person.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobId, initialReport]);
+
   const groups = useMemo(() => {
     const g = new Map<string, Citation[]>();
     for (const c of citations) {
@@ -241,6 +253,7 @@ export function CitationsPanel({ jobId, dag, citations, selected, onSelect }: {
   const reportCites = (report?.citations ?? []).map((c) => ({ ...c, ...(report?.ui_citations?.[c.citation_id] ?? {}) } as Citation));
   const result = report?.result as { is_final?: boolean; unverified_claims?: number } | undefined;
   return (
+    <div id="source-evidence">
     <Panel title="Source evidence">
       <div className="split">
         <div className="split-list">
@@ -279,6 +292,7 @@ export function CitationsPanel({ jobId, dag, citations, selected, onSelect }: {
         <div className="split-main"><CitationView citation={selected} suppliers={suppliers} /></div>
       </div>
     </Panel>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { PRODUCT_NAME } from "../brand";
 import type { Ticket } from "../types";
-import { workspaceDate } from "../ui";
+import { money, workspaceDate } from "../ui";
 import type { ApprovalPacket } from "../workspaceTypes";
 
 export type VendorVerdict = {
@@ -19,6 +19,8 @@ export type AwardFacts = {
   owner_adders_usd?: number;
   owner_adders?: { scope_item: string; amount: number; reason: string }[];
   verdicts?: VendorVerdict[];
+  cheapest_leveled_vendor?: string | null;
+  premium_vs_cheapest_usd?: number | null;
   flags?: string[];
   dates?: {
     need_date?: string;
@@ -126,5 +128,54 @@ export function decisionLabels(ticket: Ticket, packet?: ApprovalPacket) {
     reject:
       decline?.effect ??
       `${PRODUCT_NAME} records that you declined. This action will not receive approval.`,
+  };
+}
+
+/**
+ * Plain-language reason a quote was excluded or flagged, from the recommend node's own reason codes.
+ * Numbers and dates come from the code itself (for example `over_cap:total>cap`), never from elsewhere.
+ */
+export function quoteReason(reason: string): string {
+  const [code, detail = ""] = reason.split(":");
+  if (code === "p80_late") {
+    const [forecast, need] = detail.split(">");
+    return `Missed the delivery date: planned delivery ${dateLabel(forecast)}, needed by ${dateLabel(need)}`;
+  }
+  if (code === "over_cap") {
+    const [total, cap] = detail.split(">").map(Number);
+    return Number.isFinite(total) && Number.isFinite(cap)
+      ? `Over the budget cap: ${money(total)} against a ${money(cap)} cap`
+      : "Over the budget cap";
+  }
+  if (code === "quote_expires_before_award")
+    return `Quote expired: valid until ${dateLabel(detail.split("<")[0])}, before the planned award`;
+  if (code === "quote_validity_unknown") return "Quote validity date could not be confirmed";
+  if (code === "excluded" && detail === "NO_BID") return "No bid submitted";
+  return reasonLabel(reason);
+}
+
+export type QuoteComparison = {
+  rows: (VendorVerdict & { recommended: boolean })[];
+  /** Next-best eligible quote after the recommended one, when there is one. */
+  runnerUp: VendorVerdict | null;
+  excluded: VendorVerdict[];
+};
+
+/** Orders the backend verdicts recommended first, other eligible quotes by total, excluded quotes last. */
+export function compareQuotes(facts: AwardFacts, vendor: string | undefined): QuoteComparison {
+  const verdicts = facts.verdicts ?? [];
+  const rows = verdicts
+    .map((v) => ({ ...v, recommended: v.vendor_id === vendor }))
+    .sort(
+      (a, b) =>
+        Number(b.recommended) - Number(a.recommended) ||
+        Number(b.eligible) - Number(a.eligible) ||
+        (a.leveled_total ?? Infinity) - (b.leveled_total ?? Infinity),
+    );
+  const others = rows.filter((r) => !r.recommended);
+  return {
+    rows,
+    runnerUp: others.find((r) => r.eligible && r.leveled_total != null) ?? null,
+    excluded: others.filter((r) => !r.eligible),
   };
 }

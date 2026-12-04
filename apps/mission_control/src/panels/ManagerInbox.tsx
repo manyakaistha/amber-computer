@@ -11,18 +11,29 @@ import { HitlPanel } from "./Hitl";
 const queueRequestTitle = (item: NextAction) =>
   item.node_id === "hitl_award" ? "Approve draft" : item.title;
 
+const requestKind = (item: NextAction) =>
+  item.kind === "failed_step"
+    ? "Work interrupted"
+    : item.kind === "missing_info"
+      ? "Information needed"
+      : item.kind === "conflict"
+        ? "Conflicting evidence"
+        : decisionNeeded;
+
 export function ManagerInbox({
   jobs,
   selectedRef,
   onSelect,
   onOpenJob,
   onJobsChanged,
+  onCompareQuotes,
 }: {
   jobs: Job[];
   selectedRef: string | null;
   onSelect: (item: NextAction) => void;
   onOpenJob: (id: string, workflow?: boolean) => void;
   onJobsChanged: () => void;
+  onCompareQuotes?: (jobId: string) => void;
 }) {
   const requests = useAsync(() => ws.nextActions(), [], 5000);
   const [held, setHeld] = useState<NextAction | null>(null);
@@ -46,6 +57,7 @@ export function ManagerInbox({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRef, requests.data]);
   const selected = held ?? items[0] ?? null;
+  const settledEmpty = !requests.loading && !requests.error && !!requests.data && items.length === 0 && !held;
   const data = useJob(selected?.job_id ?? null, onJobsChanged);
   const job = jobs.find((j) => j.job_id === selected?.job_id);
   const selectedTicket = data.tickets.find((t) => t.hitl_id === selected?.ref);
@@ -82,11 +94,12 @@ export function ManagerInbox({
     });
   };
   return (
-    <div className="manager-inbox">
+    <div className={`manager-inbox${settledEmpty ? " is-empty" : ""}`}>
+      {!settledEmpty && (
       <aside className="request-queue" aria-label="Requests queue">
         <div className="queue-heading">
           <h2>For review</h2>
-          <span>{items.length}</span>
+          <span className="queue-count">{items.length}</span>
         </div>
         {(items.length > 1 || query.length > 0) && (
           <label className="queue-search">
@@ -106,21 +119,16 @@ export function ManagerInbox({
                 {filtered.map((item) => (
                   <li key={`${item.job_id}:${item.ref}`}>
                     <button
-                      className={`btn ghost queue-item${selected?.ref === item.ref ? " on" : ""}`}
+                      type="button"
+                      className={`queue-item${selected?.ref === item.ref ? " on" : ""}`}
                       aria-current={
                         selected?.ref === item.ref ? "true" : undefined
                       }
                       onClick={() => choose(item)}
                     >
                       <span className="queue-item-meta">
-                        <span>
-                          {item.kind === "failed_step"
-                            ? "Work interrupted"
-                            : item.kind === "missing_info"
-                              ? "Information needed"
-                              : item.kind === "conflict"
-                                ? "Conflicting evidence"
-                                : decisionNeeded}
+                        <span className="queue-status">
+                          {requestKind(item)}
                         </span>
                         <time
                           dateTime={item.created_at}
@@ -134,30 +142,27 @@ export function ManagerInbox({
                           ?.goal_text ?? "Job context unavailable"}
                       </strong>
                       <span className="queue-request-title"><WorkspaceText text={queueRequestTitle(item)} /></span>
-
                     </button>
                   </li>
                 ))}
               </ul>
               {!filtered.length && (
                 <div className="queue-empty">
-                  <Icon name="check" />
-                  <strong>
-                    {query
-                      ? "No matching requests"
-                      : "Nothing waiting for review"}
-                  </strong>
-                  <p>
-                    {query
-                      ? "Try another job or request name."
-                      : "No pending requests."}
-                  </p>
+                  <strong>No matching requests</strong>
+                  <p>Try another job or request name.</p>
                 </div>
+              )}
+              {filtered.length > 0 && !query && (
+                <p className="queue-caught-up">
+                  <Icon name="check" />
+                  You’re caught up after {items.length === 1 ? "this" : "these"}.
+                </p>
               )}
             </>
           )}
         </Resource>
       </aside>
+      )}
       <div className="inbox-detail" key={selected?.ref ?? "empty"}>
         {selected && job ? (
           <>
@@ -234,6 +239,7 @@ export function ManagerInbox({
                 offline={offline}
                 staleAward={staleAward}
                 onChanged={changed}
+                onCompareQuotes={onCompareQuotes}
                 embedded
               />
             )}
@@ -250,7 +256,7 @@ export function ManagerInbox({
         ) : (
           <div className="inbox-welcome">
             <span className="receipt-icon">
-              <Icon name="inbox" />
+              <Icon name={settledEmpty ? "check" : "inbox"} />
             </span>
             <h2>
               {requests.error
@@ -259,8 +265,14 @@ export function ManagerInbox({
                   ? "Loading requests…"
                   : selected
                     ? "Loading job…"
-                    : "All caught up"}
+                    : "You’re all caught up"}
             </h2>
+            {settledEmpty && (
+              <p>
+                Nothing is waiting for your review. New requests that need your
+                decision will appear here.
+              </p>
+            )}
             <button
               className="btn"
               onClick={() => onOpenJob(jobs[0]?.job_id ?? "")}

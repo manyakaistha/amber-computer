@@ -74,6 +74,7 @@ export function HitlPanel({
   job,
   data,
   embedded = false,
+  onCompareQuotes,
 }: {
   jobId: string;
   tickets: Ticket[];
@@ -85,6 +86,7 @@ export function HitlPanel({
   job?: Job;
   data?: JobData;
   embedded?: boolean;
+  onCompareQuotes?: (jobId: string) => void;
 }) {
   const context = useDecisionContext(jobId, data?.dag);
   const packets = useAsync(
@@ -225,6 +227,7 @@ export function HitlPanel({
         onOpenCitation={openSource}
         context={context}
         job={job}
+        onCompareQuotes={onCompareQuotes ? () => onCompareQuotes(jobId) : undefined}
         controls={t.actionable && t.status === "OPEN" ? (
           <DecisionActions
             ticket={t}
