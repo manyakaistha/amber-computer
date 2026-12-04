@@ -75,10 +75,7 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
       if (rc > 0.985) {
         vec2 q = vec2(p.x - clamp(p.x, -span, span), p.y);
         r = length(q);
-        float angle = atan(q.y, q.x);
-        float activeListen = (stateMode > 5.5) ? 1.0 : 0.0;
-        float radius = 0.965 + (1.0 - reduced) * activeListen * level *
-          (0.024 * sin(angle * 3.0 + phase * 1.4) + 0.012 * cos(angle * 5.0 - phase * 0.9));
+        float radius = 0.965;
         edge = 1.0 - smoothstep(radius - 0.05, radius + 0.01, r);
       } else {
         vec2 halfBox = vec2(max(aspect, 0.01), 1.0);
@@ -90,107 +87,58 @@ export function setupBead(canvas: HTMLCanvasElement): BeadSurface | null {
       }
 
       float xNorm = p.x / max(aspect, 1.0);
-      vec2 np = vec2(xNorm, p.y);
       float baseW = clamp((xNorm - p.y) * 0.34 + 0.46, 0.0, 1.0);
-      vec3 lavender = vec3(0.66, 0.45, 0.76);
-      vec3 amber = vec3(0.95, 0.64, 0.31);
-      vec3 c = mix(lavender, amber, baseW);
+      // Idle: the brand teal-green. Working: blue to indigo. Speaking: cyan to sky.
+      vec3 idleLight = vec3(0.56, 0.84, 0.73);
+      vec3 idleDeep = vec3(0.07, 0.38, 0.40);
+      vec3 workLight = vec3(0.50, 0.66, 0.99);
+      vec3 workDeep = vec3(0.25, 0.26, 0.74);
+      vec3 talkLight = vec3(0.34, 0.84, 0.90);
+      vec3 talkDeep = vec3(0.24, 0.46, 0.90);
+      vec3 c = mix(idleLight, idleDeep, baseW);
 
       vec2 restSpecPos = vec2(-span * 0.55 - 0.30, 0.37);
       vec2 restSpecDelta = p - restSpecPos;
       restSpecDelta.x /= (1.0 + span * 0.35);
       float restSpec = pow(max(0.0, 1.0 - length(restSpecDelta) * 1.55), 3.0) * 0.75;
 
+      // Soft vertical waves: standing modes that only rise and fall in place.
+      float waveT = (stateMode > 5.5) ? phase : (stateMode > 2.5 && stateMode < 3.5) ? phase * 1.6 : shimmer * 4.0;
+      float calm = (stateMode > 5.5) ? clamp(level, 0.0, 1.0) : (stateMode > 2.5 && stateMode < 3.5) ? 0.34 + 0.22 * (0.5 + 0.5 * sin(phase * 2.1)) : (stateMode > 1.5 && stateMode < 2.5) ? 0.10 : 0.28;
+      float amp = 0.16 + calm * 0.62;
+      float rise = 0.55 * cos(p.x * 1.55) * sin(waveT * 1.7)
+        + 0.32 * cos(p.x * 3.35 + 0.6) * sin(waveT * 2.3 + 1.1)
+        + 0.22 * cos(p.x * 5.9 + 1.3) * sin(waveT * 3.1 + 2.0);
+      float surface = -0.34 + calm * 0.46 + amp * rise;
+      if (reduced > 0.5) surface = -0.40 + calm * 0.95;
+      float lit = smoothstep(surface + 0.30, surface - 0.20, p.y);
+      float crest = exp(-pow((p.y - surface) / 0.15, 2.0));
+
       if (stateMode > 5.5) {
-        if (reduced < 0.5) {
-          float energy = clamp(level, 0.0, 1.0);
-          float warpAmp = 0.06 + energy * 0.36;
-          vec2 wp = np + vec2(
-            warpAmp * sin(np.y * 2.6 + phase * 1.15) + warpAmp * 0.45 * cos(np.x * 3.1 - phase * 0.8),
-            warpAmp * 0.70 * cos(np.x * 2.8 - phase * 1.05)
-          );
-
-          vec2 c1 = vec2(sin(phase * 0.82) * 0.76, cos(phase * 0.61) * 0.46);
-          vec2 c2 = vec2(cos(phase * 0.69 + 2.1) * 0.78, sin(phase * 0.91 + 0.7) * 0.48);
-          vec2 c3 = vec2(sin(phase * 1.17 + 4.0) * 0.68, cos(phase * 0.85 + 2.5) * 0.42);
-
-          float rScale = mix(0.96, 0.62, energy);
-          float w1 = blobField(wp, c1, vec2(0.75 * rScale, 0.85 * rScale)) * (0.65 + energy * 1.10);
-          float w2 = blobField(wp, c2, vec2(0.78 * rScale, 0.88 * rScale)) * (0.65 + energy * 0.95);
-          float w3 = blobField(wp, c3, vec2(0.62 * rScale, 0.74 * rScale)) * (0.35 + energy * 1.45);
-          float wBase = 0.45;
-          float wSum = w1 + w2 + w3 + wBase;
-
-          float h1 = 0.5 + 0.5 * sin(huePhase * 0.9);
-          float h2 = 0.5 + 0.5 * cos(huePhase * 0.7 + 1.4);
-          vec3 col1 = mix(vec3(0.95, 0.62, 0.26), vec3(1.00, 0.80, 0.36), clamp(h1 * 0.5 + energy * 0.6, 0.0, 1.0));
-          vec3 col2 = mix(vec3(0.64, 0.43, 0.80), vec3(0.88, 0.44, 0.68), clamp(h2 * 0.55 + energy * 0.45, 0.0, 1.0));
-          vec3 col3 = mix(vec3(0.96, 0.48, 0.38), vec3(1.00, 0.72, 0.42), energy);
-          vec3 colBase = mix(lavender, amber, 0.5 + 0.35 * sin(wp.x * 1.4 + phase * 0.5));
-
-          c = (col1 * w1 + col2 * w2 + col3 * w3 + colBase * wBase) / max(wSum, 0.001);
-
-          vec2 specPos = vec2(sin(phase * 0.68) * (span * 0.82 + 0.48), 0.24 + 0.26 * cos(phase * 0.96));
-          vec2 specDelta = p - specPos;
-          specDelta.x /= (1.0 + span * 0.35);
-          float travelSpec = pow(max(0.0, 1.0 - length(specDelta) * mix(1.55, 1.10, energy)), 2.6) * (0.32 + energy * 0.72);
-
-          float ribbon = exp(-pow(sin(xNorm * 2.2 - phase * 1.25 + p.y * 0.9), 2.0) * 5.0) * (0.04 + energy * 0.32);
-          c = mix(c, vec3(1.0, 0.96, 0.84), clamp(travelSpec + ribbon, 0.0, 0.92));
-
-          float rimGlow = smoothstep(0.55, 0.97, r) * energy * 0.30;
-          c = c * (0.96 + energy * 0.22) + vec3(1.0, 0.84, 0.50) * rimGlow;
-        } else {
-          c = mix(c, vec3(1.0, 0.91, 0.72), restSpec);
-          c = mix(c, vec3(1.0, 0.84, 0.50), level * 0.14);
-          c *= (1.0 + level * 0.07);
-          float ringBand = smoothstep(0.72, 0.86, r) * (1.0 - smoothstep(0.93, 0.99, r));
-          c = mix(c, vec3(1.0, 0.92, 0.68), ringBand * (0.12 + level * 0.78));
-        }
+        c = mix(workLight, workDeep, clamp(baseW * 0.85 + (1.0 - lit) * 0.18, 0.0, 1.0));
+        c = mix(c, workLight, lit * (0.40 + calm * 0.40));
+        c = mix(c, vec3(0.90, 0.95, 1.0), crest * (0.18 + calm * 0.40));
+        c = mix(c, vec3(0.92, 0.96, 1.0), restSpec * 0.40);
       } else if (stateMode > 2.5 && stateMode < 3.5) {
-        vec3 tealDeep = vec3(0.14, 0.44, 0.52);
-        vec3 tealBright = vec3(0.30, 0.68, 0.74);
-        vec3 goldWarm = vec3(0.96, 0.68, 0.34);
-        if (reduced < 0.5) {
-          float cadence = 0.5 + 0.5 * sin(phase * 2.1);
-          float harmonic = 0.5 + 0.5 * cos(phase * 4.2 + 0.6);
-          float wave = cos(xNorm * 3.14159 * (1.1 + 0.2 * cadence) - phase * 0.4) * 0.5 + 0.5;
-          float radialPulse = exp(-dot(np * vec2(1.0 - 0.25 * cadence, 1.1), np) * (1.8 - 0.6 * cadence));
-          c = mix(tealDeep, goldWarm, clamp(baseW * 0.65 + wave * 0.35, 0.0, 1.0));
-          c = mix(c, tealBright, radialPulse * (0.35 + 0.35 * cadence));
-          c = mix(c, vec3(0.86, 0.97, 0.96), pow(radialPulse, 2.0) * (0.18 + 0.26 * harmonic));
-          c = mix(c, vec3(1.0, 0.94, 0.84), restSpec * (0.65 + 0.25 * cadence));
-        } else {
-          c = mix(tealDeep, goldWarm, clamp(baseW * 0.7 + 0.15, 0.0, 1.0));
-          c = mix(c, vec3(1.0, 0.92, 0.80), restSpec * 0.8);
-        }
+        c = mix(talkLight, talkDeep, clamp(baseW * 0.8 + (1.0 - lit) * 0.2, 0.0, 1.0));
+        c = mix(c, talkLight, lit * 0.50);
+        c = mix(c, vec3(0.92, 0.99, 1.0), crest * 0.40 + restSpec * 0.35);
       } else if (stateMode > 0.5 && stateMode < 1.5) {
-        vec3 misty = mix(vec3(0.62, 0.57, 0.75), vec3(0.88, 0.70, 0.53), baseW);
-        c = mix(misty, vec3(1.0, 0.94, 0.84), restSpec * 0.75);
-        if (reduced < 0.5) {
-          float sweepPos = fract(shimmer) * 2.6 - 1.3;
-          float dSweep = (xNorm - p.y * 0.25) - sweepPos;
-          float band = exp(-dSweep * dSweep * 8.5);
-          c = mix(c, vec3(0.92, 0.97, 0.98), band * 0.42);
-        }
+        c = mix(workLight, workDeep, clamp(baseW * 0.85 + (1.0 - lit) * 0.16, 0.0, 1.0));
+        c = mix(c, workLight, lit * 0.35);
+        c = mix(c, vec3(0.92, 0.96, 1.0), crest * 0.26 + restSpec * 0.32);
       } else if (stateMode > 1.5 && stateMode < 2.5) {
-        vec3 settled = mix(vec3(0.68, 0.56, 0.74), vec3(0.96, 0.74, 0.44), baseW);
-        c = mix(settled, vec3(1.0, 0.93, 0.80), restSpec * 0.8);
-        if (reduced < 0.5) {
-          float sweepPos = fract(shimmer) * 2.6 - 1.3;
-          float dSweep = (xNorm - p.y * 0.20) - sweepPos;
-          float band = exp(-dSweep * dSweep * 6.5);
-          c = mix(c, vec3(1.0, 0.96, 0.86), band * 0.32);
-        }
+        c = mix(workLight, workDeep, clamp(baseW * 0.9 + 0.05, 0.0, 1.0));
+        c = mix(c, vec3(0.92, 0.96, 1.0), crest * 0.16 + restSpec * 0.40);
       } else if (stateMode > 3.5 && stateMode < 4.5) {
         c = mix(c, vec3(0.72, 0.31, 0.32), 0.50);
-        c = mix(c, vec3(1.0, 0.91, 0.76), restSpec * 0.75);
+        c = mix(c, vec3(1.0, 0.91, 0.86), restSpec * 0.60);
       } else if (stateMode > 4.5) {
         float lum = dot(c, vec3(0.299, 0.587, 0.114));
         c = mix(vec3(lum), vec3(0.55, 0.58, 0.61), 0.55);
         c = mix(c, vec3(0.95, 0.96, 0.96), restSpec * 0.65);
       } else {
-        c = mix(c, vec3(1.0, 0.91, 0.76), restSpec);
+        c = mix(c, vec3(0.93, 1.0, 0.96), restSpec);
       }
 
       c *= 0.84 + 0.16 * sqrt(max(0.0, 1.0 - min(1.0, r * r)));

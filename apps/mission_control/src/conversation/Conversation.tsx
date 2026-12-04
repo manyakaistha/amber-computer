@@ -10,6 +10,7 @@ import {
   type Brief, type ChatAction, type Context, type InputMode, type Reply,
   type Routine, type StoredMessage, type Suggestion, type Thread,
 } from "./assistant";
+import { ArrowDownGlyph, CircleButton, StopGlyph } from "./CircleButton";
 import { useVoiceSession } from "./useVoiceSession";
 import { VoicePill } from "./VoicePill";
 
@@ -28,8 +29,8 @@ const homeSuggestions: Suggestion[] = [
   { label: "Brief me", prompt: "Brief me on what needs attention" },
   { label: `What has ${PRODUCT_NAME} done?`, prompt: `What has ${PRODUCT_NAME} done?` },
 ];
-const jobSuggestions: Suggestion[] = [
-  { label: "Explain it to me", prompt: "Explain this job and its current request to me." },
+const jobSuggestions = (explain: string): Suggestion[] => [
+  { label: "Explain it to me", prompt: explain },
   { label: "What’s changed?", prompt: "What has changed on this job?" },
 ];
 const motion = { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" };
@@ -85,12 +86,14 @@ function Chips({ items, disabled, onSend }: { items: Suggestion[]; disabled: boo
   ))}</div>;
 }
 
-export function Conversation({ visible, drawer, context, jobTitle, historySlot, onClose, onAction, onReopen, onWorkspaceChanged }: {
+export function Conversation({ visible, drawer, context, jobTitle, historySlot, explainNonce = 0, onClose, onAction, onReopen, onWorkspaceChanged }: {
   visible: boolean;
   drawer: boolean;
   context: Context;
   jobTitle?: string;
   historySlot: HTMLElement | null;
+  /** Bumped by every "Explain it to me" entry point; each bump sends one explain request. */
+  explainNonce?: number;
   onClose(): void;
   onAction(action: ChatAction): void;
   onReopen(action: ChatAction): void;
@@ -124,6 +127,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const origin = useRef<{ composer: DOMRect } | null>(null);
   const sendVoice = useRef<(text: string) => void>(() => {});
+  const explainSeen = useRef(explainNonce);
   const voice = useVoiceSession({ transcribe, onSend: (text) => sendVoice.current(text) });
   const session = sessions[key] ?? emptySession;
   const inThread = session.turns.length > 0 || voiceThread;
@@ -210,7 +214,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       setRailOpen(false);
       const mobile = mobileHistory.current;
       if (mobile?.getClientRects().length) mobile.focus();
-      else railRef.current?.querySelector("button")?.focus();
+      else railRef.current?.querySelector<HTMLButtonElement>(".history-rail-toggle")?.focus();
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onEscape);
@@ -511,8 +515,15 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   };
   const cancelVoice = () => {
     voice.stop();
-    form.current?.querySelector<HTMLButtonElement>(".voice-gem-button")?.focus({ preventScroll: true });
+    form.current?.querySelector<HTMLButtonElement>(".voice-gem-button, .voice-cover-hit")?.focus({ preventScroll: true });
   };
+  // "Explain it to me": the page opens the chat and this sends the request at once, carrying the page context.
+  const explainMessage = `Explain ${jobTitle || (context.job_id ? "this job" : "this page")}`;
+  useEffect(() => {
+    if (!visible || explainNonce === explainSeen.current) return;
+    explainSeen.current = explainNonce;
+    void send(explainMessage);
+  }, [visible, explainNonce]);
 
   if (!visible) return null;
 
@@ -538,12 +549,12 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           <Icon name="clock" /><span>History</span>
         </button>, historySlot,
       )}
-      {!drawer && threads.length > 0 && (
-        <aside ref={railRef} id="recent-chats" className="history-rail" aria-label="Chat history" data-open={railOpen}>
+      {!drawer && (threads.length > 0 || inThread) && (
+        <aside ref={railRef} id="recent-chats" className="history-rail" aria-label="Chat history" data-open={railOpen} data-thread={inThread} data-history={threads.length > 0}>
           <div className="history-controls">
-            <button type="button" className="btn ghost icon-only history-rail-toggle" title="Recent chats" aria-label="Recent chats" aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}><Icon name="clock" /></button>
+            <CircleButton size="rail" className="history-new" tip="New conversation" aria-label="New conversation" disabled={busy} onClick={resetConversation}><Icon name="plus" /></CircleButton>
+            {threads.length > 0 && <CircleButton size="rail" className="history-rail-toggle" tip="Recent chats" aria-label="Recent chats" aria-expanded={railOpen} onClick={() => setRailOpen(!railOpen)}><Icon name="clock" /></CircleButton>}
             {railOpen && <strong>Recent chats</strong>}
-            <button type="button" className="btn ghost icon-only" title="New conversation" aria-label="New conversation" disabled={busy} onClick={resetConversation}><Icon name="plus" /></button>
           </div>
           {railOpen && (
             <div className="history-drawer-body">
@@ -578,9 +589,6 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           <h1>How can I help?</h1>
           <p role="status">{status}</p>
         </div>
-      )}
-      {inThread && !drawer && !threads.length && session.turns.length > 0 && (
-        <div className="thread-tools"><button type="button" className="btn ghost small" disabled={busy} onClick={resetConversation}><Icon name="plus" />New conversation</button></div>
       )}
       {inThread && (
         <div className="chat-scroll" ref={scroll} onScroll={updateFollow}>
@@ -680,10 +688,10 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         </div>
       )}
       {inThread && awayFromLatest && <div className="chat-jump">
-        <button type="button" className="btn small" onClick={jumpToLatest}>Jump to latest</button>
+        <CircleButton size="jump" tip="Jump to latest message" aria-label="Jump to latest message" onClick={jumpToLatest}><ArrowDownGlyph /></CircleButton>
       </div>}
-      {drawer && !inThread && <div className="context-suggestions"><Chips items={jobSuggestions} disabled={pending} onSend={(prompt) => void send(prompt)} /></div>}
-      <form className="chat-composer" ref={form} data-voice-covered={voiceCovered ? "true" : "false"} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
+      {drawer && !inThread && <div className="context-suggestions"><Chips items={jobSuggestions(explainMessage)} disabled={pending} onSend={(prompt) => void send(prompt)} /></div>}
+      <form className="chat-composer" ref={form} data-voice-covered={voiceCovered ? "true" : "false"} data-pending={voice.state === "pending-send" ? "true" : "false"} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
         <VoicePill
           size="gem"
           state={voice.state}
@@ -706,7 +714,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             }
           }}
         />
-        <div ref={pendingVoice} className="voice-status" inert={voiceCovered} aria-hidden={voiceCovered || undefined}
+        <div ref={pendingVoice} className="voice-status" data-active={voice.state === "pending-send" ? "true" : undefined} inert={voiceCovered} aria-hidden={voiceCovered || undefined}
           tabIndex={voice.state === "pending-send" ? -1 : undefined}
           onFocus={() => voice.pausePending(true)}
           onBlur={(event) => {
@@ -721,28 +729,26 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             pendingHovered.current = false;
             if (!event.currentTarget.contains(document.activeElement)) voice.pausePending(false);
           }}>
-          <span aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `Sending… ${voice.pendingText}` :
-            voice.error || { idle: "", listening: "", transcribing: "", speaking: `${PRODUCT_NAME} is speaking…`, error: "", denied: "" }[voice.state]}</span>
+          <span className="voice-status-text" aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `Sending… ${voice.pendingText}` : ""}</span>
           {voice.state === "pending-send" && <>
-            <button type="button" className="btn ghost small" onClick={cancelVoice}>Cancel</button>
-            <button type="button" className="btn ghost small" onClick={() => {
+            <button type="button" className="btn small" onClick={cancelVoice}>Cancel</button>
+            <button type="button" className="btn small" onClick={() => {
               const text = voice.takePendingForEdit();
               patch((s) => ({ ...s, draftMode: "voice", draft: [s.draft.trim(), text].filter(Boolean).join(" ") }));
-              input.current?.focus();
+              requestAnimationFrame(() => input.current?.focus());
             }}>Edit</button>
           </>}
         </div>
         <div className="composer-controls" inert={voiceCovered} aria-hidden={voiceCovered || undefined}>
-          {(inThread || drawer) && <button type="button" className="btn ghost icon-only chat-mute" aria-label="Mute voice" title={voice.muted ? "Unmute voice" : "Mute voice"}
-            aria-pressed={voice.muted} onClick={() => voice.setMuted(!voice.muted)}><Icon name={voice.muted ? "speaker-off" : "speaker"} /></button>}
-          {!available ? <span className="chat-error">{PRODUCT_NAME} can’t answer right now</span>
-            : brief?.status?.voice.available === false ? <span className="chat-error">Voice is unavailable</span> : null}
-          {busy ? <button type="button" className="btn small chat-stop" onClick={() => {
+          {busy ? <CircleButton size="send" className="chat-stop" aria-label="Stop response" tip="Stop" onClick={() => {
             controller.current?.abort();
             voice.stop();
-          }}>Stop</button>
-            : <button type="submit" className="btn primary icon-only chat-send" disabled={!session.draft.trim() || !available} aria-label="Send message"><Icon name="send" /></button>}
+          }}><StopGlyph /></CircleButton>
+            : <CircleButton size="send" tone="primary" type="submit" className="chat-send" disabled={!session.draft.trim() || !available} aria-label="Send message"><Icon name="send" /></CircleButton>}
         </div>
+        {(!available || voice.error || brief?.status?.voice.available === false) && <p className="composer-note chat-error" role="status">
+          {!available ? `${PRODUCT_NAME} can’t answer right now` : voice.error || "Voice is unavailable"}
+        </p>}
       </form>
       {home && (
         <div className="home-work">

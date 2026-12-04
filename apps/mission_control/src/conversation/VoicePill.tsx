@@ -41,8 +41,10 @@ const STATE_MODES: Record<VoiceState, number> = {
 const ATTACK_TAU_S = 0.035;
 const RELEASE_TAU_S = 0.16;
 const GEM_SIZE = 48;
-const GROW_DURATION_MS = 560;
-const SHRINK_DURATION_MS = 500;
+/** Border (1px) plus padding (5px) between each concentric layer. */
+const LAYER_INSET = 6;
+const GROW_DURATION_MS = 520;
+const SHRINK_DURATION_MS = 460;
 const REDUCED_FADE_MS = 140;
 
 function dampedSpring(tSec: number, zeta: number, omegaN: number): number {
@@ -57,100 +59,37 @@ function dampedSpring(tSec: number, zeta: number, omegaN: number): number {
   );
 }
 
-function buildGrowKeyframes(
-  compW: number,
-  compH: number,
-  compR: number,
-  borderLeft: number,
-  borderTop: number,
-): Keyframe[] {
-  const gemW = GEM_SIZE;
-  const gemH = GEM_SIZE;
-  const gemR = GEM_SIZE / 2;
-  const gemCy = 0;
-  const covCy = compH / 2;
+type Box = { left: number; top: number; width: number; height: number };
+type Morph = { outer: Keyframe[]; inner: Keyframe[] };
+
+/**
+ * One spring path between the gem and the composer-sized pill. Every frame keeps
+ * the layers concentric: the bezel radius is always the container radius minus
+ * the layer inset.
+ */
+function buildMorph(from: Box, to: Box, toRadius: number, zeta: number, omegaN: number, durationMs: number, reverse: boolean): Morph {
   const steps = 30;
-  const frames: Keyframe[] = [];
-  const durationS = GROW_DURATION_MS / 1000;
-
+  const outer: Keyframe[] = [];
+  const inner: Keyframe[] = [];
+  const durationS = durationMs / 1000;
+  const fromRadius = GEM_SIZE / 2;
   for (let i = 0; i <= steps; i++) {
     const u = i / steps;
-    const s = i === steps ? 1 : dampedSpring(u * durationS, 0.7, 19.6);
-    let w: number;
-    let h: number;
-    let cy: number;
-    let r: number;
-    if (s <= 1) {
-      w = gemW + (compW - gemW) * s;
-      h = gemH + (compH - gemH) * s;
-      cy = gemCy + (covCy - gemCy) * s;
-      r = gemR + (compR - gemR) * s;
-    } else {
-      const over = s - 1;
-      w = compW * (1 + over);
-      h = compH * (1 + over);
-      cy = covCy;
-      r = compR * (1 + over * 0.45);
-    }
-    frames.push({
-      left: `${(compW / 2 - w / 2 - borderLeft).toFixed(2)}px`,
-      top: `${(cy - h / 2 - borderTop).toFixed(2)}px`,
-      width: `${w.toFixed(2)}px`,
-      height: `${h.toFixed(2)}px`,
-      borderRadius: `${Math.max(gemR, r).toFixed(2)}px`,
+    const spring = i === steps ? 1 : dampedSpring(u * durationS, zeta, omegaN);
+    // The grow may overshoot by a few pixels; the shrink only settles.
+    const s = reverse ? 1 - Math.min(1, Math.max(0, spring)) : Math.min(1.012, spring);
+    const lerp = (a: number, b: number) => a + (b - a) * s;
+    const radius = Math.max(fromRadius, Math.min(toRadius, lerp(fromRadius, toRadius)));
+    outer.push({
+      left: `${lerp(from.left, to.left).toFixed(2)}px`,
+      top: `${lerp(from.top, to.top).toFixed(2)}px`,
+      width: `${lerp(from.width, to.width).toFixed(2)}px`,
+      height: `${lerp(from.height, to.height).toFixed(2)}px`,
+      borderRadius: `${radius.toFixed(2)}px`,
     });
+    inner.push({ borderRadius: `${(radius - LAYER_INSET).toFixed(2)}px` });
   }
-  return frames;
-}
-
-function buildShrinkKeyframes(
-  startW: number,
-  startH: number,
-  compW: number,
-  compH: number,
-  compR: number,
-  borderLeft: number,
-  borderTop: number,
-): Keyframe[] {
-  const gemW = GEM_SIZE;
-  const gemH = GEM_SIZE;
-  const gemR = GEM_SIZE / 2;
-  const gemCy = 0;
-  const startCy = startH / 2;
-  const steps = 28;
-  const frames: Keyframe[] = [];
-  const durationS = SHRINK_DURATION_MS / 1000;
-  const finalW = Math.max(compW, gemW);
-  void compH;
-
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const sRev = i === steps ? 0 : 1 - dampedSpring(u * durationS, 0.78, 21.0);
-    let w: number;
-    let h: number;
-    let cy: number;
-    let r: number;
-    if (sRev >= 0) {
-      w = gemW + (startW - gemW) * sRev;
-      h = gemH + (startH - gemH) * sRev;
-      cy = gemCy + (startCy - gemCy) * sRev;
-      r = gemR + (compR - gemR) * sRev;
-    } else {
-      const bounce = sRev * 1.6;
-      w = gemW * (1 + bounce);
-      h = gemH * (1 + bounce);
-      cy = gemCy;
-      r = w / 2;
-    }
-    frames.push({
-      left: `${(finalW / 2 - w / 2 - borderLeft).toFixed(2)}px`,
-      top: `${(cy - h / 2 - borderTop).toFixed(2)}px`,
-      width: `${w.toFixed(2)}px`,
-      height: `${h.toFixed(2)}px`,
-      borderRadius: `${Math.max(r, 12).toFixed(2)}px`,
-    });
-  }
-  return frames;
+  return { outer, inner };
 }
 
 function applyCssVars(
@@ -158,7 +97,7 @@ function applyCssVars(
   state: VoiceState,
   level: number,
   flowPhase: number,
-  huePhase: number,
+  _huePhase: number,
   shimmerPhase: number,
   speakPhase: number,
   reduced: boolean,
@@ -167,69 +106,13 @@ function applyCssVars(
   const s = container.style;
   const clamped = Math.max(0, Math.min(1, level));
   s.setProperty("--voice-level", state === "listening" ? clamped.toFixed(4) : "0");
-
-  if (
-    reduced ||
-    state === "idle" ||
-    state === "error" ||
-    state === "denied"
-  ) {
-    s.setProperty("--voice-flow-x", "72%");
-    s.setProperty("--voice-flow-y", "60%");
-    s.setProperty("--voice-flow2-x", "26%");
-    s.setProperty("--voice-flow2-y", "40%");
-    s.setProperty("--voice-spec-x", "28%");
-    s.setProperty("--voice-spec-y", "26%");
-    s.setProperty("--voice-hue-shift", "0deg");
-    s.setProperty("--voice-shimmer-x", "-50%");
-    s.setProperty("--voice-speak-pulse", "0");
-    return;
-  }
-
-  if (state === "listening") {
-    s.setProperty(
-      "--voice-flow-x",
-      `${(50 + 36 * Math.sin(flowPhase * 0.82)).toFixed(2)}%`,
-    );
-    s.setProperty(
-      "--voice-flow-y",
-      `${(50 + 30 * Math.cos(flowPhase * 0.61)).toFixed(2)}%`,
-    );
-    s.setProperty(
-      "--voice-flow2-x",
-      `${(50 + 38 * Math.cos(flowPhase * 0.69 + 2.1)).toFixed(2)}%`,
-    );
-    s.setProperty(
-      "--voice-flow2-y",
-      `${(50 + 32 * Math.sin(flowPhase * 0.91 + 0.7)).toFixed(2)}%`,
-    );
-    s.setProperty(
-      "--voice-spec-x",
-      `${(50 + 36 * Math.sin(flowPhase * 0.68)).toFixed(2)}%`,
-    );
-    s.setProperty(
-      "--voice-spec-y",
-      `${(36 - 18 * Math.cos(flowPhase * 0.96)).toFixed(2)}%`,
-    );
-    s.setProperty(
-      "--voice-hue-shift",
-      `${(Math.sin(huePhase * 0.9) * (3 + clamped * 8)).toFixed(2)}deg`,
-    );
-  } else if (state === "transcribing" || state === "pending-send") {
-    const sweep = (shimmerPhase % 1) * 220 - 60;
-    s.setProperty("--voice-shimmer-x", `${sweep.toFixed(2)}%`);
-  } else if (state === "speaking") {
-    const pulse = 0.5 + 0.5 * Math.sin(speakPhase * 2.1);
-    s.setProperty("--voice-speak-pulse", pulse.toFixed(4));
-    s.setProperty(
-      "--voice-flow-x",
-      `${(50 + 24 * Math.sin(speakPhase * 1.05)).toFixed(2)}%`,
-    );
-    s.setProperty(
-      "--voice-flow2-x",
-      `${(50 - 24 * Math.sin(speakPhase * 1.05)).toFixed(2)}%`,
-    );
-  }
+  // The CSS fallback mirrors the shader: a soft band that only rises and falls.
+  let rise = 0.18;
+  if (reduced) rise = state === "listening" ? 0.12 + clamped * 0.7 : 0.18;
+  else if (state === "listening") rise = 0.2 + clamped * 0.5 + (0.12 + clamped * 0.3) * Math.sin(flowPhase * 1.7);
+  else if (state === "transcribing" || state === "pending-send") rise = 0.36 + 0.1 * Math.sin(shimmerPhase * 7);
+  else if (state === "speaking") rise = 0.4 + 0.22 * Math.sin(speakPhase * 2.1);
+  s.setProperty("--voice-rise", `${(Math.max(0.05, Math.min(0.95, rise)) * 100).toFixed(1)}%`);
 }
 
 function StateCue({ state }: { state: VoiceState }) {
@@ -305,6 +188,9 @@ export function VoicePill({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gemButtonRef = useRef<HTMLButtonElement>(null);
   const stopButtonRef = useRef<HTMLButtonElement>(null);
+  const bezelRef = useRef<HTMLSpanElement>(null);
+  const bezelAnimRef = useRef<Animation | null>(null);
+  const gemBoxRef = useRef<Box | null>(null);
   const surfaceRef = useRef<BeadSurface | null>(null);
   const animRef = useRef<Animation | null>(null);
 
@@ -337,7 +223,6 @@ export function VoicePill({
   reducedRef.current = reducedMotion;
   const prevCoveredRef = useRef(isCovered);
   const prevStateRef = useRef<VoiceState>(state);
-  const coveredRectRef = useRef<{ width: number; height: number } | null>(null);
   const hadCoverFocusRef = useRef(false);
 
   useEffect(() => {
@@ -421,26 +306,17 @@ export function VoicePill({
     }
   }, [state]);
 
-  // Track covered composer dimensions while covered so shrink starts seamlessly.
-  useEffect(() => {
-    if (!isCovered) return;
+  // Remember where the gem rests (relative to the composer) so the grow can start from it.
+  useLayoutEffect(() => {
     const container = containerRef.current;
-    const composer =
-      composerRef?.current ??
-      container?.closest<HTMLElement>(".chat-composer") ??
-      container?.parentElement;
-    if (!composer) return;
-    const record = () => {
-      const r = composer.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        coveredRectRef.current = { width: r.width, height: r.height };
-      }
+    if (!container || isCovered || animRef.current?.playState === "running") return;
+    gemBoxRef.current = {
+      left: container.offsetLeft,
+      top: container.offsetTop,
+      width: container.offsetWidth,
+      height: container.offsetHeight,
     };
-    record();
-    const ro = new ResizeObserver(record);
-    ro.observe(composer);
-    return () => ro.disconnect();
-  }, [isCovered, composerRef]);
+  });
 
   // Morph animation & focus handoff between gem and covered composer surface.
   useLayoutEffect(() => {
@@ -467,64 +343,37 @@ export function VoicePill({
     if (!container || !composer) return;
     animRef.current?.cancel();
     animRef.current = null;
+    bezelAnimRef.current?.cancel();
+    bezelAnimRef.current = null;
 
     if (reducedMotion) {
-      if (isCovered) {
-        animRef.current = container.animate(
-          [{ opacity: 0.25 }, { opacity: 1 }],
-          { duration: REDUCED_FADE_MS, easing: "ease-out" },
-        );
-      } else {
-        animRef.current = container.animate(
-          [{ opacity: 0.65 }, { opacity: 1 }],
-          { duration: REDUCED_FADE_MS, easing: "ease-out" },
-        );
-      }
+      animRef.current = container.animate(
+        [{ opacity: isCovered ? 0.25 : 0.65 }, { opacity: 1 }],
+        { duration: REDUCED_FADE_MS, easing: "ease-out" },
+      );
       return;
     }
 
-    const compRect = composer.getBoundingClientRect();
     const cs = getComputedStyle(composer);
     const compR = parseFloat(cs.borderTopLeftRadius) || 30;
     const borderLeft = parseFloat(cs.borderLeftWidth) || 0;
     const borderTop = parseFloat(cs.borderTopWidth) || 0;
-
-    if (isCovered) {
-      coveredRectRef.current = { width: compRect.width, height: compRect.height };
-      const keyframes = buildGrowKeyframes(
-        compRect.width,
-        compRect.height,
-        compR,
-        borderLeft,
-        borderTop,
-      );
-      const anim = container.animate(keyframes, {
-        duration: GROW_DURATION_MS,
-        easing: "linear",
-      });
-      animRef.current = anim;
-      setMorphUntil(performance.now() + GROW_DURATION_MS + 40);
-    } else {
-      const prev = coveredRectRef.current ?? {
-        width: compRect.width,
-        height: compRect.height,
-      };
-      const keyframes = buildShrinkKeyframes(
-        prev.width,
-        prev.height,
-        compRect.width,
-        compRect.height,
-        compR,
-        borderLeft,
-        borderTop,
-      );
-      const anim = container.animate(keyframes, {
-        duration: SHRINK_DURATION_MS,
-        easing: "linear",
-      });
-      animRef.current = anim;
-      setMorphUntil(performance.now() + SHRINK_DURATION_MS + 40);
-    }
+    const compBox: Box = {
+      left: -borderLeft,
+      top: -borderTop,
+      width: composer.offsetWidth,
+      height: composer.offsetHeight,
+    };
+    const gemBox: Box = isCovered
+      ? gemBoxRef.current ?? { left: compBox.width - 60 - GEM_SIZE, top: (compBox.height - GEM_SIZE) / 2, width: GEM_SIZE, height: GEM_SIZE }
+      : { left: container.offsetLeft, top: container.offsetTop, width: container.offsetWidth, height: container.offsetHeight };
+    const morph = isCovered
+      ? buildMorph(gemBox, compBox, compR, 0.85, 22, GROW_DURATION_MS, false)
+      : buildMorph(gemBox, compBox, compR, 0.9, 24, SHRINK_DURATION_MS, true);
+    const duration = isCovered ? GROW_DURATION_MS : SHRINK_DURATION_MS;
+    animRef.current = container.animate(morph.outer, { duration, easing: "linear" });
+    bezelAnimRef.current = bezelRef.current?.animate(morph.inner, { duration, easing: "linear" }) ?? null;
+    setMorphUntil(performance.now() + duration + 40);
   }, [isCovered, reducedMotion, composerRef]);
 
   useEffect(() => {
@@ -606,7 +455,7 @@ export function VoicePill({
         if (target === 0 && next < 0.002) next = 0;
         smoothedLevelRef.current = next;
         drawLevel = next;
-        flowPhaseRef.current += dt * (0.45 + next * 5.2);
+        flowPhaseRef.current += dt * (0.55 + next * 2.6);
         huePhaseRef.current += dt * (0.4 + next * 2.0);
         phase = flowPhaseRef.current;
       } else if (curState === "speaking") {
@@ -737,7 +586,7 @@ export function VoicePill({
         }
       }}
     >
-      <span className="voice-pill-bezel" aria-hidden="true">
+      <span ref={bezelRef} className="voice-pill-bezel" aria-hidden="true">
         <span ref={beadRef} className="voice-pill-bead">
           <canvas
             ref={canvasRef}
@@ -763,37 +612,13 @@ export function VoicePill({
           onClick={onActivate}
         />
       ) : (
-        <div className="voice-cover-ui">
-          <div className="voice-cover-status">
-            {state === "listening" ? (
-              <>
-                <span className="voice-cover-pulse" aria-hidden="true" />
-                <span>Listening — speak now</span>
-              </>
-            ) : (
-              <>
-                <span className="voice-pill-cue-transcribing voice-cover-dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                <span>Transcribing…</span>
-              </>
-            )}
-          </div>
-          <div className="voice-cover-actions">
-            <button
-              ref={stopButtonRef}
-              type="button"
-              className="voice-cover-stop"
-              aria-label={state === "transcribing" ? "Cancel" : "Stop"}
-              onClick={handleStop}
-            >
-              <span>{state === "transcribing" ? "Cancel" : "Stop"}</span>
-              <kbd className="voice-cover-esc" aria-hidden="true">Esc</kbd>
-            </button>
-          </div>
-        </div>
+        <button
+          ref={stopButtonRef}
+          type="button"
+          className="voice-cover-hit"
+          aria-label={state === "transcribing" ? "Cancel transcribing" : "Stop listening"}
+          onClick={handleStop}
+        />
       )}
 
       <span className="sr" role="status" aria-live="polite" aria-atomic="true" data-voice-announcement>
