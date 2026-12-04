@@ -318,6 +318,18 @@ def main() -> None:
                 has_touch=width == 390,
                 timezone_id="Asia/Kolkata",
             )
+            # Freeze the real FLIP animations at creation, before Playwright can miss the frame.
+            mctx.add_init_script("""(() => {
+                const animate = Element.prototype.animate;
+                Element.prototype.animate = function (keyframes, options) {
+                    const animation = animate.call(this, keyframes, options);
+                    if (options?.duration === 420 && this.matches(".chat-composer, .compact-voice")) {
+                        animation.pause();
+                        animation.currentTime = 90;
+                    }
+                    return animation;
+                };
+            })();""")
             motion = mctx.new_page()
             trace.watch(motion, "transition")
             motion.on("pageerror", lambda error: errors.append(f"transition pageerror: {error}"))
@@ -333,13 +345,8 @@ def main() -> None:
             motion.evaluate(
                 """() => {
                     const pill = document.querySelector('.compact-voice');
-                    const flip = pill.getAnimations().find(a => a.effect?.getTiming().duration === 420);
+                    const flip = pill.getAnimations().find(a => a.currentTime === 90 && a.playState === 'paused');
                     if (!flip) throw new Error('Voice FLIP did not run at speech onset');
-                    for (const animation of document.getAnimations()) {
-                        if (animation.effect?.getTiming().duration !== 420) continue;
-                        animation.pause();
-                        animation.currentTime = 90;
-                    }
                 }"""
             )
             shot(motion, "transition", width)
