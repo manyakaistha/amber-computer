@@ -20,6 +20,7 @@ Stated limit: the pre-call check cannot know a call's size, so the cap can be ov
 flight when it was crossed; after that nothing more is called (``BUDGET_EXCEEDED`` is then an event on the job).
 """
 from __future__ import annotations
+from amber_harness.brand import PRODUCT_NAME
 
 import logging
 from collections.abc import Callable
@@ -51,7 +52,7 @@ def budget_ticket(exc: BudgetExceeded) -> dict[str, Any]:
     why = {"JOB_BUDGET": "the job's max_usd is spent", "PROJECT_BUDGET": "the project's model budget is spent",
            "PRICE_UNKNOWN": "a model used has no price in the pricing table, so its cost cannot be bounded"}[exc.reason]
     return {"field": "budget_exceeded", "severity": "HIGH", "title": f"BUDGET_EXCEEDED: no model call was made ({exc.reason})",
-            "question": (f"Amber stopped before planning because {why} ({exc.detail}). No further model call is made for this "
+            "question": (f"{PRODUCT_NAME} stopped before planning because {why} ({exc.detail}). No further model call is made for this "
                          "job. Nothing was sent, ordered or recorded. Reject to cancel the job; to continue, raise the budget "
                          "(or add the model's price) and create the job again."),
             "options": [{"option_id": "reject", "label": "Cancel job", "effect": "The job is cancelled"}],
