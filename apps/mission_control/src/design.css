@@ -158,7 +158,7 @@ dialog:not([open]) { display: none; }
   vertical-align: baseline;
 }
 @media (max-width: 750px), (pointer: coarse) {
-  :is(button, input:not([type="hidden"]), textarea, select, summary, [role="button"]) {
+  :is(button, input:not([type="hidden"]), textarea, select, summary, [role="button"], [role="tab"]) {
     min-width: 44px;
     min-height: 44px;
   }

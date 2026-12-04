@@ -281,7 +281,10 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   }, [inThread]);
 
   useLayoutEffect(() => {
-    if (voice.state !== "pending-send") return;
+    if (voice.state !== "pending-send") {
+      pendingHovered.current = false;
+      return;
+    }
     const mic = compact.current?.querySelector("button");
     if (pendingHovered.current) voice.pausePending(true);
     if (document.activeElement === mic && mic?.matches(":focus-visible")) {
@@ -482,7 +485,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       <div className="sr" aria-live="polite" aria-atomic="true" data-answer-announcement>{announcement}</div>
       {drawer && (
         <header className="context-chat-heading">
-          <div><strong>{job || "Ask Amber"}</strong><p><WorkspaceText text={[context.view === "hitl" ? "Requests" : context.view === "summary" ? "Job overview" : context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")} suppliers={suppliers} /></p></div>
+          <div><strong>{job || "Ask Amber"}</strong><p><WorkspaceText text={[{ hitl: "Requests", summary: "Job overview", citations: "Evidence", dag: "Workflow", actions: "Inbox" }[context.view] ?? context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")} suppliers={suppliers} /></p></div>
           <button type="button" className="btn ghost icon-only" aria-label="Close chat" onClick={onClose}><Icon name="close" /></button>
         </header>
       )}
@@ -553,7 +556,11 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                       const actionKey = `${turn.answer?.thread_id ?? session.threadId}:${action.id}`;
                       const receipt = receiptsByAction.get(action.id);
                       const stagedActions = turn.answer?.actions?.filter((item) => item.money && item.state === "staged");
-                      const review = stagedActions?.length === 1 && stagedActions[0].id === action.id ? turn.answer?.review : undefined;
+                      const moneyActions = turn.answer?.actions?.filter((item) => item.money);
+                      const reviewTarget = stagedActions?.length === 1
+                        ? stagedActions[0]
+                        : (!stagedActions?.length && moneyActions?.length === 1 ? moneyActions[0] : undefined);
+                      const review = reviewTarget?.id === action.id ? turn.answer?.review : undefined;
                       return <ActionCard key={action.id} action={action} threadId={session.threadId} disabled={busy} review={review} suppliers={action.job_id ? supplierNamesFor(brief?.requests ?? [], action.job_id) : suppliers}
                         progress={receipt ? { ...actions[actionKey], state: "done", receipt } : actions[actionKey]}
                         onProgress={(value) => {
@@ -563,7 +570,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                     })}
                     {turn.answer.executed?.filter((receipt) => !turn.answer?.actions?.some((action) => action.id === receipt.action_id))
                       .map((receipt, index) => <ReceiptView key={index} receipt={receipt} />)}
-                    {turn.answer.outcome?.receipt_ids.length && !turn.answer.executed?.length
+                    {turn.answer.outcome?.receipt_ids?.length && !turn.answer.executed?.length
                       ? <ReceiptView receipt={{ receipt_ids: turn.answer.outcome.receipt_ids }} /> : null}
                     {!!turn.answer.sections?.length && (
                       <details className="chat-disclosure"><summary>Details</summary>

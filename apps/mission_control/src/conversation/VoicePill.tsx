@@ -226,7 +226,15 @@ export function VoicePill({
         </span>
       </span>
       {size === "hero" && <span className="voice-pill-label" aria-hidden="true">
-        {state === "listening" ? "Listening… · Cancel" : "Talk to Amber"}
+        {state === "listening"
+          ? "Listening… · Cancel"
+          : state === "transcribing"
+            ? "Transcribing…"
+            : state === "denied"
+              ? "Microphone denied"
+              : state === "error"
+                ? "Voice unavailable"
+                : "Talk to Amber"}
       </span>}
     </button>
   );

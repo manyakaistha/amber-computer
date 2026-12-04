@@ -2893,7 +2893,8 @@ ul.plain {
   .job-table-head, .job-record { grid-template-columns: minmax(0, 1fr) minmax(0, 118px); }
   .request-queue { padding: var(--s-3); }
   .queue-heading { padding: 0 var(--s-1) var(--s-2); }
-  .queue-search { margin: 0 0 var(--s-2); }
+  .queue-search { margin: 0 0 var(--s-2); padding-block: 0; }
+  .job-files .queue-search { max-width: none; width: 100%; }
   .agent-status-heading { flex-wrap: wrap; }
   .agent-status-heading > div { flex: 1 1 75%; }
   .agent-status-heading .agent-review { margin-inline: 0 auto; }
