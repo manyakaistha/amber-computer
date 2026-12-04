@@ -1,0 +1,237 @@
+{
+  "step": 8,
+  "name": "routine-detection",
+  "transcript": "08-routine-detection.json",
+  "observed": {
+    "created_by_detect": 1,
+    "routine_id": "cbf0bc72d4c14e31b822c28ff960fff7",
+    "uses": 3
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T11:31:18.271128+00:00",
+      "method": "GET",
+      "path": "/api/assistant/routines",
+      "status": 200,
+      "response": []
+    },
+    {
+      "at": "2026-12-04T11:31:18.272029+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Check open procurement requests",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the current snapshot.",
+        "sections": [
+          {
+            "heading": "Next steps",
+            "body": "The switchgear purchase order is a handoff for issuance. Its need date is Dec 1, 2027; the order-by date is not set.",
+            "bullets": [
+              "The snapshot contains no pending review requests."
+            ],
+            "title": "Next steps"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review the handoff",
+            "prompt": "What remains for the Alpha switchgear purchase order handoff?"
+          },
+          {
+            "label": "Review the recommendation",
+            "prompt": "Why was Cobalt Switchgear Co. (SYNTHETIC) recommended for the Alpha switchgear package?"
+          },
+          {
+            "label": "Check schedule risks",
+            "prompt": "What schedule risks affect the Alpha switchgear package?"
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests in the current snapshot. The switchgear purchase order is a handoff for issuance.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "fb0e8f99e01f489eba26afc0484b3d66",
+        "message_id": "430f2ebf2c664b82bc715015340c6aeb",
+        "actions": [],
+        "as_of": "2026-12-04T11:31:18.274628+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There are no open procurement requests in the current snapshot.",
+        "guard": {
+          "removed": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T11:31:28.840072+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Please check the open procurement requests",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests awaiting review in the current snapshot.",
+        "sections": [
+          {
+            "heading": "Next steps",
+            "body": "The Alpha switchgear package has a purchase order handoff for further action. Its need date is Dec 1, 2027, and its budget cap is $1,450,000.",
+            "bullets": [
+              "Cobalt Switchgear Co. (SYNTHETIC) quoted $1,329,000 in Revision A.",
+              "The quoted Oct 15, 2027 ship date depends on approved submittals being returned by Mar 5, 2027; later returns delay shipment day for day."
+            ],
+            "title": "Next steps"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review the recommendation",
+            "prompt": "Explain the Alpha switchgear supplier recommendation."
+          },
+          {
+            "label": "Check submittal dependencies",
+            "prompt": "What submittal deadlines affect the Alpha switchgear package?"
+          },
+          {
+            "label": "Compare supplier quotes",
+            "prompt": "Compare the Alpha switchgear supplier quotes and their risks."
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests awaiting review. The Alpha switchgear purchase order has been handed off for further action.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "6308409593234fd2beacbd54ced7a034",
+        "message_id": "158d2eaa2bc744c99c22664a0b013ae7",
+        "actions": [
+          {
+            "id": "7b7956eaa0bf4e8e992cc312c3c55402",
+            "kind": "open_review",
+            "label": "Open job",
+            "title": "Procure the Alpha 480V main switchgear package",
+            "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+            "money": false,
+            "consequence": "",
+            "state": "available"
+          }
+        ],
+        "as_of": "2026-12-04T11:31:28.843489+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There are no open procurement requests awaiting review in the current snapshot.",
+        "guard": {
+          "removed": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T11:31:42.644309+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Could you check open procurement requests?",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the current snapshot.",
+        "sections": [
+          {
+            "heading": "Next steps",
+            "body": "You can review the switchgear procurement or its schedule dependencies.",
+            "bullets": [
+              "The package need date is Dec 1, 2027, and its budget cap is $1,450,000."
+            ],
+            "title": "Next steps"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review procurement",
+            "prompt": "Explain the Alpha switchgear procurement recommendation."
+          },
+          {
+            "label": "Review dependencies",
+            "prompt": "What schedule dependencies affect the Alpha switchgear package?"
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests in the current snapshot.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "8ffeb791de6949859a59776c27277c40",
+        "message_id": "7262788bfa924b7f898a9751893725eb",
+        "actions": [],
+        "as_of": "2026-12-04T11:31:42.647645+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There are no open procurement requests in the current snapshot.",
+        "guard": {
+          "removed": 0
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T11:31:56.404997+00:00",
+      "method": "POST",
+      "path": "/api/assistant/routines/detect",
+      "request": {},
+      "status": 200,
+      "response": {
+        "created": 1
+      }
+    },
+    {
+      "at": "2026-12-04T11:31:56.413970+00:00",
+      "method": "GET",
+      "path": "/api/assistant/routines",
+      "status": 200,
+      "response": [
+        {
+          "id": "cbf0bc72d4c14e31b822c28ff960fff7",
+          "title": "Could you check open procurement requests?",
+          "prompt": "Could you check open procurement requests?",
+          "uses": 3,
+          "last_used": "2026-12-04T11:31:56.358931+00:00",
+          "source": "detected"
+        }
+      ]
+    }
+  ]
+}

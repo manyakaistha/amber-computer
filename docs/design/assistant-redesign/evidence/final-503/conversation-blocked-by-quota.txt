@@ -1,0 +1,15 @@
+verify_conversation.py against a fresh demo (AMBER_ASSISTANT_PROVIDER=codex), 2026-12-04T17:30:28+05:30
+--- conversation.log tail
+    main()
+    ~~~~^^
+  File "/home/manya/wt/amber-final/scripts/verify_conversation.py", line 180, in main
+    briefing = send_text(page, BRIEF_PROMPT)
+  File "/home/manya/wt/amber-final/scripts/verify_conversation.py", line 75, in send_text
+    assert response.ok, (response.status, reply)
+           ^^^^^^^^^^^
+AssertionError: (503, {'error': {'message': 'Assistant provider failed'}})
+--- amberd.cli.log
+2026-12-04 17:10:03,574 amberd.assistant_providers Codex exited with status 1
+2026-12-04 17:10:03,575 amberd.assistant_api Assistant chat provider failure after 6.99s: AssistantUnavailable (cause: NoneType)
+--- direct 'codex exec' probe at 17:11
+ERROR: You've hit your usage limit ... try again at 7:52 PM.

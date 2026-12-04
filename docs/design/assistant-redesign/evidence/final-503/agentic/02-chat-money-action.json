@@ -1,0 +1,125 @@
+{
+  "step": 2,
+  "name": "chat-money-action",
+  "transcript": "02-chat-money-action.json",
+  "observed": {
+    "thread_id": "9bc9cb43d85742d2af5d669b1b4af0c7",
+    "action_id": "bab218e8db2343459003c8f052dcfa44",
+    "action_state": "staged",
+    "suggestions": 3
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T11:30:19.871303+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+        "input_mode": "text",
+        "page_context": {
+          "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+          "request_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF",
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. Confirming would create an unissued purchase order draft; it would not notify the supplier.",
+        "sections": [
+          {
+            "heading": "Current evidence",
+            "body": "The package is needed by Dec 1, 2027, and the budget cap is $1,450,000.",
+            "bullets": [
+              "Cobalt\u2019s quote is $121,000 under the cap and is the only eligible bid in the comparison.",
+              "The quote calls for shipment on Oct 15, 2027, provided approved submittals are returned by Mar 5, 2027; later returns delay shipment day for day.",
+              "Meridian Power Systems (SYNTHETIC) is $63,250 cheaper after comparison adjustments, but its offered 65 kA interrupting rating falls below the required 100 kA.",
+              "Northline Electrical Supply (SYNTHETIC) has a forecast date of Dec 13, 2027, and its quote expires Jan 5, 2027, before the planned Jan 11, 2027 award. Its printed total also differs from its line-item sum by $54,000."
+            ],
+            "title": "Current evidence"
+          },
+          {
+            "heading": "Pending review",
+            "body": "The order-by date is not set. Review the quote and its conditional shipment terms before confirming.",
+            "bullets": [],
+            "title": "Pending review"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Compare bids",
+            "prompt": "Compare the supplier bids and explain their eligibility."
+          },
+          {
+            "label": "Schedule risk",
+            "prompt": "Explain the schedule risks for Cobalt Switchgear Co. (SYNTHETIC)."
+          },
+          {
+            "label": "Quote discrepancy",
+            "prompt": "Explain the price discrepancy in Northline Electrical Supply (SYNTHETIC)'s quote."
+          }
+        ],
+        "spoken_summary": "Cobalt\u2019s quote is under budget and is the only eligible bid. Confirming would create an unissued purchase order draft without notifying the supplier.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "outcome": {
+          "kind": "staged",
+          "text": "Review ready for confirmation.",
+          "receipt_ids": []
+        },
+        "thread_id": "9bc9cb43d85742d2af5d669b1b4af0c7",
+        "message_id": "3a0e44b406b8444692c3ad5e4a578c68",
+        "actions": [
+          {
+            "id": "bab218e8db2343459003c8f052dcfa44",
+            "kind": "approve",
+            "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+            "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+            "consequence": "Approval creates an unissued draft. No supplier notification.",
+            "money": true,
+            "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+            "request_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF",
+            "state": "staged"
+          }
+        ],
+        "as_of": "2026-12-04T11:30:19.873814+00:00",
+        "page_context": {
+          "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+          "view": "chat",
+          "request_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF"
+        },
+        "summary": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review at $1,329,000. Confirming would create an unissued purchase order draft; it would not notify the supplier.",
+        "guard": {
+          "removed": 0
+        },
+        "review": {
+          "facts": [
+            "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+            "Budget cap: $1,450,000 ($121,000 under cap).",
+            "Need date: Dec 1, 2027.",
+            "Planned award date: Jan 11, 2027."
+          ],
+          "details": [
+            "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+            "Budget cap: USD 1,450,000",
+            "Need date: 2027-12-01",
+            "Vendor quote: USD 1,329,000",
+            "Owner adders: USD 0",
+            "Leveled comparison total: USD 1,329,000",
+            "Planned award date: 2027-01-11",
+            "Order-by date: not set",
+            "As of: 2026-12-04 (engine clock (UTC date))",
+            "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+            "Effect: erp.create_po_draft (DRAFT)"
+          ],
+          "consequence": "Approval creates an unissued draft. No supplier notification.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        }
+      }
+    }
+  ]
+}

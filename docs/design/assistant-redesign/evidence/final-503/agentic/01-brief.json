@@ -1,0 +1,287 @@
+{
+  "step": 1,
+  "name": "brief",
+  "transcript": "01-brief.json",
+  "observed": {
+    "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+    "request_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF",
+    "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A"
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T11:30:19.864660+00:00",
+      "method": "GET",
+      "path": "/api/assistant/brief",
+      "status": 200,
+      "response": {
+        "jobs": [
+          {
+            "job_id": "job_01M90D3EWAAVT4BMGB109FRH9R",
+            "goal_text": "Chase every submittal more than a week late",
+            "status": "SUCCEEDED",
+            "updated_at": "2026-12-04T11:30:19.031Z",
+            "job_type": "chase_late_submittals",
+            "open_requests": 0
+          },
+          {
+            "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+            "goal_text": "Procure the Alpha 480V main switchgear package",
+            "status": "WAITING_HUMAN",
+            "updated_at": "2026-12-04T11:30:16.513Z",
+            "job_type": "procure_package",
+            "open_requests": 1
+          }
+        ],
+        "requests": [
+          {
+            "hitl_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF",
+            "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+            "node_id": "hitl_award",
+            "trigger_type": "IRREVERSIBLE_ACTION",
+            "severity": "HIGH",
+            "status": "OPEN",
+            "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+            "question": "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+            "proposed_diff": {
+              "award_citation_ids": [
+                "cit_5d6a8c4b4eb72c79",
+                "cit_6fd36207aac18d43",
+                "cit_b440521f49c5d0a2"
+              ],
+              "cheapest_leveled_vendor": "V-B",
+              "dates": {
+                "as_of": "2026-12-04",
+                "as_of_clock": "engine clock (UTC date)",
+                "forecast_basis": "planned_award_date",
+                "need_date": "2027-12-01",
+                "order_by_date": null,
+                "order_by_sensitivity": {},
+                "order_by_status": "NOT_SET",
+                "planned_award_date": "2027-01-11"
+              },
+              "effects": [
+                {
+                  "action": "create_po_draft",
+                  "amount_usd": 1329000,
+                  "args": {
+                    "amount_usd": 1329000,
+                    "budget_code": "26-2300-002",
+                    "erp_item_id": "EQ-26-2300-002",
+                    "hitl_approval_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF",
+                    "terms": {
+                      "lead_time": {
+                        "approval_deadline": "2027-03-05",
+                        "basis": "FIXED_SHIP_DATE_CONDITIONAL",
+                        "hi_weeks": null,
+                        "lo_weeks": null,
+                        "raw": "Ship 10/15/2027 provided approved submittals returned by 03/05/2027; day-for-day thereafter",
+                        "ship_date": "2027-10-15"
+                      },
+                      "price_basis": "vendor quoted price (line-item sum); owner leveling adders excluded",
+                      "printed_total_usd": 1329000,
+                      "quote_rev": "A",
+                      "scope_not_in_quote": []
+                    },
+                    "vendor_id": "V-C"
+                  },
+                  "connector": "erp",
+                  "leveled_total_usd": 1329000,
+                  "mode": "DRAFT",
+                  "node_id": "po_draft",
+                  "owner_adders_usd": 0,
+                  "request_hash": "72732d31c150b41921c470ca5c181003959c05e9043fbf8dc0eeb07a7aae31b9",
+                  "terms": {
+                    "lead_time": {
+                      "approval_deadline": "2027-03-05",
+                      "basis": "FIXED_SHIP_DATE_CONDITIONAL",
+                      "hi_weeks": null,
+                      "lo_weeks": null,
+                      "raw": "Ship 10/15/2027 provided approved submittals returned by 03/05/2027; day-for-day thereafter",
+                      "ship_date": "2027-10-15"
+                    },
+                    "price_basis": "vendor quoted price (line-item sum); owner leveling adders excluded",
+                    "printed_total_usd": 1329000,
+                    "quote_rev": "A",
+                    "scope_not_in_quote": []
+                  },
+                  "vendor_id": "V-C"
+                }
+              ],
+              "escalations": [
+                {
+                  "blocking": true,
+                  "citation_ids": [
+                    "cit_bf8974788f4118d3",
+                    "cit_04b1caed210d0057",
+                    "cit_4be2d23fca519b89",
+                    "cit_80ffef4e1f44ee2d",
+                    "cit_d724f3239d848b95",
+                    "cit_6802cb8a19f4a3d4",
+                    "cit_3ea22719d814e2a8"
+                  ],
+                  "envelope_blocking": false,
+                  "envelope_status": "OK",
+                  "hitl_id": "hitl_HSK0NT6CEE5H2K60GRC9AQ9KSE",
+                  "message": "V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on the line-item sum",
+                  "severity": "MEDIUM",
+                  "source": "mcp-bid-leveler/level_bids",
+                  "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY"
+                },
+                {
+                  "blocking": true,
+                  "citation_ids": [
+                    "cit_fbc436f2d2a9a774",
+                    "cit_d0b6e5ae0f36f5a9",
+                    "cit_20ed482a44d845bb"
+                  ],
+                  "envelope_blocking": true,
+                  "envelope_status": "NEEDS_HUMAN",
+                  "hitl_id": "hitl_NVDSY2PP404EPS3QCW503C68V9",
+                  "message": "R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100",
+                  "severity": "CRITICAL",
+                  "source": "mcp-spec-compliance/check_compliance:V-B",
+                  "trigger_type": "CRITICAL_NON_COMPLIANCE"
+                },
+                {
+                  "blocking": true,
+                  "citation_ids": [
+                    "cit_fbc436f2d2a9a774",
+                    "cit_d0b6e5ae0f36f5a9",
+                    "cit_20ed482a44d845bb"
+                  ],
+                  "envelope_blocking": true,
+                  "envelope_status": "NEEDS_HUMAN",
+                  "hitl_id": "hitl_1B30HFWZVH3QV7KDG5CNZ321AC",
+                  "message": "R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65] and a blanket claim ('fully per plans and specs') contradicting the data; stricter reading governs eligibility; never averaged)",
+                  "severity": "HIGH",
+                  "source": "mcp-spec-compliance/check_compliance:V-B",
+                  "trigger_type": "EVIDENCE_CONFLICT"
+                }
+              ],
+              "flags": [
+                "V-A:quote_expires_before_award:2027-01-05<2027-01-11"
+              ],
+              "infeasible": null,
+              "owner_adders": [],
+              "owner_adders_usd": 0,
+              "pct_of_budget_cap": 0.9166,
+              "premium_vs_cheapest_usd": 63250,
+              "pricing": {
+                "leveled_total_usd": 1329000,
+                "owner_adders_usd": 0,
+                "vendor_price_usd": 1329000
+              },
+              "recommended_price_usd": 1329000,
+              "recommended_rev": "A",
+              "recommended_terms": {
+                "lead_time": {
+                  "approval_deadline": "2027-03-05",
+                  "basis": "FIXED_SHIP_DATE_CONDITIONAL",
+                  "hi_weeks": null,
+                  "lo_weeks": null,
+                  "raw": "Ship 10/15/2027 provided approved submittals returned by 03/05/2027; day-for-day thereafter",
+                  "ship_date": "2027-10-15"
+                },
+                "price_basis": "vendor quoted price (line-item sum); owner leveling adders excluded",
+                "printed_total_usd": 1329000,
+                "quote_rev": "A",
+                "scope_not_in_quote": []
+              },
+              "recommended_total_usd": 1329000,
+              "recommended_vendor": "V-C",
+              "verdicts": [
+                {
+                  "eligible": false,
+                  "flags": [],
+                  "leveled_total": 1265750,
+                  "reasons": [
+                    "critical_non_compliance:R-02"
+                  ],
+                  "rev": "A",
+                  "vendor_id": "V-B"
+                },
+                {
+                  "eligible": false,
+                  "flags": [
+                    "quote_expires_before_award:2027-01-05<2027-01-11"
+                  ],
+                  "leveled_total": 1304700,
+                  "reasons": [
+                    "p80_late:2027-12-13>2027-12-01"
+                  ],
+                  "rev": "A",
+                  "vendor_id": "V-A"
+                },
+                {
+                  "eligible": true,
+                  "flags": [],
+                  "leveled_total": 1329000,
+                  "reasons": [],
+                  "rev": "A",
+                  "vendor_id": "V-C"
+                },
+                {
+                  "eligible": false,
+                  "flags": [],
+                  "leveled_total": null,
+                  "reasons": [
+                    "excluded:NO_BID"
+                  ],
+                  "rev": null,
+                  "vendor_id": "V-D"
+                }
+              ]
+            },
+            "citation_ids": [
+              "cit_5d6a8c4b4eb72c79",
+              "cit_6fd36207aac18d43",
+              "cit_b440521f49c5d0a2"
+            ],
+            "created_at": "2026-12-04T11:30:16.513Z",
+            "display_title": "Review Cobalt Switchgear Co. (SYNTHETIC) quote"
+          }
+        ],
+        "actions": [
+          {
+            "id": "review:hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF",
+            "kind": "review_request",
+            "label": "Review request",
+            "title": "Review Cobalt Switchgear Co. (SYNTHETIC) quote",
+            "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+            "request_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF"
+          },
+          {
+            "id": "job:job_01M90D3EWAAVT4BMGB109FRH9R",
+            "kind": "open_job",
+            "label": "Open job",
+            "title": "Chase every submittal more than a week late",
+            "job_id": "job_01M90D3EWAAVT4BMGB109FRH9R"
+          },
+          {
+            "id": "job:job_01M90D2R2DA9KC7F2ZW3HC56KB",
+            "kind": "open_job",
+            "label": "Open job",
+            "title": "Procure the Alpha 480V main switchgear package",
+            "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB"
+          }
+        ],
+        "as_of": "2026-12-04T11:30:19.870217+00:00",
+        "total_jobs": 2,
+        "total_requests": 1,
+        "truncated": false,
+        "status": {
+          "chat": {
+            "available": true,
+            "provider": "codex",
+            "model": "gpt-6.1-terra"
+          },
+          "voice": {
+            "available": true,
+            "provider": "local"
+          }
+        }
+      }
+    }
+  ]
+}
