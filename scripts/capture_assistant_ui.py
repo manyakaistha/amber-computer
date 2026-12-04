@@ -1,4 +1,4 @@
-"""Capture and verify the redesigned Amber assistant UI at 1440x1000, 820x960, and 390x844."""
+"""Capture and verify the redesigned Tern assistant UI at 1440x1000, 820x960, and 390x844."""
 
 from __future__ import annotations
 

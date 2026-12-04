@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_harness import core, ledger
+from amber_harness.brand import PRODUCT_NAME
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for, wait_id_for
 
@@ -152,7 +153,7 @@ class NodeContext:
         res = await self.ask_human(
             trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
             title=f"Reconcile uncertain send: {e.connector}/{e.action}",
-            question=(f"The outcome of {e.connector}/{e.action} (key {e.key[:12]}) is unknown: {e.reason}. Amber will NOT "
+            question=(f"The outcome of {e.connector}/{e.action} (key {e.key[:12]}) is unknown: {e.reason}. {PRODUCT_NAME} will NOT "
                       "re-send. Check the provider's Sent items. Confirm it was delivered (put the provider message id in "
                       "the comment) or confirm it was NOT delivered (the same approved packet is then sent once)."),
             options=[{"option_id": "confirm_delivered", "label": "It was delivered", "effect": "commit_without_resend"},

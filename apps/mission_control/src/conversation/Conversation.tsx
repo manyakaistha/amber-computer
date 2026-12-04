@@ -491,6 +491,8 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     input.current?.focus({ preventScroll: true });
   };
   const cancelVoice = () => {
+    // The Cancel button under the pointer is about to unmount, so no pointerleave will clear the hover latch.
+    pendingHovered.current = false;
     voice.stop();
     (home ? hero : compact).current?.querySelector("button")?.focus({ preventScroll: true });
   };
@@ -675,6 +677,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           {voice.state === "pending-send" && <>
             <button type="button" className="btn ghost small" onClick={cancelVoice}>Cancel</button>
             <button type="button" className="btn ghost small" onClick={() => {
+              pendingHovered.current = false; // Edit unmounts under the pointer: no pointerleave will clear the latch
               const text = voice.takePendingForEdit();
               patch((s) => ({ ...s, draftMode: "voice", draft: [s.draft.trim(), text].filter(Boolean).join(" ") }));
               input.current?.focus();

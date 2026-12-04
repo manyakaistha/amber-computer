@@ -1,4 +1,4 @@
-"""Explicitly configured, bounded providers for Amber's conversational surface."""
+"""Explicitly configured, bounded providers for Tern's conversational surface."""
 
 from __future__ import annotations
 

@@ -18,6 +18,7 @@ from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome, register_tool
 from amber_harness.actor_context import CURRENT_ACTOR, bind_from_request
 from amber_harness.budget_guard import BudgetExceeded, budget_ticket
+from amber_harness.brand import PRODUCT_NAME
 from amber_harness.core import EngineError
 from amber_harness.engine import Engine
 from amber_harness.events import canonical, sha256_hex
@@ -115,7 +116,7 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         missing = [op for op in needed if op not in have] or ["a job template covering this goal"]
         types = sorted(x for x in templates if allow_eval_fixtures or x not in EVAL_ONLY_JOB_TYPES)
         ticket = {"field": "capability_gap", "title": f"Capability gap: no catalog plan for job type {jt!r}",
-                  "question": (f"Amber cannot plan \"{gs['objective'][:200]}\" safely: missing catalog operations "
+                  "question": (f"{PRODUCT_NAME} cannot plan \"{gs['objective'][:200]}\" safely: missing catalog operations "
                                f"{missing}. Supported job types: {types}. Nothing was sent, ordered or recorded. "
                                "To reroute, resolve with decision=edit and constraint_patch "
                                "{\"job_type\": \"<supported type>\"}; otherwise reject to cancel this job."),
