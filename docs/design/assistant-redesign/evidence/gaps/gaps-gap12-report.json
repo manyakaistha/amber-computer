@@ -1,0 +1,13 @@
+{
+  "gap1_gap2_voice_confirm_and_refresh": {
+    "voice_request_input_mode": "voice",
+    "voice_message_transcribed": "Confirm.",
+    "voice_reply_summary": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+    "receipt_count_after_voice": 0,
+    "receipt_count_after_typed_confirm": 1,
+    "inbox_badge_dropped": true,
+    "activity_badge_dropped": true,
+    "brief_total_requests_after": 0,
+    "next_actions_total_after": 0
+  }
+}

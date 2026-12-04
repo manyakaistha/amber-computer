@@ -1,0 +1,15 @@
+{
+  "gap3_history_routines": {
+    "thread_count": 4,
+    "detect": {
+      "created": 1
+    },
+    "routines_count": 1,
+    "routine_run_status": 200,
+    "routine_run_summary": "There are no open jobs or pending review requests in the snapshot. Two recent jobs are available to review.",
+    "screenshots": [
+      "history-routines-1440.png",
+      "history-routines-390.png"
+    ]
+  }
+}

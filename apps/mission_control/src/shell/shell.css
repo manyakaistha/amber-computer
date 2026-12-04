@@ -46,7 +46,7 @@
 }
 .amber-seal { width: 24px; height: 24px; font-size: var(--type-17); }
 .topbar-nav, .topbar-tools { display: flex; flex: none; align-items: center; gap: var(--s-1); }
-.topbar .btn { white-space: nowrap; }
+.topbar .btn { white-space: nowrap; min-width: 44px; min-height: 44px; }
 .topbar-tools { margin-left: auto; }
 .topbar-search kbd { margin-left: var(--s-2); font: var(--type-12)/1 var(--font); color: var(--text-3); }
 .nav-count, .activity-count {

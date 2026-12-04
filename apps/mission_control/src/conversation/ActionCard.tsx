@@ -22,13 +22,14 @@ export function ReceiptView({ receipt }: { receipt: Receipt }) {
   );
 }
 
-export function ActionCard({ action, threadId, disabled, progress, review, suppliers, onProgress, onOpen, onReopen }: {
+export function ActionCard({ action, threadId, disabled, progress, review, suppliers, hideReceipt, onProgress, onOpen, onReopen }: {
   action: ChatAction;
   threadId?: string;
   disabled: boolean;
   progress?: ActionProgress;
   review?: Review;
   suppliers?: Record<string, string>;
+  hideReceipt?: boolean;
   onProgress(value: ActionProgress): void;
   onOpen(action: ChatAction): void;
   onReopen(action: ChatAction): void;
@@ -110,7 +111,7 @@ export function ActionCard({ action, threadId, disabled, progress, review, suppl
       )}
       {consequence && <p><WorkspaceText text={consequence} suppliers={suppliers} /></p>}
       {state === "done" ? (
-        receipt ? <ReceiptView receipt={receipt} /> : <p className="action-done-note">
+        receipt ? (hideReceipt ? <p className="action-done-note">Completed — see receipt below.</p> : <ReceiptView receipt={receipt} />) : <p className="action-done-note">
           Completed — receipt unavailable{openJob && <>, <a className="action-job-link" href={openJob}>open job</a></>}
         </p>
       ) : state === "stale" || state === "expired" ? (
