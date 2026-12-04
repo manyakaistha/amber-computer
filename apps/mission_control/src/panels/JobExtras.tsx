@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useState } from "react";
 import { ws } from "../api";
 import { EmptyState, Resource, useAsync } from "../resilience";
@@ -9,7 +10,7 @@ import type { ApprovalPacket, EffectPacket, EvidenceHit } from "../workspaceType
 export function EffectPackets({ packet }: { packet: ApprovalPacket | undefined }) {
   if (!packet) return null;
   if (packet.source === "elicitation") return <p className="muted small-text">Information request from a connected tool; your answer is returned to it.</p>;
-  if (!packet.effects.length) return <p className="muted small-text">This decision does not send anything outside Amber.</p>;
+  if (!packet.effects.length) return <p className="muted small-text">This decision does not send anything outside {PRODUCT_NAME}.</p>;
   return (
     <div className="packets" aria-label="Exact effect">
       {packet.effects.map((e: EffectPacket, i) => {

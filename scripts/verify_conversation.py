@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import expect, sync_playwright
+from brand import PRODUCT_NAME
 
 BRIEF_PROMPT = "What needs my review? Show the current supplier decision, a Review request action, and suggested next steps."
 MONEY_PROMPT = "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do."
@@ -67,7 +68,7 @@ def chat_response(response):
 def send_text(page, prompt=None, *, scope=None, button="Send message"):
     scope = scope or page
     if prompt is not None:
-        scope.get_by_role("textbox", name="Message Amber").fill(prompt)
+        scope.get_by_role("textbox", name=f"Message {PRODUCT_NAME}").fill(prompt)
     with page.expect_response(chat_response, timeout=120000) as pending:
         scope.get_by_role("button", name=button, exact=True).click()
     response = pending.value
@@ -120,7 +121,7 @@ def verify_denied(playwright, url, out, errors):
         "setting": "denied",
         "origin": f"{origin.scheme}://{origin.netloc}",
     })
-    page.get_by_role("button", name="Talk to Amber", exact=True).click()
+    page.get_by_role("button", name=f"Talk to {PRODUCT_NAME}", exact=True).click()
     expect(page.get_by_role("button", name="Microphone access denied")).to_be_enabled()
     expect(page.locator(".voice-status")).to_contain_text("Microphone permission was denied.")
     page.screenshot(path=str(out / "microphone-denied.png"))
@@ -188,7 +189,7 @@ def main():
         expect(page.locator(".decision-actions")).to_be_visible()
         request_id = parse_qs(urlparse(page.url).query)["request"][0]
         page.get_by_role("button", name="Explain it to me", exact=True).click()
-        dialog = page.get_by_role("dialog", name="Ask Amber in context")
+        dialog = page.get_by_role("dialog", name=f"Ask {PRODUCT_NAME} in context")
         expect(dialog.locator(".context-chat-heading")).to_contain_text(job["goal_text"])
         contextual = send_text(page, scope=dialog, button="Explain it to me")
         assert contextual["thread_id"] != briefing["thread_id"]
@@ -196,7 +197,7 @@ def main():
         expect(dialog.locator(".amber-message")).to_contain_text("1,329,000")
         dialog.screenshot(path=str(args.out / "contextual-dialog.png"))
         dialog.get_by_role("button", name="Close chat").click()
-        page.get_by_role("navigation", name="Workspace").get_by_role("button", name="Ask Amber").click()
+        page.get_by_role("navigation", name="Workspace").get_by_role("button", name=f"Ask {PRODUCT_NAME}").click()
         expect(page.locator(".user-message").get_by_text(BRIEF_PROMPT, exact=True)).to_be_visible()
         checks.append("Review action opens the job and request; contextual chat uses a separate thread and workspace chat survives navigation")
 
@@ -215,7 +216,7 @@ def main():
         pill = page.locator(".compact-voice .voice-pill")
 
         def record_to_pending():
-            page.get_by_role("button", name="Talk to Amber", exact=True).click()
+            page.get_by_role("button", name=f"Talk to {PRODUCT_NAME}", exact=True).click()
             page.mouse.move(8, 90)
             expect(status).to_contain_text("Sending…", timeout=60000)
             expect(pill).to_have_attribute("data-state", "pending-send")
@@ -230,7 +231,7 @@ def main():
         assert len(sent) == count
         record_to_pending()
         status.get_by_role("button", name="Edit", exact=True).click()
-        box = page.get_by_role("textbox", name="Message Amber")
+        box = page.get_by_role("textbox", name=f"Message {PRODUCT_NAME}")
         assert CONFIRMATION.fullmatch(box.input_value().strip()), box.input_value()
         page.wait_for_timeout(2200)
         assert len(sent) == count
@@ -319,7 +320,7 @@ def main():
         box.fill("Can you summarize the draft?")
         page.get_by_role("button", name="Send message").click()
         failed = page.locator(".chat-turn").last
-        expect(failed.get_by_role("alert")).to_contain_text("Amber can’t answer right now.")
+        expect(failed.get_by_role("alert")).to_contain_text(f"{PRODUCT_NAME} can’t answer right now.")
         expect(failed).to_contain_text("Can you summarize the draft?")
         expect(failed.get_by_role("button", name="Retry")).to_be_enabled()
         page.unroute("**/api/assistant/chat")

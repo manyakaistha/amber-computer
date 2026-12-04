@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { authHeaders } from "../api";
 
 export type Context = {
@@ -96,8 +97,8 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await response.json().catch(() => null);
   if (!response.ok || body === null) {
     const message = response.status === 503
-      ? "Amber can’t answer right now."
-      : body?.error?.message || "Amber couldn’t connect. Try again.";
+      ? `${PRODUCT_NAME} can’t answer right now.`
+      : body?.error?.message || `${PRODUCT_NAME} couldn’t connect. Try again.`;
     throw new AssistantError(message, response.status, body?.error?.code);
   }
   return body;

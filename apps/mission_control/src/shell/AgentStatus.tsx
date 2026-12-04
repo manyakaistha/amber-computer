@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from "../brand";
+import { TernMark } from "../brand/TernMark";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
 import { decisionNeeded, stepLabel, workspaceTime } from "../ui";
@@ -47,7 +49,7 @@ export function AgentStatus({
     offline: "Reconnecting to your agent",
     unknown: "An action needs reconciliation",
     review: decisionNeeded,
-    working: "Amber is working on it.",
+    working: `${PRODUCT_NAME} is working on it.`,
     finished: "This workflow has finished.",
     waiting: "Waiting for the next update.",
   }[state];
@@ -57,7 +59,7 @@ export function AgentStatus({
     review: `${waiting} ${waiting === 1 ? "request" : "requests"} to review.`,
     working: `${running} ${running === 1 ? "step is" : "steps are"} running.`,
     finished: "Recorded outcomes below.",
-    waiting: "Amber will continue when the required response or event arrives.",
+    waiting: `${PRODUCT_NAME} will continue when the required response or event arrives.`,
   }[state];
   return (
     <section
@@ -68,7 +70,7 @@ export function AgentStatus({
       <div className="agent-status-heading">
         <span className="agent-emblem" aria-hidden="true">
           <span className="agent-orbit" />
-          <span className="agent-letter">a</span>
+          <TernMark size={30} />
         </span>
         <div>
           <span className="agent-caption">Workflow status</span>

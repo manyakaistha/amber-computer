@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { ws } from "../api";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
@@ -79,7 +80,7 @@ export function WorkActivity({
     title: t.superseded
       ? "A newer request replaced this decision"
       : !t.actionable
-        ? "Amber flagged an issue for review"
+        ? `${PRODUCT_NAME} flagged an issue for review`
         : t.status === "OPEN"
           ? decisionNeeded
           : t.status === "APPROVED" && t.options.some((option) => (option.option_id ?? option.id) === "ack")
@@ -115,7 +116,7 @@ export function WorkActivity({
       key: `revision-${e.seq}`,
       at: e.created_at,
       title: "Updated evidence received",
-      detail: "Amber rechecks the affected recommendation and approval.",
+      detail: `${PRODUCT_NAME} rechecks the affected recommendation and approval.`,
       technical: undefined,
     }));
   const rows = [...decisions, ...effects, ...revisions]
@@ -124,7 +125,7 @@ export function WorkActivity({
   return (
     <section className="work-activity">
       <div className="section-heading">
-        <h2>What Amber did</h2>
+        <h2>What {PRODUCT_NAME} did</h2>
         <button className="btn ghost small" onClick={onAll}>
           Details
           <Icon name="arrow" />
@@ -147,7 +148,7 @@ export function WorkActivity({
       </ol>
       {!rows.length && (
         <p className="muted">
-          Milestones will appear as Amber records work on this job.
+          Milestones will appear as {PRODUCT_NAME} records work on this job.
         </p>
       )}
     </section>

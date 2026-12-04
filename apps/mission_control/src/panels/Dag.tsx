@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from "@xyflow/react";
 import type { Edge, Node, NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -113,7 +114,7 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
           <div><h2>Live workflow</h2><p className="muted">Expand a phase to see its steps and inspect their evidence.</p></div>
           <span className="pill st-SUCCEEDED">{(dag?.nodes ?? []).filter((n) => ["SUCCEEDED", "SATISFIED"].includes(n.status)).length} of {dag?.nodes.length ?? 0} done</span>
         </header>
-        {!groups.length && <p className="muted">{dag ? "Amber has not created a plan yet." : "Loading workflow…"}</p>}
+        {!groups.length && <p className="muted">{dag ? `${PRODUCT_NAME} has not created a plan yet.` : "Loading workflow…"}</p>}
         <div className="phase-grid">
           {groups.map(({ title, steps }) => (
             <details className="phase" key={title}>

@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useState } from "react";
 import { ws } from "../api";
 import { EmptyState, Resource, useAsync } from "../resilience";
@@ -13,7 +14,7 @@ export function PlanReviewView({ jobId }: { jobId: string }) {
           <p>{p.goal_text}</p>
           <div className="row wrap facts">
             <span>Plan</span>
-            <span>Amber execution budget ${p.max_usd.toFixed(2)}</span>
+            <span>{PRODUCT_NAME} execution budget ${p.max_usd.toFixed(2)}</span>
             <span>Order by {p.deadlines.order_by_date ?? "not set"}</span>
             <span>
               On site {p.deadlines.required_on_site_date ?? "not set"}
@@ -74,12 +75,12 @@ export function PlanReviewView({ jobId }: { jobId: string }) {
           ) : (
             <EmptyState
               title="No plan yet"
-              hint="Amber has not compiled a plan. Answer the missing-information questions in Decisions first."
+              hint={`${PRODUCT_NAME} has not compiled a plan. Answer the missing-information questions in Decisions first.`}
             />
           )}
           <p className={p.ready_to_execute ? "ok" : "warn"}>
             {p.ready_to_execute
-              ? "Ready: steps that act outside Amber still wait for your approval."
+              ? `Ready: steps that act outside ${PRODUCT_NAME} still wait for your approval.`
               : "Not ready to run: resolve the items above."}
           </p>
         </div>
@@ -139,7 +140,7 @@ export function Composer({
     <div className="stack">
       <Panel title="New job">
         <label className="field">
-          <span>What should Amber do? (plain language)</span>
+          <span>What should {PRODUCT_NAME} do? (plain language)</span>
           <textarea
             className="glass-field"
             rows={4}

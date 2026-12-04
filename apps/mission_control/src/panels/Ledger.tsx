@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useEffect, useRef, useState } from "react";
 import type { EventRow, LedgerEntry } from "../types";
 import { humanize, Json, Panel, shortTime, stepLabel } from "../ui";
@@ -15,7 +16,7 @@ export function LedgerPanel({ ledger, events }: { ledger: LedgerEntry[]; events:
   return (
     <div className="two-col">
       <Panel title="External actions" aside={<span className="muted num">{ledger.length} entries</span>}>
-        {!ledger.length ? <p className="empty">Amber has taken no external actions yet.</p> : (
+        {!ledger.length ? <p className="empty">{PRODUCT_NAME} has taken no external actions yet.</p> : (
           <ul className="plain ledger-list">
             {ledger.map((l) => (
               <li key={l.idem_key}>

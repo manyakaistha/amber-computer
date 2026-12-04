@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useEffect, useRef, useState } from "react";
 import { api, ws } from "../api";
 import { useAsync } from "../resilience";
@@ -374,7 +375,7 @@ export function HitlPanel({
       </dialog>
       {offline && (
         <p className="banner banner-stale" role="status">
-          Reconnect to Amber before making a decision.
+          Reconnect to {PRODUCT_NAME} before making a decision.
         </p>
       )}
       {packets.loading && open.length > 0 && (
@@ -398,7 +399,7 @@ export function HitlPanel({
                 : "Recording your decision"}
             </strong>
             <p>
-              Waiting for Amber to confirm. No completion has been reported yet.
+              Waiting for {PRODUCT_NAME} to confirm. No completion has been reported yet.
             </p>
           </div>
         </div>
@@ -465,7 +466,7 @@ export function HitlPanel({
       <details className="steer">
         <summary>Change job instructions</summary>
         <p className="muted">
-          Preview how Amber would apply a change before submitting it.
+          Preview how {PRODUCT_NAME} would apply a change before submitting it.
         </p>
         <textarea
           className="glass-field"

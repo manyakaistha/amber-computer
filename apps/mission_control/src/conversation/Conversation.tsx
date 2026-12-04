@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from "../brand";
+import { TernMark } from "../brand/TernMark";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../shell/Icon";
@@ -24,7 +26,7 @@ type Session = { draft: string; draftMode?: InputMode; turns: Turn[]; threadId?:
 const emptySession: Session = { draft: "", turns: [] };
 const homeSuggestions: Suggestion[] = [
   { label: "Brief me", prompt: "Brief me on what needs attention" },
-  { label: "What has Amber done?", prompt: "What has Amber done?" },
+  { label: `What has ${PRODUCT_NAME} done?`, prompt: `What has ${PRODUCT_NAME} done?` },
 ];
 const jobSuggestions: Suggestion[] = [
   { label: "Explain it to me", prompt: "Explain this job and its current request to me." },
@@ -396,7 +398,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       }));
       if (voiceVisible.current === key) {
         const spoken = workspaceCopy(summaryOf(answer), suppliers).replace(/\(SYNTHETIC\)/gi, "Synthetic");
-        setAnnouncement([spoken, "Amber’s reply is complete."].filter(Boolean).join(" "));
+        setAnnouncement([spoken, `${PRODUCT_NAME}’s reply is complete.`].filter(Boolean).join(" "));
       }
       for (const receipt of answer.executed ?? []) {
         if (typeof receipt.action_id === "string") {
@@ -422,7 +424,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       const errorMessage = abort.signal.aborted
         ? "Response stopped."
         : error instanceof AssistantError && error.status === 503
-          ? "Amber can’t answer right now."
+          ? `${PRODUCT_NAME} can’t answer right now.`
           : (error as Error).message;
       patch((s) => ({ ...s, turns: s.turns.map((t) => t.id === turn.id ? { ...t, error: errorMessage } : t) }));
       if (!abort.signal.aborted && error instanceof AssistantError && error.code === "STALE") {
@@ -507,7 +509,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       <div className="sr" aria-live="polite" aria-atomic="true" data-answer-announcement>{announcement}</div>
       {drawer && (
         <header className="context-chat-heading">
-          <div><strong>{job || "Ask Amber"}</strong><p><WorkspaceText text={[{ hitl: "Requests", summary: "Job overview", citations: "Evidence", dag: "Workflow", actions: "Inbox" }[context.view] ?? context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")} suppliers={suppliers} /></p></div>
+          <div><strong>{job || `Ask ${PRODUCT_NAME}`}</strong><p><WorkspaceText text={[{ hitl: "Requests", summary: "Job overview", citations: "Evidence", dag: "Workflow", actions: "Inbox" }[context.view] ?? context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")} suppliers={suppliers} /></p></div>
           <button type="button" className="btn ghost icon-only" aria-label="Close chat" onClick={onClose}><Icon name="close" /></button>
         </header>
       )}
@@ -572,7 +574,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                 {turn.question && <p className="user-message">{turn.question}</p>}
                 {turn.answer ? (
                   <div className="amber-message">
-                    <header className="answer-meta"><span className="amber-seal" aria-hidden="true">a</span><strong>Amber</strong></header>
+                    <header className="answer-meta"><TernMark size={24} /><strong>{PRODUCT_NAME}</strong></header>
                     {summaryOf(turn.answer) && <p className="answer-summary"><WorkspaceText text={summaryOf(turn.answer)} suppliers={suppliers} /></p>}
                     {turn.answer.actions?.map((action) => {
                       const actionKey = `${turn.answer?.thread_id ?? session.threadId}:${action.id}`;
@@ -641,7 +643,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       )}
       {drawer && !inThread && <div className="context-suggestions"><Chips items={jobSuggestions} disabled={pending} onSend={(prompt) => void send(prompt)} /></div>}
       <form className="chat-composer" ref={form} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
-        <textarea ref={input} aria-label="Message Amber" placeholder={context.job_id ? "Ask about this job…" : "Message Amber…"} rows={1} maxLength={8000} value={session.draft}
+        <textarea ref={input} aria-label={`Message ${PRODUCT_NAME}`} placeholder={context.job_id ? "Ask about this job…" : `Message ${PRODUCT_NAME}…`} rows={1} maxLength={8000} value={session.draft}
           onChange={(event) => {
             const draft = event.currentTarget.value;
             patch((s) => ({ ...s, draft, draftMode: draft.trim() ? s.draftMode : undefined }));
@@ -669,7 +671,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             if (!event.currentTarget.contains(document.activeElement)) voice.pausePending(false);
           }}>
           <span aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `Sending… ${voice.pendingText}` :
-            voice.error || { idle: "", listening: "Listening…", transcribing: "Transcribing…", speaking: "Amber is speaking…", error: "", denied: "" }[voice.state]}</span>
+            voice.error || { idle: "", listening: "Listening…", transcribing: "Transcribing…", speaking: `${PRODUCT_NAME} is speaking…`, error: "", denied: "" }[voice.state]}</span>
           {voice.state === "pending-send" && <>
             <button type="button" className="btn ghost small" onClick={cancelVoice}>Cancel</button>
             <button type="button" className="btn ghost small" onClick={() => {
@@ -682,7 +684,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         <div className="composer-controls">
           {(inThread || drawer) && <button type="button" className="btn ghost icon-only chat-mute" aria-label="Mute voice" title={voice.muted ? "Unmute voice" : "Mute voice"}
             aria-pressed={voice.muted} onClick={() => voice.setMuted(!voice.muted)}><Icon name={voice.muted ? "speaker-off" : "speaker"} /></button>}
-          {!available ? <span className="chat-error">Amber can’t answer right now</span>
+          {!available ? <span className="chat-error">{PRODUCT_NAME} can’t answer right now</span>
             : brief?.status?.voice.available === false ? <span className="chat-error">Voice is unavailable</span> : null}
           {!home && (
             <div className="compact-voice amber-voice-shell" ref={compact}>
@@ -728,5 +730,5 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     </div>
   );
 
-  return drawer ? <dialog ref={dialog} className="context-dialog" aria-label="Ask Amber in context" onCancel={onClose}>{content}</dialog> : content;
+  return drawer ? <dialog ref={dialog} className="context-dialog" aria-label={`Ask ${PRODUCT_NAME} in context`} onCancel={onClose}>{content}</dialog> : content;
 }

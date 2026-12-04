@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
+from brand import PRODUCT_NAME
 
 STATES = [
     "idle",
@@ -385,7 +386,7 @@ def main() -> None:
         live_pill = live_panel.locator("button.voice-pill")
         expect(live_pill).to_be_visible()
         expect(live_pill).to_have_attribute("data-state", "idle")
-        assert live_pill.get_attribute("aria-label") == "Talk to Amber"
+        assert live_pill.get_attribute("aria-label") == f"Talk to {PRODUCT_NAME}"
         assert "dictate" not in (live_pill.inner_text() or "").lower()
         assert "dictate" not in (live_pill.get_attribute("aria-label") or "").lower()
 

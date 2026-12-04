@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from "./brand";
+import { TernMark } from "./brand/TernMark";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { CitationsPanel } from "./panels/Citations";
@@ -245,11 +247,11 @@ export function App() {
         <header className="topbar">
           <button
             className="btn ghost topbar-brand"
-            aria-label="Amber home"
+            aria-label={`${PRODUCT_NAME} home`}
             onClick={() => go("chat")}
           >
-            <span className="workspace-mark">a</span>
-            <strong>Amber</strong>
+            <TernMark size={32} />
+            <strong>{PRODUCT_NAME}</strong>
           </button>
           <nav aria-label="Workspace" className="topbar-nav">
             <button
@@ -258,7 +260,7 @@ export function App() {
               onClick={() => go("chat")}
             >
               <Icon name="chat" />
-              Ask Amber
+              Ask {PRODUCT_NAME}
             </button>
             <button
               className="btn ghost"
@@ -438,7 +440,7 @@ export function App() {
                     <p>
                       {filter !== "all"
                         ? "Try another search or filter."
-                        : "Give Amber a goal, or explore a sample in Workspace setup."}
+                        : `Give ${PRODUCT_NAME} a goal, or explore a sample in Workspace setup.`}
                     </p>
                     {loaded && !jobs.length && (
                       <button className="btn primary" onClick={() => go("new")}>
@@ -702,7 +704,7 @@ export function App() {
                     Start with an outcome
                   </h1>
                   <p>
-                    Describe the work. Amber will report whether it can plan it.
+                    Describe the work. {PRODUCT_NAME} will report whether it can plan it.
                   </p>
                 </div>
               </div>

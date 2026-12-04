@@ -798,7 +798,7 @@ class AssistantApi:
                 return JSONResponse({}, status_code=499)
             except asyncio.TimeoutError as exc:
                 log.warning("Assistant chat deadline: %s", type(exc).__name__)
-                return JSONResponse({"error": {"message": "Amber took too long to respond. Try again."}}, status_code=503)
+                return JSONResponse({"error": {"message": "Tern took too long to respond. Try again."}}, status_code=503)
             except AssistantUnavailable as exc:
                 log.warning(
                     "Assistant chat provider failure after %.2fs: %s (cause: %s)",
