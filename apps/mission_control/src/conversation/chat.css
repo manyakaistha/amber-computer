@@ -1,6 +1,6 @@
 .conversation {
   --chat-width: 760px;
-  --chat-inset: var(--s-6);
+  --chat-inset: var(--page-inset);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -10,7 +10,8 @@
 }
 .is-stage:not(.is-contextual) {
   overflow: auto;
-  padding: clamp(28px, 6dvh, 64px) var(--chat-inset) var(--s-8);
+  padding: clamp(28px, 6dvh, 64px) var(--chat-inset) var(--chat-inset);
+  scroll-padding-block: var(--chat-inset);
 }
 .home-intro, .home-work, .chat-composer, .context-suggestions, .chat-transcript {
   width: min(100%, var(--chat-width));
@@ -49,8 +50,9 @@
   flex: none;
   background: var(--well-fill);
   border: 1px solid var(--well-edge);
-  border-radius: var(--radius-20);
-  padding: var(--s-3);
+  border-radius: var(--radius-card);
+  corner-shape: var(--continuous-corner);
+  padding: var(--s-4);
   box-shadow: var(--well-depth);
 }
 .chat-composer textarea {
@@ -70,7 +72,7 @@
 .chat-composer textarea::placeholder { color: var(--text-3); }
 .composer-controls { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); }
 .compact-voice { display: inline-flex; line-height: 0; flex: none; transform-origin: top left; }
-.chat-send.btn { border-radius: var(--radius-pill); }
+.chat-send.btn { border-radius: var(--radius-pill); corner-shape: round; }
 .chat-mute { margin-right: auto; }
 .chat-mute[aria-pressed="true"] {
   --button-fill: var(--teal-wash);
@@ -100,7 +102,8 @@
   text-align: left;
   background: var(--bg-surface);
   border: 1px solid var(--raised-edge);
-  border-radius: var(--radius-12);
+  border-radius: var(--radius-card);
+  corner-shape: var(--continuous-corner);
   box-shadow: var(--surface-depth);
   padding: var(--s-3) var(--s-4);
 }
@@ -129,7 +132,7 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
 .is-thread { height: 100%; }
 .is-thread .chat-composer {
   width: min(calc(100% - var(--chat-inset) * 2), var(--chat-width));
-  margin-block: var(--s-3) var(--s-4);
+  margin-block: var(--s-3) var(--chat-inset);
 }
 .chat-scroll {
   min-height: 0;
@@ -138,6 +141,7 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
   padding: var(--s-8) var(--chat-inset) var(--s-3);
+  scroll-padding-block: var(--s-3);
   animation: thread-enter 420ms var(--ease-open) both;
 }
 @keyframes thread-enter {
@@ -153,8 +157,9 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
   overflow-wrap: anywhere;
   background: var(--teal-wash);
   box-shadow: var(--ghost-well);
-  border-radius: var(--radius-20);
-  border-bottom-right-radius: var(--radius-8);
+  border-radius: var(--radius-card);
+  border-end-end-radius: var(--radius-8);
+  corner-shape: var(--continuous-corner);
   padding: var(--s-3) var(--s-4);
 }
 .amber-message { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); min-width: 0; }
@@ -165,7 +170,8 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
   border: 1px solid var(--raised-edge);
-  border-radius: var(--radius-12);
+  border-radius: var(--radius-card);
+  corner-shape: var(--continuous-corner);
   background: linear-gradient(155deg, var(--bg-surface), #f1f6f1);
   box-shadow: var(--surface-depth);
   padding: var(--s-4);
@@ -219,13 +225,14 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
 .history-rail {
   position: absolute;
   z-index: 6;
-  inset: var(--s-3) auto auto var(--s-3);
-  max-height: calc(100% - 24px);
+  inset: var(--s-4) auto auto var(--chat-inset);
+  max-height: calc(100% - var(--s-8));
   width: 48px;
   padding: 1px;
   background: var(--bg-surface);
   border: 1px solid var(--edge);
-  border-radius: var(--radius-12);
+  border-radius: var(--radius-control);
+  corner-shape: var(--continuous-corner);
   box-shadow: var(--raised-compact);
 }
 .history-controls > strong { margin-inline-end: auto; font-weight: 600; color: var(--text); }
@@ -235,6 +242,7 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
   padding: 0;
   background: var(--glass);
   border-color: var(--raised-edge);
+  border-radius: var(--radius-card);
   backdrop-filter: var(--glass-filter);
   box-shadow: var(--overlay-depth);
   overflow: auto;
@@ -298,13 +306,12 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
 .history-items .btn span, .history-items .btn small, .routine-items .btn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-items .btn small, .routine-items .btn small { color: var(--text-2); font-size: var(--type-12); font-weight: 400; }
 .context-dialog {
-  width: min(820px, calc(100vw - 24px));
-  height: min(760px, calc(100dvh - 24px));
+  width: min(820px, calc(100vw - var(--sheet-left) - var(--sheet-right)));
+  height: min(760px, calc(100dvh - var(--sheet-top) - var(--sheet-bottom)));
   max-width: none;
   max-height: none;
   padding: 0;
   border: 1px solid var(--raised-edge);
-  border-radius: var(--radius-20);
 }
 .context-dialog[open] { display: flex; }
 .context-chat-heading {
@@ -320,17 +327,14 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
 .context-chat-heading p { color: var(--text-2); font-size: var(--type-13); overflow-wrap: anywhere; }
 .is-contextual.is-stage { justify-content: flex-start; }
 .is-contextual.is-stage .context-suggestions { margin-top: auto; padding: var(--s-3) var(--chat-inset); }
-.is-contextual .chat-composer { width: min(calc(100% - var(--chat-inset) * 2), var(--chat-width)); margin-bottom: var(--s-4); }
-@media (max-width: 1080px) {
-  .conversation { --chat-inset: var(--s-4); }
-}
+.is-contextual .chat-composer { width: min(calc(100% - var(--chat-inset) * 2), var(--chat-width)); margin-bottom: var(--chat-inset); }
 @media (max-width: 920px) {
   .history-rail { display: none; }
   .history-rail[data-open="true"] {
     display: block;
     width: min(340px, calc(100vw - var(--chat-inset) * 2));
-    inset: var(--s-2) auto auto var(--chat-inset);
-    max-height: min(480px, calc(100% - 16px));
+    inset: var(--s-4) auto auto var(--chat-inset);
+    max-height: min(480px, calc(100% - var(--s-8)));
   }
   .history-rail-toggle.btn { display: none; }
   .history-controls { padding-inline-start: var(--s-3); }
@@ -338,7 +342,7 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
 @media (max-width: 600px) {
   .history-rail[data-open="true"] {
     width: auto;
-    inset: var(--s-2) var(--chat-inset) auto;
+    inset: var(--s-4) var(--chat-inset) auto;
   }
   .home-intro h1 { font-size: var(--type-30); }
   .is-stage:not(.is-contextual) { padding-top: var(--s-6); }
@@ -383,7 +387,7 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
   display: inline-block;
   margin-left: var(--s-2);
   padding: 0 var(--s-2);
-  border-radius: var(--radius-8);
+  border-radius: var(--radius-pill);
   background: var(--teal-wash);
   color: var(--teal-strong);
   text-transform: capitalize;

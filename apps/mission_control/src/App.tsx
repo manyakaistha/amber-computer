@@ -731,7 +731,7 @@ export function App() {
           )}
         </main>
       </div>
-      <div className="workspace-footer">
+      <div className="workspace-floats">
         <ActivityDock
           jobs={jobs}
           refreshRevision={workspaceRevision}
