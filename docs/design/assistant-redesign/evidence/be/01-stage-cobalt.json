@@ -1,0 +1,88 @@
+{
+  "method": "POST",
+  "path": "/api/assistant/chat",
+  "status": 200,
+  "request": {
+    "message": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+    "input_mode": "text",
+    "page_context": {
+      "job_id": "job_01M8ZS54SRVR8CH95HSXWCXA3R",
+      "request_id": "hitl_6DP7349508VG2XFRCRYQYRE2V2",
+      "view": "chat"
+    }
+  },
+  "response": {
+    "text": "The Cobalt Switchgear approval is ready for your review. Confirming would approve creation of a $1,329,000 purchase order draft; the draft has not yet been created.",
+    "sections": [
+      {
+        "heading": "Current evidence",
+        "body": "Cobalt (V-C), revision A, is the recommended eligible bidder at $1,329,000, which is $121,000 below the $1,450,000 budget cap.",
+        "bullets": [
+          "V-B is $63,250 cheaper after comparison adjustments, but its offered interrupting rating is 65 kA against a requirement of at least 100 kA.",
+          "V-A is ineligible because its forecast delivery is late; its quote also expires before the planned January 11, 2027 award date.",
+          "Cobalt’s October 15, 2027 ship date depends on approved submittals being returned by March 5, 2027; later approvals delay shipment day for day."
+        ],
+        "title": "Current evidence"
+      },
+      {
+        "heading": "What confirmation does",
+        "body": "Confirmation approves the request and releases the listed step to create the purchase order in draft mode. No purchase order is currently recorded, and the order-by date is not set.",
+        "bullets": [
+          "The earlier reviews of V-A’s pricing discrepancy and V-B’s compliance and evidence issues were acknowledged so the recommendation could proceed."
+        ],
+        "title": "What confirmation does"
+      }
+    ],
+    "suggestions": [
+      {
+        "label": "Compare bids",
+        "prompt": "Compare the Cobalt, Meridian, and Northline bids and their eligibility."
+      },
+      {
+        "label": "Review schedule",
+        "prompt": "Explain Cobalt’s shipment conditions and the schedule risks."
+      },
+      {
+        "label": "Review budget",
+        "prompt": "Show how Cobalt’s quote compares with the package budget."
+      }
+    ],
+    "spoken_summary": "Cobalt’s approval is ready for review at one million three hundred twenty-nine thousand dollars. Confirming would release creation of a purchase order draft.",
+    "provider": "codex",
+    "model": "gpt-6.1-terra",
+    "thread_id": "e51e790273f4422c99a872c218c16eaf",
+    "message_id": "0842a3a54764418cb69fbf81021c0f77",
+    "actions": [
+      {
+        "id": "2907581ad4724213ae5cc84106dfbac3",
+        "kind": "approve",
+        "label": "Approve V-C Rev A",
+        "consequence": "Approve this request and release the steps listed in the review.",
+        "money": true,
+        "job_id": "job_01M8ZS54SRVR8CH95HSXWCXA3R",
+        "request_id": "hitl_6DP7349508VG2XFRCRYQYRE2V2",
+        "state": "staged"
+      }
+    ],
+    "as_of": "2026-12-04T05:42:35.439002+00:00",
+    "page_context": {
+      "job_id": "job_01M8ZS54SRVR8CH95HSXWCXA3R",
+      "view": "chat",
+      "request_id": "hitl_6DP7349508VG2XFRCRYQYRE2V2"
+    },
+    "summary": "The Cobalt Switchgear approval is ready for your review. Confirming would approve creation of a $1,329,000 purchase order draft; the draft has not yet been created.",
+    "review": {
+      "facts": [
+        "Approve V-C Rev A",
+        "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+        "The approval releases a purchase order draft."
+      ],
+      "consequence": "Approve this request and release the steps listed in the review.",
+      "citation_ids": [
+        "cit_5d6a8c4b4eb72c79",
+        "cit_6fd36207aac18d43",
+        "cit_b440521f49c5d0a2"
+      ]
+    }
+  }
+}

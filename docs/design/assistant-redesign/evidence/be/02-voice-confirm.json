@@ -1,0 +1,35 @@
+{
+  "method": "POST",
+  "path": "/api/assistant/chat",
+  "status": 200,
+  "request": {
+    "thread_id": "e51e790273f4422c99a872c218c16eaf",
+    "input_mode": "voice",
+    "message": "confirm"
+  },
+  "response": {
+    "text": "Confirm the review using its card, or type confirm when exactly one review is staged.",
+    "sections": [],
+    "spoken_summary": "Confirm the review using its card, or type confirm when exactly one review is staged.",
+    "thread_id": "e51e790273f4422c99a872c218c16eaf",
+    "message_id": "1d8236acf9b74ffcbb7541a603b71e51",
+    "actions": [],
+    "as_of": "2026-12-04T05:42:49.057622+00:00",
+    "page_context": {
+      "job_id": "job_01M8ZS54SRVR8CH95HSXWCXA3R",
+      "view": "chat",
+      "request_id": ""
+    },
+    "summary": "Confirm the review using its card, or type confirm when exactly one review is staged.",
+    "suggestions": [
+      {
+        "label": "Review open requests",
+        "prompt": "What decisions are waiting for review?"
+      },
+      {
+        "label": "Explain the evidence",
+        "prompt": "What evidence supports the current requests?"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "method": "POST",
+  "path": "/api/assistant/actions/2907581ad4724213ae5cc84106dfbac3/execute",
+  "status": 409,
+  "request": {
+    "thread_id": "e51e790273f4422c99a872c218c16eaf",
+    "input_mode": "text",
+    "confirm": true
+  },
+  "response": {
+    "error": {
+      "code": "STALE",
+      "message": "STALE: The review changed. Request a fresh review before confirming."
+    }
+  }
+}
