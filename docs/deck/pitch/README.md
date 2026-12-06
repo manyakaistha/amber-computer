@@ -43,8 +43,9 @@ or warning. `python3 build/before-after.py` writes the before/after sheets.
 
 Open `web/index.html` in Chrome. Use the arrow keys, Space or PageUp/PageDown, or click the left or right third of
 the slide. `#N` opens slide N.
-- **Live (default):** ShaderGradient renders the background. The liquid-glass panels refract that live canvas
-  every frame, and the Tern tile is liquid metal.
+- **Live (default):** ShaderGradient renders the background, breathing slowly around the baked pose (uTime
+  ±0.5 over 16 s), so the light never drifts under text. The liquid-glass panels refract that live canvas every
+  frame, and the Tern tile is liquid metal.
 - **Stills:** `?still=1` shows the baked `art/bg` JPGs. The deck also switches to stills automatically when the
   system asks for reduced motion, when WebGL is unavailable, or if a live layer fails.
 

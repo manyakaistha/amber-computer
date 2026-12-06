@@ -18,8 +18,7 @@ Measured against the renders at commit `c14e151` (see `review/before-after-*.png
 2. **Boxes around everything.** Each fact sat in its own outlined card, so a stat, a tool name and a disclaimer all
    carried the same visual weight. With no hierarchy, the deck looked like an admin dashboard.
 3. **Default-sounding type.** Rockwell Bold over Arial and Courier New are system fonts, and the slab plus Arial
-   pairing is the stock "friendly startup" look. Titles were all centred, all the same size, and set in title
-   case with full stops.
+   pairing is the stock "friendly startup" look. Titles were all centred and all the same size.
 4. **Borrowed chrome.** Every screenshot had fake macOS traffic-light dots, along with rotated "NEW" and
    "STOPPED BY YOU" stamps and a dotted grid paper background. These are template ornaments, not ideas.
 5. **Flat colour on cream.** The cream (sage) background with saturated amber and teal fills had no light and no

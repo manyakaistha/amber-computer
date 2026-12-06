@@ -2,6 +2,7 @@
 //  - overflow: a text block whose set lines are taller or wider than its box;
 //  - collision: two text blocks whose set lines overlap; crowding: under 24 px apart on one line band;
 //  - off-stage: text outside the 1600 x 900 slide, or within 28 px of its bottom or right edge;
+//  - layers: text touching a hairline, crossing or hugging a glass edge, or sitting on a screenshot;
 //  - size: any run under 14 pt.
 // Exits 1 on any finding. Usage: node build/check-layout.mjs
 import { chromium } from "playwright-core";
@@ -75,13 +76,34 @@ for (const s of SLIDES) {
         }));
         if (near) out.push(`${blocks[i].id} crowds ${blocks[j].id} (under 24 px apart on one line)`);
       }
-    return out;
+    return { out, ink: blocks.map((b) => ({ id: b.id, lines: b.lines })) };
   }, SAFE);
-  for (const f of found) problems.push(`slide ${s.n} ${f}`);
+  for (const f of found.out) problems.push(`slide ${s.n} ${f}`);
+  // Text against the slide's other layers (from the spec, in stage px):
+  //  - hairlines: no ink within 8 px of a hairline (LibreOffice sets text a few px lower than Chrome);
+  //  - glass: ink is either clear of a panel or inside it with 12 px to spare (never across its edge);
+  //  - screenshots: no ink on a screenshot.
+  const hit = (a, b, m = 0) => a.left < b.right + m && b.left < a.right + m && a.top < b.bottom + m && b.top < a.bottom + m;
+  const rect = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h });
+  const hairs = s.deco.filter((d) => d.type === "line").map((d) => rect(Math.min(d.x1, d.x2), Math.min(d.y1, d.y2), Math.abs(d.x2 - d.x1), Math.abs(d.y2 - d.y1)));
+  const panes = s.glass.map((g) => rect(g.x, g.y, g.w, g.h));
+  const shots = s.shots.map((h) => rect(h.x, h.y, h.w, h.h));
+  for (const b of found.ink) {
+    const flag = new Set();
+    for (const l of b.lines) {
+      if (hairs.some((h) => hit(l, h, 8))) flag.add("touches a hairline");
+      for (const g of panes) {
+        const inside = l.left >= g.left + 12 && l.right <= g.right - 12 && l.top >= g.top + 12 && l.bottom <= g.bottom - 12;
+        if (hit(l, g) && !inside) flag.add("crosses or hugs a glass edge (keep 12 px inside)");
+      }
+      if (shots.some((h) => hit(l, h))) flag.add("sits on a screenshot");
+    }
+    for (const f of flag) problems.push(`slide ${s.n} ${b.id}: ${f}`);
+  }
 }
 await browser.close();
 if (problems.length) {
   console.error(`layout: ${problems.length} problem(s)\n  ` + problems.join("\n  "));
   process.exit(1);
 }
-console.log("layout: OK (no overflow, no collisions, nothing under 14 pt)");
+console.log("layout: OK (no overflow, collisions, crowding or edge hugging; text clear of hairlines, glass edges and screenshots; nothing under 14 pt)");

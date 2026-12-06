@@ -3,7 +3,8 @@
 //     still live (data-mode="live", not fallen back to a still), screenshot it to review/web/slide-NN.png,
 //     and sample the frame rate over 2 s; then walk back to slide 1 to exercise teardown;
 //  2) reduced motion: with prefers-reduced-motion: reduce the deck must start in still mode;
-//  3) no WebGL: with getContext("webgl"/"webgl2") returning null the deck must show the stills.
+//  3) no WebGL: with getContext("webgl"/"webgl2") returning null the deck must show the stills;
+//  4) Retina: 1440 x 900 at device scale 2, live, slides 1, 3, 4 and 7 screenshotted for glass alignment.
 // Any console error or warning, page error, or network request (the deck must be self-contained) fails the check.
 // Usage: node build/check-web.mjs        (writes review/web/slide-NN.png)
 import { chromium } from "playwright-core";
@@ -89,6 +90,29 @@ const readyOn = (page, n) => page.waitForFunction((n) => window.__slideReady ===
   const ok = await page.$eval("img.still", (im) => im.complete && im.naturalWidth > 0).catch(() => false);
   if (m !== "still" || !ok) problems.push(`no-webgl: expected a loaded still, got mode ${m}, image ${ok}`);
   console.log(`no WebGL: ${m} mode, still image loaded: ${ok}`);
+  await ctx.close();
+}
+
+// 4) Retina at a non-native size: the stage is CSS-scaled and glass samples the gradient in device px,
+//    so alignment is checked where it differs most (1440 x 900, DPR 2, live). Screenshots: review/web/retina-NN.png.
+{
+  const { ctx, page } = await open({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }, "retina");
+  const fps = [];
+  for (const n of [1, 3, 4, 7]) {
+    await page.goto(`${url}#${n}`);
+    await page.reload();
+    await readyOn(page, n);
+    await page.evaluate(() => document.fonts.ready);
+    if ((await mode(page)) !== "live") problems.push(`retina: slide ${n} fell back to its still`);
+    const f = await page.evaluate(() => new Promise((res) => {
+      let k = 0; const t0 = performance.now();
+      const tick = () => { k++; performance.now() - t0 < 2000 ? requestAnimationFrame(tick) : res(k / ((performance.now() - t0) / 1000)); };
+      requestAnimationFrame(tick);
+    }));
+    fps.push(`${n}:${f.toFixed(0)}`);
+    await page.screenshot({ path: join(OUT, `retina-${String(n).padStart(2, "0")}.png`) });
+  }
+  console.log(`retina 1440 x 900 at 2x: live; frames/s over 2 s (headless): ${fps.join(" ")}`);
   await ctx.close();
 }
 

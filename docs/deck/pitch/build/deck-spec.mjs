@@ -124,10 +124,10 @@ const s2 = {
 const need = (h, b) => [[{ t: h, font: "sansSemi", size: 19 }], [{ t: b, color: "MUTED", font: "mono", size: 15 }]];
 const s3 = {
   bg: "handoff",
-  glass: [{ x: 300, y: 396, w: 720, h: 352, r: 30, style: "ember" }, { x: 96, y: 776, w: 1408, h: 96, r: 26, style: "smoke" }],
+  glass: [{ x: 300, y: 396, w: 720, h: 352, r: 30, style: "ember" }, { x: 96, y: 768, w: 1408, h: 108, r: 26, style: "smoke" }],
   art: [{ char: "amber-talk", x: 40, y: 462, h: 290 }],
   metal: [{ x: 1384, y: 70, size: 120, mark: "tile" }],
-  deco: [hair(464, 796, 464, 852, 0.2), hair(816, 796, 816, 852, 0.2), hair(1168, 796, 1168, 852, 0.2)],
+  deco: [hair(464, 792, 464, 852, 0.2), hair(816, 792, 816, 852, 0.2), hair(1168, 792, 1168, 852, 0.2)],
   text: [
     kicker("AMBER, THE CALLER  ·  TERN, THE CREW"),
     T("title", 96, 112, 900, 260, ["Amber delegates.", "Tern does the weeks."], { font: "serif", size: 64, line: 0.95 }),
@@ -135,10 +135,10 @@ const s3 = {
     T("nine", 1080, 150, 170, 250, ["9"], { font: "serif", size: 160, color: "SEA", line: 0.86 }),
     T("nine-label", 1230, 214, 270, 160, ["MCP tools: everything Amber needs to run a job that takes weeks."], { size: 17, line: 1.08 }),
     T("tools", 1084, 420, 420, 300, [[{ t: "create_procurement_job" }], [{ t: "get_job_state" }], [{ t: "steer_job" }], [{ t: "resolve_hitl_approval" }], [{ t: "cancel_job" }], [{ t: "+ 4 more", color: "MUTED", font: "mono" }]], { font: "monoMedium", size: 16, color: "SEA", gap: 5 }),
-    T("n1", 136, 792, 310, 76, need("Remembers", "durable event log"), { gap: 1 }),
-    T("n2", 496, 792, 310, 76, need("Sends once", "idempotency ledger"), { gap: 1 }),
-    T("n3", 848, 792, 310, 76, need("Shows its work", "file, page and box"), { gap: 1 }),
-    T("n4", 1200, 792, 290, 76, need("Asks first", "human approval"), { gap: 1 }),
+    T("n1", 136, 786, 310, 76, need("Remembers", "durable event log"), { gap: 1 }),
+    T("n2", 496, 786, 310, 76, need("Sends once", "idempotency ledger"), { gap: 1 }),
+    T("n3", 848, 786, 310, 76, need("Shows its work", "file, page and box"), { gap: 1 }),
+    T("n4", 1200, 786, 290, 76, need("Asks first", "human approval"), { gap: 1 }),
   ],
 };
 
@@ -154,7 +154,7 @@ const s4 = {
   bg: "deep",
   glass: [
     ...stations.map((_, i) => ({ x: SX(i) - 44, y: 402, w: 88, h: 88, r: 44, style: "bead" })),
-    { x: 96, y: 680, w: 1408, h: 180, r: 30, style: "smoke" },
+    { x: 96, y: 676, w: 1408, h: 192, r: 30, style: "smoke" },
   ],
   art: [
     { char: "crew-scout", x: 860, y: 88, h: 196 },
@@ -162,14 +162,14 @@ const s4 = {
     { char: "crew-checkers", x: 1176, y: 88, h: 196 },
     { char: "crew-forecast", x: 1334, y: 88, h: 196 },
   ],
-  deco: [hair(SX(0) + 52, 446, SX(4) - 52, 446, 0.32)],
+  deco: [0, 1, 2, 3].map((i) => hair(SX(i) + 52, 446, SX(i + 1) - 52, 446, 0.32)),
   text: [
     kicker("HOW IT WORKS"),
     T("title", 96, 112, 760, 262, ["One goal in.", "A cited packet out."], { font: "serif", size: 64, line: 0.95 }),
     ...stations.map(([h], i) => T(`n${i + 1}`, SX(i) - 44, 418, 88, 56, [String(i + 1)], { font: "serif", size: 34, align: "center", line: 0.9, color: i === 2 ? "AMBER" : "PAPER" })),
     ...stations.map(([h, b], i) => T(`s${i + 1}`, SX(i) - 144, 512, 288, 164, [[{ t: h, font: "sansSemi", size: 20 }], [{ t: b, color: "MUTED" }]], { size: 16, align: "center", gap: 4, line: 1.05 })),
-    T("revb-h", 136, 712, 400, 150, ["Revision B lands mid-flight."], { font: "serif", size: 36, color: "AMBER", line: 0.95 }),
-    T("revb", 580, 712, 890, 130, ["Tern re-runs only what the revision touches. Gate T-03: 8 steps re-run, 3 satisfied, 3 pending, 20 untouched, matching the oracle. The pre-revision approval is refused (STALE_NONCE)."], { size: 18, line: 1.08 }),
+    T("revb-h", 136, 700, 400, 150, ["Revision B lands mid-flight."], { font: "serif", size: 36, color: "AMBER", line: 0.95 }),
+    T("revb", 580, 708, 890, 130, ["Tern re-runs only what the revision touches. Gate T-03: 8 steps re-run, 3 satisfied, 3 pending, 20 untouched, matching the oracle. The pre-revision approval is refused (STALE_NONCE)."], { size: 18, line: 1.08 }),
   ],
 };
 
@@ -254,22 +254,22 @@ const stats = [
   ["8 · 20", "steps re-run · steps untouched when Revision B lands", "eval T-03 · gate", "PAPER"],
   ["850", "non-live tests passed on the integrated build, 8 deselected", "PROGRESS.md · gate", "PAPER"],
 ];
-const GX = (i) => 96 + (i % 3) * 484, GY = (i) => 226 + Math.floor(i / 3) * 226;
+const GX = (i) => 96 + (i % 3) * 484, GY = (i) => 222 + Math.floor(i / 3) * 220;
 const s9 = {
   bg: "deep",
-  glass: [{ x: 96, y: 676, w: 1408, h: 200, r: 28, style: "smoke" }],
-  deco: [hair(548, 238, 548, 652, 0.18), hair(1032, 238, 1032, 652, 0.18), hair(96, 444, 1504, 444, 0.18)],
+  glass: [{ x: 96, y: 668, w: 1408, h: 208, r: 28, style: "smoke" }],
+  deco: [hair(548, 234, 548, 640, 0.18), hair(1032, 234, 1032, 640, 0.18)],
   text: [
     T("title", 96, 44, 1408, 110, ["The receipts: what the evals prove"], { font: "serif", size: 54, line: 0.95 }),
     T("sub", 96, 164, 1408, 34, ["Every accuracy check runs on one synthetic fixture and its oracle. Sources and commands: speaker notes."], { size: 16, color: "MUTED" }),
     ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}n`, GX(i), GY(i), 430, 108, [n], { font: "serif", size: 60, color: col, line: 0.85 })),
-    ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}l`, GX(i), GY(i) + 104, 420, 80, [l], { size: 17, line: 1.04 })),
-    ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}s`, GX(i), GY(i) + 184, 420, 28, [s], { font: "monoMedium", size: 14, color: "SEA" })),
-    T("m-k", 136, 696, 600, 28, ["MODELS, COST, SPEED"], { font: "monoMedium", size: 14, color: "AMBER_SOFT", track: 2 }),
-    T("m1", 136, 732, 270, 138, ["Default run: 0 paid model calls. The math is plain Python."], { size: 15, line: 1.05 }),
-    T("m2", 436, 732, 540, 138, ["Models: claude-sonnet-5-5 and gpt-5.4-mini (opt-in), gpt-6.1-terra via Codex (chat), faster-whisper (local speech), ElevenLabs Flash v2.5 (voice)."], { size: 15, line: 1.05 }),
-    T("m3", 1006, 732, 230, 138, ["Speed: both demo jobs end to end in 72.5 s (one replay run)."], { size: 15, line: 1.05 }),
-    T("m4", 1266, 732, 220, 138, [[{ t: "Live cost per run: INCONCLUSIVE", font: "sansSemi", color: "AMBER" }, ", no production key yet."]], { size: 15, line: 1.05 }),
+    ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}l`, GX(i), GY(i) + 96, 420, 80, [l], { size: 17, line: 1.04 })),
+    ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}s`, GX(i), GY(i) + 170, 420, 28, [s], { font: "monoMedium", size: 14, color: "SEA" })),
+    T("m-k", 136, 688, 600, 28, ["MODELS, COST, SPEED"], { font: "monoMedium", size: 14, color: "AMBER_SOFT", track: 2 }),
+    T("m1", 136, 722, 270, 138, ["Default run: 0 paid model calls. The math is plain Python."], { size: 15, line: 1.05 }),
+    T("m2", 436, 722, 540, 138, ["Models: claude-sonnet-5-5 and gpt-5.4-mini (opt-in), gpt-6.1-terra via Codex (chat), faster-whisper (local speech), ElevenLabs Flash v2.5 (voice)."], { size: 15, line: 1.05 }),
+    T("m3", 1006, 722, 230, 138, ["Speed: both demo jobs end to end in 72.5 s (one replay run)."], { size: 15, line: 1.05 }),
+    T("m4", 1266, 722, 220, 138, [[{ t: "Live cost per run: INCONCLUSIVE", font: "sansSemi", color: "AMBER" }, ", no production key yet."]], { size: 15, line: 1.05 }),
   ],
 };
 
@@ -283,16 +283,16 @@ const JY = (i) => 340 + i * 110;
 const s10 = {
   bg: "horizon",
   metal: [{ x: 1254, y: 36, size: 250, mark: "tile" }],
-  glass: [{ x: 836, y: 306, w: 668, h: 468, r: 30, style: "smoke" }, { x: 96, y: 792, w: 1408, h: 84, r: 26, style: "smoke" }],
+  glass: [{ x: 836, y: 306, w: 668, h: 468, r: 30, style: "smoke" }, { x: 96, y: 786, w: 1408, h: 92, r: 26, style: "smoke" }],
   text: [
     T("title", 96, 48, 1000, 262, ["Built for the weeks", "Amber can’t babysit"], { font: "serif", size: 62, line: 0.95 }),
     T("jk", 96, 306, 700, 28, ["KAYA’S JUDGING WEIGHTS"], { font: "monoMedium", size: 14, color: "SEA", track: 2 }),
     ...judge.map(([p], i) => T(`jp${i + 1}`, 96, JY(i), 140, 80, [p], { font: "serif", size: 44, color: "AMBER", line: 0.9 })),
     ...judge.map(([p, h, b], i) => T(`jt${i + 1}`, 240, JY(i) + 2, 570, 110, [[{ t: h, font: "sansSemi", size: 18 }], [{ t: b, color: "MUTED" }]], { size: 15, line: 1.02, gap: 1 })),
     T("shipped", 872, 334, 600, 432, [[{ t: "Shipped beyond Round 1", font: "serif", size: 30, color: "AMBER" }], ["Identity and roles · Gmail MCP intake with quarantine · backup and restore · uncertain-send reconciliation · PO lifecycle tools · adaptive planning · an MCP interop pack for Kaya"], [{ t: "Next", font: "serif", size: 30, color: "AMBER" }], ["A variant suite with a held-out split for accuracy numbers, and a live cost run with a production key."]], { size: 16, line: 1.04, gap: 8 }),
-    T("team", 128, 806, 650, 30, ["Team: {{TBD: team names and affiliations}}"], { font: "sansSemi", size: 16 }),
-    T("repo", 876, 808, 596, 30, ["github.com/manyakaistha/amber-computer"], { font: "monoMedium", size: 14, color: "SEA", align: "right" }),
-    T("disclaimer", 128, 840, 1360, 28, ["MCP-compatible, independent implementation; not affiliated with or endorsed by Kaya or its Amber product. Synthetic data."], { size: 14, color: "MUTED" }),
+    T("team", 128, 800, 650, 30, ["Team: {{TBD: team names and affiliations}}"], { font: "sansSemi", size: 16 }),
+    T("repo", 876, 802, 596, 30, ["github.com/manyakaistha/amber-computer"], { font: "monoMedium", size: 14, color: "SEA", align: "right" }),
+    T("disclaimer", 128, 834, 1360, 28, ["MCP-compatible, independent implementation; not affiliated with or endorsed by Kaya or its Amber product. Synthetic data."], { size: 14, color: "MUTED" }),
   ],
 };
 

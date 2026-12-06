@@ -8,6 +8,7 @@
 // Keys: arrows / PageUp / PageDown / Space / Home / End; click the right or left third to move.
 import React, { useEffect, useLayoutEffect, useRef, useState, Component } from "react";
 import { createRoot } from "react-dom/client";
+import { useFrame } from "@react-three/fiber";
 import { ShaderGradientCanvas, ShaderGradient } from "@shadergradient/react";
 import { SLIDES, STAGE, PT, C, FONTS, GRADIENTS, FILL, GLASS, METAL, NATURAL_LINE } from "../../build/deck-spec.mjs";
 import { GlassPanel } from "./glass.js";
@@ -79,6 +80,19 @@ function TextBlock({ b }) {
 }
 
 // ---------- live layers ----------
+// Live motion is bounded. ShaderGradient's own clock sets uTime to the elapsed seconds, which starts away
+// from the baked pose and wanders further every second (the light drifts under text and turns olive).
+// Instead its clock stays off and uTime breathes around the baked value: +/-0.5 over 16 s, a range in
+// which the light stays where the bake (and the contrast check) put it.
+const BREATH = { amp: 0.5, period: 16 };
+function Breathe({ base }) {
+  useFrame(({ scene, clock }) => {
+    const u = scene.getObjectByName("shadergradient-mesh")?.material?.userData?.uTime;
+    if (u) u.value = base + BREATH.amp * Math.sin((2 * Math.PI * clock.getElapsedTime()) / BREATH.period);
+  });
+  return null;
+}
+
 function Gradient({ name, cfg, onCanvas }) {
   const ref = useRef(null);
   const g = { ...GRADIENTS[name], ...cfg, ...CFG };
@@ -92,11 +106,12 @@ function Gradient({ name, cfg, onCanvas }) {
     find();
     return () => cancelAnimationFrame(raf);
   }, [name]);
-  const props = { ...g, animate: FROZEN ? "off" : g.animate, enableTransition: false, control: "props" };
+  const props = { ...g, animate: "off", enableTransition: false, control: "props" };
   return (
     <div ref={ref} style={{ position: "absolute", inset: 0 }}>
       <ShaderGradientCanvas style={{ position: "absolute", inset: 0 }} pixelDensity={FROZEN ? 1 : Math.min(devicePixelRatio, 1.5)} fov={45} lazyLoad={false} preserveDrawingBuffer pointerEvents="none">
         <ShaderGradient {...props} />
+        {!FROZEN && <Breathe base={g.uTime} />}
       </ShaderGradientCanvas>
     </div>
   );
