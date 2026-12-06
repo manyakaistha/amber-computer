@@ -1,0 +1,20 @@
+{
+  "app_sha": "fd2a35ddd9ddba26ee59e4d314725082c6c69cc4",
+  "verification_script_sha256": "a8ea1179e9a7113a288a09a562a4ff466d2440be100e956f216819dc52586a7a",
+  "files": {
+    "README.md": "983bfee0717203524067a3d5137eb284117e6ba57c7241b261dc4490e5b6dda4",
+    "chat-briefing.png": "8563d93f34fbb7f02cbf8ed946f5d896a2c262161464f350600413f1f4c436a3",
+    "chat-home.png": "3432adaccda185d1584963704f32b1a487391efadba52b01f3f2bd9c0448c711",
+    "chat-mobile.png": "d76b815dea3175343ce84b217fd9d6d893fefa0ee00f752f914a8914e070dfd5",
+    "contextual-dialog.png": "3a0122e5abd53843e6fa787571617968c36f91c55e764bf3f9845d62aaf2d159",
+    "conversation-verification.json": "6d379b0b6e0b02d0a8ef23a7e0cb82eadf25c3a9b2ca705807b6d75143c09f02",
+    "draft-receipt.png": "4c4737d543302ac84591db0ac34c139cce8ebdaa70fc8c67d1ec42908882cf73",
+    "microphone-denied.png": "26951c3621cd64030c3c207ab863231f6940d81ccc340e0d94a8b25caf93ceb2",
+    "navigation-verification.json": "3380c39a0b8e202316a7bdc8dc26f37bfb4cf6ba18418ab639fdf1fb33e2fa02",
+    "request-verification.json": "6f2fb4ca51abffd8f0fd7c6ed78cc9aefd9bd394ebfd0d09a1d1e12d4389c717",
+    "review-verification.json": "d63fb56994bc03ee6593942dbdf1fd8949f22595b098b1cdbc53d3df76a9fc40",
+    "stale-approval-verification.json": "16bb6ff8537c1cd2e6fd1bf79066bd5e7027d73b7a7d86582db0fd2802933e4d",
+    "voice-listening.png": "0e36d6c1bcea796c21c211def66c96c505b31a233cef8af218b65c8c545a6902",
+    "voice-transcript.png": "1ccbea0a5a92f6a677c30d3d20d9bc83bc26a67574e8a8e80dd16ea87e56ba02"
+  }
+}

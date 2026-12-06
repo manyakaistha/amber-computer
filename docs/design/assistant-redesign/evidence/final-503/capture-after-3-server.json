@@ -1,0 +1,6 @@
+{
+  "source": "amberd.cli.log",
+  "events": [
+    "2026-12-04 17:05:16,370 amberd.assistant_api Assistant chat disconnected: ClientDisconnected"
+  ]
+}

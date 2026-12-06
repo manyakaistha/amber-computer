@@ -139,7 +139,8 @@ def promote_ready(c: sqlite3.Connection, job_id: str, dag: Dag | None = None) ->
 
 
 def claim_ready(c: sqlite3.Connection, *, now: str, limit: int, owner: str, lease_until: str,
-                job_id: str | None = None, exclude: set[tuple[str, str]] | None = None) -> list[dict[str, Any]]:
+                job_id: str | None = None, exclude: set[tuple[str, str]] | None = None,
+                exclude_jobs: set[str] | None = None) -> list[dict[str, Any]]:
     q = ("SELECT job_id, node_id, node_type, params, attempt, max_attempts FROM dag_nodes WHERE status='READY'"
          " AND (next_attempt_at IS NULL OR next_attempt_at<=?)"
          " AND job_id NOT IN (SELECT job_id FROM jobs WHERE status='CANCELLED')")
@@ -153,6 +154,8 @@ def claim_ready(c: sqlite3.Connection, *, now: str, limit: int, owner: str, leas
         if len(claimed) >= limit:
             break
         if exclude and (r["job_id"], r["node_id"]) in exclude:  # old task still finishing: claim it later
+            continue
+        if exclude_jobs and r["job_id"] in exclude_jobs:  # a cancel of this job is in progress
             continue
         attempt = r["attempt"] + 1
         c.execute("UPDATE dag_nodes SET attempt=?, lease_owner=?, lease_expires_at=?, next_attempt_at=NULL"

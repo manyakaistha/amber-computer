@@ -1,0 +1,28 @@
+{
+  "app_sha": "f40cb050fd3237aaf08331a75e33bdea8cd1a784",
+  "baseline_sha": "201775e801966acfe00fbcbda2f8a4d495438882",
+  "backend_base": "70b0f33",
+  "data": "scripts/demo.py deterministic replay; local mock providers; supplier names retain SYNTHETIC fixture label",
+  "commands": [
+    "npm run build --prefix apps/mission_control",
+    "uv run --no-project --with playwright python scripts/verify_independent_ui.py --out docs/design/independent-workspace/manager-evidence --record-motion",
+    "uv run --no-project --with playwright python scripts/verify_independent_ui.py --out docs/design/independent-workspace/manager-evidence --stale-only",
+    "uv run --all-packages --with playwright python scripts/verify_manager_requests.py --db var/manager-capture.PVKdyA/harness.db --out docs/design/independent-workspace/manager-evidence/request-controls"
+  ],
+  "observed": [
+    "Build passed with existing bundle-size/dependency-directive warnings",
+    "Connected full replay passed, one local PO draft, page_errors empty",
+    "Stale approval refused with draft count unchanged",
+    "Real composer budget edit and review note persisted",
+    "Inert seeded multi-option contract fixture preserved use_attachment; zero job effects",
+    "Desktop action visible and source PDF rendered; mobile cells fit and controls do not cover text"
+  ],
+  "motion_note": "Actual local response delivery delayed 2400ms only to expose pending state; not a latency measurement. Reduced-motion state verified. Raw full-session recording excluded from Git.",
+  "limitations": [
+    "No live-provider or production sends/orders",
+    "Remote reviewers inspected exact source; only local Luna/coordinator used browser",
+    "No measured human proficiency result",
+    "Other domain workflow briefs, ownership/project scope, report body and guided reconciliation remain follow-ups"
+  ],
+  "receipt_capture": "draft-receipt.png is a direct DOM-region capture of the persisted WorkResult in a fresh overview navigation, after the transient success animation."
+}

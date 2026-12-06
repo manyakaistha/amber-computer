@@ -1,0 +1,153 @@
+{
+  "base": "http://127.0.0.1:8800",
+  "provider": "codex",
+  "started_at": "2026-12-04T06:05:52.521742+00:00",
+  "finished_at": "2026-12-04T06:07:13.667166+00:00",
+  "expect_expiry": true,
+  "expect_outcome": true,
+  "allow_unavailable": false,
+  "exit_code": 0,
+  "steps": [
+    {
+      "step": 1,
+      "name": "brief",
+      "transcript": "01-brief.json",
+      "observed": {
+        "job_id": "job_01M8ZTGRNZAKD4GD8X0ABAC5R9",
+        "request_id": "hitl_S9Y980RRM5TEANK2GZ1KR3CTDH",
+        "title": "Approve V-C Rev A"
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 2,
+      "name": "chat-money-action",
+      "transcript": "02-chat-money-action.json",
+      "observed": {
+        "thread_id": "5474f53d5cef48e3a00b413c11d97c45",
+        "action_id": "4a22cd9a887346bc91e54dee2d816cb6",
+        "action_state": "staged",
+        "suggestions": 3
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 3,
+      "name": "stage",
+      "transcript": "03-stage.json",
+      "observed": {
+        "action_id": "4a22cd9a887346bc91e54dee2d816cb6",
+        "state": "staged"
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 4,
+      "name": "voice-confirm",
+      "transcript": "04-voice-confirm.json",
+      "observed": {
+        "before": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        },
+        "after": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 5,
+      "name": "typed-confirm",
+      "transcript": "05-typed-confirm.json",
+      "observed": {
+        "before": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        },
+        "after": {
+          "ledger_entries": 5,
+          "drafted": 1,
+          "issued": 4,
+          "purchase_orders": 1
+        },
+        "receipt_id": "rcpt_16a053b70a7facfb3d17504b",
+        "po_number": "PO-DC02-000123"
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 6,
+      "name": "stale-replay",
+      "transcript": "06-stale-replay.json",
+      "observed": {
+        "http_status": 409,
+        "code": "STALE",
+        "before": {
+          "ledger_entries": 5,
+          "drafted": 1,
+          "issued": 4,
+          "purchase_orders": 1
+        },
+        "after": {
+          "ledger_entries": 5,
+          "drafted": 1,
+          "issued": 4,
+          "purchase_orders": 1
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 7,
+      "name": "thread-history",
+      "transcript": "07-thread-history.json",
+      "observed": {
+        "thread_id": "5474f53d5cef48e3a00b413c11d97c45",
+        "messages": 6,
+        "verified_turns": 3
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 8,
+      "name": "routine-detection",
+      "transcript": "08-routine-detection.json",
+      "observed": {
+        "created_by_detect": 1,
+        "routine_id": "6e7db63d15a54980b96d9cfb5973d6cf",
+        "uses": 3
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 9,
+      "name": "expiry",
+      "transcript": "09-expiry.json",
+      "observed": {
+        "action_id": "1e07fa0d0aa543d28965339fb191c56d",
+        "state": "expired",
+        "before": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        },
+        "after": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        }
+      },
+      "status": "PASS"
+    }
+  ]
+}

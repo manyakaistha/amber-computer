@@ -1,0 +1,153 @@
+{
+  "base": "http://127.0.0.1:9020",
+  "provider": "codex",
+  "started_at": "2026-12-04T11:30:19.864637+00:00",
+  "finished_at": "2026-12-04T11:31:56.415610+00:00",
+  "expect_expiry": true,
+  "expect_outcome": true,
+  "allow_unavailable": false,
+  "exit_code": 0,
+  "steps": [
+    {
+      "step": 1,
+      "name": "brief",
+      "transcript": "01-brief.json",
+      "observed": {
+        "job_id": "job_01M90D2R2DA9KC7F2ZW3HC56KB",
+        "request_id": "hitl_Y4DM8GME0XBFGR2E9AZM0YFWQF",
+        "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A"
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 2,
+      "name": "chat-money-action",
+      "transcript": "02-chat-money-action.json",
+      "observed": {
+        "thread_id": "9bc9cb43d85742d2af5d669b1b4af0c7",
+        "action_id": "bab218e8db2343459003c8f052dcfa44",
+        "action_state": "staged",
+        "suggestions": 3
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 3,
+      "name": "stage",
+      "transcript": "03-stage.json",
+      "observed": {
+        "action_id": "bab218e8db2343459003c8f052dcfa44",
+        "state": "staged"
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 4,
+      "name": "voice-confirm",
+      "transcript": "04-voice-confirm.json",
+      "observed": {
+        "before": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        },
+        "after": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 5,
+      "name": "typed-confirm",
+      "transcript": "05-typed-confirm.json",
+      "observed": {
+        "before": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        },
+        "after": {
+          "ledger_entries": 5,
+          "drafted": 1,
+          "issued": 4,
+          "purchase_orders": 1
+        },
+        "receipt_id": "rcpt_7ea92e9c2f23aff0ae9be660",
+        "po_number": "PO-DC02-000123"
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 6,
+      "name": "stale-replay",
+      "transcript": "06-stale-replay.json",
+      "observed": {
+        "http_status": 409,
+        "code": "STALE",
+        "before": {
+          "ledger_entries": 5,
+          "drafted": 1,
+          "issued": 4,
+          "purchase_orders": 1
+        },
+        "after": {
+          "ledger_entries": 5,
+          "drafted": 1,
+          "issued": 4,
+          "purchase_orders": 1
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 7,
+      "name": "thread-history",
+      "transcript": "07-thread-history.json",
+      "observed": {
+        "thread_id": "9bc9cb43d85742d2af5d669b1b4af0c7",
+        "messages": 6,
+        "verified_turns": 3
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 8,
+      "name": "routine-detection",
+      "transcript": "08-routine-detection.json",
+      "observed": {
+        "created_by_detect": 1,
+        "routine_id": "cbf0bc72d4c14e31b822c28ff960fff7",
+        "uses": 3
+      },
+      "status": "PASS"
+    },
+    {
+      "step": 9,
+      "name": "expiry",
+      "transcript": "09-expiry.json",
+      "observed": {
+        "action_id": "654df2ebbce54856aa8907a84fc3c8b3",
+        "state": "expired",
+        "before": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        },
+        "after": {
+          "ledger_entries": 4,
+          "drafted": 0,
+          "issued": 4,
+          "purchase_orders": 0
+        }
+      },
+      "status": "PASS"
+    }
+  ]
+}

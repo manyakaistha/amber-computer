@@ -1,0 +1,16 @@
+{
+  "app_sha": "d7e4e5ddf73a722c1e9445c6b4f0be75260eba3d",
+  "desktop": [
+    1440,
+    1000
+  ],
+  "mobile": [
+    390,
+    844
+  ],
+  "desktop_action_in_view": true,
+  "source_return_restores_focus": true,
+  "cancel_decline_keeps_request_actionable": true,
+  "mobile_cells_fit": true,
+  "mobile_footer_in_normal_flow": true
+}

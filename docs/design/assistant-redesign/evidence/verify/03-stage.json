@@ -1,0 +1,46 @@
+{
+  "step": 3,
+  "name": "stage",
+  "transcript": "03-stage.json",
+  "observed": {
+    "action_id": "ec3e278119264a9d9307ef5965d40026",
+    "state": "staged"
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T05:59:15.835230+00:00",
+      "method": "POST",
+      "path": "/api/assistant/actions/ec3e278119264a9d9307ef5965d40026/stage",
+      "request": {
+        "thread_id": "3be4bbf0691a4581baf41f05c753510c"
+      },
+      "status": 200,
+      "response": {
+        "action": {
+          "id": "ec3e278119264a9d9307ef5965d40026",
+          "kind": "approve",
+          "label": "Approve V-C Rev A",
+          "consequence": "Approve this request and release the steps listed in the review.",
+          "money": true,
+          "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+          "request_id": "hitl_DVNC2FS7CWWSFHCGVGT0K1Q4K4",
+          "state": "staged"
+        },
+        "review": {
+          "facts": [
+            "Approve V-C Rev A",
+            "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+            "The approval releases a purchase order draft."
+          ],
+          "consequence": "Approve this request and release the steps listed in the review.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,398 @@
+{
+  "step": 7,
+  "name": "thread-history",
+  "transcript": "07-thread-history.json",
+  "observed": {
+    "thread_id": "50432db680ca4558b787a5efa23ddecb",
+    "messages": 6,
+    "verified_turns": 3
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T08:37:59.518655+00:00",
+      "method": "GET",
+      "path": "/api/assistant/threads",
+      "status": 200,
+      "response": [
+        {
+          "id": "50432db680ca4558b787a5efa23ddecb",
+          "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+          "updated_at": "2026-12-04T08:37:56.995950+00:00",
+          "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+          "preview": "confirm"
+        },
+        {
+          "id": "55bb966aed3042f0927c1efe2328ba95",
+          "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+          "updated_at": "2026-12-04T08:37:52.967714+00:00",
+          "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+          "preview": "confirm"
+        }
+      ]
+    },
+    {
+      "at": "2026-12-04T08:37:59.519326+00:00",
+      "method": "GET",
+      "path": "/api/assistant/threads/50432db680ca4558b787a5efa23ddecb",
+      "status": 200,
+      "response": {
+        "id": "50432db680ca4558b787a5efa23ddecb",
+        "title": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+            "id": "77a75d377d1b47baaf7363ad55c0b6be",
+            "created_at": "2026-12-04T08:37:25.963238+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review. Confirming the request would authorize an unissued purchase order draft for $1,329,000; the supplier would not be notified.",
+            "id": "16d5a3013a47471a9d42c762b538ffef",
+            "created_at": "2026-12-04T08:37:25.963238+00:00",
+            "reply": {
+              "text": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review. Confirming the request would authorize an unissued purchase order draft for $1,329,000; the supplier would not be notified.",
+              "sections": [
+                {
+                  "heading": "Evidence",
+                  "body": "The package is needed by Dec 1, 2027, and has a $1,450,000 budget cap. Cobalt\u2019s quote is $121,000 below that cap and is the only quote marked eligible.",
+                  "bullets": [
+                    "Cobalt\u2019s quote calls for shipment on Oct 15, 2027, provided approved submittals are returned by Mar 5, 2027; later returns delay shipment day for day.",
+                    "Meridian Power Systems (SYNTHETIC) is $63,250 cheaper after comparison adjustments, but its offered interrupting rating is 65 kA against a requirement of at least 100 kA.",
+                    "Northline Electrical Supply (SYNTHETIC) has a forecast date of Dec 13, 2027, and its quote expires on Jan 5, 2027, before the planned Jan 11, 2027 award. Its line items also exceed its printed total by $54,000."
+                  ],
+                  "title": "Evidence"
+                },
+                {
+                  "heading": "Review",
+                  "body": "The purchase order draft is pending this review. An order-by date has not been set.",
+                  "bullets": [],
+                  "title": "Review"
+                }
+              ],
+              "suggestions": [
+                {
+                  "label": "Compare quotes",
+                  "prompt": "Compare the switchgear quotes and explain the price adjustments."
+                },
+                {
+                  "label": "Review schedule",
+                  "prompt": "Explain the schedule risks for Cobalt Switchgear Co. (SYNTHETIC)."
+                },
+                {
+                  "label": "Examine Meridian",
+                  "prompt": "Explain the specification issue in Meridian Power Systems (SYNTHETIC) Revision A."
+                }
+              ],
+              "spoken_summary": "Cobalt\u2019s quote is under budget and is the only one marked eligible. Confirming the review would authorize an unissued purchase order draft without notifying the supplier.",
+              "provider": "codex",
+              "model": "gpt-6.1-terra",
+              "outcome": {
+                "kind": "approved",
+                "text": "Approval recorded.",
+                "receipt_ids": [
+                  "rcpt_9ab6a0b9ed63c8a06350f616"
+                ]
+              },
+              "thread_id": "50432db680ca4558b787a5efa23ddecb",
+              "message_id": "16d5a3013a47471a9d42c762b538ffef",
+              "actions": [
+                {
+                  "id": "35831adaf8be40cb80acf893f5b5c835",
+                  "kind": "approve",
+                  "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "consequence": "Approval creates an unissued draft. No supplier notification.",
+                  "money": true,
+                  "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                  "request_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+                  "state": "done",
+                  "receipt": {
+                    "hitl_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+                    "status": "APPROVED",
+                    "job_status": "RUNNING",
+                    "resumed_nodes": [
+                      "hitl_award"
+                    ],
+                    "invalidated_nodes": [],
+                    "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                    "receipt_id": "35831adaf8be40cb80acf893f5b5c835",
+                    "action_id": "35831adaf8be40cb80acf893f5b5c835",
+                    "kind": "approve",
+                    "dispatch_receipts": [
+                      {
+                        "receipt_id": "rcpt_9ab6a0b9ed63c8a06350f616",
+                        "effect_node_id": "po_draft",
+                        "request_hash": "e277d24c6e490b4a52c2f046d4714d2f372e6866382c59c55d2acc1a2f56bcab"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "as_of": "2026-12-04T08:37:07.912809+00:00",
+              "page_context": {
+                "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                "view": "chat",
+                "request_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B"
+              },
+              "summary": "Cobalt Switchgear Co. (SYNTHETIC) Revision A is ready for your review. Confirming the request would authorize an unissued purchase order draft for $1,329,000; the supplier would not be notified.",
+              "guard": {
+                "removed": 0
+              },
+              "review": {
+                "facts": [
+                  "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+                  "Budget cap: $1,450,000 ($121,000 under cap).",
+                  "Need date: Dec 1, 2027.",
+                  "Planned award date: Jan 11, 2027."
+                ],
+                "details": [
+                  "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+                  "Budget cap: USD 1,450,000",
+                  "Need date: 2027-12-01",
+                  "Vendor quote: USD 1,329,000",
+                  "Owner adders: USD 0",
+                  "Leveled comparison total: USD 1,329,000",
+                  "Planned award date: 2027-01-11",
+                  "Order-by date: not set",
+                  "As of: 2026-12-04 (engine clock (UTC date))",
+                  "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+                  "Effect: erp.create_po_draft (DRAFT)"
+                ],
+                "consequence": "Approval creates an unissued draft. No supplier notification.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              },
+              "executed": [
+                {
+                  "hitl_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+                  "status": "APPROVED",
+                  "job_status": "RUNNING",
+                  "resumed_nodes": [
+                    "hitl_award"
+                  ],
+                  "invalidated_nodes": [],
+                  "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                  "receipt_id": "35831adaf8be40cb80acf893f5b5c835",
+                  "action_id": "35831adaf8be40cb80acf893f5b5c835",
+                  "kind": "approve",
+                  "dispatch_receipts": [
+                    {
+                      "receipt_id": "rcpt_9ab6a0b9ed63c8a06350f616",
+                      "effect_node_id": "po_draft",
+                      "request_hash": "e277d24c6e490b4a52c2f046d4714d2f372e6866382c59c55d2acc1a2f56bcab"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "role": "user",
+            "content": "confirm",
+            "id": "3a923ac4adfa486fb9acb125a1039450",
+            "created_at": "2026-12-04T08:37:54.977729+00:00",
+            "input_mode": "voice"
+          },
+          {
+            "role": "assistant",
+            "content": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+            "id": "16fa4049b7204e5fa9c6c35a3f398e3b",
+            "created_at": "2026-12-04T08:37:54.977729+00:00",
+            "reply": {
+              "text": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+              "sections": [],
+              "spoken_summary": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+              "outcome": {
+                "kind": "approved",
+                "text": "Approval recorded.",
+                "receipt_ids": [
+                  "rcpt_9ab6a0b9ed63c8a06350f616"
+                ]
+              },
+              "thread_id": "50432db680ca4558b787a5efa23ddecb",
+              "message_id": "16fa4049b7204e5fa9c6c35a3f398e3b",
+              "actions": [
+                {
+                  "id": "35831adaf8be40cb80acf893f5b5c835",
+                  "kind": "approve",
+                  "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+                  "consequence": "Approval creates an unissued draft. No supplier notification.",
+                  "money": true,
+                  "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                  "request_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+                  "state": "done",
+                  "receipt": {
+                    "hitl_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+                    "status": "APPROVED",
+                    "job_status": "RUNNING",
+                    "resumed_nodes": [
+                      "hitl_award"
+                    ],
+                    "invalidated_nodes": [],
+                    "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                    "receipt_id": "35831adaf8be40cb80acf893f5b5c835",
+                    "action_id": "35831adaf8be40cb80acf893f5b5c835",
+                    "kind": "approve",
+                    "dispatch_receipts": [
+                      {
+                        "receipt_id": "rcpt_9ab6a0b9ed63c8a06350f616",
+                        "effect_node_id": "po_draft",
+                        "request_hash": "e277d24c6e490b4a52c2f046d4714d2f372e6866382c59c55d2acc1a2f56bcab"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "as_of": "2026-12-04T08:37:54.977502+00:00",
+              "page_context": {
+                "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                "view": "chat",
+                "request_id": ""
+              },
+              "summary": "Payments need a typed or tapped confirmation. Type confirm, or tap Confirm on the review.",
+              "guard": {
+                "removed": 0
+              },
+              "suggestions": [
+                {
+                  "label": "Review open requests",
+                  "prompt": "What decisions are waiting for review?"
+                },
+                {
+                  "label": "Explain the evidence",
+                  "prompt": "What evidence supports the current requests?"
+                }
+              ],
+              "review": {
+                "facts": [
+                  "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+                  "Budget cap: $1,450,000 ($121,000 under cap).",
+                  "Need date: Dec 1, 2027.",
+                  "Planned award date: Jan 11, 2027."
+                ],
+                "details": [
+                  "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+                  "Budget cap: USD 1,450,000",
+                  "Need date: 2027-12-01",
+                  "Vendor quote: USD 1,329,000",
+                  "Owner adders: USD 0",
+                  "Leveled comparison total: USD 1,329,000",
+                  "Planned award date: 2027-01-11",
+                  "Order-by date: not set",
+                  "As of: 2026-12-04 (engine clock (UTC date))",
+                  "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+                  "Effect: erp.create_po_draft (DRAFT)"
+                ],
+                "consequence": "Approval creates an unissued draft. No supplier notification.",
+                "citation_ids": [
+                  "cit_5d6a8c4b4eb72c79",
+                  "cit_6fd36207aac18d43",
+                  "cit_b440521f49c5d0a2"
+                ]
+              },
+              "executed": [
+                {
+                  "hitl_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+                  "status": "APPROVED",
+                  "job_status": "RUNNING",
+                  "resumed_nodes": [
+                    "hitl_award"
+                  ],
+                  "invalidated_nodes": [],
+                  "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                  "receipt_id": "35831adaf8be40cb80acf893f5b5c835",
+                  "action_id": "35831adaf8be40cb80acf893f5b5c835",
+                  "kind": "approve",
+                  "dispatch_receipts": [
+                    {
+                      "receipt_id": "rcpt_9ab6a0b9ed63c8a06350f616",
+                      "effect_node_id": "po_draft",
+                      "request_hash": "e277d24c6e490b4a52c2f046d4714d2f372e6866382c59c55d2acc1a2f56bcab"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "role": "user",
+            "content": "confirm",
+            "id": "c9976f4d6a204ac8b1d533289a3cb20a",
+            "created_at": "2026-12-04T08:37:56.995950+00:00",
+            "input_mode": "text"
+          },
+          {
+            "role": "assistant",
+            "content": "The review has a receipt below.",
+            "id": "89e326e34d8d4054b21f8b1fe3fd905f",
+            "created_at": "2026-12-04T08:37:56.995950+00:00",
+            "reply": {
+              "text": "The review has a receipt below.",
+              "sections": [],
+              "spoken_summary": "The review has a receipt below.",
+              "outcome": {
+                "kind": "approved",
+                "text": "Approval recorded.",
+                "receipt_ids": [
+                  "rcpt_9ab6a0b9ed63c8a06350f616"
+                ]
+              },
+              "thread_id": "50432db680ca4558b787a5efa23ddecb",
+              "message_id": "89e326e34d8d4054b21f8b1fe3fd905f",
+              "actions": [],
+              "as_of": "2026-12-04T08:37:56.987771+00:00",
+              "page_context": {
+                "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                "view": "chat",
+                "request_id": ""
+              },
+              "summary": "The review has a receipt below.",
+              "guard": {
+                "removed": 0
+              },
+              "suggestions": [
+                {
+                  "label": "Review open requests",
+                  "prompt": "What decisions are waiting for review?"
+                },
+                {
+                  "label": "Explain the evidence",
+                  "prompt": "What evidence supports the current requests?"
+                }
+              ],
+              "executed": [
+                {
+                  "hitl_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+                  "status": "APPROVED",
+                  "job_status": "RUNNING",
+                  "resumed_nodes": [
+                    "hitl_award"
+                  ],
+                  "invalidated_nodes": [],
+                  "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+                  "receipt_id": "35831adaf8be40cb80acf893f5b5c835",
+                  "action_id": "35831adaf8be40cb80acf893f5b5c835",
+                  "kind": "approve",
+                  "dispatch_receipts": [
+                    {
+                      "receipt_id": "rcpt_9ab6a0b9ed63c8a06350f616",
+                      "effect_node_id": "po_draft",
+                      "request_hash": "e277d24c6e490b4a52c2f046d4714d2f372e6866382c59c55d2acc1a2f56bcab"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

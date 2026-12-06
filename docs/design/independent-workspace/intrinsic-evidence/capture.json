@@ -1,0 +1,21 @@
+{
+  "app_sha": "d7e4e5ddf73a722c1e9445c6b4f0be75260eba3d",
+  "tested_backend_base": "70b0f33",
+  "latest_fetched_backend": "a93bbfd (not merged into this branch)",
+  "data": "Fresh scripts/demo.py deterministic replay with local mock providers; supplier fixture names retain SYNTHETIC suffix",
+  "commands": [
+    "npm run build --prefix apps/mission_control",
+    "uv run --no-project --with playwright python scripts/verify_independent_ui.py --out docs/design/independent-workspace/intrinsic-evidence --record-motion",
+    "uv run --no-project --with playwright python scripts/verify_independent_ui.py --out docs/design/independent-workspace/intrinsic-evidence --stale-only",
+    "uv run --all-packages --with playwright python scripts/verify_manager_requests.py --db var/intrinsic-review.onzdv7/harness.db --out docs/design/independent-workspace/intrinsic-evidence/request-controls"
+  ],
+  "result": "All listed commands passed. Current approval persisted one draft; stale nonce left it unchanged. Real intake budget/note persisted. Seeded choice fixture preserved option_id with zero job effects.",
+  "motion": "Actual local resolve-response delivery delayed 2400ms for observing pending/recorded feedback; reduced motion verified; not a latency benchmark. Raw recording kept in ignored var/.",
+  "layout": "Desktop 1440x1000 action in view; mobile390x844 assessments fit; mobile controls in normal flow; source returns focus; decline cancellation retains request",
+  "limits": [
+    "No human proficiency measurement",
+    "Multi-option verification uses an inert seeded fixture, not full provider-driven quote conflict",
+    "No live providers, sends, orders, merge or deployment",
+    "New backend integration a93bbfd needs separate connected validation"
+  ]
+}

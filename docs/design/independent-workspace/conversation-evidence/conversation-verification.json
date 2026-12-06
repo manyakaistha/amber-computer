@@ -1,0 +1,117 @@
+{
+  "checks": [
+    "Default chat landing; real Terra response grounded in current proposal; action card; no ledger effects",
+    "Explain it to me binds the job and current decision page; exact quote amount; existing review accessible",
+    "Workspace conversation survives job navigation; job and workspace histories stay separate",
+    "Real MediaRecorder and analyser with speech-file mic: nonzero measured levels, local ASR transcript editable, no auto-send; pending hold cancelled",
+    "Stop response preserves question and cancels client request",
+    "390px mobile layout and reduced motion; no horizontal overflow",
+    "Simulated provider outage keeps the question and offers retry; no canned answer",
+    "Browser microphone denial gives a recoverable error"
+  ],
+  "providers": {
+    "chat": {
+      "available": true,
+      "provider": "codex",
+      "model": "gpt-6.1-terra"
+    },
+    "voice": {
+      "available": true,
+      "provider": "local"
+    }
+  },
+  "microphone": "Chromium speech-file fixture, not a human microphone session",
+  "audio_level_samples": [
+    0.2599,
+    0.3492,
+    0.0053,
+    0.008,
+    0.0065,
+    0.0277,
+    0.0243,
+    0.005
+  ],
+  "transcript": "And so my fellow American ask not what your country can do for you ask what you.",
+  "replies": [
+    {
+      "text": "One decision needs your attention: review the proposed $1,329,000 switchgear purchase order draft for Cobalt. The late-submittal follow-up job is complete.",
+      "sections": [
+        {
+          "heading": "Needs review",
+          "body": "Cobalt is the only eligible bidder and is $121,000 under the $1.45 million budget cap. Approval would create a purchase order draft; none has been created or issued yet.",
+          "bullets": [
+            "Cobalt\u2019s October 15, 2027 ship date depends on approved submittals being returned by March 5; delays after that move the ship date day for day. The order-by date is not set.",
+            "Cheapest bidder Meridian was ineligible because its offered interrupting rating was 65 kA versus the required 100 kA. Northline was forecast late, its quote expires before the planned award, and its quote total has a $54,000 arithmetic discrepancy."
+          ]
+        },
+        {
+          "heading": "Already done",
+          "body": "Five follow-up emails were sent covering nine late submittals. The messages describe their status as of March 1, 2027, although the recorded job date is December 4, 2026; the reason for that date difference is unknown.",
+          "bullets": [
+            "The prior bid discrepancies and compliance escalations were acknowledged to allow the recommendation to continue."
+          ]
+        }
+      ],
+      "follow_ups": [],
+      "provider": "codex",
+      "model": "gpt-6.1-terra",
+      "actions": [
+        {
+          "id": "review:hitl_22Z6VDMJGSHZQ8BYBGG63QCDZW",
+          "kind": "review_request",
+          "label": "Review request",
+          "title": "Review Cobalt Switchgear Co. (SYNTHETIC) quote",
+          "job_id": "job_01M8ZMQHEKTJX1S726VZ4BPPNE",
+          "request_id": "hitl_22Z6VDMJGSHZQ8BYBGG63QCDZW"
+        }
+      ],
+      "as_of": "2026-12-04T04:27:51.274686+00:00",
+      "page_context": {
+        "job_id": null,
+        "view": "chat",
+        "request_id": ""
+      }
+    },
+    {
+      "text": "Cobalt is recommended for the switchgear at $1,329,000, and your review is needed to create a purchase order draft. No purchase order has been created or issued yet.",
+      "sections": [
+        {
+          "heading": "Why Cobalt?",
+          "body": "Its quote is eligible and $121,000 below the $1,450,000 budget cap. The cheapest offer, from Meridian, is $63,250 less after comparison adjustments, but is ineligible because its electrical rating falls below the requirement.",
+          "bullets": [
+            "Northline is forecast to arrive late and its quote expires before the planned award date; its quoted total also has a $54,000 arithmetic discrepancy.",
+            "The earlier reviews of those issues were acknowledged so the recommendation could proceed."
+          ]
+        },
+        {
+          "heading": "Dates and dependencies",
+          "body": "Cobalt\u2019s October 15, 2027 ship date depends on receiving approved submittals by March 5; later approval delays shipment day for day. The required delivery date is December 1, 2027, and an order-by date has not been set.",
+          "bullets": [
+            "The planned award date is January 11, 2027.",
+            "Approval here proposes a draft purchase order; the supplied facts do not establish when an order would be issued."
+          ]
+        }
+      ],
+      "follow_ups": [],
+      "provider": "codex",
+      "model": "gpt-6.1-terra",
+      "actions": [
+        {
+          "id": "review:hitl_22Z6VDMJGSHZQ8BYBGG63QCDZW",
+          "kind": "review_request",
+          "label": "Review request",
+          "title": "Review Cobalt Switchgear Co. (SYNTHETIC) quote",
+          "job_id": "job_01M8ZMQHEKTJX1S726VZ4BPPNE",
+          "request_id": "hitl_22Z6VDMJGSHZQ8BYBGG63QCDZW"
+        }
+      ],
+      "as_of": "2026-12-04T04:28:03.865483+00:00",
+      "page_context": {
+        "job_id": "job_01M8ZMQHEKTJX1S726VZ4BPPNE",
+        "view": "hitl",
+        "request_id": "hitl_22Z6VDMJGSHZQ8BYBGG63QCDZW"
+      }
+    }
+  ],
+  "browser_errors": []
+}

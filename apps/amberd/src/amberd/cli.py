@@ -12,7 +12,9 @@ import asyncio
 import logging
 import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.sandbox_mail import SandboxMail
@@ -52,6 +54,35 @@ def standalone_mail(mail_db: str, erp_db: str | None, *, eval_fixtures: bool = F
     return GuardedMail(mail, RecipientPolicy(erp_db) if erp_db else _DenyAll(None))
 
 
+def install_identity(engine: Engine, environ: Mapping[str, str] | None = None) -> Any:
+    """#54: with ``AMBER_IDENTITY_DB`` set, give the engine its E1 authority (per-actor RBAC + stored mandates for revisions
+    and deferred plans), the model-budget guard (project budget + job cap) and the mandate gate in front of the email
+    connector (checked again at every dispatch). Returns the mandate gate; with no identity configured it does nothing and
+    returns None, so the unconfigured behavior is unchanged."""
+    env = os.environ if environ is None else environ
+    if not env.get("AMBER_IDENTITY_DB"):
+        return None
+    from amber_harness.authority_adapter import IdentityAuthority
+    from amber_harness.budget_guard import BudgetGuard
+    from amber_harness.outbound import ApprovedMailConnector, mandate_gate_from_env
+
+    from amberd.identity.budgets import Budgets
+
+    gate = mandate_gate_from_env(env)
+    store = gate.store
+
+    def scope_of_job(job_id: str) -> tuple[str, str] | None:
+        row = store.resource_scope("job", job_id)
+        return None if row is None else (row["tenant_id"], row["project_id"])
+
+    engine.authority = IdentityAuthority(store, gate.authorizer)
+    engine.budget_guard = BudgetGuard(engine, project=Budgets(store), scope_of_job=scope_of_job)
+    inner = engine.connectors.get("email")
+    if inner is not None and not isinstance(inner, ApprovedMailConnector):
+        engine.connectors["email"] = ApprovedMailConnector(inner, engine, gate)
+    return gate
+
+
 async def serve(a: argparse.Namespace) -> None:
     cfg = Path(a.config)
     servers = load_servers_cfg(cfg / "servers.yaml")
@@ -75,6 +106,8 @@ async def serve(a: argparse.Namespace) -> None:
     clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
                     clock=clock, pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
+    if install_identity(engine) is not None:
+        log.warning("amberd identity wired: per-actor plan authority, mandate gate at dispatch, project model budgets")
     boot = await engine.start()
     log.warning("amberd up: owner=%s reclaimed=%d verified_jobs=%d", engine.owner, len(boot["reclaimed"]),
                 len(boot["verified_jobs"]))

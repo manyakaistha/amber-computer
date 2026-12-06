@@ -1,0 +1,104 @@
+{
+  "step": 2,
+  "name": "chat-money-action",
+  "transcript": "02-chat-money-action.json",
+  "observed": {
+    "thread_id": "3be4bbf0691a4581baf41f05c753510c",
+    "action_id": "ec3e278119264a9d9307ef5965d40026",
+    "action_state": "staged",
+    "suggestions": 3
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T05:59:01.458603+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Stage the Cobalt Switchgear approval. Show the current evidence and tell me what confirming will do.",
+        "input_mode": "text",
+        "page_context": {
+          "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+          "request_id": "hitl_DVNC2FS7CWWSFHCGVGT0K1Q4K4",
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "The Cobalt Switchgear approval is ready for review. Confirming it would release the proposed step to create a $1,329,000 purchase order draft; no purchase order has yet been created or issued.",
+        "sections": [
+          {
+            "heading": "Current evidence",
+            "body": "",
+            "bullets": [
+              "Cobalt (V-C, Rev A) is the recommended eligible vendor. Its $1,329,000 quote is $121,000 below the $1,450,000 budget cap, with no owner adders.",
+              "The lowest leveled bid, V-B, is $63,250 less, but was found ineligible: it offered a 65 kA interrupting rating against a requirement of at least 100 kA.",
+              "V-A was found ineligible due to its forecast delivery date; its quote also expires before the planned January 11, 2027 award date. V-D did not bid."
+            ],
+            "title": "Current evidence"
+          },
+          {
+            "heading": "Schedule and confirmation",
+            "body": "",
+            "bullets": [
+              "Cobalt\u2019s quoted October 15, 2027 ship date depends on approved submittals being returned by March 5, 2027; later returns delay shipment day for day. The need date is December 1, 2027, and an order-by date has not been set.",
+              "Confirming the review would approve the request and release creation of the purchase order draft. The draft is currently pending."
+            ],
+            "title": "Schedule and confirmation"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Compare bids",
+            "prompt": "Explain the differences between the Cobalt, V-A, and V-B bids."
+          },
+          {
+            "label": "Review schedule",
+            "prompt": "Explain Cobalt\u2019s shipment conditions and schedule risk."
+          },
+          {
+            "label": "Review prior escalations",
+            "prompt": "Summarize the previously acknowledged bid escalations."
+          }
+        ],
+        "spoken_summary": "Cobalt\u2019s approval is ready for review at one million three hundred twenty-nine thousand dollars. Confirming would release creation of a purchase order draft; none has been created yet.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "thread_id": "3be4bbf0691a4581baf41f05c753510c",
+        "message_id": "e7aa8b10ba6e42a49ceab11e9e25f90f",
+        "actions": [
+          {
+            "id": "ec3e278119264a9d9307ef5965d40026",
+            "kind": "approve",
+            "label": "Approve V-C Rev A",
+            "consequence": "Approve this request and release the steps listed in the review.",
+            "money": true,
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "request_id": "hitl_DVNC2FS7CWWSFHCGVGT0K1Q4K4",
+            "state": "staged"
+          }
+        ],
+        "as_of": "2026-12-04T05:59:01.460851+00:00",
+        "page_context": {
+          "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+          "view": "chat",
+          "request_id": "hitl_DVNC2FS7CWWSFHCGVGT0K1Q4K4"
+        },
+        "summary": "The Cobalt Switchgear approval is ready for review. Confirming it would release the proposed step to create a $1,329,000 purchase order draft; no purchase order has yet been created or issued.",
+        "review": {
+          "facts": [
+            "Approve V-C Rev A",
+            "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-04, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+            "The approval releases a purchase order draft."
+          ],
+          "consequence": "Approve this request and release the steps listed in the review.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        }
+      }
+    }
+  ]
+}

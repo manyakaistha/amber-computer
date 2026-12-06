@@ -1,0 +1,28 @@
+{
+  "app_sha": "d7e4fefe4578b7f78ca639dc1fc2bfedab21ec0a",
+  "tested_backend_base": "70b0f33",
+  "data": "Fresh scripts/demo.py deterministic replay, local mock providers; legal supplier fixture names retain SYNTHETIC suffix",
+  "commands": [
+    "npm run build --prefix apps/mission_control",
+    "uv run --no-project --with playwright python scripts/verify_navigation.py --out docs/design/independent-workspace/navigation-evidence",
+    "uv run --no-project --with playwright python scripts/verify_independent_ui.py --out docs/design/independent-workspace/navigation-evidence",
+    "uv run --no-project --with playwright python scripts/verify_independent_ui.py --out docs/design/independent-workspace/navigation-evidence --stale-only",
+    "uv run --all-packages --with playwright python scripts/verify_manager_requests.py --db var/topnav-review.Kx0F22/harness.db --out docs/design/independent-workspace/navigation-evidence/request-controls"
+  ],
+  "observed": [
+    "All listed commands passed",
+    "Full-width workspace and floating overlay do not reflow on expansion",
+    "Hover, click pinning, outside dismissal, keyboard Tab/Escape/focus return and touch open/close passed",
+    "Top search and actual pending/finished links route correctly; setup/Jobs routes also inspected",
+    "1024px/820px/390px top controls remain in viewport; mobile layout has no horizontal overflow",
+    "Reduced-motion transitions disabled",
+    "Current approval persisted one draft; stale approval left the count at one",
+    "New-job intake saved a numeric budget and note; inert seeded option fixture preserved option_id with zero job effects"
+  ],
+  "limits": [
+    "Local mock-provider behavior, not live-production qualification",
+    "Seeded choice fixture proves UI/API persistence, not a whole provider-driven conflict workflow",
+    "No new human proficiency measurement",
+    "Build retains large-chunk/dependency-directive warnings; newer backend integration is not merged into the tested comparison branch"
+  ]
+}

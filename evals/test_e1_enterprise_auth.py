@@ -609,3 +609,52 @@ async def test_revoked_api_key_is_rejected_on_the_wire_without_affecting_other_u
     ids.store.revoke_api_key(ids.amy[1][3:].partition(".")[0])
     assert (await stack.http.get("/api/jobs", headers=hdr(ids.amy[1]))).status_code == 401
     assert (await stack.http.get("/api/jobs", headers=hdr(ids.pm[1]))).status_code == 200
+
+
+async def test_assistant_scopes_before_model_and_does_not_expose_review_nonces(stack, monkeypatch):
+    """Real auth/REST/engine path; capture only the model boundary to prove what could leave the server."""
+    import amberd.assistant_api as assistant
+    seen = []
+    async def capture(message, history, context):
+        seen.append(context)
+        return {"text": "Current authorized records", "sections": [], "action_ids": [a["id"] for a in context["actions"]], "follow_ups": [], "provider": "test"}
+    monkeypatch.setattr(assistant, "generate_reply", capture)
+    for who, expected in ((stack.ids.amy, {stack.jobs["A1"]}), (stack.ids.bob, {stack.jobs["B1"]}), (stack.ids.root_a, {stack.jobs["A1"], stack.jobs["A2"]})):
+        brief = await stack.http.get('/api/assistant/brief', headers=hdr(who[1]))
+        assert brief.status_code == 200, brief.text
+        assert {j['job_id'] for j in brief.json()['jobs']} == expected
+        assert 'decision_nonce' not in brief.text
+        reply = await stack.http.post('/api/assistant/chat', headers=hdr(who[1]), json={'message': 'Explain it to me'})
+        assert reply.status_code == 200, reply.text
+        assert {j['job_id'] for j in seen[-1]['jobs']} == expected
+        assert set(seen[-1]['details']) <= expected
+        assert 'decision_nonce' not in json.dumps(seen[-1])
+    n = len(seen)
+    for job in (stack.jobs['A2'], stack.jobs['B1']):
+        r = await stack.http.post('/api/assistant/chat', headers=hdr(stack.ids.amy[1]), json={'message': 'Explain it', 'page_context': {'job_id': job}})
+        assert r.status_code == 404, r.text
+    assert len(seen) == n
+    assert (await stack.http.post('/api/assistant/chat', json={'message': 'Explain it'})).status_code == 401
+
+
+async def test_assistant_legacy_access_and_stale_action_recheck(stack, monkeypatch):
+    import amberd.assistant_api as assistant
+    # Wire identity_store as the production CLI does; legacy auth is explicitly allowed here.
+    server = build_server(stack.engine, templates={}, servers_cfg=[])
+    inner = mount_api(server.streamable_http_app(host='127.0.0.1'), build_api(stack.engine, server, identity_store=stack.ids.store))
+    app = IdentityAuth(inner, store=stack.ids.store, authorizer=stack.ids.az, static_token='local-dev-token', allow_static_token=True)
+    async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url='http://t') as c:
+        brief = await c.get('/api/assistant/brief', headers=hdr('local-dev-token'))
+        assert brief.status_code == 200, brief.text
+        assert len(brief.json()['jobs']) == 3
+    async def resolving_provider(message, history, context):
+        action = next(a for a in context['actions'] if a['kind'] == 'review_request')
+        # Exercise a real concurrent resolution while an answer is being generated.
+        ticket = await open_ticket(stack, 'A1', stack.ids.amy)
+        r = await stack.http.post(f"/api/hitl/{ticket['hitl_id']}/resolve", headers=hdr(stack.ids.amy[1]), json={'decision_nonce':ticket['decision_nonce'],'decision':'approve','resolved_by':'ignored'})
+        assert r.status_code == 200, r.text
+        return {'text':'Review summary','sections':[],'action_ids':[action['id']],'follow_ups':[],'provider':'test'}
+    monkeypatch.setattr(assistant, 'generate_reply', resolving_provider)
+    response = await stack.http.post('/api/assistant/chat', headers=hdr(stack.ids.amy[1]), json={'message':'Explain this request','page_context':{'job_id':stack.jobs['A1']}})
+    assert response.status_code == 200, response.text
+    assert response.json()['actions'] == []  # an already-resolved review cannot be resurrected by a slow reply

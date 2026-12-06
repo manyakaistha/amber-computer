@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
+import { PRODUCT_NAME } from "../brand";
 import type { Economics, EconomicsReport } from "../types";
-import { humanize, Panel, usd } from "../ui";
+import { humanize, Panel, Segmented, usd } from "../ui";
 
 const AXIS = { stroke: "#919199", fontSize: 11 } as const;
 const tip = { contentStyle: { background: "#141414", border: "1px solid rgba(255,255,255,.14)", borderRadius: 10, color: "#ececee" }, cursor: { fill: "rgba(255,255,255,.04)" } };
@@ -28,10 +29,12 @@ export function EconomicsPanel({ jobId, jobEconomics }: { jobId: string; jobEcon
         <span className={measured ? "pill st-SUCCEEDED" : "pill st-STALE"} title={report?.report?.verdict_reasons?.join("\n")}>
           {measured ? "MEASURED" : "ESTIMATE"}
         </span>
-        <div className="seg" role="group" aria-label="Scope">
-          <button className={`btn small${scope === "job" ? " on" : ""}`} onClick={() => setScope("job")}>This job</button>
-          <button className={`btn small${scope === "all" ? " on" : ""}`} onClick={() => setScope("all")}>All jobs</button>
-        </div>
+        <Segmented
+          label="Scope"
+          value={scope}
+          onChange={(id) => setScope(id as typeof scope)}
+          options={[{ id: "job", label: "This job" }, { id: "all", label: "All jobs" }]}
+        />
       </>}>
       <details className="note"><summary>How these figures were obtained</summary>
         <p>{report === null ? "Checking for a measurement report…" : measured ? "A measurement report is available." : "The figures are estimates based on the recorded runs."}</p>
@@ -46,10 +49,10 @@ export function EconomicsPanel({ jobId, jobEconomics }: { jobId: string; jobEcon
             <div className="stat"><span>Spans</span><b className="num">{econ.span_count}</b></div>
           </div>
           <figure>
-            <figcaption>$ per run (amberd LLM + specialist usage)</figcaption>
+            <figcaption>$ per run ({PRODUCT_NAME} service LLM + specialist usage)</figcaption>
             {runs.length === 0 || runs.every((r) => r.total === 0)
               ? <p className="empty">No priced LLM spans were recorded (deterministic run): $0.00 per run.</p>
-              : <ResponsiveContainer width="100%" height={200}><BarChart data={runs}><CartesianGrid stroke="rgba(255,255,255,.07)" vertical={false} /><XAxis dataKey="run" {...AXIS} /><YAxis {...AXIS} tickFormatter={(v: number) => `$${v}`} /><Tooltip {...tip} /><Legend /><Bar dataKey="amberd" stackId="a" fill="#7fd1e8" name="amberd LLM" /><Bar dataKey="specialist" stackId="a" fill="#d7b46a" name="specialists" /></BarChart></ResponsiveContainer>}
+              : <ResponsiveContainer width="100%" height={200}><BarChart data={runs}><CartesianGrid stroke="rgba(255,255,255,.07)" vertical={false} /><XAxis dataKey="run" {...AXIS} /><YAxis {...AXIS} tickFormatter={(v: number) => `$${v}`} /><Tooltip {...tip} /><Legend /><Bar dataKey="amberd" stackId="a" fill="#7fd1e8" name={`${PRODUCT_NAME} service LLM`} /><Bar dataKey="specialist" stackId="a" fill="#d7b46a" name="specialists" /></BarChart></ResponsiveContainer>}
           </figure>
           <figure>
             <figcaption>Tokens by model</figcaption>

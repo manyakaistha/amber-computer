@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useState } from "react";
 import { ws } from "../api";
 import { EmptyState, Resource, SourceBadge, useAsync } from "../resilience";
@@ -44,7 +45,7 @@ function ConnectedList({ connections, onChecked }: { connections: McpConnection[
             {c.toolsets.length
               ? <ul>{c.toolsets.map((t) => <li key={t.name}>{t.tools.join(", ")}</li>)}</ul>
               : <p className="muted">None discovered yet. Run a check to list the server&apos;s tools.</p>}
-            {c.toolsets.length > 0 && <p className="muted small-text">Tool names and any read-only hints come from the remote server and are not verified by Amber.</p>}
+            {c.toolsets.length > 0 && <p className="muted small-text">Tool names and any read-only hints come from the remote server and are not verified by {PRODUCT_NAME}.</p>}
           </li>
         ))}
       </ul>

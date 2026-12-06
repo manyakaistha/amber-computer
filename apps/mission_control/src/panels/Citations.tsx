@@ -1,10 +1,12 @@
-import * as pdfjs from "pdfjs-dist";
+import { PRODUCT_NAME } from "../brand";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { PDFDocumentProxy, PDFPageProxy, PageViewport, RenderTask } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import type { Citation, Envelope } from "../types";
-import { humanize, Panel } from "../ui";
+import type { Citation, Dag, Envelope } from "../types";
+import { humanize, Panel, WorkspaceText } from "../ui";
+import { useDecisionContext } from "./useDecisionContext";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -180,13 +182,13 @@ export function PdfCitation({ citation }: { citation: Citation }) {
   );
 }
 
-export function CitationView({ citation }: { citation: Citation | null }) {
+export function CitationView({ citation, suppliers }: { citation: Citation | null; suppliers?: Record<string, string> }) {
   if (!citation) return <p className="empty">Select a citation to open its source at the cited page.</p>;
   return (
     <div className="cite-view">
       <header className="cite-head">
         <div>
-          <strong>{sourceName(citation)}</strong>
+          <strong><WorkspaceText text={sourceName(citation, suppliers)} suppliers={suppliers} /></strong>
           <div className="muted">{anchorLabel(citation)}</div>
         </div>
         <span className={citation.verified ? "pill st-SUCCEEDED" : "pill st-FAILED"}>{citation.verified ? "Verified" : "Unverified"}</span>
@@ -195,9 +197,10 @@ export function CitationView({ citation }: { citation: Citation | null }) {
       {isPdfAnchor(citation)
         ? <PdfCitation key={citation.citation_id} citation={citation} />
         : <p className="muted">This source has no PDF page preview.</p>}
-      <details className="inspect"><summary>Technical proof</summary>
+      <details className="inspect"><summary>Details</summary>
         <dl className="kv mono">
           <dt>Artifact</dt><dd>{citation.artifact_id}</dd>
+          {citation.source_label && <><dt>Source label</dt><dd>{citation.source_label}</dd></>}
           <dt>Anchor</dt><dd>{citation.anchor_type}</dd>
           {citation.bbox && <><dt>PDF box</dt><dd>{citation.bbox.join(", ")} · {citation.coordinate_space ?? "top-left PDF points"}</dd></>}
           {citation.verifier && <><dt>Verifier</dt><dd>{citation.verifier}</dd></>}
@@ -207,9 +210,12 @@ export function CitationView({ citation }: { citation: Citation | null }) {
   );
 }
 
-export function CitationsPanel({ jobId, citations, selected, onSelect }: {
-  jobId: string; citations: Citation[]; selected: Citation | null; onSelect: (c: Citation) => void;
+export function CitationsPanel({ jobId, dag, citations, selected, onSelect, initialReport }: {
+  jobId: string; dag?: Dag | null; citations: Citation[]; selected: Citation | null; onSelect: (c: Citation) => void;
+  /** Opens this verified report on arrival, e.g. the bid tab from a review brief. */
+  initialReport?: string | null;
 }) {
+  const { names: suppliers } = useDecisionContext(jobId, dag);
   const [kind, setKind] = useState<(typeof REPORT_KINDS)[number][0] | "">("");
   const [report, setReport] = useState<Envelope | null>(null);
   const [loading, setLoading] = useState(false);
@@ -225,6 +231,16 @@ export function CitationsPanel({ jobId, citations, selected, onSelect }: {
     } finally { setLoading(false); }
   };
 
+  useEffect(() => {
+    const wanted = REPORT_KINDS.find(([k]) => k === initialReport)?.[0];
+    if (wanted) {
+      void openReport(wanted);
+      requestAnimationFrame(() => document.getElementById("source-evidence")?.scrollIntoView({ block: "start" }));
+    }
+    // Only when arriving with a requested report; later choices belong to the person.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobId, initialReport]);
+
   const groups = useMemo(() => {
     const g = new Map<string, Citation[]>();
     for (const c of citations) {
@@ -237,6 +253,7 @@ export function CitationsPanel({ jobId, citations, selected, onSelect }: {
   const reportCites = (report?.citations ?? []).map((c) => ({ ...c, ...(report?.ui_citations?.[c.citation_id] ?? {}) } as Citation));
   const result = report?.result as { is_final?: boolean; unverified_claims?: number } | undefined;
   return (
+    <div id="source-evidence">
     <Panel title="Source evidence">
       <div className="split">
         <div className="split-list">
@@ -265,16 +282,17 @@ export function CitationsPanel({ jobId, citations, selected, onSelect }: {
               ? reportCites.map((c) => <CiteRow key={c.citation_id} c={c} active={selected?.citation_id === c.citation_id} onSelect={onSelect} />)
               : groups.map(([name, list]) => (
                 <li key={name}>
-                  <div className="group-label">{name}</div>
+                  <div className="group-label"><WorkspaceText text={sourceName(list[0], suppliers)} suppliers={suppliers} /></div>
                   <ul className="cite-list">{list.map((c) => <CiteRow key={c.citation_id} c={c} active={selected?.citation_id === c.citation_id} onSelect={onSelect} />)}</ul>
                 </li>
               ))}
-            {!kind && citations.length === 0 && <li className="empty">No citations yet. They appear as Amber reads documents.</li>}
+            {!kind && citations.length === 0 && <li className="empty">No citations yet. They appear as {PRODUCT_NAME} reads documents.</li>}
           </ul>
         </div>
-        <div className="split-main"><CitationView citation={selected} /></div>
+        <div className="split-main"><CitationView citation={selected} suppliers={suppliers} /></div>
       </div>
     </Panel>
+    </div>
   );
 }
 
@@ -291,9 +309,12 @@ function CiteRow({ c, active, onSelect }: { c: Citation; active: boolean; onSele
 }
 
 
-function sourceName(c: Citation) {
+function sourceName(c: Citation, suppliers?: Record<string, string>) {
   const label = c.source_label ?? c.artifact?.logical_name;
-  if (label?.startsWith("output of quote:")) return `${label.slice("output of quote:".length)} quote`;
+  if (label?.startsWith("output of quote:")) {
+    const code = label.slice("output of quote:".length);
+    return suppliers ? (suppliers[code] ? `Quote from ${suppliers[code]}` : "Supplier quote") : `${code} quote`;
+  }
   if (label === "output of level_bids") return "Bid comparison";
   return label ?? "Source document";
 }

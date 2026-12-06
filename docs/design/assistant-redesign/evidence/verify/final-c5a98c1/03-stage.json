@@ -1,0 +1,66 @@
+{
+  "step": 3,
+  "name": "stage",
+  "transcript": "03-stage.json",
+  "observed": {
+    "action_id": "35831adaf8be40cb80acf893f5b5c835",
+    "state": "staged"
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T08:37:25.965875+00:00",
+      "method": "POST",
+      "path": "/api/assistant/actions/35831adaf8be40cb80acf893f5b5c835/stage",
+      "request": {
+        "thread_id": "50432db680ca4558b787a5efa23ddecb"
+      },
+      "status": 200,
+      "response": {
+        "action": {
+          "id": "35831adaf8be40cb80acf893f5b5c835",
+          "kind": "approve",
+          "label": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+          "title": "Approve Cobalt Switchgear Co. (SYNTHETIC) Revision A",
+          "consequence": "Approval creates an unissued draft. No supplier notification.",
+          "money": true,
+          "job_id": "job_01M9035JTYYM30C1X6JCM3Q66K",
+          "request_id": "hitl_R6G8F5H1XE6EKE2JMKP3HH746B",
+          "state": "staged"
+        },
+        "review": {
+          "facts": [
+            "Purchase order draft for Cobalt Switchgear Co. (SYNTHETIC) (Revision A) at $1,329,000.",
+            "Budget cap: $1,450,000 ($121,000 under cap).",
+            "Need date: Dec 1, 2027.",
+            "Planned award date: Jan 11, 2027."
+          ],
+          "details": [
+            "Vendor code: V-C (Cobalt Switchgear Co. (SYNTHETIC)), Revision A",
+            "Budget cap: USD 1,450,000",
+            "Need date: 2027-12-01",
+            "Vendor quote: USD 1,329,000",
+            "Owner adders: USD 0",
+            "Leveled comparison total: USD 1,329,000",
+            "Planned award date: 2027-01-11",
+            "Order-by date: not set",
+            "As of: 2026-12-04 (engine clock (UTC date))",
+            "Flag: V-A:quote_expires_before_award:2027-01-05<2027-01-11",
+            "Effect: erp.create_po_draft (DRAFT)"
+          ],
+          "consequence": "Approval creates an unissued draft. No supplier notification.",
+          "citation_ids": [
+            "cit_5d6a8c4b4eb72c79",
+            "cit_6fd36207aac18d43",
+            "cit_b440521f49c5d0a2"
+          ]
+        },
+        "outcome": {
+          "kind": "staged",
+          "text": "Review ready for confirmation.",
+          "receipt_ids": []
+        }
+      }
+    }
+  ]
+}

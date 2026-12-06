@@ -1,0 +1,12 @@
+{
+  "ledger_unchanged": true,
+  "draft": [
+    {
+      "status": "COMMITTED",
+      "mode": "DRAFT",
+      "action": "create_po_draft",
+      "external_ref": "PO-DC02-000123",
+      "request_hash": "db0bac18bdb9b9077d13feee59929ae5504dc31e5e88e3f9872431f554422faa"
+    }
+  ]
+}
