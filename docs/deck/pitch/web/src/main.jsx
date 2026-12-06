@@ -125,6 +125,10 @@ function LiveGpuLayer({ s, onReady, onFail }) {
   return (
     <>
       <Gradient name={s.bg} cfg={s.bgCfg} onCanvas={setSource} masked={s.bg === "acoustic"} />
+      {s.theme === "dark" && s.bg !== "acoustic" && (
+        <div className={s.bg === "horizon" ? "read-scrim" : "read-scrim soft"} />
+      )}
+      <div className={s.theme === "light" ? "grain-layer light" : "grain-layer"} />
       {s.glass.map((g, i) => (
         <div
           key={"g" + i}

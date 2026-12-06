@@ -54,14 +54,14 @@ function AcousticReticle({ live }) {
       aria-hidden="true"
     >
       {/* Concentric acoustic pulse rings */}
-      <circle cx={cx} cy={cy} r="244" fill="none" stroke="#5EEAD4" strokeOpacity="0.16" strokeWidth="1.2" />
+      <circle cx={cx} cy={cy} r="244" fill="none" stroke="#D2DCE3" strokeOpacity="0.18" strokeWidth="1.2" />
       <circle
         cx={cx}
         cy={cy}
         r="208"
         fill="none"
-        stroke="#FFB03A"
-        strokeOpacity="0.44"
+        stroke="#F5B041"
+        strokeOpacity="0.48"
         strokeWidth="1.4"
         strokeDasharray="96 22 170 28"
         strokeLinecap="round"
@@ -71,16 +71,16 @@ function AcousticReticle({ live }) {
         cy={cy}
         r="174"
         fill="none"
-        stroke="#5EEAD4"
-        strokeOpacity="0.66"
+        stroke="#D2DCE3"
+        strokeOpacity="0.62"
         strokeWidth="1.6"
         strokeDasharray="136 16 68 14 204 20"
         strokeLinecap="round"
       />
       {/* Crisp inner equatorial reticle */}
-      <circle cx={cx} cy={cy} r="144" fill="none" stroke="#F2EFE9" strokeOpacity="0.26" strokeWidth="1" />
-      <line x1={cx - 156} y1={cy} x2={cx - 144} y2={cy} stroke="#5EEAD4" strokeOpacity="0.76" strokeWidth="1.6" />
-      <line x1={cx + 144} y1={cy} x2={cx + 156} y2={cy} stroke="#5EEAD4" strokeOpacity="0.76" strokeWidth="1.6" />
+      <circle cx={cx} cy={cy} r="144" fill="none" stroke="#F4EFE8" strokeOpacity="0.28" strokeWidth="1" />
+      <line x1={cx - 156} y1={cy} x2={cx - 144} y2={cy} stroke="#F5B041" strokeOpacity="0.8" strokeWidth="1.6" />
+      <line x1={cx + 144} y1={cy} x2={cx + 156} y2={cy} stroke="#F5B041" strokeOpacity="0.8" strokeWidth="1.6" />
 
       {/* 29-bar dual-crest voice equalizer (pure warm-white bars with subtle edge taper) */}
       {BASE_BARS.map((h, i) => {
@@ -100,17 +100,17 @@ function AcousticReticle({ live }) {
         );
       })}
 
-      {/* Exact geometric signal tether from r=208 ring (551, 491) dead-center into voice button (x=648) */}
+      {/* Exact geometric signal tether from r=208 ring (551, 491) dead-center into voice button (x=646) */}
       <path
         d={`M${ox} ${oy} L${bx} ${oy + 36} L${bx} 690`}
         fill="none"
-        stroke="#5EEAD4"
-        strokeOpacity="0.58"
+        stroke="#D2DCE3"
+        strokeOpacity="0.6"
         strokeWidth="1.6"
         strokeDasharray="5 6"
       />
-      <circle cx={ox} cy={oy} r="4.5" fill="#FFB03A" />
-      <circle cx={bx} cy="690" r="4.5" fill="#5EEAD4" />
+      <circle cx={ox} cy={oy} r="4.5" fill="#F5B041" />
+      <circle cx={bx} cy="690" r="4.5" fill="#D2DCE3" />
     </svg>
   );
 }
@@ -413,7 +413,7 @@ function Slide04() {
             right: "10%",
             top: 208,
             height: 2,
-            background: "linear-gradient(90deg, rgba(94,234,212,0.34), rgba(255,176,58,0.8) 50%, rgba(94,234,212,0.48))",
+            background: "linear-gradient(90deg, rgba(210,220,227,0.34), rgba(245,176,65,0.85) 50%, rgba(210,220,227,0.45))",
           }}
         />
 
@@ -431,8 +431,8 @@ function Slide04() {
                   justifyContent: "center",
                   fontSize: 23,
                   fontWeight: 600,
-                  background: active ? "#1E1910" : "#0B1C20",
-                  border: active ? "2px solid var(--amber)" : "1.5px solid rgba(94,234,212,0.55)",
+                  background: active ? "#1E1612" : "#151214",
+                  border: active ? "2px solid var(--amber)" : "1.5px solid rgba(210,220,227,0.48)",
                   color: active ? "var(--amber)" : "#F2EFE9",
                   marginBottom: 20,
                 }}
@@ -1008,8 +1008,8 @@ function Slide10() {
                   style={{
                     fontSize: 19,
                     color: "#F2EFE9",
-                    background: "rgba(94,234,212,0.08)",
-                    border: "1px solid rgba(94,234,212,0.24)",
+                    background: "rgba(210,220,227,0.08)",
+                    border: "1px solid rgba(210,220,227,0.24)",
                     borderRadius: 8,
                     padding: "5px 12px",
                     lineHeight: 1.25,
@@ -1025,7 +1025,7 @@ function Slide10() {
             <div className="mono c-sea" style={{ fontSize: 19, letterSpacing: "0.08em", marginBottom: 8 }}>
               NEXT
             </div>
-            <div style={{ fontSize: 19, lineHeight: 1.44, color: "var(--muted)" }}>
+            <div style={{ fontSize: 19, lineHeight: 1.44, color: "#F4EFE8" }}>
               Variant suite with a held-out split for accuracy benchmarks, and a live cost run with a production key.
             </div>
           </div>

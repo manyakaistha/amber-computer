@@ -30,27 +30,27 @@
   }
 
   :root {
-    --abyss: #060D0F;
-    --slate: #0B1C20;
-    --pine: #103538;
-    --paper: #F2EFE9;
-    --muted: #B8C7C5;
-    --sea: #5EEAD4;
-    --amber: #FFB03A;
-    --amber-soft: #FFD89B;
-    --coral: #FF8577;
-    --mint: #6EE7B7;
-    --hair-dark: rgba(242, 239, 233, 0.16);
-    --hair-dark-strong: rgba(242, 239, 233, 0.28);
+    --abyss: #0B090A;
+    --slate: #1A1618;
+    --pine: #2C282B;
+    --paper: #F4EFE8;
+    --muted: #D2CBC2;
+    --sea: #D8E2E9;
+    --amber: #F5B041;
+    --amber-soft: #FAD59A;
+    --coral: #FF8876;
+    --mint: #A7D7C5;
+    --hair-dark: rgba(244, 239, 232, 0.20);
+    --hair-dark-strong: rgba(244, 239, 232, 0.32);
 
-    --porcelain: #F2F6F4;
-    --mist: #E4ECE8;
-    --ink: #0B1F21;
-    --ink-muted: #425759;
-    --pine-brand: #124547;
-    --umber: #9A5610;
-    --crimson: #B83B32;
-    --hair-light: rgba(11, 31, 33, 0.14);
+    --porcelain: #EFEAE2;
+    --mist: #E0D7CA;
+    --ink: #151211;
+    --ink-muted: #3F3935;
+    --pine-brand: #1E3235;
+    --umber: #9A4E16;
+    --crimson: #9E211A;
+    --hair-light: rgba(21, 18, 17, 0.15);
 
     --font-display: "Clash Display", "Switzer", system-ui, sans-serif;
     --font-sans: "Switzer", system-ui, -apple-system, sans-serif;
@@ -122,8 +122,9 @@
   /* Live GPU glass panels with directional studio specular rim */
   .glass {
     position: absolute;
+    z-index: 5;
     overflow: hidden;
-    box-shadow: 0 28px 60px rgba(0, 6, 8, 0.36);
+    box-shadow: 0 28px 60px rgba(0, 4, 6, 0.42);
   }
   .glass::after {
     content: "";
@@ -161,10 +162,39 @@
   }
   .metal {
     position: absolute;
-    filter: drop-shadow(0 28px 46px rgba(0, 0, 0, 0.42));
+    z-index: 5;
+    filter: drop-shadow(0 28px 46px rgba(0, 0, 0, 0.46));
   }
 
-  /* Slide 8 acoustic orb sits naturally centered on #050B0E without clipping */
+  /* Tactile 35mm fine-art film grain overlay (offline inline SVG feTurbulence, zero CDN) */
+  .grain-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.28;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 210px 210px;
+  }
+  .grain-layer.light {
+    opacity: 0.14;
+    mix-blend-mode: multiply;
+  }
+  /* Balanced dark reading veil so dramatic grainy silk folds glow through while text keeps WCAG AA/AAA */
+  .read-scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background: linear-gradient(90deg, rgba(11, 9, 10, 0.72) 0%, rgba(11, 9, 10, 0.48) 54%, rgba(11, 9, 10, 0.14) 100%);
+  }
+  .read-scrim.soft {
+    background: rgba(11, 9, 10, 0.46);
+  }
+
+  /* Slide 8 acoustic orb sits naturally centered on #0B090B without clipping */
   .orb-mask { position: absolute; inset: 0; }
 
   /* Foreground slide layer */
