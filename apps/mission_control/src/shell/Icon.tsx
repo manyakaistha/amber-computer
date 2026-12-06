@@ -10,6 +10,8 @@ const paths: Record<string, string> = {
   connect: "M8 5v5 M16 5v5 M6 10h12v3a6 6 0 0 1-12 0z M12 19v3",
   arrow: "M5 12h14 M13 6l6 6-6 6",
   chevron: "M9 5l7 7-7 7",
+  activity: "M3 12h4l3-8 4 16 3-8h4",
+  stop: "M7 7h10v10H7z",
   file: "M5 3h9l5 5v13H5z M14 3v6h5 M8 13h8 M8 17h6",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 7v5l3 2",
   check: "M5 12l4 4L19 6",

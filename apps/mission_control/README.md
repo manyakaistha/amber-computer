@@ -87,3 +87,21 @@ quarantine). Routes: `GET /api/workspace/{sources,next-actions,projects,capabili
 `POST /api/workspace/mcp/connections`, `POST /api/jobs`, and `GET /api/jobs/{id}/{plan-review,approval-packets,timeline,evidence/search,completion,audit-export}`.
 Not live yet and labelled in the UI: remote MCP connections (stub until #37), quarantine (fixtures until #36), accepted/delivered counts and
 provider evidence on reconciliation (#39), assignment/escalation ownership (no persistence), connection health (needs a wired specialist registry).
+
+## Activity page (what the agent is doing, and everything it has done)
+
+`Activity` in the primary nav (`?view=activity`). A "Right now" card per live job (current step, elapsed timer, Stop), a collapsible
+step tree per job (steps, with their tool calls, outside actions and approvals nested underneath), a Timeline (swimlane) view of the
+same steps, and finished/stopped jobs below, collapsed. Data: `GET /api/activity` and the SSE `GET /api/activity/stream`
+(`apps/amberd/src/amberd/activity.py`); every row is derived from persisted events, spans, the DAG, HITL tickets and the effect
+ledger, and a step shows "running" only while its start is recorded and its end is not. Stop calls `POST /api/jobs/{id}/kill`
+(`{"reason": string|null}`) after a confirm step; if the server has no such route yet the dialog says so and nothing changes.
+
+Verify against a running demo (captures the stills in `docs/deck/assets/screens/activity/`, exits non-zero on any failed check):
+
+```
+uv run --all-packages python scripts/demo.py --fresh --dir var/demo --token T --ui dev --manual-rev-b    # terminal 1
+AMBER_TOKEN=T uv run --all-packages --with "playwright==1.57.0" python scripts/capture_activity_ui.py \
+  --cancel --out docs/deck/assets/screens/activity                                                         # terminal 2, once "amberd up" prints
+```
+(`--cancel` really cancels the demo job last; run it only on a throwaway demo. Playwright 1.57 matches the cached Chromium 1200.)

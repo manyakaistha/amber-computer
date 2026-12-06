@@ -10,10 +10,12 @@ export function AgentStatus({
   job,
   data,
   onReview,
+  onOpenActivity,
 }: {
   job: Job;
   data: JobData;
   onReview: () => void;
+  onOpenActivity?: () => void;
 }) {
   const waiting = data.tickets.filter(
     (t) =>
@@ -84,6 +86,12 @@ export function AgentStatus({
           </button>
         )}
       </div>
+      {onOpenActivity && (
+        <button type="button" className="btn ghost small agent-activity-link" onClick={onOpenActivity}>
+          See everything {PRODUCT_NAME} is doing
+          <Icon name="arrow" />
+        </button>
+      )}
       {lastEffect && (
         <div className="last-effect" key={lastEffect.seq}>
           <span className="effect-seal">

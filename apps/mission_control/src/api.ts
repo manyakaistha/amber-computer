@@ -1,3 +1,4 @@
+import type { ActivitySnapshot, KillResult } from "./activity/types";
 import type {
   Citation, Dag, Economics, EconomicsReport, Envelope, EventRow, Job, JobFile, LedgerEntry, NodeDetail, Span, Ticket,
 } from "./types";
@@ -63,7 +64,31 @@ export const api = {
     envelopePost(`/api/hitl/${hitlId}/resolve`, body),
   steer: (id: string, body: { instruction: string; confirm?: boolean; requested_by: string }) =>
     envelopePost(`/api/jobs/${id}/steer`, body),
+  activity: () => request<ActivitySnapshot>("/api/activity"),
+  // Stop a running job. 200 -> KillResult; 404 unknown job; 409 {error:"already_terminal", status}. Failures throw ApiError.
+  killJob,
 };
+
+export async function killJob(jobId: string, reason: string | null): Promise<KillResult> {
+  const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/kill`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json", Accept: "application/json" }),
+    body: JSON.stringify({ reason: reason?.trim() ? reason.trim() : null }),
+  }).catch((e: unknown) => {
+    throw new ApiError(0, "NETWORK", e instanceof Error ? e.message : "Could not reach the server");
+  });
+  const body = await res.json().catch(() => null);
+  if (res.ok) return body as KillResult;
+  if (res.status === 409 && body?.error === "already_terminal")
+    throw new ApiError(409, "already_terminal", `This job already ended (${String(body.status ?? "finished").toLowerCase()}).`);
+  if (res.status === 404 && body?.error)  // the endpoint answered: this job id is unknown
+    throw new ApiError(404, "NOT_FOUND", "This job no longer exists.");
+  if (res.status === 404 || res.status === 405)  // no JSON error body: the route itself is not deployed yet
+    throw new ApiError(res.status, "KILL_UNAVAILABLE", "Stopping jobs is not available on this server yet.");
+  const err = body?.error as { code?: string; message?: string } | string | undefined;
+  throw new ApiError(res.status, typeof err === "object" ? (err?.code ?? `HTTP_${res.status}`) : `HTTP_${res.status}`,
+    (typeof err === "object" ? err?.message : err) ?? res.statusText ?? "The stop request failed.");
+}
 
 // ---- E8 operator workspace. Credentials are write-only: connectMcp sends one and the response never contains it.
 // `project` is sent as X-Amber-Project; under tenant auth amberd scopes create/connect to that project (404 if not yours).
@@ -138,6 +163,11 @@ const HEALTH_PROBE_MS = 3000;
 const SILENCE_LIMIT_MS = 20000;
 
 export function openStream(jobId: string, onMessage: (m: SseMessage) => void, onState: (live: boolean) => void): () => void {
+  return openSse(`/api/jobs/${jobId}/stream`, onMessage, onState);
+}
+
+/** The same fetch-based SSE client for any amberd stream (job stream, activity stream). */
+export function openSse(path: string, onMessage: (m: SseMessage) => void, onState: (live: boolean) => void): () => void {
   const ctrl = new AbortController();
   let lastId: string | undefined;
   let attempt: AbortController | undefined;
@@ -161,7 +191,7 @@ export function openStream(jobId: string, onMessage: (m: SseMessage) => void, on
       attempt = new AbortController();
       lastByte = Date.now();
       try {
-        const res = await fetch(`/api/jobs/${jobId}/stream`, {
+        const res = await fetch(path, {
           headers: authHeaders({ Accept: "text/event-stream", ...(lastId ? { "Last-Event-ID": lastId } : {}) }),
           signal: attempt.signal,
         });

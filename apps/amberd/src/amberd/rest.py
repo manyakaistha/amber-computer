@@ -1338,7 +1338,11 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
               workspace=WorkspaceStore(workspace_db) if workspace_db else None)
     from amberd.assistant_api import AssistantApi
     assistant = AssistantApi(api)
+    from amberd.activity import ActivityApi
+    activity = ActivityApi(api)
     routes = [
+        Route("/activity", activity.activity),
+        Route("/activity/stream", activity.stream),
         Route("/assistant/brief", assistant.brief),
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
         Route("/assistant/threads", assistant.threads),

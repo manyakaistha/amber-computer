@@ -28,6 +28,7 @@ import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
 import { PrimaryNav } from "./shell/PrimaryNav";
+import { ActivityPage } from "./activity/ActivityPage";
 import { Conversation } from "./conversation/Conversation";
 import { isReview } from "./conversation/assistant";
 
@@ -47,9 +48,10 @@ type Area =
   | "jobs"
   | "detail"
   | "actions"
+  | "activity"
   | "settings"
   | "new";
-const AREAS: Area[] = ["chat", "jobs", "detail", "actions", "settings", "new"];
+const AREAS: Area[] = ["chat", "jobs", "detail", "actions", "activity", "settings", "new"];
 // Old deep links: ?view=connections and ?view=setup now open the matching Settings section.
 const LEGACY_SETTINGS: Record<string, SettingsSection> = { connections: "connections", setup: "setup" };
 const TABS: Tab[] = [
@@ -303,9 +305,11 @@ export function App() {
                 ? "chat"
                 : route.area === "actions"
                   ? "actions"
-                  : route.area === "jobs" || route.area === "detail"
-                    ? "jobs"
-                    : null
+                  : route.area === "activity"
+                    ? "activity"
+                    : route.area === "jobs" || route.area === "detail"
+                      ? "jobs"
+                      : null
             }
             items={[
               {
@@ -326,6 +330,12 @@ export function App() {
                 label: "Jobs",
                 icon: <Icon name="jobs" />,
                 onClick: () => go("jobs"),
+              },
+              {
+                id: "activity",
+                label: "Activity",
+                icon: <Icon name="activity" />,
+                onClick: () => go("activity"),
               },
             ]}
           />
@@ -553,6 +563,7 @@ export function App() {
                         job={job}
                         data={data}
                         onReview={() => selectTab("hitl")}
+                        onOpenActivity={() => go("activity")}
                       />
                       <Overview job={job} data={data} offline={offline} />
                       {job.job_type === "procure_package" && (
@@ -706,6 +717,11 @@ export function App() {
               )}
             </div>
           )}
+          {route.area === "activity" && (
+            <div className="view-pane" data-view="activity">
+              <ActivityPage onOpenJob={openJob} />
+            </div>
+          )}
           {visited.current.has("settings") && (
             <div className="view-pane" data-view="settings" hidden={route.area !== "settings"}>
               <Settings
@@ -748,6 +764,7 @@ export function App() {
             refreshRevision={workspaceRevision}
             onOpenJob={openJob}
             onOpenInbox={() => go("actions")}
+            onOpenActivity={() => go("activity")}
             onOpenRequest={(item) =>
               item.kind === "failed_step"
                 ? go("detail", item.job_id, "dag")
@@ -819,6 +836,7 @@ export function App() {
                 ["chat", "Ask " + PRODUCT_NAME, "chat", ""],
                 ["actions", "Inbox", "inbox", ""],
                 ["jobs", "All jobs", "jobs", ""],
+                ["activity", "What " + PRODUCT_NAME + " is doing", "activity", ""],
                 ["new", "Create a job", "plus", ""],
                 ["connections", "Connections", "connect", "Settings"],
                 ["setup", "Workspace setup", "settings", "Settings"],
