@@ -1,35 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
-<g fill="none" stroke-linejoin="round" stroke-linecap="round">
-<ellipse id="crew-scout-shadow" cx="205" cy="373" rx="120" ry="9" fill="#10282B" opacity=".14"/>
-<rect x="145" y="332" width="24" height="26" rx="12" fill="#2A8C88" stroke="#10282B" stroke-width="5"/><ellipse cx="154" cy="363" rx="20" ry="9" fill="#15545A" stroke="#10282B" stroke-width="5"/><rect x="201" y="332" width="24" height="26" rx="12" fill="#2A8C88" stroke="#10282B" stroke-width="5"/><ellipse cx="216" cy="363" rx="20" ry="9" fill="#15545A" stroke="#10282B" stroke-width="5"/>
-<clipPath id="crew-scout-clip"><ellipse cx="185" cy="252" rx="88" ry="96" /></clipPath>
-<ellipse cx="185" cy="252" rx="88" ry="96" fill="#2A8C88" stroke="#10282B" stroke-width="6"/>
-<g clip-path="url(#crew-scout-clip)">
-<ellipse cx="149.8" cy="202.07999999999998" rx="29.92" ry="21.12" transform="rotate(-35 149.8 202.07999999999998)" fill="#A6DDD0" opacity=".55"/>
-<ellipse cx="255.4" cy="332.64" rx="109.12" ry="80.64" fill="#15545A" opacity=".5"/>
-</g>
-<ellipse cx="185" cy="252" rx="88" ry="96" fill="none" stroke="#10282B" stroke-width="6"/>
-<g id="crew-scout-hat"><clipPath id="crew-scout-hatclip"><path d="M139 168 C139 134 159 118 185 118 C211 118 231 134 231 168 Z"/></clipPath>
-<path d="M139 168 C139 134 159 118 185 118 C211 118 231 134 231 168 Z" fill="#FBFCFA" stroke="#10282B" stroke-width="5"/>
-<g clip-path="url(#crew-scout-hatclip)"><ellipse cx="225" cy="162" rx="26" ry="40" fill="#A6DDD0" opacity=".5"/></g>
-<rect x="177" y="121" width="16" height="42" rx="7" fill="#FBFCFA" stroke="#10282B" stroke-width="3.5"/>
-<rect x="127" y="163" width="116" height="13" rx="6.5" fill="#FBFCFA" stroke="#10282B" stroke-width="5"/>
-<rect x="170" y="166.5" width="30" height="6" rx="3" fill="#15545A"/></g>
-<g ><ellipse cx="160" cy="219.5" rx="7" ry="9" fill="#10282B"/><circle cx="163.1" cy="215.7" r="3.5" fill="#FBFCFA"/><ellipse cx="212" cy="219.5" rx="7" ry="9" fill="#10282B"/><circle cx="215.1" cy="215.7" r="3.5" fill="#FBFCFA"/>
-<ellipse cx="142" cy="237" rx="9" ry="5.5" fill="#F59A8B" opacity=".55"/><ellipse cx="228" cy="237" rx="9" ry="5.5" fill="#F59A8B" opacity=".55"/>
-<path d="M149 202 L169 200" stroke="#10282B" stroke-width="4.5"/><path d="M199 193 Q211 184 223 194" stroke="#10282B" stroke-width="4.5"/><path d="M177 247 Q188 253 197 244" stroke="#10282B" stroke-width="4.5"/></g>
-<g id="crew-scout-page" transform="rotate(-8 56 262)">
-<path d="M26 222 L68 222 L86 240 L86 302 L26 302 Z" fill="#FBFCFA" stroke="#10282B" stroke-width="5"/>
-<path d="M68 222 L68 240 L86 240" fill="#EDF3EF" stroke="#10282B" stroke-width="4"/>
-<rect x="34" y="232" width="20" height="8" rx="3" fill="#E5534B"/>
-<path d="M35 256 H76 M35 268 H72 M35 280 H76 M35 291 H58" stroke="#10282B" stroke-width="4"/></g>
-<path d="M106 258 Q86 286 82 296" stroke="#10282B" stroke-width="24"/><path d="M106 258 Q86 286 82 296" stroke="#2A8C88" stroke-width="12"/><circle cx="82" cy="298" r="12.5" fill="#2A8C88" stroke="#10282B" stroke-width="5"/><ellipse cx="79" cy="289" rx="4.5" ry="3.5" fill="#2A8C88" stroke="#10282B" stroke-width="3" opacity="0"/>
-<g id="crew-scout-lens">
-<path d="M286 254 L256 312" stroke="#10282B" stroke-width="24"/><path d="M286 254 L256 312" stroke="#15545A" stroke-width="12"/>
-<circle cx="312" cy="216" r="50" fill="#FBFCFA" fill-opacity=".45"/>
-<circle cx="312" cy="216" r="50" stroke="#10282B" stroke-width="20"/><circle cx="312" cy="216" r="50" stroke="#15545A" stroke-width="8"/>
-<path d="M284 206 Q290 188 310 182" stroke="#FBFCFA" stroke-width="7"/><circle cx="282" cy="220" r="3.5" fill="#FBFCFA"/>
-<path d="M304 242 Q330 244 344 224" stroke="#A6DDD0" stroke-width="4" opacity=".9"/></g>
-<path d="M262 266 Q268 284 266 298" stroke="#10282B" stroke-width="24"/><path d="M262 266 Q268 284 266 298" stroke="#2A8C88" stroke-width="12"/><circle cx="268" cy="300" r="12.5" fill="#2A8C88" stroke="#10282B" stroke-width="5"/><ellipse cx="265" cy="291" rx="4.5" ry="3.5" fill="#2A8C88" stroke="#10282B" stroke-width="3" opacity="0"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" fill="none">
+  <defs>
+    <clipPath id="cs-body">
+      <path d="M196 130 C248 130 278 168 278 232 C278 296 246 338 196 338 C146 338 114 296 114 232 C114 168 144 130 196 130Z"/>
+    </clipPath>
+  </defs>
+  <ellipse cx="196" cy="360" rx="72" ry="8" fill="#03090B" opacity="0.5"/>
+  <!-- Boots -->
+  <rect x="160" y="328" width="26" height="28" rx="10" fill="#0C2E32"/>
+  <rect x="206" y="328" width="26" height="28" rx="10" fill="#0C2E32"/>
+  <!-- Architectural specialist body -->
+  <path d="M196 130 C248 130 278 168 278 232 C278 296 246 338 196 338 C146 338 114 296 114 232 C114 168 144 130 196 130Z" fill="#1A6B6E"/>
+  <g clip-path="url(#cs-body)">
+    <path d="M224 126 C264 164 282 236 254 310 C230 340 190 346 164 340 C214 322 246 276 246 220 C246 176 236 146 224 126Z" fill="#0E3F42" opacity="0.72"/>
+    <path d="M126 220 C128 174 150 148 182 142" stroke="#5EEAD4" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+  </g>
+  <!-- Sleek safety visor helmet -->
+  <path d="M138 158 C140 112 164 92 196 92 C228 92 252 112 254 158 Z" fill="#F2EFE9"/>
+  <path d="M126 158 H266 C266 168 258 172 248 172 H144 C134 172 126 168 126 158Z" fill="#D9E2DF"/>
+  <rect x="188" y="96" width="16" height="46" rx="6" fill="#5EEAD4" opacity="0.55"/>
+  <!-- Minimalist focused eyes -->
+  <rect x="174" y="204" width="7" height="14" rx="3.5" fill="#061215"/>
+  <rect x="212" y="204" width="7" height="14" rx="3.5" fill="#061215"/>
+  <path d="M186 234 H206" stroke="#061215" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Left hand holding cited spec sheet with amber bbox -->
+  <path d="M118 248 C96 250 86 240 82 224" stroke="#1A6B6E" stroke-width="14" stroke-linecap="round"/>
+  <g transform="translate(46 184) rotate(-8)">
+    <rect x="0" y="0" width="58" height="74" rx="7" fill="#F2EFE9"/>
+    <path d="M10 16 H48 M10 26 H38 M10 56 H42" stroke="#0B1C20" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>
+    <!-- Highlighted bounding box citation -->
+    <rect x="8" y="34" width="42" height="14" rx="3" fill="#FFB03A" fill-opacity="0.28" stroke="#FFB03A" stroke-width="2.2"/>
+  </g>
+  <!-- Right arm holding precision optical loupe -->
+  <path d="M272 248 C294 252 308 242 316 226" stroke="#0E3F42" stroke-width="14" stroke-linecap="round"/>
+  <g transform="translate(314 196)">
+    <line x1="-8" y1="32" x2="-24" y2="66" stroke="#FFB03A" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="10" cy="0" r="36" fill="#5EEAD4" fill-opacity="0.18" stroke="#F2EFE9" stroke-width="6"/>
+    <circle cx="10" cy="0" r="24" stroke="#5EEAD4" stroke-width="1.8" stroke-dasharray="5 5" opacity="0.8"/>
+    <path d="M-4 -14 C2 -20 12 -22 20 -18" stroke="#F2EFE9" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+  </g>
 </svg>

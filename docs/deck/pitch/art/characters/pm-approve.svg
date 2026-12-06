@@ -1,23 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
-<defs><clipPath id="pm-approve-torso-clip"><path d="M150 190 Q150 168 176 166 L224 166 Q250 168 250 190 L254 270 Q254 292 232 292 L168 292 Q146 292 146 270 Z"/></clipPath>
-<clipPath id="pm-approve-head-clip"><ellipse cx="200" cy="126" rx="46" ry="48"/></clipPath>
-<clipPath id="pm-approve-hat-clip"><path d="M154 104 Q154 52 200 50 Q246 52 246 104 Z"/></clipPath>
-<clipPath id="pm-approve-legs-clip"><rect x="160" y="268" width="34" height="94" rx="14"/><rect x="206" y="268" width="34" height="94" rx="14"/></clipPath></defs>
-<g stroke-linejoin="round" stroke-linecap="round">
-<ellipse cx="200" cy="372" rx="74" ry="9" fill="#10282B" opacity=".14"/><path d="M160 200 Q128 222 130 262" fill="none" stroke="#10282B" stroke-width="34"/><path d="M160 200 Q128 222 130 262" fill="none" stroke="#2B3B3D" stroke-width="22"/><path d="M236 200 Q296 182 340 112" fill="none" stroke="#10282B" stroke-width="34"/><path d="M236 200 Q296 182 340 112" fill="none" stroke="#2B3B3D" stroke-width="22"/><circle cx="130" cy="274" r="15" fill="#B97A57" stroke="#10282B" stroke-width="5"/><rect x="160" y="268" width="34" height="94" rx="14" fill="#15545A" stroke="#10282B" stroke-width="6"/><rect x="206" y="268" width="34" height="94" rx="14" fill="#15545A" stroke="#10282B" stroke-width="6"/><g clip-path="url(#pm-approve-legs-clip)"><rect x="180" y="268" width="14" height="94" fill="#10282B" opacity=".18"/><rect x="226" y="268" width="14" height="94" fill="#10282B" opacity=".18"/><rect x="160" y="268" width="8" height="94" fill="#FBFCFA" opacity=".15"/><rect x="206" y="268" width="8" height="94" fill="#FBFCFA" opacity=".15"/></g><ellipse cx="172" cy="362" rx="26" ry="10" fill="#10282B" stroke="#10282B" stroke-width="4"/><ellipse cx="228" cy="362" rx="26" ry="10" fill="#10282B" stroke="#10282B" stroke-width="4"/><path d="M150 190 Q150 168 176 166 L224 166 Q250 168 250 190 L254 270 Q254 292 232 292 L168 292 Q146 292 146 270 Z" fill="#2B3B3D"/><rect x="186" y="148" width="28" height="26" fill="#94603F" stroke="#10282B" stroke-width="5"/><g clip-path="url(#pm-approve-torso-clip)">
-<path d="M140 160 L188 160 L200 222 L198 300 L140 300Z" fill="#3FBF8A" stroke="#10282B" stroke-width="4"/>
-<path d="M260 160 L212 160 L200 222 L202 300 L260 300Z" fill="#3FBF8A" stroke="#10282B" stroke-width="4"/>
-<rect x="146" y="240" width="52" height="15" fill="#FBFCFA" stroke="#10282B" stroke-width="3"/><rect x="202" y="240" width="52" height="15" fill="#FBFCFA" stroke="#10282B" stroke-width="3"/>
-<rect x="158" y="164" width="15" height="76" fill="#FBFCFA" stroke="#10282B" stroke-width="3"/><rect x="227" y="164" width="15" height="76" fill="#FBFCFA" stroke="#10282B" stroke-width="3"/>
-<ellipse cx="160" cy="205" rx="26" ry="40" fill="#FBFCFA" opacity=".16"/>
-<path d="M240 190 L260 190 L260 300 L190 300 Q236 270 240 190Z" fill="#10282B" opacity=".2"/></g>
-<path d="M150 190 Q150 168 176 166 L224 166 Q250 168 250 190 L254 270 Q254 292 232 292 L168 292 Q146 292 146 270 Z" fill="none" stroke="#10282B" stroke-width="6"/><circle cx="153" cy="132" r="10" fill="#B97A57" stroke="#10282B" stroke-width="5"/><circle cx="247" cy="132" r="10" fill="#B97A57" stroke="#10282B" stroke-width="5"/><ellipse cx="200" cy="126" rx="46" ry="48" fill="#B97A57"/>
-<g clip-path="url(#pm-approve-head-clip)"><ellipse cx="240" cy="166" rx="38" ry="34" fill="#94603F"/><ellipse cx="178" cy="108" rx="18" ry="14" fill="#D39A78" opacity=".6"/></g>
-<ellipse cx="200" cy="126" rx="46" ry="48" fill="none" stroke="#10282B" stroke-width="6"/><path d="M154 100 Q146 128 160 148 Q168 134 168 108Z" fill="#10282B" stroke="#10282B" stroke-width="4"/><path d="M246 100 Q254 128 240 148 Q232 134 232 108Z" fill="#10282B" stroke="#10282B" stroke-width="4"/><ellipse cx="183" cy="138" rx="7" ry="9" fill="#10282B"/><ellipse cx="217" cy="138" rx="7" ry="9" fill="#10282B"/><circle cx="186" cy="134" r="3.2" fill="#FBFCFA"/><circle cx="220" cy="134" r="3.2" fill="#FBFCFA"/><ellipse cx="166" cy="154" rx="8" ry="5" fill="#F59A8B" opacity=".55"/><ellipse cx="234" cy="154" rx="8" ry="5" fill="#F59A8B" opacity=".55"/><path d="M196 146 Q200 152 205 148" fill="none" stroke="#94603F" stroke-width="4"/><path d="M172 124 L193 124" fill="none" stroke="#10282B" stroke-width="4.5"/><path d="M208 123 Q218 115 228 121" fill="none" stroke="#10282B" stroke-width="4.5"/><path d="M183 158 Q200 177 217 158 Q200 164 183 158Z" fill="#FBFCFA" stroke="#10282B" stroke-width="4"/><path d="M154 104 Q154 52 200 50 Q246 52 246 104 Z" fill="#F4A533"/>
-<g clip-path="url(#pm-approve-hat-clip)"><path d="M214 40 L260 40 L260 110 L200 110 Q226 80 214 40Z" fill="#C9761A"/><path d="M190 48 H210 V104 H190Z" fill="#F4A533" stroke="#10282B" stroke-width="4"/><ellipse cx="174" cy="72" rx="13" ry="8" transform="rotate(-35 174 72)" fill="#FFD889"/></g>
-<path d="M154 104 Q154 52 200 50 Q246 52 246 104 Z" fill="none" stroke="#10282B" stroke-width="6"/>
-<rect x="138" y="96" width="124" height="17" rx="8.5" fill="#F4A533" stroke="#10282B" stroke-width="6"/><rect x="150" y="99" width="40" height="4" rx="2" fill="#FFD889"/><rect x="214" y="106" width="44" height="4" rx="2" fill="#C9761A"/><rect x="342" y="56" width="20" height="86" rx="4" fill="#C9761A" stroke="#10282B" stroke-width="5"/><rect x="345" y="62" width="4" height="68" fill="#FFD889"/>
-<ellipse cx="352" cy="52" rx="17" ry="10" fill="#C9761A" stroke="#10282B" stroke-width="5"/><ellipse cx="348" cy="49" rx="7" ry="3" fill="#FFD889"/>
-<rect x="324" y="140" width="56" height="20" rx="7" fill="#10282B" stroke="#10282B" stroke-width="4"/><rect x="331" y="160" width="42" height="8" rx="3" fill="#3FBF8A" stroke="#10282B" stroke-width="4"/><circle cx="352" cy="96" r="16" fill="#B97A57" stroke="#10282B" stroke-width="5"/><path d="M338 98 Q332 92 339 86" fill="none" stroke="#10282B" stroke-width="3.5"/><ellipse cx="347" cy="90" rx="5" ry="4" fill="#D39A78" opacity=".7"/>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" fill="none">
+  <ellipse cx="192" cy="368" rx="68" ry="8" fill="#03090B" opacity="0.5"/>
+  <!-- Legs (tailored architectural proportions) -->
+  <rect x="160" y="276" width="24" height="84" rx="10" fill="#132529"/>
+  <rect x="200" y="276" width="24" height="84" rx="10" fill="#0C191C"/>
+  <!-- Torso: matte charcoal jacket + warm safety vest -->
+  <rect x="142" y="176" width="100" height="114" rx="22" fill="#1C3438"/>
+  <rect x="158" y="178" width="68" height="108" rx="12" fill="#1A6B6E"/>
+  <!-- Crisp vest stripes -->
+  <rect x="168" y="182" width="10" height="100" rx="3" fill="#F2EFE9" opacity="0.9"/>
+  <rect x="206" y="182" width="10" height="100" rx="3" fill="#F2EFE9" opacity="0.9"/>
+  <rect x="158" y="246" width="68" height="11" rx="2" fill="#F2EFE9" opacity="0.9"/>
+  <!-- Left arm resting calmly -->
+  <path d="M144 196 C126 218 124 248 128 274" stroke="#1C3438" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="129" cy="278" r="10" fill="#C98A63"/>
+  <!-- Right arm raised calmly with brass approval seal -->
+  <path d="M240 198 C270 196 286 176 294 148" stroke="#1C3438" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="295" cy="144" r="10" fill="#C98A63"/>
+  <g transform="translate(296 116)">
+    <rect x="-8" y="-34" width="16" height="54" rx="5" fill="#FFB03A"/>
+    <ellipse cx="0" cy="-38" rx="14" ry="8" fill="#FFE4A8"/>
+    <rect x="-24" y="18" width="48" height="14" rx="5" fill="#0B1C20"/>
+    <rect x="-18" y="32" width="36" height="7" rx="2.5" fill="#5EEAD4"/>
+  </g>
+  <!-- Neck & head (editorial proportions, calm confident expression) -->
+  <rect x="180" y="156" width="24" height="26" rx="8" fill="#B5754F"/>
+  <rect x="154" y="88" width="76" height="80" rx="36" fill="#C98A63"/>
+  <path d="M196 90 C216 94 230 110 230 132 C230 154 214 168 194 168 C210 156 216 142 216 126 C216 110 208 98 196 90Z" fill="#B5754F" opacity="0.5"/>
+  <!-- Amber hard hat -->
+  <path d="M144 114 C146 72 166 56 192 56 C218 56 238 72 240 114 Z" fill="#FFB03A"/>
+  <path d="M134 112 H252 C252 121 244 125 234 125 H150 C140 125 134 121 134 112Z" fill="#E08420"/>
+  <rect x="185" y="60" width="14" height="44" rx="5" fill="#FFE4A8" opacity="0.75"/>
+  <!-- Minimalist eyes & confident smile -->
+  <rect x="174" y="130" width="5.5" height="11" rx="2.75" fill="#061215"/>
+  <rect x="204" y="130" width="5.5" height="11" rx="2.75" fill="#061215"/>
+  <path d="M182 152 C188 157 196 157 202 152" stroke="#061215" stroke-width="2.6" stroke-linecap="round"/>
 </svg>

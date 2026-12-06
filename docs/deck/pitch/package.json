@@ -1,17 +1,17 @@
 {
   "name": "tern-pitch-deck",
   "private": true,
-  "version": "1.0.0",
-  "description": "Hackathon pitch deck for Tern (amber-computer): ShaderGradient, liquid glass and liquid metal baked on the GPU, native pptx text, and a live WebGL web version.",
+  "version": "3.0.0",
+  "description": "HTML-first hackathon pitch deck for Tern (amber-computer): real WebGL ShaderGradient, liquid-glass-js and liquid-logo, hand-drawn editorial SVG cast, exported directly to 16:9 vector pitch.pdf.",
   "scripts": {
     "screens": "node build/capture-screens.mjs && python3 build/crop-screens.py",
+    "crops": "python3 build/crop-screens.py",
     "shaders": "node build/bake-shaders.mjs",
-    "art": "node build/render-art.mjs",
     "web": "node build/bundle-web.mjs",
-    "deck": "node build/build-deck.mjs",
-    "render": "build/render-deck.sh",
-    "check": "node build/check-layout.mjs && python3 -W ignore build/check-contrast.py && node build/check-facts.mjs",
-    "build": "npm run art && npm run web && npm run deck && npm run render && npm run check"
+    "pdf": "node build/export-pdf.mjs",
+    "check": "node build/check-facts.mjs && node build/check-contrast.mjs && node build/check-web.mjs",
+    "compare": "python3 build/before-after.py ea169da",
+    "build": "npm run crops && npm run web && npm run pdf && node build/check-facts.mjs"
   },
   "devDependencies": {
     "@react-three/fiber": "^9.8.2",

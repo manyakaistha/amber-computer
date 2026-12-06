@@ -1,121 +1,46 @@
-# Art direction: "Dusk lookout"
+# Art direction: "Mineral & Abyss" (v3)
 
-The story has not changed. **Amber** (an AI agent, amber) delegates long, messy procurement work to **Tern**, a crew
-of teal specialist agents working over MCP. A ledger-keeping owl never sends anything twice, and a human project
-manager holds the approval stamp and the stop button. Colour still carries the story: **amber is the caller and the
-light**, **teal (sea) is Tern**, **coral is stop or critical**.
+**Tern** is the durable MCP harness of AI agents that **Amber** calls when procurement takes weeks. The story, verified facts (`FACTS.md`), and 10-slide arc are unchanged; the design system has been rebuilt from the ground up as an HTML-first investor deck (`web/index.html`) exported directly to `pitch.pdf`.
 
-What changed is the look. The first version was judged "the most AI-looking pitch deck... it looks very, very cheap".
-This file records why, and the direction that replaced it.
+## Why v2 ("Dusk lookout") still read as AI-made (5-bullet diagnosis)
 
-## Why the first deck read as AI-made and cheap (diagnosis, December 2026)
+1. **Complementary shader mud on every slide.** Blending green-teal (`#0A2C2F`) straight into warm amber (`#FF9A2E`) crossed `(132, 99, 46)` khaki-olive mud in the middle of Slides 1–5, 9, and 10, while Slide 8's sphere became a featureless yellow-brown blob.
+2. **AI-template typography (`Instrument Serif`).** Single-weight narrow condensed serif at tight leading (`0.95`) paired with tracked mono-caps kickers and grey sans paragraphs signaled 2025 AI landing-page templates rather than mission-critical infrastructure, and lacked tabular authority for financial and engineering figures.
+3. **One repeated template ("headline over smoked rounded glass box").** Slides 2, 3, 4, 9, and 10 recycled the identical dark rounded slab (`tintOpacity: 0.62`, `warp: false`) stuffed with dense prose paragraphs instead of concise investor hierarchy.
+4. **Oily rainbow chrome & pasted white UI rectangles.** `liquid-logo` at `refraction: 0.015` split into garish RGB oil fringes and punched a muddy hole through the tile; Slides 6–8 dropped tiny or fragmented light-mode screenshots (`#F4F7F5`) onto a pitch-dark void.
+5. **Sticker-style characters clashing with enterprise UI.** Heavy 6 px dark outlines, pink blush ovals, sweat drops, gritted teeth, and empty speech bubbles clashed with Tern's surgical $1.45M procurement interface.
 
-Measured against the renders at commit `c14e151` (see `review/before-after-*.png`):
+## The direction: "Mineral & Abyss"
 
-1. **One template, ten times.** Every slide had the same skeleton: a centred slab title, a grid of white
-   rounded cards, a mascot parked in a corner and a page number. Nothing changed scale or rhythm from slide to slide,
-   so the eye had no reason to move. That sameness is the strongest "generated" signal.
-2. **Boxes around everything.** Each fact sat in its own outlined card, so a stat, a tool name and a disclaimer all
-   carried the same visual weight. With no hierarchy, the deck looked like an admin dashboard.
-3. **Default-sounding type.** Rockwell Bold over Arial and Courier New are system fonts, and the slab plus Arial
-   pairing is the stock "friendly startup" look. Titles were all centred and all the same size.
-4. **Borrowed chrome.** Every screenshot had fake macOS traffic-light dots, along with rotated "NEW" and
-   "STOPPED BY YOU" stamps and a dotted grid paper background. These are template ornaments, not ideas.
-5. **Flat colour on cream.** The cream (sage) background with saturated amber and teal fills had no light and no
-   depth, so the deck looked like printed clip art.
-6. **Sticker characters as filler.** Thick 6 px ink outlines and contact shadows made the characters into stickers.
-   They were placed wherever space was left over (slide 10 had a row of seven) rather than composed.
+Architectural industrial telemetry meets Swiss editorial clarity. Two deliberate tonal polarities replace the murky middle ground:
 
-## The direction
+- **Abyssal Slate** (Slides 1–5, 8–10): Deep mineral water (`#060D0F` → `#0B1C20` → `#103538`) lit with high-contrast signal ink — **never blending amber and green-teal across a single gradient plane**.
+- **Mineral Porcelain** (Slides 6–7): Sampled directly from Tern's real product UI (`#F2F6F4` → `#E4ECE8`), turning Mission Control and Activity into native luminous spreads with zero pasted-rectangle seams.
 
-**Dusk lookout.** Tern is a seabird that keeps watch over long jobs, so the deck is set at dusk on deep water.
-The field is near-black sea-teal, lit by one low amber light that comes from the side Amber is on, and there is
-always only one light. Text is set like an editorial magazine, with a big condensed serif against a quiet
-grotesque, straight onto the dark water. Material is used only where it means something: smoked liquid glass
-holds dense information, and a chrome Tern tile is the single brand object.
+### Palette
 
-### Light and colour: ShaderGradient
+| Polarity | Token | Hex | Role |
+|---|---|---|---|
+| Dark | `ABYSS` / `SLATE` / `PINE` | `#060D0F` / `#0B1C20` / `#103538` | Stage fill & monochromatic water shaders |
+| Dark | `PAPER` / `MUTED` | `#F2EFE9` / `#B8C7C5` | Primary headlines & body (AAA contrast) |
+| Dark | `SEA` / `AMBER` / `CORAL` | `#5EEAD4` / `#FFB03A` / `#FF8577` | Tern/MCP signal · Amber/eval figures · Stop/critical |
+| Light | `PORCELAIN` / `MIST` | `#F2F6F4` / `#E4ECE8` | Daylight mineral field matching real Tern UI |
+| Light | `INK` / `INK_MUTED` | `#0B1F21` / `#455A5C` | Headlines & captions on porcelain (AA+/AAA) |
+| Light | `PINE_BRAND` / `UMBER` / `CRIMSON` | `#124547` / `#9A5610` / `#B83B32` | Tern brand · Amber accent · Stop signal on light |
 
-- Every background is a real `@shadergradient/react` frame (WebGL), never a CSS gradient. The families are in
-  `build/deck-spec.mjs` → `GRADIENTS`:
-  - `horizon`: cover and close;
-  - `deep`: content slides, with a dimmer ember so body text holds AA contrast;
-  - `handoff`: slide 3, warm behind Amber on the left and teal toward Tern on the right;
-  - `bench`: the screenshot slides, the calmest field, so the light UI reads first;
-  - `orb`: voice; the sphere is lit amber and falls into dusk, like a planet's terminator.
-- **Never blend amber straight into teal.** They are complements, so a direct blend turns olive, and olive mud was
-  the first thing wrong in the early bakes. `color1` is always `DUSK` (`#0A2C2F`), a near-black teal, so the light
-  falls off through dusk brown, and the brighter teal (`color3`) sits away from the light.
-- Grain is off. Its post-processing pass adds coarse colour noise and shifts the palette red.
-- Text tokens (`C` in the spec):
+### Type & Grid (1600 × 900 stage, 12-column Swiss grid, 96 px margins)
 
-  | Token | Hex | Use |
-  |---|---|---|
-  | NIGHT | `#06161A` | stage fill |
-  | PAPER | `#F5F0E6` | primary text, warm white |
-  | MUTED | `#D2DDD9` | secondary text |
-  | SEA | `#8FE3D5` | Tern: kickers, captions, tool names |
-  | AMBER | `#FFB547` | Amber, key numbers, section heads on glass |
-  | AMBER_SOFT | `#FFD597` | small labels on warm glass |
-  | CORAL | `#FF9C8F` | stop and critical |
+- **Display & KPI Numerals:** **Clash Display** (`ClashDisplay-Variable.ttf`, weights 500–600, tracking `-0.03em` to `-0.04em`, `tabular-nums`). Cover wordmark `164px`; slide titles `48–56px`; hero KPIs `56–72px`.
+- **Body & Subheads:** **Switzer** (`Switzer-Variable.ttf`, weights 400–600, line-height `1.32–1.40`). Minimum `14pt` (`23.3px` at 1600×900? No: `14pt` = `18.67px` CSS / `14pt` in 960pt stage = `23.3px` — enforced `>= 18.7px` CSS / `>= 14pt` everywhere).
+- **Telemetry & Code:** **JetBrains Mono** (`JetBrainsMono-Variable.ttf`, weight 500, `tabular-nums`) for MCP tool names, eval tags (`eval T-05`), `STALE_NONCE`, and quiet section indices.
+- **Hierarchy & Composition:** Every slide has one dominant focal idea and a distinct layout (cover sculpture, tension split, protocol bridge, horizontal DAG spine, 4 vertical pillars, full-bleed product hero, activity spread + stop receipt, acoustic waveform stage, tiered eval ledger, proportional 40/30/20/10 scorecard). `1px` architectural hairlines replace boxes on 6 slides.
 
-### Type
+### GPU Shader Libraries (Real WebGL, live in `web/index.html`, GPU-baked at 3200×1800 for `pitch.pdf` & reduced-motion/no-WebGL stills)
 
-- **Instrument Serif** for display: titles at 54 to 66 pt, 200 pt on the cover, numerals at 60 pt, and the
-  italic for the cover subtitle and Amber's quote.
-- **IBM Plex Sans** for body text at 15 to 22 pt. Heads inside groups are set in SemiBold, not bold.
-- **IBM Plex Mono Medium** for kickers, captions, tool names and eval sources, at 14 pt with 1 to 2 pt of
-  tracking, in capitals for kickers.
-- All three are OFL static TTFs in `assets/fonts`. The pptx names them, LibreOffice gets them through an isolated
-  profile, and the web deck loads them with `@font-face`. Nothing on a slide is under 14 pt; this is enforced.
-- Titles are set flush left and never centred, and slide numbers are gone.
+- **`@shadergradient/react`** (`lightType: "3d"`, `grain: "off"`, offline-safe): 5 families — `horizon` (Slides 1, 10), `abyss` (Slides 2, 4, 5, 9), `handoff` (Slide 3, routed through obsidian `#07111A` with zero green channel so amber never turns olive), `porcelain` (Slides 6–7 subtle daylight mineral wash), and `acoustic` (Slide 8 compact Amber-to-Obsidian harmonic sphere paired with an SVG concentric acoustic reticle + 29-bar speech waveform).
+- **`paper-design/liquid-logo`** (Brand mark ONLY, strictly **2 slides** ≤ 3): Re-tuned to **brushed liquid titanium** (`refraction: 0.0024`, `edge: 0.22`, `patternBlur: 0.014`, `liquid: 0.035`, `patternScale: 1.45`, `#F4F1EA` / `#081A1F`) — eliminating rainbow RGB fringes. Slide 1 renders the pure sculpted `tern` wings (`520×520`); Slide 10 renders the `tile` seal (`152×152`).
+- **`dashersw/liquid-glass-js`** (Information-bearing payloads ONLY, **4 slides**): Re-tuned with `tintOpacity: 0.28–0.36`, subtle optical `warp`, `edgeIntensity: 0.03`, `rimIntensity: 0.11`, and diagonal specular bevels. Used exclusively for Slide 3's Amber MCP goal card, Slide 6's single large Mission Control hero frame, Slide 7's Activity frame + dark Stop receipt, and Slide 8's live voice composer dock.
 
-### Material: liquid glass and liquid metal
+### Hand-Drawn Editorial SVG Cast
 
-- **Glass** (dashersw/liquid-glass-js shaders, vendored and reimplemented as `web/src/glass.js`) is used in only
-  three ways:
-  - smoked slabs behind dense text;
-  - a thin frame around each real screenshot;
-  - beads for the five steps on slide 4.
-
-  The glass refracts the live gradient canvas underneath it, so it is real refraction, not a blur filter. There
-  are never more than two slabs on a slide.
-- **Metal** (paper-design/liquid-logo shader, vendored, with the logo-to-bevel preprocessing ported to
-  `web/src/metal.js`) is used only on the Tern tile: the app squircle with the wing pairs cut out. It appears on
-  the cover (large), as a section mark on slide 3, and on the close.
-
-### Characters
-
-The hand-drawn SVG cast in `art/characters/` is kept and restyled at render time by `build/render-art.mjs`:
-- the sticker ink outline is removed;
-- interior detail lines stay, at 2.5 px;
-- the contact-shadow ellipse is dropped, and the deck casts a real drop shadow.
-
-A character appears only where it acts on that slide: Amber juggling (2), Amber talking (3), the crew (4), one
-figure per promise (5), the PM at the stop button (7). Never as filler.
-
-### Composition rules
-
-- One focal idea per slide. Scale does the hierarchy: one huge thing, then everything else small.
-- Text sits on dark water or on smoked glass, never on the light. `build/check-contrast.py` measures every text run
-  against the baked pixels under it and requires WCAG AA.
-- Hairlines (1.5 px, 16 to 22% opacity) replace boxes wherever a group only needs separating.
-- No emoji, icon fonts, stock art, AI-generated images, fake window chrome, stamps or dotted backgrounds.
-- Screenshots are real captures, cropped to one region, framed in glass, with a mono tag and a quiet caption above.
-
-## Cast (source art in `art/characters/`, `viewBox 0 0 400 400`)
-
-| File prefix | Character | Silhouette and props |
-|---|---|---|
-| `amber-*` | **Amber**, the delegating agent | rounded amber drop body, antenna with a glowing bulb, headset mic, mitten arms |
-| `crew-scout` | **Scout**, document parser | round teal body, white hard hat, giant magnifying glass |
-| `crew-tally` | **Tally**, bid leveler | squarish teal body, white hard hat, balance scale |
-| `crew-checkers` | **Checkers**, spec compliance | tall capsule body, white hard hat, clipboard with ticks and one cross |
-| `crew-forecast` | **Forecast**, schedule risk | short wide body, white hard hat, a sign with a bell curve, a die |
-| `owl-ledger` | **Ledger**, the ledger-keeper owl | teal owl, round spectacles, a big ledger book, a rubber stamp |
-| `pm-*` | **The PM**, a human approver | flat human, amber hard hat, vest, a stamp or the stop button |
-| `prop-*` | props | the red stop button on a hazard base, envelopes, PDF pages |
-
-Source SVGs still follow their original drawing rules: flat fills, one highlight and one shade per body, light from
-the upper left, and ink `#10282B` for lines. The restyle depends on that ink value, so keep it when adding a
-character.
+Every member of the cast (`amber-juggle`, `amber-talk`, `crew-scout`, `crew-tally`, `crew-checkers`, `crew-forecast`, `owl-ledger`, `pm-approve`, `pm-stop`, `prop-stop-button`, `tern-fly`) is redrawn by hand as **lineless architectural editorial spot illustrations** (`art/characters/*.svg`, `viewBox="0 0 400 400"`): planar 2-tone color blocking in deck tokens, 1.5 px directional rim light, crisp 2.5 px internal technical linework, minimalist capsule eyes, zero cartoon outlines, zero pink blushes, zero gag props. Characters act inside compositions (e.g., crew perched above Step 3 on Slide 4) rather than floating as margin stickers.

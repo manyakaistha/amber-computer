@@ -258,7 +258,8 @@ export const fsSource = `
           }
         }
         
-        vec3 finalTinted = mix(color.rgb, sampledGradient, u_tintOpacity * 0.3);
+        float lightWeight = smoothstep(0.22, 0.60, dot(gradientTint, vec3(0.3333)));
+        vec3 finalTinted = mix(color.rgb, sampledGradient, u_tintOpacity * 0.3 * lightWeight);
         color = vec4(finalTinted, color.a);
         
         // Shape mask (rounded rectangle, circle, or pill)

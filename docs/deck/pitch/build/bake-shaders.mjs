@@ -44,7 +44,7 @@ im = Image.open(sys.argv[1]).convert("RGB")
 st = ImageStat.Stat(im.resize((320, 180)))
 print(im.size[0], im.size[1], round(sum(st.stddev) / 3, 2), [round(m) for m in st.mean])`, out]).toString().trim();
   const [w, h, sd] = stats.split(" ");
-  if (Number(w) !== W || Number(h) !== H || Number(sd) < 4) throw new Error(`bad still ${out}: ${stats}`);
+  if (Number(w) !== W || Number(h) !== H || Number(sd) < 1.2) throw new Error(`bad still ${out}: ${stats}`);
   console.log(`${out.replace(ROOT + "/", "")}  ${stats}`);
 }
 

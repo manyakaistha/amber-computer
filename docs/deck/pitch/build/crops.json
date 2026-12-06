@@ -1,8 +1,19 @@
 {
-  "decide": {"src": "job-decisions", "box": [208, 338, 900, 686], "note": "slide 6 hero: purchase order draft and the comparison with other quotes", "pad": [16, 0, 0, 0]},
-  "watch": {"src": "job-graph", "box": [1100, 128, 1394, 272], "note": "slide 6: 41 of 43 done, Decide and act waiting"},
-  "cited": {"src": "job-decisions", "box": [1118, 716, 1396, 870], "note": "slide 6: a verified source excerpt card"},
-  "ledger": {"src": "job-ledger", "box": [226, 396, 556, 528], "note": "slide 6: external actions committed in the ledger"},
-  "activity": {"src": "activity/02-waiting-on-you", "box": [224, 316, 1376, 522], "note": "slide 7 hero: sentence, Review and decide, Stop, six-phase stepper"},
-  "voice-speaking": {"src": "integrated/voice-speaking", "box": [700, 742, 1184, 816], "note": "slide 8: the composer while Tern is speaking (glowing voice button)"}
+  "decide-hero": {
+    "src": "job-decisions",
+    "box": [202, 330, 1402, 874],
+    "pad": [14, 10, 14, 10],
+    "note": "slide 6 single large hero: purchase order draft ($1,294,350), quote comparison ($10,650 / $131,650 / 3 bids), and 3 full Evidence excerpts cards cleanly above 4th card"
+  },
+  "activity": {
+    "src": "activity/02-waiting-on-you",
+    "box": [212, 304, 1388, 532],
+    "pad": [14, 10, 14, 10],
+    "note": "slide 7 hero: job title, waiting-on-you Cobalt Rev A sentence, Review and decide, Stop, and six-phase stepper"
+  },
+  "voice-speaking": {
+    "src": "integrated/voice-speaking",
+    "box": [421, 749, 1179, 807],
+    "note": "slide 8 hero composer pill: tight interior bounds eliminating outer grey shadow ring"
+  }
 }

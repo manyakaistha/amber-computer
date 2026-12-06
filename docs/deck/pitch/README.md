@@ -1,90 +1,45 @@
-# Tern pitch deck (Kaya AI Grand Challenge, Track 01)
+# Tern pitch deck (Kaya AI Grand Challenge, Track 01 — v3 "Mineral & Abyss")
 
-Ten slides, the track's limit (8 to 10; no appendix). The art direction is "Dusk lookout"
-([ART_DIRECTION.md](ART_DIRECTION.md)): deep sea-teal water, one low amber light, smoked liquid glass, a chrome Tern
-tile, and Instrument Serif with IBM Plex. Every background is a real WebGL shader frame. The characters are the
-hand-authored SVG cast in `art/characters/`; there is no image generation and no stock art.
+Ten slides (Track 01 limit: 8–10; no appendix). Built **HTML-first** (`web/index.html`) with live WebGL shaders and exported directly to 16:9 vector **`pitch.pdf`** via headless Chrome — no PPTX required.
+
+The art direction is **"Mineral & Abyss"** ([ART_DIRECTION.md](ART_DIRECTION.md)): dual tonal polarity pairing deep Abyssal Slate water (Slides 1–5, 8–10) with warm Mineral Porcelain sampled directly from Tern's real UI (Slides 6–7), paired with **Clash Display**, **Switzer**, and **JetBrains Mono** (vendored locally in `assets/fonts/`), brushed liquid-titanium branding (`paper-design/liquid-logo`), optical WebGL glass (`dashersw/liquid-glass-js`), anti-mud `@shadergradient/react` planes/spheres, and a hand-drawn architectural editorial SVG cast (`art/characters/`). Zero AI image generation, zero stock art, zero external network requests.
 
 | Output | What |
 |---|---|
-| `pitch.pptx` | editable deck: every word is native text over each slide's baked shader background; real screenshots as images; speaker notes with sources on every slide |
-| `pitch.pdf` | LibreOffice export of `pitch.pptx` |
-| `renders/slide-NN.png` | 1600 × 900 page renders of the PDF, used for visual QA |
-| `web/index.html` | the same deck in the browser with live shaders (open the file directly; no server, no CDN) |
-| `review/` | `before-after-*.png` (the old deck at `c14e151` beside this one) and `web/slide-NN.png` (live web screenshots) |
-| `FACTS.md` | claim-by-claim fact check with `path:line` sources |
+| `web/index.html` | Interactive live WebGL deck (open directly from disk — no server, no CDN). Arrow keys / click to navigate, `N` toggles sourced speaker notes. Automatically uses GPU-baked stills on `prefers-reduced-motion` or when WebGL is unavailable. |
+| `pitch.pdf` | 16:9 (`1600×900`) vector PDF exported directly from `web/index.html?print=1` via Chrome, with embedded fonts, crisp SVG characters, high-DPI real screenshots, and 3200×1800 GPU-baked WebGL shader/glass/metal layers. |
+| `renders/slide-NN.png` | 1600×900 page renders rasterized directly from `pitch.pdf` via `pdftoppm`, used for visual QA. |
+| `review/before-after-*.png` | Side-by-side before/after contact sheets comparing v2 (`ea169da`) vs v3 across all 10 slides. |
+| `review/web/slide-NN.png` | Live 60 fps browser verification captures (`check-web.mjs`). |
+| `ART_DIRECTION.md` | One-page studio diagnosis, "Mineral & Abyss" direction, palette, type system, and library usage. |
+| `FACTS.md` | Claim-by-claim fact check with `path:line` sources (ground truth). |
 
-## Build
+## Build & Verify
 
-Requirements: Node 20 or newer, Google Chrome (Playwright drives it through `channel: "chrome"`), Python 3 with
-Pillow, LibreOffice (`soffice`), and Poppler (`pdftoppm`).
+Requirements: Node 20+, Google Chrome (via Playwright `channel: "chrome"`), Python 3 with Pillow, and Poppler (`pdftoppm`).
 
 ```bash
 cd docs/deck/pitch
 npm ci
-npm run build        # art → web → deck → render → check
+npm run build        # crops → web bundle → pitch.pdf + renders → facts check
 ```
 
-| Step | Script |
+| Command | What it does |
 |---|---|
-| `npm run screens` | `build/capture-screens.mjs` captures Mission Control at 1600 × 1000 from a running demo, then `build/crop-screens.py` makes deck crops. To start the demo, run `uv run --all-packages python scripts/demo.py --fresh --dir <tmp> --token pitchdeck --amberd-port 18700 --demo-port 18710 --ui-port 15173` from the repo root |
-| `npm run shaders` | **GPU step, not part of `build`; its outputs are committed.** `build/bake-shaders.mjs` opens the web deck in headless Chrome on the real GPU and saves `art/gradients/<family>.png` (raw ShaderGradient frames) and `art/bg/slide-NN.jpg` (gradient + liquid glass + liquid metal + characters + hairlines, no text), all 3200 × 1800. It logs the WebGL renderer and rejects blank frames. Re-run it after changing a gradient, glass, metal, a character or any geometry in `build/deck-spec.mjs`. `--only=3,4` re-bakes some slides |
-| `npm run art` | `build/render-art.mjs` restyles `art/characters/*.svg` (no sticker outline, finer detail lines) and rasterizes them to `art/png/char-*.png` at 3× |
-| `npm run web` | `build/bundle-web.mjs` bundles `web/src/` (React, `@shadergradient/react`, the vendored glass and metal shaders) into `web/deck.js` |
-| `npm run deck` | `build/build-deck.mjs` writes `pitch.pptx` from `build/deck-spec.mjs`, the single spec for slides, text, colours, fonts, gradients, glass and metal (speaker notes are in `build/notes.mjs`) |
-| `npm run render` | `build/render-deck.sh` hands the deck fonts in `assets/fonts` to an isolated LibreOffice profile, exports the PDF and renders PNGs |
-| `npm run check` | `build/check-layout.mjs` (in a browser render: real glyph ink, no overflow, collision, crowding, text within 28 px of the edge, or text under 14 pt), `build/check-contrast.py` (WCAG AA for every run against the baked pixels under it), `build/check-facts.mjs` (every number on a slide appears in FACTS.md or the sourced notes) |
+| `npm run crops` | `build/crop-screens.py` cuts tight, projector-readable crops from `assets/screens/` using `build/crops.json`. |
+| `npm run shaders` | **GPU step (committed outputs).** `build/bake-shaders.mjs` renders `@shadergradient/react`, `liquid-glass-js`, and `liquid-logo` on the real GPU at 3200×1800 into `art/gradients/*.png` and `art/bg/slide-NN.jpg`. |
+| `npm run web` | `build/bundle-web.mjs` bundles `web/src/` + vendored shader libraries into offline `web/deck.js`. |
+| `npm run pdf` | `build/export-pdf.mjs` exports `web/index.html?print=1` to `pitch.pdf`, rasterizes `renders/slide-NN.png`, and checks >= 14pt typography, zero overflow, zero broken images, and zero console/network errors. |
+| `npm run check` | Runs `check-facts.mjs` (every rendered number verified against `FACTS.md` + `build/notes.mjs`), `check-contrast.mjs` (WCAG AA against real baked pixels), and `check-web.mjs` (live 60 fps walk, `prefers-reduced-motion`, no-WebGL fallback, and Retina 2× alignment). |
+| `npm run compare` | `python3 build/before-after.py ea169da` writes the 10-slide v2-vs-v3 contact sheets to `review/`. |
 
-Two more checks write review artifacts: `node build/check-web.mjs` walks every web slide live with the keyboard,
-screenshots it to `review/web/`, checks the reduced-motion and no-WebGL fallbacks, and fails on any console error
-or warning. `python3 build/before-after.py` writes the before/after sheets.
+## Fonts & Vendored Libraries
 
-## Web deck
+- **Vendored local variable fonts (`assets/fonts/`):** `ClashDisplay-Variable.ttf`, `Switzer-Variable.ttf` (ITF Fontshare Free Font License), `JetBrainsMono-Variable.ttf` (SIL OFL 1.1). Embedded automatically into `pitch.pdf` by Chrome.
+- **`@shadergradient/react`** (MIT), **`web/vendor/liquid-glass-js/`** (MIT, dark-tint luminance guard added at line 261), **`web/vendor/liquid-logo/`** (PolyForm Shield 1.0.0 — keep LICENSE alongside).
 
-Open `web/index.html` in Chrome. Use the arrow keys, Space or PageUp/PageDown, or click the left or right third of
-the slide. `#N` opens slide N.
-- **Live (default):** ShaderGradient renders the background, breathing slowly around the baked pose (uTime
-  ±0.5 over 16 s), so the light never drifts under text. The liquid-glass panels refract that live canvas every
-  frame, and the Tern tile is liquid metal.
-- **Stills:** `?still=1` shows the baked `art/bg` JPGs. The deck also switches to stills automatically when the
-  system asks for reduced motion, when WebGL is unavailable, or if a live layer fails.
+## Placeholders & Honest Scope
 
-The page needs this folder's layout (`../art`, `../assets`) next to `web/`.
-
-## Fonts and vendored code
-
-- Fonts (`assets/fonts`, SIL OFL 1.1, licence files alongside): Instrument Serif, IBM Plex Sans (static instances),
-  IBM Plex Mono. To edit the pptx with the intended look, install them. Without them, PowerPoint substitutes.
-- `@shadergradient/react` (MIT) comes from npm.
-- `web/vendor/liquid-glass-js/` (MIT, dashersw/liquid-glass-js at `78cb6ccb`) holds the glass shaders, with
-  tint uniforms added.
-- `web/vendor/liquid-logo/` (PolyForm Shield 1.0.0, paper-design/liquid-logo at `689bb38a`) holds the metal
-  fragment shader, with colour uniforms added, and the upstream logo parser that `web/src/metal.js` ports. The
-  licence allows this non-competing use; keep the LICENSE file with it.
-
-## Screenshots and crops
-
-Every screenshot on a slide is a real 1600 × 1000 capture, zoomed to one region so it reads at slide size. The crop
-boxes (CSS px of the capture, plus an optional `pad` matte) live in one file, `build/crops.json`.
-`build/crop-screens.py` cuts them, and `shot()` in `build/deck-spec.mjs` sizes each slot from the same boxes, so a
-crop is never stretched.
-
-| Slide | Crop | Source capture |
-|---|---|---|
-| 6 | `decide` (hero), `watch`, `cited`, `ledger` | `assets/screens/job-*.png`, captured from the demo by `npm run screens` |
-| 7 | `activity` (hero strip) | `assets/screens/activity/02-waiting-on-you.png`, the redesigned Activity page from `feat/kaya-live` |
-| 8 | `voice-speaking` | `assets/screens/integrated/voice-speaking.png`, the composer while Tern speaks, from `feat/kaya-live` |
-
-Slide 7's chat bubble is typeset, not a screenshot: it carries Tern's kill message from `feat/kaya-live` with the
-reason recorded in `assets/screens/activity/05-stopped-by-you.png`. To change a crop, edit `build/crops.json`, then
-run `python3 build/crop-screens.py && npm run shaders && npm run build`.
-
-## Placeholders and limits
-
-- Team names: `{{TBD: team names and affiliations}}` on slide 10.
-- Voice (slide 8), the Activity page and Stop (slides 5 and 7) shipped on `feat/kaya-live`, not on this branch. The
-  voice figures are local measurements (first audio about 0.25 s; a second live run 248–332 ms to first byte; stop in
-  about 40 ms, 36–56 ms). They were not re-measured for this deck; FACTS.md rows 20 and 21 give what the committed
-  E2E report supports and what was only relayed.
-- Accuracy numbers come from one synthetic fixture and its oracle. No variant-suite numbers exist. Live cost per
-  run is INCONCLUSIVE.
+- Slide 10 preserves `Team: {{TBD: team names and affiliations}}` and the independent/synthetic-data disclaimer.
+- Voice figures on Slide 8 quote the committed local Mac E2E measurements (`248–310 ms` TTFB over 5 requests, `37 ms` tap-to-stop; see `FACTS.md` rows 20–21).
+- Accuracy figures come from one synthetic fixture and its oracle; live cost per run remains `INCONCLUSIVE`.

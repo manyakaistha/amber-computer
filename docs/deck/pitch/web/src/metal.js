@@ -36,7 +36,7 @@ export const MARKS = {
       "M50 70 C54 46 70 30 92 32 C76 42 66 56 50 70Z",
       "M50 82 C48 68 40 58 26 56 C36 64 42 72 50 82Z",
       "M50 82 C52 68 60 58 74 56 C64 64 58 72 50 82Z",
-    ], holeStroke: 2.6, holeDy: -5 },
+    ], holeStroke: 0.6, holeDy: -5 },
 };
 // Superellipse tile |x|^5 + |y|^5 = 1 in a 100 x 100 box, as in TernMark.tsx.
 const TILE = (() => {
