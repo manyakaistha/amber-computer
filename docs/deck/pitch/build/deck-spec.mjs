@@ -44,17 +44,18 @@ const BASE = {
   cDistance: 3.6, cameraZoom: 1, positionX: 0, positionY: 0, positionZ: 0, rotationX: 0, rotationY: 10, rotationZ: 50,
   uTime: 0.8,
 };
-// Amber and teal are complements: blended directly they turn olive. Every family keeps a near-black
-// between them, so the light reads as amber on dark water, never as mud. Grain is off (its post pass
-// adds coarse colour noise and shifts the palette red).
-const NIGHT_TEAL = "#0F4A4C", EMBER = "#FF9A2E", ABYSS = "#020A0B";
+// Amber and teal are complements: blended directly they turn olive. ShaderGradient blends color1 into
+// color2 across the light's edge, so color1 is always a near-black teal (DUSK): the light falls off
+// through dusk brown, never through mud, and the brighter teal (color3) lives away from the light.
+// Grain is off (its post pass adds coarse colour noise and shifts the palette red).
+const NIGHT_TEAL = "#0F4A4C", EMBER = "#FF9A2E", DUSK = "#0A2C2F";
 export const GRADIENTS = {
   // Cover and close: deep water on the left where the type sits, the low amber light on the right.
-  horizon: { ...BASE, color1: NIGHT_TEAL, color2: EMBER, color3: ABYSS, positionX: -1.6, rotationZ: 40, rotationY: 180 },
+  horizon: { ...BASE, color1: DUSK, color2: EMBER, color3: NIGHT_TEAL, positionX: -1.6, positionY: 0.6, rotationZ: 40, rotationY: 180 },
   // Content: mostly night, a dimmer ember light in the top-right (luminance low enough for body text).
-  deep: { ...BASE, color1: "#0C3D40", color2: "#A8521A", color3: "#02090A", positionX: -1.4, positionY: 1.0, rotationZ: 30, rotationY: 180, uStrength: 2.0, brightness: 0.85, uTime: 2.0 },
+  deep: { ...BASE, color1: DUSK, color2: "#A8521A", color3: "#0C3D40", positionX: -1.4, positionY: 1.0, rotationZ: 30, rotationY: 180, uStrength: 2.0, brightness: 0.85, uTime: 2.0 },
   // Amber hands to Tern: warm low on the left (behind Amber), teal on the right (Tern).
-  handoff: { ...BASE, color1: NIGHT_TEAL, color2: EMBER, color3: ABYSS, positionX: 1.2, positionY: -1.0, rotationZ: -30, rotationY: 0, brightness: 0.9, uTime: 1.6 },
+  handoff: { ...BASE, color1: DUSK, color2: EMBER, color3: NIGHT_TEAL, positionX: 1.2, positionY: -1.0, rotationZ: -30, rotationY: 0, brightness: 0.9, uTime: 1.6 },
   // Screens: the calmest field, so the light UI reads first.
   bench: { ...BASE, color1: "#145A5A", color2: "#041416", color3: "#02090A", positionX: 0.5, rotationZ: 70, uStrength: 1.6, brightness: 0.75, uTime: 3.0 },
   // Voice: the gradient becomes the orb (shadergradient's sphere), amber over teal.
@@ -77,7 +78,8 @@ export const METAL = { refraction: 0.015, edge: 0.4, patternBlur: 0.005, liquid:
 // ---------- helpers ----------
 const shot = (key, x, y, w, alt, caption) => {
   const [x0, y0, x1, y1] = CROPS[key].box;
-  return { key, x, y, w, h: Math.round(((y1 - y0) * w) / (x1 - x0)), alt, caption };
+  const [l, t, r, b] = CROPS[key].pad ?? [0, 0, 0, 0];
+  return { key, x, y, w, h: Math.round(((y1 - y0 + t + b) * w) / (x1 - x0 + l + r)), alt, caption };
 };
 // A glass frame around a screenshot: 12 units of glass on every side.
 const frameOf = (s, pad = 12, r = 22) => ({ x: s.x - pad, y: s.y - pad, w: s.w + 2 * pad, h: s.h + 2 * pad, r, style: "frame" });
@@ -91,14 +93,13 @@ const hair = (x1, y1, x2, y2, o = 0.22) => ({ type: "line", x1, y1, x2, y2, colo
 // ---------- slides ----------
 const s1 = {
   bg: "horizon",
-  bgCfg: { positionY: 0.6 },
   metal: [{ x: 880, y: 130, size: 600, mark: "tile" }],
   text: [
     kicker("KAYA AI GRAND CHALLENGE  ·  TRACK 01", 96, 92),
     T("title", 84, 112, 760, 300, ["Tern"], { font: "serif", size: 200, line: 0.86 }),
     T("subtitle", 96, 432, 800, 180, [["The crew ", { t: "Amber", color: "AMBER" }, " calls"], "when the job takes weeks."], { font: "serifItalic", size: 42, line: 0.98 }),
-    T("lead", 96, 630, 680, 180, ["A durable MCP harness of AI agents. One plain-English goal in, a cited award packet out, and every email and ERP write happens exactly once."], { size: 19, color: "MUTED", line: 1.08 }),
-    T("disclaimer", 96, 812, 720, 60, ["MCP-compatible, independent implementation. Not affiliated with or endorsed by Kaya or its Amber product. All project data is synthetic."], { size: 14, color: "MUTED", line: 1.04 }),
+    T("lead", 96, 630, 740, 150, ["A durable MCP harness of AI agents. One plain-English goal in, a cited award packet out, and every email and ERP write happens exactly once."], { size: 19, color: "MUTED", line: 1.08 }),
+    T("disclaimer", 96, 796, 720, 60, ["MCP-compatible, independent implementation. Not affiliated with or endorsed by Kaya or its Amber product. All project data is synthetic."], { size: 14, color: "MUTED", line: 1.04 }),
   ],
 };
 
@@ -192,19 +193,23 @@ const s5 = {
   ],
 };
 
-const caption = (s, id, w = 640) => T(id, s.x - 2, s.y - 50, w, 28, [s.caption], { font: "monoMedium", size: 14, color: "SEA", track: 1 });
-const D_HERO = shot("decide", 96, 238, 840, "Mission Control decision: purchase order draft for Meridian Power Systems, $1,294,350, compared with the other quotes", "DECIDE  ·  the award draft, every bid compared");
-const D_WATCH = shot("watch", 1012, 238, 480, "Mission Control workflow: 41 of 43 steps done, Decide and act waiting", "WATCH  ·  41 of 43 steps done");
-const D_CITED = shot("cited", 1012, 556, 480, "Mission Control evidence excerpt: supplier quote, Meridian Power Systems, page 1, verified source excerpt", "CHECK  ·  every figure cited");
-const D_LEDGER = shot("ledger", 96, 712, 380, "Mission Control ledger: send quote request, committed", "LEDGER  ·  each RFQ sent once");
+// Screenshot caption: a short mono tag in sea, then a quiet sans line. "TAG  ·  text" in the shot spec.
+const caption = (s, id, w = 640) => {
+  const [tag, text] = s.caption.split("  ·  ");
+  return T(id, s.x, s.y - 44, w, 28, [[{ t: tag, font: "monoMedium", color: "SEA", track: 1 }, { t: "\u2003" + text, color: "MUTED" }]], { size: 14 });
+};
+const D_HERO = shot("decide", 96, 212, 820, "Mission Control decision: purchase order draft for Meridian Power Systems, $1,294,350, compared with the other quotes", "DECIDE  ·  the award draft, every bid compared");
+const D_WATCH = shot("watch", 1012, 212, 480, "Mission Control workflow: 41 of 43 steps done, Decide and act waiting", "WATCH  ·  41 of 43 steps done");
+const D_CITED = shot("cited", 1012, 540, 480, "Mission Control evidence excerpt: supplier quote, Meridian Power Systems, page 1, verified source excerpt", "CHECK  ·  every figure cited");
+const D_LEDGER = shot("ledger", 576, 716, 340, "Mission Control ledger: send quote request, committed", "LEDGER  ·  each RFQ sent once");
 const s6 = {
   bg: "bench",
   shots: [D_HERO, D_WATCH, D_CITED, D_LEDGER],
   glass: [D_HERO, D_WATCH, D_CITED, D_LEDGER].map((s) => frameOf(s)),
   text: [
-    T("title", 96, 64, 1408, 110, ["Mission Control: watch, check, decide"], { font: "serif", size: 54, line: 0.95 }),
-    caption(D_HERO, "c-hero", 840), caption(D_WATCH, "c-watch", 500), caption(D_CITED, "c-cited", 500), caption(D_LEDGER, "c-ledger", 470),
-    T("optional", 524, 664, 452, 226, [[{ t: "Optional, for people.", font: "serif", size: 30, color: "AMBER" }], ["Amber drives Tern over MCP alone. Mission Control is where people watch the work, check the evidence and decide."]], { size: 16, line: 1.06, gap: 4 }),
+    T("title", 96, 52, 1408, 110, ["Mission Control: watch, check, decide"], { font: "serif", size: 54, line: 0.95 }),
+    caption(D_HERO, "c-hero", 820), caption(D_WATCH, "c-watch", 492), caption(D_CITED, "c-cited", 492), caption(D_LEDGER, "c-ledger", 400),
+    T("optional", 96, 652, 470, 220, [[{ t: "Optional, for people.", font: "serif", size: 30, color: "AMBER" }], ["Amber drives Tern over MCP alone. Mission Control is where people watch the work, check the evidence and decide."]], { size: 16, line: 1.06, gap: 4 }),
   ],
 };
 
@@ -225,19 +230,19 @@ const s7 = {
 };
 
 const V_SHOT = shot("voice-speaking", 116, 772, 520, "Ask Tern composer while Tern is speaking: the voice button glows", "ASK TERN, SPEAKING  ·  live capture");
-const voice = (h, b) => [[{ t: h, font: "serif", size: 28, color: "SEA" }], [{ t: b }]];
+const voice = (h, b) => [[{ t: h, font: "serif", size: 26, color: "SEA" }], [{ t: b }]];
 const s8 = {
   bg: "orb",
   shots: [V_SHOT],
   glass: [frameOf(V_SHOT)],
   text: [
-    kicker("VOICE", 760, 78),
-    T("title", 760, 100, 760, 204, ["Talk to Tern.", "Hands-free."], { font: "serif", size: 56, line: 0.92 }),
+    kicker("VOICE", 760, 64),
+    T("title", 760, 88, 760, 204, ["Talk to Tern.", "Hands-free."], { font: "serif", size: 56, line: 0.92 }),
     caption(V_SHOT, "c-voice"),
-    T("v1", 760, 316, 356, 270, voice("It talks back, fast", "Streaming ElevenLabs Flash v2.5. First audio in about 0.25 s; a second live run measured 248⁠–⁠332 ms to first byte. Measured locally."), { size: 16, gap: 4, line: 1.05 }),
-    T("v2", 1148, 316, 356, 270, voice("Interrupt any time", "Tap, press Esc or start typing: audio stops in about 40 ms (36⁠–⁠56 ms, measured locally). Falls back to a local voice, then the browser."), { size: 16, gap: 4, line: 1.05 }),
-    T("v3", 760, 600, 356, 280, voice("No hands needed", "A pause sends what you said, with a moment to cancel or edit."), { size: 16, gap: 4, line: 1.05 }),
-    T("v4", 1148, 600, 356, 280, voice("Money stays deliberate", "A spoken “confirm” never approves a purchase. Tern asks for a typed or tapped confirmation."), { size: 16, gap: 4, line: 1.05 }),
+    T("v1", 760, 316, 356, 260, voice("It talks back, fast", "Streaming ElevenLabs Flash v2.5. First audio in about 0.25 s; a second live run measured 248⁠–⁠332 ms to first byte. Measured locally."), { size: 16, gap: 4, line: 1.05 }),
+    T("v2", 1144, 316, 360, 260, voice("Interrupt any time", "Tap, press Esc or start typing: audio stops in about 40 ms (36⁠–⁠56 ms, measured locally). Falls back to a local voice, then the browser."), { size: 16, gap: 4, line: 1.05 }),
+    T("v3", 760, 596, 356, 240, voice("No hands needed", "A pause sends what you said, with a moment to cancel or edit."), { size: 16, gap: 4, line: 1.05 }),
+    T("v4", 1144, 596, 360, 240, voice("Money stays deliberate", "A spoken “confirm” never approves a purchase. Tern asks for a typed or tapped confirmation."), { size: 16, gap: 4, line: 1.05 }),
   ],
 };
 
@@ -249,14 +254,14 @@ const stats = [
   ["8 · 20", "steps re-run · steps untouched when Revision B lands", "eval T-03 · gate", "PAPER"],
   ["850", "non-live tests passed on the integrated build, 8 deselected", "PROGRESS.md · gate", "PAPER"],
 ];
-const GX = (i) => 96 + (i % 3) * 484, GY = (i) => 214 + Math.floor(i / 3) * 236;
+const GX = (i) => 96 + (i % 3) * 484, GY = (i) => 226 + Math.floor(i / 3) * 226;
 const s9 = {
   bg: "deep",
   glass: [{ x: 96, y: 676, w: 1408, h: 200, r: 28, style: "smoke" }],
-  deco: [hair(548, 226, 548, 664, 0.18), hair(1032, 226, 1032, 664, 0.18), hair(96, 444, 1504, 444, 0.18)],
+  deco: [hair(548, 238, 548, 652, 0.18), hair(1032, 238, 1032, 652, 0.18), hair(96, 444, 1504, 444, 0.18)],
   text: [
-    T("title", 96, 56, 1408, 110, ["The receipts: what the evals prove"], { font: "serif", size: 54, line: 0.95 }),
-    T("sub", 96, 158, 1408, 34, ["Every accuracy check runs on one synthetic fixture and its oracle. Sources and commands: speaker notes."], { size: 16, color: "MUTED" }),
+    T("title", 96, 44, 1408, 110, ["The receipts: what the evals prove"], { font: "serif", size: 54, line: 0.95 }),
+    T("sub", 96, 164, 1408, 34, ["Every accuracy check runs on one synthetic fixture and its oracle. Sources and commands: speaker notes."], { size: 16, color: "MUTED" }),
     ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}n`, GX(i), GY(i), 430, 108, [n], { font: "serif", size: 60, color: col, line: 0.85 })),
     ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}l`, GX(i), GY(i) + 104, 420, 80, [l], { size: 17, line: 1.04 })),
     ...stats.map(([n, l, s, col], i) => T(`stat${i + 1}s`, GX(i), GY(i) + 184, 420, 28, [s], { font: "monoMedium", size: 14, color: "SEA" })),
@@ -274,21 +279,20 @@ const judge = [
   ["20%", "Trustworthiness", "Every figure cited, no invented vendors, a person approves, one-tap stop."],
   ["10%", "Build quality", "One command: make demo. 850 tests in the gate."],
 ];
-const JY = (i) => 356 + i * 102;
+const JY = (i) => 340 + i * 110;
 const s10 = {
   bg: "horizon",
-  metal: [{ x: 1206, y: 50, size: 290, mark: "tile" }],
-  glass: [{ x: 836, y: 306, w: 668, h: 468, r: 30, style: "smoke" }, { x: 96, y: 784, w: 1408, h: 92, r: 26, style: "smoke" }],
-  deco: judge.slice(1).map((_, i) => hair(96, JY(i + 1) - 8, 790, JY(i + 1) - 8, 0.16)),
+  metal: [{ x: 1254, y: 36, size: 250, mark: "tile" }],
+  glass: [{ x: 836, y: 306, w: 668, h: 468, r: 30, style: "smoke" }, { x: 96, y: 792, w: 1408, h: 84, r: 26, style: "smoke" }],
   text: [
-    T("title", 96, 60, 1000, 262, ["Built for the weeks", "Amber can’t babysit"], { font: "serif", size: 62, line: 0.95 }),
-    T("jk", 96, 318, 700, 28, ["KAYA’S JUDGING WEIGHTS"], { font: "monoMedium", size: 14, color: "SEA", track: 2 }),
+    T("title", 96, 48, 1000, 262, ["Built for the weeks", "Amber can’t babysit"], { font: "serif", size: 62, line: 0.95 }),
+    T("jk", 96, 306, 700, 28, ["KAYA’S JUDGING WEIGHTS"], { font: "monoMedium", size: 14, color: "SEA", track: 2 }),
     ...judge.map(([p], i) => T(`jp${i + 1}`, 96, JY(i), 140, 80, [p], { font: "serif", size: 44, color: "AMBER", line: 0.9 })),
     ...judge.map(([p, h, b], i) => T(`jt${i + 1}`, 240, JY(i) + 2, 570, 110, [[{ t: h, font: "sansSemi", size: 18 }], [{ t: b, color: "MUTED" }]], { size: 15, line: 1.02, gap: 1 })),
     T("shipped", 872, 334, 600, 432, [[{ t: "Shipped beyond Round 1", font: "serif", size: 30, color: "AMBER" }], ["Identity and roles · Gmail MCP intake with quarantine · backup and restore · uncertain-send reconciliation · PO lifecycle tools · adaptive planning · an MCP interop pack for Kaya"], [{ t: "Next", font: "serif", size: 30, color: "AMBER" }], ["A variant suite with a held-out split for accuracy numbers, and a live cost run with a production key."]], { size: 16, line: 1.04, gap: 8 }),
-    T("team", 128, 798, 650, 30, ["Team: {{TBD: team names and affiliations}}"], { font: "sansSemi", size: 16 }),
-    T("repo", 780, 800, 716, 30, [[{ t: "github.com/manyakaistha/amber-computer" }, { t: "  ·  ", color: "MUTED" }, { t: "make demo" }]], { font: "monoMedium", size: 14, color: "SEA", align: "right" }),
-    T("disclaimer", 128, 836, 1360, 30, ["MCP-compatible, independent implementation; not affiliated with or endorsed by Kaya or its Amber product. Synthetic data."], { size: 14, color: "MUTED" }),
+    T("team", 128, 806, 650, 30, ["Team: {{TBD: team names and affiliations}}"], { font: "sansSemi", size: 16 }),
+    T("repo", 876, 808, 596, 30, ["github.com/manyakaistha/amber-computer"], { font: "monoMedium", size: 14, color: "SEA", align: "right" }),
+    T("disclaimer", 128, 840, 1360, 28, ["MCP-compatible, independent implementation; not affiliated with or endorsed by Kaya or its Amber product. Synthetic data."], { size: 14, color: "MUTED" }),
   ],
 };
 

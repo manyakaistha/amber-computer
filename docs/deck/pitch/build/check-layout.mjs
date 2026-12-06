@@ -1,9 +1,9 @@
 // Layout check, measured in a real browser render of the web deck (still mode, same spec as the pptx):
 //  - overflow: a text block whose set lines are taller or wider than its box;
-//  - collision: two text blocks whose set lines overlap;
-//  - off-stage: text outside the 1600 x 900 slide;
+//  - collision: two text blocks whose set lines overlap; crowding: under 24 px apart on one line band;
+//  - off-stage: text outside the 1600 x 900 slide, or within 28 px of its bottom or right edge;
 //  - size: any run under 14 pt.
-// Exits 1 on any finding. Usage: node build/check-layout.mjs [--quiet]
+// Exits 1 on any finding. Usage: node build/check-layout.mjs
 import { chromium } from "playwright-core";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -15,6 +15,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 execFileSync("node", [join(ROOT, "build", "bundle-web.mjs")], { stdio: "ignore" });
 const url = pathToFileURL(join(ROOT, "web", "index.html")).href;
 const MIN_PT = 14;
+const SAFE = 28; // px of the 1600 x 900 stage kept clear of text at the bottom and right edges
 const problems = [];
 
 // Size floor, straight from the spec.
@@ -32,7 +33,7 @@ for (const s of SLIDES) {
   await page.goto(`${url}?still=1#${s.n}`);
   await page.waitForFunction((n) => window.__slideReady === n, s.n, { timeout: 30000 });
   await page.evaluate(() => document.fonts.ready);
-  const found = await page.evaluate(() => {
+  const found = await page.evaluate((SAFE) => {
     const out = [];
     const blocks = [...document.querySelectorAll(".tb")].map((el) => {
       const box = el.getBoundingClientRect();
@@ -60,14 +61,22 @@ for (const s of SLIDES) {
       if (bottom > b.box.bottom + 2) out.push(`${b.id}: overflows its box by ${Math.round(bottom - b.box.bottom)} px`);
       if (right > b.box.right + 2) out.push(`${b.id}: wider than its box by ${Math.round(right - b.box.right)} px`);
       if (bottom > 900 || right > 1600) out.push(`${b.id}: runs off the slide`);
+      else if (bottom > 900 - SAFE || right > 1600 - SAFE) out.push(`${b.id}: ink within ${SAFE} px of the slide edge`);
     }
     for (let i = 0; i < blocks.length; i++)
       for (let j = i + 1; j < blocks.length; j++) {
         const hit = blocks[i].lines.some((a) => blocks[j].lines.some((c) => a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 3 && c.top < a.bottom - 3));
         if (hit) out.push(`${blocks[i].id} collides with ${blocks[j].id}`);
+        // Crowding: two blocks on the same line band whose ink is under 24 px apart read as one line.
+        const near = !hit && blocks[i].lines.some((a) => blocks[j].lines.some((c) => {
+          const vOverlap = Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top);
+          const gap = Math.max(c.left - a.right, a.left - c.right);
+          return vOverlap > 3 && gap >= 0 && gap < 24;
+        }));
+        if (near) out.push(`${blocks[i].id} crowds ${blocks[j].id} (under 24 px apart on one line)`);
       }
     return out;
-  });
+  }, SAFE);
   for (const f of found) problems.push(`slide ${s.n} ${f}`);
 }
 await browser.close();
