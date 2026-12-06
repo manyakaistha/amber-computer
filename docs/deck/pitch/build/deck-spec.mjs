@@ -8,20 +8,17 @@ export const STAGE = { w: 1600, h: 900 };
 export const C = {
   ABYSS: "0B090A",
   SLATE: "1A1618",
-  PAPER: "F4EFE8",
-  MUTED: "D0C9C0",
-  SEA: "D6E0E7",
-  AMBER: "F5B041",
-  AMBER_SOFT: "FAD59A",
-  CORAL: "FF8472",
-  MINT: "A7D7C5",
+  PAPER: "F7F3EC",
+  MUTED: "E2D9CD",
+  SAND: "EBDCB8",
+  GILT: "F4CE8A",
+  SIGNAL: "FFD2C4",
   PORCELAIN: "EFEAE2",
   MIST: "E0D7CA",
-  INK: "151211",
-  INK_MUTED: "423C38",
-  PINE_BRAND: "1E3235",
-  UMBER: "9A4E16",
-  CRIMSON: "A1251E",
+  INK: "161211",
+  INK_MUTED: "3A322E",
+  INK_BRAND: "2A221F",
+  CRIMSON: "9E1D1A",
 };
 
 const PLANE_BASE = {
@@ -246,7 +243,7 @@ export const SLIDES = [
     theme: "dark",
     bg: "horizon",
     glass: [],
-    metal: [{ x: 928, y: 120, size: 590, mark: "tern" }],
+    metal: [{ x: 936, y: 120, size: 592, mark: "tern" }],
   },
   {
     n: 2,
@@ -261,7 +258,7 @@ export const SLIDES = [
     id: "03-harness",
     theme: "dark",
     bg: "handoff",
-    glass: [{ x: 296, y: 312, w: 604, h: 296, r: 24, style: "ember" }],
+    glass: [{ x: 284, y: 312, w: 504, h: 312, r: 22, style: "ember" }],
     metal: [],
   },
   {
@@ -285,7 +282,7 @@ export const SLIDES = [
     id: "06-dashboard",
     theme: "light",
     bg: "porcelain",
-    glass: [{ x: 113, y: 146, w: 1374, h: 644, r: 30, style: "daylight" }],
+    glass: [{ x: 72, y: 152, w: 1456, h: 632, r: 28, style: "daylight" }],
     metal: [],
   },
   {
@@ -294,8 +291,8 @@ export const SLIDES = [
     theme: "light",
     bg: "porcelain",
     glass: [
-      { x: 84, y: 148, w: 1432, h: 314, r: 30, style: "daylight" },
-      { x: 820, y: 506, w: 684, h: 334, r: 26, style: "obsidian" },
+      { x: 72, y: 152, w: 1456, h: 304, r: 28, style: "daylight" },
+      { x: 812, y: 496, w: 716, h: 356, r: 24, style: "obsidian" },
     ],
     metal: [],
   },
@@ -304,7 +301,7 @@ export const SLIDES = [
     id: "08-voice",
     theme: "dark",
     bg: "acoustic",
-    glass: [{ x: 96, y: 696, w: 632, h: 78, r: 39, style: "pill" }],
+    glass: [{ x: 72, y: 716, w: 664, h: 80, r: 40, style: "pill" }],
     metal: [],
   },
   {
@@ -321,7 +318,7 @@ export const SLIDES = [
     theme: "dark",
     bg: "horizon",
     glass: [],
-    metal: [{ x: 1356, y: 42, size: 152, mark: "tern" }],
+    metal: [{ x: 1384, y: 42, size: 144, mark: "tern" }],
   },
 ].map((s, i) => ({ ...s, notes: NOTES[i] }));
 

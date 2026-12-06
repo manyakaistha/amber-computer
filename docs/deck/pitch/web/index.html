@@ -4,57 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tern — Pitch Deck</title>
-<meta name="description" content="Tern: the crew Amber calls when the job takes weeks. Kaya AI Grand Challenge, Track 01.">
+<meta name="description" content="Tern: the crew Amber calls when the job takes weeks. Kaya AI Grand Challenge, Track 01. Team Terner.">
 <style>
-  /* Vendored local variable fonts — zero CDN or network requests */
+  /* Vendored local fonts — zero CDN or network requests */
   @font-face {
-    font-family: "Clash Display";
-    src: url("../assets/fonts/ClashDisplay-Variable.ttf") format("truetype");
-    font-weight: 200 700;
+    font-family: "Bricolage Grotesque";
+    src: url("../assets/fonts/BricolageGrotesque-Variable.ttf") format("truetype");
+    font-weight: 200 800;
+    font-stretch: 75% 100%;
     font-style: normal;
     font-display: block;
   }
   @font-face {
-    font-family: "Switzer";
-    src: url("../assets/fonts/Switzer-Variable.ttf") format("truetype");
-    font-weight: 100 900;
+    font-family: "IBM Plex Mono";
+    src: url("../assets/fonts/IBMPlexMono-Regular.ttf") format("truetype");
+    font-weight: 400;
     font-style: normal;
     font-display: block;
   }
   @font-face {
-    font-family: "JetBrains Mono";
-    src: url("../assets/fonts/JetBrainsMono-Variable.ttf") format("truetype");
-    font-weight: 100 800;
+    font-family: "IBM Plex Mono";
+    src: url("../assets/fonts/IBMPlexMono-Medium.ttf") format("truetype");
+    font-weight: 500;
+    font-style: normal;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "IBM Plex Mono";
+    src: url("../assets/fonts/IBMPlexMono-SemiBold.ttf") format("truetype");
+    font-weight: 600;
     font-style: normal;
     font-display: block;
   }
 
   :root {
+    /* Dark Polarity: Obsidian, Crimson-Vermilion & Warm Champagne Bone */
     --abyss: #0B090A;
     --slate: #1A1618;
-    --pine: #2C282B;
-    --paper: #F4EFE8;
-    --muted: #D2CBC2;
-    --sea: #D8E2E9;
-    --amber: #F5B041;
-    --amber-soft: #FAD59A;
-    --coral: #FF8876;
-    --mint: #A7D7C5;
-    --hair-dark: rgba(244, 239, 232, 0.20);
-    --hair-dark-strong: rgba(244, 239, 232, 0.32);
+    --paper: #F7F3EC;
+    --muted: #E2D9CD;
+    --sand: #EBDCB8;
+    --gilt: #F4CE8A;
+    --signal: #FFD2C4;
+    --vermilion: #E64833;
+    --hair-dark: rgba(247, 243, 236, 0.22);
+    --hair-dark-strong: rgba(247, 243, 236, 0.40);
 
+    /* Light Polarity: Grained Warm Travertine & Espresso Ink */
     --porcelain: #EFEAE2;
     --mist: #E0D7CA;
-    --ink: #151211;
-    --ink-muted: #3F3935;
-    --pine-brand: #1E3235;
-    --umber: #9A4E16;
-    --crimson: #9E211A;
-    --hair-light: rgba(21, 18, 17, 0.15);
+    --ink: #161211;
+    --ink-muted: #3A322E;
+    --ink-brand: #2A221F;
+    --crimson: #9E1D1A;
+    --hair-light: rgba(22, 18, 17, 0.20);
+    --hair-light-strong: rgba(22, 18, 17, 0.36);
 
-    --font-display: "Clash Display", "Switzer", system-ui, sans-serif;
-    --font-sans: "Switzer", system-ui, -apple-system, sans-serif;
-    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    /* Ink-trap display + Scandinavian monospace body system */
+    --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
@@ -62,9 +70,9 @@
     margin: 0;
     padding: 0;
     height: 100%;
-    background: #03080A;
+    background: #080607;
     overflow: hidden;
-    font-family: var(--font-sans);
+    font-family: var(--font-mono);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -119,12 +127,12 @@
     pointer-events: none;
   }
 
-  /* Live GPU glass panels with directional studio specular rim */
+  /* Live GPU glass panels with warm champagne directional specular rim */
   .glass {
     position: absolute;
     z-index: 5;
     overflow: hidden;
-    box-shadow: 0 28px 60px rgba(0, 4, 6, 0.42);
+    box-shadow: 0 28px 60px rgba(8, 4, 5, 0.46);
   }
   .glass::after {
     content: "";
@@ -133,32 +141,32 @@
     border-radius: inherit;
     pointer-events: none;
     box-shadow:
-      inset 1px 1px 0 rgba(255, 224, 178, 0.28),
-      inset 0 0 0 1px rgba(242, 239, 233, 0.12);
+      inset 1px 1px 0 rgba(244, 206, 138, 0.30),
+      inset 0 0 0 1px rgba(247, 243, 236, 0.14);
   }
   .glass-daylight {
-    box-shadow: 0 20px 48px rgba(11, 31, 33, 0.11), 0 2px 8px rgba(11, 31, 33, 0.06);
+    box-shadow: 0 20px 48px rgba(22, 18, 17, 0.11), 0 2px 8px rgba(22, 18, 17, 0.06);
   }
   .glass-daylight::after {
     box-shadow:
       inset 1px 1px 0 rgba(255, 255, 255, 0.85),
-      inset 0 0 0 1px rgba(11, 31, 33, 0.12);
+      inset 0 0 0 1px rgba(22, 18, 17, 0.14);
   }
   .glass-obsidian {
-    box-shadow: 0 24px 52px rgba(11, 31, 33, 0.24);
+    box-shadow: 0 24px 52px rgba(22, 18, 17, 0.24);
   }
   .glass-obsidian::after {
     box-shadow:
-      inset 1px 1px 0 rgba(242, 239, 233, 0.2),
-      inset 0 0 0 1px rgba(242, 239, 233, 0.08);
+      inset 1px 1px 0 rgba(247, 243, 236, 0.22),
+      inset 0 0 0 1px rgba(247, 243, 236, 0.10);
   }
   .glass-pill {
-    box-shadow: 0 20px 44px rgba(0, 8, 10, 0.5), 0 0 32px rgba(94, 234, 212, 0.1);
+    box-shadow: 0 20px 44px rgba(8, 4, 5, 0.54), 0 0 32px rgba(244, 206, 138, 0.10);
   }
   .glass-pill::after {
     box-shadow:
-      inset 1px 1px 0 rgba(242, 239, 233, 0.34),
-      inset 0 0 0 1px rgba(94, 234, 212, 0.22);
+      inset 1px 1px 0 rgba(247, 243, 236, 0.36),
+      inset 0 0 0 1px rgba(244, 206, 138, 0.24);
   }
   .metal {
     position: absolute;
@@ -182,7 +190,7 @@
     opacity: 0.14;
     mix-blend-mode: multiply;
   }
-  /* Balanced dark reading veil so dramatic grainy silk folds glow through while text keeps WCAG AA/AAA */
+  /* Balanced editorial reading veils so grainy silk folds glow through while text keeps high WCAG AA/AAA */
   .read-scrim {
     position: absolute;
     inset: 0;
@@ -191,84 +199,133 @@
     background: linear-gradient(90deg, rgba(11, 9, 10, 0.72) 0%, rgba(11, 9, 10, 0.48) 54%, rgba(11, 9, 10, 0.14) 100%);
   }
   .read-scrim.soft {
-    background: rgba(11, 9, 10, 0.46);
+    background: rgba(11, 9, 10, 0.48);
+  }
+  .read-scrim.close {
+    background:
+      linear-gradient(180deg, rgba(11, 9, 10, 0.62) 0%, rgba(11, 9, 10, 0.56) 55%, rgba(11, 9, 10, 0.70) 100%),
+      linear-gradient(90deg, rgba(11, 9, 10, 0.28) 0%, rgba(11, 9, 10, 0.08) 50%, rgba(11, 9, 10, 0.34) 100%);
   }
 
-  /* Slide 8 acoustic orb sits naturally centered on #0B090B without clipping */
   .orb-mask { position: absolute; inset: 0; }
 
-  /* Foreground slide layer */
+  /* Foreground slide layer & strict 12-column Scandinavian architectural grid */
   .fg {
     position: absolute;
     inset: 0;
     z-index: 10;
     color: var(--paper);
+    font-family: var(--font-mono);
   }
   .fg.light {
     color: var(--ink);
   }
 
-  /* Typography primitives (all text >= 19px / 14.25pt at 1600x900) */
+  .nordic-frame {
+    padding: 44px 72px 42px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .nordic-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .nordic-rail {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: baseline;
+    border-top: 1px solid var(--hair-dark-strong);
+    padding-top: 12px;
+  }
+  .fg.light .nordic-rail {
+    border-top: 1px solid var(--hair-light-strong);
+  }
+
+  /* Typography primitives (all text >= 18.8px / >= 14.1pt at 1600x900) */
   .kicker {
     font-family: var(--font-mono);
     font-size: 19px;
     font-weight: 500;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--sea);
+    color: var(--sand);
     line-height: 1.2;
   }
   .fg.light .kicker {
-    color: var(--pine-brand);
+    color: var(--ink-brand);
   }
 
+  /* Ink-trap display grotesque (Bricolage Grotesque, high opsz for sculpted ink traps) */
   .h1 {
     font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.014em;
-    word-spacing: 0.14em;
-    line-height: 1.02;
+    font-weight: 700;
+    font-variation-settings: "opsz" 96, "wdth" 96;
+    letter-spacing: -0.028em;
+    line-height: 1.0;
     hyphens: none;
     text-wrap: balance;
     margin: 0;
   }
   .h2 {
     font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.012em;
-    word-spacing: 0.12em;
+    font-weight: 600;
+    font-variation-settings: "opsz" 72, "wdth" 96;
+    letter-spacing: -0.022em;
     line-height: 1.08;
     hyphens: none;
     margin: 0;
   }
   .kpi {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.014em;
-    word-spacing: 0.12em;
-    line-height: 0.96;
+    font-weight: 700;
+    font-variation-settings: "opsz" 96, "wdth" 94;
+    letter-spacing: -0.03em;
+    line-height: 0.94;
     font-variant-numeric: tabular-nums;
     margin: 0;
-  }
-  /* Crisp oval geometric zero (Switzer) — avoids Clash Display wide 'O' AND avoids slashed 'Ø' */
-  .z0 {
-    font-family: var(--font-sans);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
   }
   .mono {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
-  .muted { color: var(--muted); text-wrap: pretty; }
+  .body-mono {
+    font-family: var(--font-mono);
+    font-size: 19px;
+    font-weight: 400;
+    letter-spacing: -0.018em;
+    line-height: 1.46;
+    color: var(--muted);
+    margin: 0;
+  }
+  .fg.light .body-mono {
+    color: var(--ink-muted);
+  }
+
+  .muted { color: var(--muted); }
   .fg.light .muted { color: var(--ink-muted); }
-  .c-amber { color: var(--amber); }
-  .c-sea { color: var(--sea); }
-  .c-coral { color: var(--coral); }
+  .c-gilt { color: var(--gilt); }
+  .c-sand { color: var(--sand); }
+  .c-signal { color: var(--signal); }
   .c-paper { color: var(--paper); }
-  .c-pine { color: var(--pine-brand); }
-  .c-umber { color: var(--umber); }
+  .c-ink { color: var(--ink); }
+  .c-brand { color: var(--ink-brand); }
   .c-crimson { color: var(--crimson); }
+
+  /* Subtle Scandinavian architectural indicator square */
+  .sig-sq {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    background: var(--vermilion);
+    margin-right: 10px;
+    vertical-align: middle;
+    transform: translateY(-2px);
+  }
+  .sig-sq.gilt { background: var(--gilt); }
+  .sig-sq.paper { background: var(--paper); }
 
   /* Crisp vector SVG character spot art */
   .spot {
@@ -276,13 +333,6 @@
     object-fit: contain;
     pointer-events: none;
     user-select: none;
-  }
-
-  /* Real UI screenshots */
-  .shot-img {
-    display: block;
-    border-radius: 12px;
-    box-shadow: 0 1px 2px rgba(11, 31, 33, 0.08);
   }
 
   /* Interactive chrome (hidden in bake & print modes) */
@@ -299,21 +349,21 @@
   }
   .hud:hover, .hud:focus-within { opacity: 0.95; }
   .hud button {
-    background: rgba(6, 13, 15, 0.78);
-    color: #F2EFE9;
-    border: 1px solid rgba(242, 239, 233, 0.22);
+    background: rgba(11, 9, 10, 0.82);
+    color: #F7F3EC;
+    border: 1px solid rgba(247, 243, 236, 0.24);
     border-radius: 999px;
     padding: 6px 14px;
     font: 500 13px/1 var(--font-mono);
     cursor: pointer;
     backdrop-filter: blur(8px);
   }
-  .hud button:hover { border-color: var(--sea); color: var(--sea); }
+  .hud button:hover { border-color: var(--gilt); color: var(--gilt); }
   .hud-count {
     font: 500 13px/1 var(--font-mono);
-    color: #F2EFE9;
-    background: rgba(6, 13, 15, 0.72);
-    border: 1px solid rgba(242, 239, 233, 0.16);
+    color: #F7F3EC;
+    background: rgba(11, 9, 10, 0.76);
+    border: 1px solid rgba(247, 243, 236, 0.18);
     border-radius: 999px;
     padding: 6px 12px;
   }
@@ -327,19 +377,19 @@
     max-height: 36vh;
     overflow-y: auto;
     z-index: 45;
-    background: rgba(6, 13, 15, 0.94);
-    color: #F2EFE9;
-    border: 1px solid rgba(94, 234, 212, 0.35);
+    background: rgba(11, 9, 10, 0.94);
+    color: #F7F3EC;
+    border: 1px solid rgba(244, 206, 138, 0.36);
     border-radius: 16px;
     padding: 20px 24px;
-    font: 400 15px/1.55 var(--font-sans);
+    font: 400 14px/1.55 var(--font-mono);
     white-space: pre-wrap;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
   }
   .notes-drawer-head {
     font: 500 12px/1 var(--font-mono);
     letter-spacing: 0.12em;
-    color: var(--sea);
+    color: var(--gilt);
     margin-bottom: 10px;
     text-transform: uppercase;
   }
@@ -352,14 +402,14 @@
     clip: rect(0 0 0 0);
   }
   .fallback {
-    color: #F2EFE9;
-    font: 18px/1.5 var(--font-sans);
+    color: #F7F3EC;
+    font: 18px/1.5 var(--font-mono);
     padding: 48px;
   }
 </style>
 </head>
 <body>
-<div id="root"><p class="fallback">This deck needs JavaScript. The static PDF is in <a style="color:#5EEAD4" href="../pitch.pdf">pitch.pdf</a>.</p></div>
+<div id="root"><p class="fallback">This deck needs JavaScript. The static PDF is in <a style="color:#F4CE8A" href="../pitch.pdf">pitch.pdf</a>.</p></div>
 <script src="deck.js"></script>
 </body>
 </html>

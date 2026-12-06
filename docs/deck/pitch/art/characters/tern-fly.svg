@@ -1,22 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" fill="none">
-  <!-- Pure origami-meets-Audubon swept Tern seabird -->
-  <!-- Far swept wing (underwing teal shadow) -->
-  <path d="M196 188 C228 124 282 78 358 68 C316 118 282 162 232 204 Z" fill="#186064"/>
-  <path d="M236 156 C276 114 316 86 358 68 C326 106 296 144 252 182 Z" fill="#5EEAD4" opacity="0.35"/>
-  <!-- Sleek forked swallow tail -->
-  <path d="M142 214 L42 248 L112 206 L58 178 L156 196 Z" fill="#D2DDD9"/>
-  <path d="M142 214 L42 248 L112 206 Z" fill="#134E52" opacity="0.55"/>
-  <!-- Streamlined warm-white fuselage -->
-  <path d="M124 202 C176 176 236 176 294 202 C254 226 188 232 124 202 Z" fill="#F2EFE9"/>
-  <path d="M144 214 C194 226 248 220 294 202 C254 230 192 238 144 214 Z" fill="#B8C7C5" opacity="0.65"/>
-  <!-- Iconic black tern crown cap -->
-  <path d="M248 184 C270 180 288 186 300 198 C286 198 268 196 248 194 Z" fill="#0B1C20"/>
-  <!-- Precision amber beak -->
-  <path d="M294 196 L348 206 L292 210 Z" fill="#FFB03A"/>
-  <!-- Minimalist sharp eye -->
-  <circle cx="276" cy="195" r="3.5" fill="#F2EFE9"/>
-  <!-- Near primary swept wing (crisp warm white + sea rim) -->
-  <path d="M214 198 C184 128 134 78 54 62 C98 118 136 170 184 216 Z" fill="#F2EFE9"/>
-  <path d="M214 198 C184 128 134 78 54 62 C110 100 156 148 196 202 Z" fill="#FFFFFF" opacity="0.5"/>
-  <path d="M184 216 C142 184 102 134 54 62 C96 126 134 178 184 216 Z" stroke="#5EEAD4" stroke-width="2.4" stroke-opacity="0.65" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="wingLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#DDD0BE"/>
+    </linearGradient>
+    <linearGradient id="wingBack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EFE6D8"/>
+      <stop offset="100%" stop-color="#C8B69F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle drafting wind lines -->
+  <line x1="36" y1="248" x2="112" y2="248" stroke="#F6F1E9" stroke-opacity="0.28" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="60" y1="266" x2="124" y2="266" stroke="#ECC078" stroke-opacity="0.4" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Far banking wing (sculptural Charley Harper razor geometry) -->
+  <path d="M198 198 L266 76 C288 84 316 106 334 128 L236 210 Z" fill="url(#wingBack)"/>
+  <path d="M266 76 L334 128 L286 140 Z" fill="#181416" fill-opacity="0.32"/>
+
+  <!-- Forked swallow-tail (obsidian + ivory split) -->
+  <path d="M148 216 L54 252 L116 206 Z" fill="#2A2326"/>
+  <path d="M142 204 L62 194 L128 192 Z" fill="#B8A896"/>
+
+  <!-- Streamlined Arctic Tern fuselage -->
+  <path d="M118 206 C158 176 238 164 294 188 C264 226 190 236 118 206 Z" fill="url(#wingLight)"/>
+  <!-- Obsidian Arctic Tern crown cap -->
+  <path d="M236 171 C264 168 286 175 298 188 C280 189 258 184 236 171 Z" fill="#181416"/>
+  <!-- Sharp vermilion beak -->
+  <path d="M294 186 L354 196 L292 199 Z" fill="#E64833"/>
+  <path d="M294 193 L354 196 L292 199 Z" fill="#A8241C"/>
+  <!-- Crisp geometric eye -->
+  <circle cx="274" cy="184" r="3" fill="#F6F1E9"/>
+
+  <!-- Foreground primary swept wing (crisp ivory blade + charcoal trailing feather facet) -->
+  <path d="M224 202 C188 144 134 94 74 74 C98 128 136 184 182 214 Z" fill="url(#wingLight)"/>
+  <path d="M74 74 C108 118 144 162 182 214 L156 208 C116 164 90 120 74 74 Z" fill="#181416" fill-opacity="0.14"/>
+  <!-- Feather primary notch lines -->
+  <line x1="128" y1="124" x2="164" y2="176" stroke="#181416" stroke-opacity="0.22" stroke-width="1.5"/>
+  <line x1="150" y1="142" x2="180" y2="186" stroke="#181416" stroke-opacity="0.22" stroke-width="1.5"/>
 </svg>

@@ -1,61 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
   <defs>
-    <clipPath id="owl-body">
-      <path d="M204 82 C270 82 304 134 304 214 C304 298 268 350 204 350 C140 350 104 298 104 214 C104 134 138 82 204 82Z"/>
-    </clipPath>
-    <clipPath id="owl-chest">
-      <ellipse cx="204" cy="276" rx="58" ry="64"/>
-    </clipPath>
+    <linearGradient id="owlWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#383033"/>
+      <stop offset="100%" stop-color="#171315"/>
+    </linearGradient>
+    <linearGradient id="owlBreast" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#DFD2BE"/>
+    </linearGradient>
   </defs>
-  <ellipse cx="204" cy="366" rx="88" ry="8" fill="#03090B" opacity="0.5"/>
-  <!-- Talons -->
-  <rect x="158" y="340" width="32" height="18" rx="8" fill="#FFB03A"/>
-  <rect x="218" y="340" width="32" height="18" rx="8" fill="#FFB03A"/>
-  <!-- Architectural ear tufts -->
-  <path d="M126 116 L112 58 L166 92Z" fill="#134E52"/>
-  <path d="M282 116 L296 58 L242 92Z" fill="#0C3236"/>
-  <path d="M126 102 L120 76 L146 92Z" fill="#5EEAD4" opacity="0.45"/>
-  <!-- Raised right wing holding brass idempotency stamp -->
-  <path d="M286 218 C320 204 336 168 340 124" stroke="#0E3F42" stroke-width="26" stroke-linecap="round"/>
-  <g transform="translate(342 104) rotate(-24)">
-    <rect x="-8" y="-34" width="16" height="54" rx="5" fill="#FFB03A"/>
-    <ellipse cx="0" cy="-38" rx="14" ry="8" fill="#FFE4A8"/>
-    <rect x="-22" y="18" width="44" height="14" rx="5" fill="#0B1C20"/>
-    <rect x="-17" y="32" width="34" height="6" rx="2" fill="#5EEAD4"/>
-  </g>
-  <!-- Body -->
-  <path d="M204 82 C270 82 304 134 304 214 C304 298 268 350 204 350 C140 350 104 298 104 214 C104 134 138 82 204 82Z" fill="#165C60"/>
-  <g clip-path="url(#owl-body)">
-    <path d="M236 78 C286 122 312 208 286 306 C264 348 214 358 176 352 C232 330 268 278 268 206 C268 148 256 106 236 78Z" fill="#0C3236" opacity="0.72"/>
-    <path d="M118 202 C122 142 148 104 186 94" stroke="#5EEAD4" stroke-width="3.5" stroke-linecap="round" opacity="0.6"/>
-  </g>
-  <!-- Geometric chevron chest plumage -->
-  <ellipse cx="204" cy="276" rx="58" ry="64" fill="#237E80"/>
-  <g clip-path="url(#owl-chest)" stroke="#0C3236" stroke-width="2.6" stroke-linecap="round" opacity="0.55">
-    <path d="M156 244 L170 254 L184 244 M190 244 L204 254 L218 244 M224 244 L238 254 L252 244"/>
-    <path d="M156 272 L170 282 L184 272 M190 272 L204 282 L218 272 M224 272 L238 282 L252 272"/>
-    <path d="M156 300 L170 310 L184 300 M190 300 L204 310 L218 300 M224 300 L238 310 L252 300"/>
-  </g>
-  <!-- Wire-rim editorial spectacles & calm authoritative eyes -->
-  <circle cx="168" cy="152" r="28" fill="#F2EFE9"/>
-  <circle cx="240" cy="152" r="28" fill="#F2EFE9"/>
-  <circle cx="168" cy="154" r="10" fill="#061215"/>
-  <circle cx="240" cy="154" r="10" fill="#061215"/>
-  <path d="M140 144 H196" stroke="#165C60" stroke-width="8"/>
-  <path d="M212 144 H268" stroke="#165C60" stroke-width="8"/>
-  <circle cx="168" cy="152" r="28" stroke="#FFB03A" stroke-width="3.2"/>
-  <circle cx="240" cy="152" r="28" stroke="#FFB03A" stroke-width="3.2"/>
-  <line x1="196" y1="152" x2="212" y2="152" stroke="#FFB03A" stroke-width="3.2"/>
-  <!-- Crisp geometric beak -->
-  <path d="M192 174 L216 174 L204 198 Z" fill="#FFB03A"/>
-  <!-- Open ledger folio held on left -->
-  <g transform="translate(52 206) rotate(-5)">
-    <rect x="0" y="0" width="142" height="106" rx="8" fill="#B86214"/>
-    <rect x="8" y="8" width="60" height="90" rx="4" fill="#F2EFE9"/>
-    <rect x="74" y="8" width="60" height="90" rx="4" fill="#E8ECEA"/>
-    <path d="M18 26 H58 M18 42 H52 M18 58 H58 M18 74 H46 M84 26 H124 M84 42 H112 M84 74 H120" stroke="#0B1C20" stroke-width="2.6" stroke-linecap="round" opacity="0.45"/>
-    <!-- Single committed check seal -->
-    <circle cx="106" cy="56" r="12" fill="#188C64"/>
-    <path d="M100 56 L104 60 L113 50" stroke="#F2EFE9" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Architectural emblem halo -->
+  <circle cx="186" cy="196" r="144" fill="none" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1.25"/>
+  <ellipse cx="186" cy="364" rx="82" ry="8" fill="#0A0708" fill-opacity="0.45"/>
+
+  <!-- Charley Harper Geometric Ledger Owl -->
+  <!-- Symmetrical swept wing mantle -->
+  <path d="M186 82 C110 82 76 156 88 266 C114 316 146 346 186 350 C226 346 258 316 284 266 C296 156 262 82 186 82 Z" fill="url(#owlWing)" stroke="#F6F1E9" stroke-opacity="0.22" stroke-width="1.6"/>
+
+  <!-- Sharp Nordic geometric ear tufts -->
+  <path d="M104 114 L92 52 L148 88 Z" fill="#2A2326" stroke="#ECC078" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M268 114 L280 52 L224 88 Z" fill="#2A2326" stroke="#ECC078" stroke-width="1.6" stroke-linejoin="round"/>
+
+  <!-- Sculpted Ivory Breast Shield -->
+  <path d="M186 172 C136 172 114 218 126 284 C142 320 162 338 186 342 C210 338 230 320 246 284 C258 218 236 172 186 172 Z" fill="url(#owlBreast)"/>
+  <!-- Graphic Charley Harper feather chevron rhythm -->
+  <path d="M150 222 L168 234 L186 222 L204 234 L222 222" fill="none" stroke="#8C7B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M142 252 L164 266 L186 252 L208 266 L230 252" fill="none" stroke="#8C7B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M152 284 L169 296 L186 284 L203 296 L220 284" fill="none" stroke="#8C7B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Iconic twin circular facial discs (pure geometric symmetry) -->
+  <circle cx="150" cy="144" r="38" fill="#F6F1E9"/>
+  <circle cx="222" cy="144" r="38" fill="#F6F1E9"/>
+  <!-- Brass spectacle rims -->
+  <circle cx="150" cy="144" r="31" fill="none" stroke="#ECC078" stroke-width="4"/>
+  <circle cx="222" cy="144" r="31" fill="none" stroke="#ECC078" stroke-width="4"/>
+  <line x1="181" y1="144" x2="191" y2="144" stroke="#ECC078" stroke-width="4"/>
+  <!-- Deep obsidian eyes with sharp gold iris ring -->
+  <circle cx="150" cy="144" r="14" fill="#181416"/>
+  <circle cx="222" cy="144" r="14" fill="#181416"/>
+  <circle cx="145" cy="139" r="3.5" fill="#F6F1E9"/>
+  <circle cx="217" cy="139" r="3.5" fill="#F6F1E9"/>
+  <!-- Geometric diamond brass beak -->
+  <path d="M186 156 L198 174 L186 192 L174 174 Z" fill="#ECC078" stroke="#181416" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Precision Talons gripping plinth bar -->
+  <path d="M152 344 L152 360 M162 344 L162 360 M210 344 L210 360 M220 344 L220 360" stroke="#ECC078" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Sealed Idempotency Ledger Book (foreground right) with bold 1x Vermilion Seal -->
+  <g transform="translate(224 218)">
+    <rect x="0" y="0" width="128" height="118" rx="6" fill="#FAF7F2" stroke="#181416" stroke-width="2.4"/>
+    <line x1="64" y1="0" x2="64" y2="118" stroke="#181416" stroke-width="2"/>
+    <!-- Left page ledger lines -->
+    <line x1="14" y1="24" x2="52" y2="24" stroke="#181416" stroke-width="2.4"/>
+    <line x1="14" y1="40" x2="48" y2="40" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="14" y1="56" x2="52" y2="56" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="14" y1="72" x2="44" y2="72" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="14" y1="88" x2="50" y2="88" stroke="#8C7B6B" stroke-width="2"/>
+    <!-- Right page ledger lines + 1x Vermilion wax stamp -->
+    <line x1="76" y1="24" x2="114" y2="24" stroke="#181416" stroke-width="2.4"/>
+    <line x1="76" y1="40" x2="110" y2="40" stroke="#8C7B6B" stroke-width="2"/>
+    <circle cx="95" cy="78" r="24" fill="#E64833" stroke="#181416" stroke-width="2"/>
+    <circle cx="95" cy="78" r="18" fill="none" stroke="#F6F1E9" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="3 2.5"/>
+    <!-- Graphic "1" glyph inside seal -->
+    <path d="M91 71 L96 67 L96 88 M90 88 L102 88" fill="none" stroke="#F6F1E9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

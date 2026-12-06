@@ -1,37 +1,62 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" fill="none">
-  <ellipse cx="192" cy="368" rx="68" ry="8" fill="#03090B" opacity="0.5"/>
-  <!-- Legs (tailored architectural proportions) -->
-  <rect x="160" y="276" width="24" height="84" rx="10" fill="#132529"/>
-  <rect x="200" y="276" width="24" height="84" rx="10" fill="#0C191C"/>
-  <!-- Torso: matte charcoal jacket + warm safety vest -->
-  <rect x="142" y="176" width="100" height="114" rx="22" fill="#1C3438"/>
-  <rect x="158" y="178" width="68" height="108" rx="12" fill="#1A6B6E"/>
-  <!-- Crisp vest stripes -->
-  <rect x="168" y="182" width="10" height="100" rx="3" fill="#F2EFE9" opacity="0.9"/>
-  <rect x="206" y="182" width="10" height="100" rx="3" fill="#F2EFE9" opacity="0.9"/>
-  <rect x="158" y="246" width="68" height="11" rx="2" fill="#F2EFE9" opacity="0.9"/>
-  <!-- Left arm resting calmly -->
-  <path d="M144 196 C126 218 124 248 128 274" stroke="#1C3438" stroke-width="20" stroke-linecap="round"/>
-  <circle cx="129" cy="278" r="10" fill="#C98A63"/>
-  <!-- Right arm raised calmly with brass approval seal -->
-  <path d="M240 198 C270 196 286 176 294 148" stroke="#1C3438" stroke-width="20" stroke-linecap="round"/>
-  <circle cx="295" cy="144" r="10" fill="#C98A63"/>
-  <g transform="translate(296 116)">
-    <rect x="-8" y="-34" width="16" height="54" rx="5" fill="#FFB03A"/>
-    <ellipse cx="0" cy="-38" rx="14" ry="8" fill="#FFE4A8"/>
-    <rect x="-24" y="18" width="48" height="14" rx="5" fill="#0B1C20"/>
-    <rect x="-18" y="32" width="36" height="7" rx="2.5" fill="#5EEAD4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="pmCoat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#362F32"/>
+      <stop offset="100%" stop-color="#171315"/>
+    </linearGradient>
+    <linearGradient id="pmDoc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#E4D7C5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Architectural frame -->
+  <circle cx="176" cy="202" r="144" fill="none" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1.25"/>
+  <ellipse cx="192" cy="364" rx="92" ry="8" fill="#0A0708" fill-opacity="0.45"/>
+
+  <!-- Refined Nordic Architectural Project Manager (crisp sculptural silhouette, zero cartoon features) -->
+  <!-- Jacket shoulders & drafting harness -->
+  <path d="M74 352 C74 268 110 236 168 236 C226 236 256 268 256 352 Z" fill="url(#pmCoat)" stroke="#F6F1E9" stroke-opacity="0.22" stroke-width="1.6"/>
+  <!-- Architectural reflective vest straps in warm champagne -->
+  <rect x="130" y="242" width="12" height="110" fill="#ECC078"/>
+  <rect x="194" y="242" width="12" height="110" fill="#ECC078"/>
+  <rect x="108" y="294" width="120" height="12" fill="#ECC078"/>
+  <!-- Collar V -->
+  <path d="M144 238 L168 268 L192 238 Z" fill="#F6F1E9"/>
+
+  <!-- Sculpted geometric head (clean planar portrait, zero dot eyes) -->
+  <circle cx="168" cy="166" r="46" fill="#E4D7C5"/>
+  <path d="M168 120 A46 46 0 0 1 214 166 A46 46 0 0 1 168 212 Z" fill="#C9B7A1" fill-opacity="0.58"/>
+  <!-- Crisp minimalist Nordic eyewear bar -->
+  <rect x="136" y="164" width="26" height="14" rx="3" fill="#181416"/>
+  <rect x="174" y="164" width="26" height="14" rx="3" fill="#181416"/>
+  <line x1="162" y1="170" x2="174" y2="170" stroke="#181416" stroke-width="3"/>
+  <!-- Architectural site helmet in Bone Ivory + Champagne ridge -->
+  <path d="M114 156 C114 112 138 92 168 92 C198 92 222 112 222 156 Z" fill="#F6F1E9"/>
+  <path d="M162 92 L174 92 L178 148 L158 148 Z" fill="#ECC078"/>
+  <rect x="106" y="150" width="124" height="10" rx="5" fill="#E4D7C5" stroke="#181416" stroke-width="1.6"/>
+
+  <!-- Right forearm extending to stamp DRAFT PO -->
+  <path d="M238 286 L290 250" stroke="#362F32" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="294" cy="246" r="12" fill="#E4D7C5"/>
+
+  <!-- Machined Brass Approval Seal / Stamp -->
+  <g transform="translate(294 218)">
+    <rect x="-8" y="-34" width="16" height="40" rx="6" fill="#ECC078" stroke="#181416" stroke-width="2"/>
+    <circle cx="0" cy="-34" r="12" fill="#F6F1E9" stroke="#181416" stroke-width="2"/>
+    <rect x="-26" y="4" width="52" height="14" rx="3" fill="#181416"/>
+    <rect x="-24" y="16" width="48" height="5" rx="1.5" fill="#E64833"/>
   </g>
-  <!-- Neck & head (editorial proportions, calm confident expression) -->
-  <rect x="180" y="156" width="24" height="26" rx="8" fill="#B5754F"/>
-  <rect x="154" y="88" width="76" height="80" rx="36" fill="#C98A63"/>
-  <path d="M196 90 C216 94 230 110 230 132 C230 154 214 168 194 168 C210 156 216 142 216 126 C216 110 208 98 196 90Z" fill="#B5754F" opacity="0.5"/>
-  <!-- Amber hard hat -->
-  <path d="M144 114 C146 72 166 56 192 56 C218 56 238 72 240 114 Z" fill="#FFB03A"/>
-  <path d="M134 112 H252 C252 121 244 125 234 125 H150 C140 125 134 121 134 112Z" fill="#E08420"/>
-  <rect x="185" y="60" width="14" height="44" rx="5" fill="#FFE4A8" opacity="0.75"/>
-  <!-- Minimalist eyes & confident smile -->
-  <rect x="174" y="130" width="5.5" height="11" rx="2.75" fill="#061215"/>
-  <rect x="204" y="130" width="5.5" height="11" rx="2.75" fill="#061215"/>
-  <path d="M182 152 C188 157 196 157 202 152" stroke="#061215" stroke-width="2.6" stroke-linecap="round"/>
+
+  <!-- Crisp DRAFT PO Sheet on desk plinth -->
+  <g transform="translate(226 264)">
+    <rect x="0" y="0" width="136" height="90" rx="6" fill="url(#pmDoc)" stroke="#181416" stroke-width="2.2"/>
+    <rect x="16" y="16" width="54" height="6" rx="1.5" fill="#181416"/>
+    <line x1="16" y1="34" x2="118" y2="34" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="16" y1="48" x2="96" y2="48" stroke="#8C7B6B" stroke-width="2"/>
+    <!-- Approved check badge -->
+    <rect x="16" y="60" width="56" height="18" rx="3" fill="#181416"/>
+    <path d="M26 69 L31 74 L41 64" fill="none" stroke="#ECC078" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="48" y1="69" x2="64" y2="69" stroke="#F6F1E9" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
 </svg>

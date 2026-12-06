@@ -1,37 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
   <defs>
-    <clipPath id="cc-body">
-      <rect x="134" y="116" width="132" height="222" rx="64"/>
-    </clipPath>
+    <linearGradient id="chCoat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#352E31"/>
+      <stop offset="100%" stop-color="#171315"/>
+    </linearGradient>
+    <linearGradient id="chBoard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#E4D7C5"/>
+    </linearGradient>
   </defs>
-  <ellipse cx="200" cy="360" rx="66" ry="8" fill="#03090B" opacity="0.5"/>
-  <rect x="166" y="328" width="24" height="28" rx="10" fill="#0C2E32"/>
-  <rect x="210" y="328" width="24" height="28" rx="10" fill="#0C2E32"/>
-  <!-- Tall architectural capsule -->
-  <rect x="134" y="116" width="132" height="222" rx="64" fill="#1A6B6E"/>
-  <g clip-path="url(#cc-body)">
-    <path d="M214 114 H272 V344 H174 C214 316 238 268 238 206 C238 164 228 134 214 114Z" fill="#0E3F42" opacity="0.72"/>
-    <path d="M146 200 V168 C146 144 162 130 184 126" stroke="#5EEAD4" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
-  </g>
-  <!-- Helmet -->
-  <path d="M148 140 C150 98 170 82 200 82 C230 82 250 98 252 140 Z" fill="#F2EFE9"/>
-  <path d="M136 140 H264 C264 149 256 153 246 153 H154 C144 153 136 149 136 140Z" fill="#D9E2DF"/>
-  <rect x="193" y="86" width="14" height="40" rx="5" fill="#FF8577" opacity="0.75"/>
-  <!-- Face -->
-  <rect x="178" y="178" width="6.5" height="13" rx="3.25" fill="#061215"/>
-  <rect x="215" y="178" width="6.5" height="13" rx="3.25" fill="#061215"/>
-  <!-- Compliance dossier clipboard held cleanly in front -->
-  <g transform="translate(142 208)">
-    <rect x="0" y="6" width="116" height="114" rx="10" fill="#F2EFE9"/>
-    <rect x="36" y="0" width="44" height="14" rx="5" fill="#134E52"/>
-    <!-- Row 1: pass -->
-    <path d="M18 36 L24 42 L36 28" stroke="#188C64" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
-    <line x1="48" y1="35" x2="98" y2="35" stroke="#0B1C20" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
-    <!-- Row 2: pass -->
-    <path d="M18 64 L24 70 L36 56" stroke="#188C64" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
-    <line x1="48" y1="63" x2="92" y2="63" stroke="#0B1C20" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
-    <!-- Row 3: critical 65kA miss -->
-    <path d="M20 86 L34 100 M34 86 L20 100" stroke="#D9443A" stroke-width="3.8" stroke-linecap="round"/>
-    <rect x="48" y="88" width="48" height="10" rx="3" fill="#FF8577" fill-opacity="0.35"/>
+
+  <!-- Architectural framing ticks -->
+  <rect x="44" y="44" width="312" height="312" rx="16" fill="none" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1.25"/>
+  <path d="M44 74 L44 44 L74 44 M326 44 L356 44 L356 74 M44 326 L44 356 L74 356 M326 356 L356 356 L356 326" fill="none" stroke="#ECC078" stroke-opacity="0.65" stroke-width="2"/>
+
+  <!-- Specialist surveyor bust (left) -->
+  <path d="M84 342 C84 276 112 248 160 248 C208 248 236 276 236 342 Z" fill="url(#chCoat)" stroke="#F6F1E9" stroke-opacity="0.18" stroke-width="1.5"/>
+  <path d="M130 254 L160 284 L190 254" fill="none" stroke="#ECC078" stroke-width="2.5"/>
+  <circle cx="160" cy="184" r="42" fill="#E4D7C5"/>
+  <path d="M160 142 A42 42 0 0 1 202 184 A42 42 0 0 1 160 226 Z" fill="#C9B7A1" fill-opacity="0.55"/>
+  <path d="M112 176 C112 142 133 124 160 124 C187 124 208 142 208 176 Z" fill="#F6F1E9"/>
+  <rect x="154" y="124" width="12" height="42" rx="4" fill="#ECC078"/>
+  <rect x="106" y="172" width="108" height="8" rx="4" fill="#E4D7C5"/>
+  <rect x="134" y="188" width="52" height="13" rx="6.5" fill="#181416"/>
+  <rect x="148" y="192.5" width="10" height="4" rx="2" fill="#F6F1E9"/>
+  <rect x="164" y="192.5" width="10" height="4" rx="2" fill="#E64833"/>
+
+  <!-- Foreground Compliance Spec Verification Matrix -->
+  <g transform="translate(202 110)">
+    <rect x="0" y="0" width="128" height="176" rx="8" fill="url(#chBoard)" stroke="#181416" stroke-width="2.2"/>
+    <!-- Brass top clip -->
+    <rect x="38" y="-12" width="52" height="22" rx="4" fill="#ECC078" stroke="#181416" stroke-width="2"/>
+    <circle cx="64" cy="-1" r="3" fill="#181416"/>
+
+    <!-- Row 1: Pass -->
+    <rect x="16" y="28" width="22" height="22" rx="4" fill="#181416"/>
+    <path d="M21 39 L25 43 L33 34" fill="none" stroke="#ECC078" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="48" y="34" width="62" height="5" rx="1.5" fill="#181416"/>
+    <rect x="48" y="44" width="42" height="3.5" rx="1" fill="#8C7B6B"/>
+
+    <!-- Row 2: Pass -->
+    <rect x="16" y="68" width="22" height="22" rx="4" fill="#181416"/>
+    <path d="M21 79 L25 83 L33 74" fill="none" stroke="#ECC078" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="48" y="74" width="56" height="5" rx="1.5" fill="#181416"/>
+    <rect x="48" y="84" width="48" height="3.5" rx="1" fill="#8C7B6B"/>
+
+    <!-- Row 3: Critical Fail (65 kA vs 100 kA) -->
+    <rect x="10" y="106" width="108" height="34" rx="5" fill="#E64833" fill-opacity="0.14" stroke="#E64833" stroke-width="1.8"/>
+    <rect x="16" y="112" width="22" height="22" rx="4" fill="#E64833"/>
+    <path d="M22 118 L32 128 M32 118 L22 128" fill="none" stroke="#F6F1E9" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="48" y="118" width="62" height="5" rx="1.5" fill="#A11E1B"/>
+    <rect x="48" y="128" width="36" height="3.5" rx="1" fill="#E64833"/>
+
+    <!-- Bottom footer line -->
+    <line x1="16" y1="156" x2="112" y2="156" stroke="#181416" stroke-opacity="0.22" stroke-width="1.5"/>
   </g>
 </svg>
