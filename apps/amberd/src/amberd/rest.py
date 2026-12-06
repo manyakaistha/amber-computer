@@ -1388,8 +1388,12 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
     assistant = AssistantApi(api)
     api.assistant = assistant  # the kill route reports back into the conversation
     from amberd import assistant_tts
+    from amberd.activity import ActivityApi
+    activity = ActivityApi(api)
     routes = [
         *assistant_tts.routes(),
+        Route("/activity", activity.activity),
+        Route("/activity/stream", activity.stream),
         Route("/assistant/brief", assistant.brief),
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
         Route("/assistant/threads", assistant.threads),

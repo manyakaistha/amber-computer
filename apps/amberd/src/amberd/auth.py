@@ -122,6 +122,8 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
         raise _Deny(403, "ROUTE_NOT_ALLOWED", "assistant route is not available")
     if parts == ["health"]:
         return None, None, None
+    if method == "GET" and parts in (["activity"], ["activity", "stream"]):
+        return Permission.READ, "ACTIVITY", None  # the handler filters to the jobs this principal may read (streams cannot be post-filtered)
     if parts == ["jobs"] and method == "GET":
         return Permission.READ, "LIST", None
     if parts == ["jobs"] and method == "POST":  # composer: create in the project named by X-Amber-Project
@@ -253,6 +255,7 @@ class IdentityAuth:
             body = await self._read_body(receive, ATTACHMENT_BODY if upload else VOICE_BODY if path == "/api/assistant/transcribe" else MAX_BODY)
         wrap_send, new_body, register_project, list_filter = send, body, None, None
         actor_project: str | None = None
+        activity_jobs: set[str] | None = None
         if path.startswith("/api/") or path == "/api":
             perm, kind, rid = _rest_route(method, path)
             if kind == "GLOBAL":
@@ -265,6 +268,10 @@ class IdentityAuth:
                 list_filter = (key, field, allowed)
                 if kind in ("LIST", "LIST_ITEMS_JOB"):
                     self._authorize_project_param(p, scope)
+            elif kind == "ACTIVITY":
+                assert p.user_id
+                self._authorize_project_param(p, scope)
+                activity_jobs = set(self.store.list_resources("job", p.tenant_id, self.store.visible_projects(p.tenant_id, p.user_id)))
             elif kind == "LIST_PROJECTS":
                 assert p.user_id
                 list_filter = ("projects", "project_id", set(self.store.visible_projects(p.tenant_id, p.user_id)))
@@ -282,6 +289,8 @@ class IdentityAuth:
             # #54: who this REST request is, in its own ASGI state (project: X-Amber-Project for creates, else the
             # resource's project); rest.py binds it around its in-process tool call, and only there
             scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, actor_project)}
+            if activity_jobs is not None:
+                scope["state"]["amber_activity_jobs"] = activity_jobs
             if path.startswith("/api/assistant/"):
                 assert p.user_id
                 with self.store.lock:

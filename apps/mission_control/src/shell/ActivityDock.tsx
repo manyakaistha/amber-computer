@@ -3,6 +3,7 @@ import { ws } from "../api";
 import { Resource, useAsync } from "../resilience";
 import type { Job } from "../types";
 import type { NextAction } from "../workspaceTypes";
+import { PRODUCT_NAME } from "../brand";
 import { call, supplierNamesFor, type Brief } from "../conversation/assistant";
 import { decisionNeeded, WorkspaceText, workspaceTime } from "../ui";
 import { Icon } from "./Icon";
@@ -13,12 +14,14 @@ export function ActivityDock({
   onOpenJob,
   onOpenRequest,
   onOpenInbox,
+  onOpenActivity,
 }: {
   jobs: Job[];
   refreshRevision?: number;
   onOpenJob: (id: string) => void;
   onOpenRequest: (request: NextAction) => void;
   onOpenInbox: () => void;
+  onOpenActivity: () => void;
 }) {
   const revision = jobs
     .map((job) => `${job.job_id}:${job.last_event_seq}`)
@@ -257,11 +260,20 @@ export function ActivityDock({
             className="btn ghost small"
             onClick={() => {
               dismiss();
+              onOpenActivity();
+            }}
+          >
+            See everything {PRODUCT_NAME} is doing
+            <Icon name="arrow" />
+          </button>
+          <button
+            className="btn ghost small"
+            onClick={() => {
+              dismiss();
               onOpenInbox();
             }}
           >
             Review inbox
-            <Icon name="arrow" />
           </button>
         </footer>
       </dialog>
