@@ -26,7 +26,7 @@ function describe(status: TalkbackStatus | null | undefined, preference: Talkbac
   const first = engines?.[0];
   if (!first) return "No server voice is set up, so your browser’s built-in voice is used.";
   const name = ENGINE_NAMES[first] ?? first;
-  return first === status?.engine && status.voice && first !== "say" ? `${name}, voice ${status.voice}.` : `${name}.`;
+  return `${name}.`;
 }
 
 export function VoiceSettings() {

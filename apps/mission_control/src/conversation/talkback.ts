@@ -69,7 +69,7 @@ export async function fetchTalkbackStatus(signal?: AbortSignal): Promise<Talkbac
 }
 
 const WATCHDOG_MS = 120_000;
-const LEVEL_GAIN = 5;
+const LEVEL_GAIN = 3.5;
 const LEVEL_ATTACK_MS = 40;
 const LEVEL_RELEASE_MS = 140;
 

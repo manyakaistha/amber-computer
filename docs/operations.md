@@ -118,6 +118,11 @@ After a voice question the assistant speaks its `spoken_summary`. `POST /api/ass
   ElevenLabs failure it is skipped for 30 s so each turn does not pay the failure latency.
 * If no server engine works the endpoint returns 503 with `{"fallback": "browser"}` and the UI uses `speechSynthesis`.
 * Users can mute talkback or force the local or browser voice in Settings, Voice (stored in the browser).
+* No microphone? With `AMBER_VOICE_SIMULATE=1` (dev/test only; the route is 404 otherwise), `POST /api/assistant/voice/simulate`
+  `{text, thread_id?, engine?, speak?}` runs a real voice-mode assistant turn and returns the reply plus the rendered audio
+  (`tts.audio_b64`, engine, timings). `python scripts/voice_sim.py --url ... --out DIR "utterance" ...` talks in one thread and
+  saves each spoken reply; `?voiceSim=1` adds a text box to the chat UI that injects text as if spoken, and
+  `scripts/verify_talkback.py` drives that in a browser (speak, tap, Esc, typing barge-in, fallback, mute).
 * Cost: ElevenLabs bills per character; each spoken reply is one request. Choose "This computer" to avoid spend.
 
 ## Known gaps

@@ -16,6 +16,7 @@ would serve a request right now, without spending any ElevenLabs credits.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import functools
 import importlib.util
@@ -181,6 +182,7 @@ def tts_status() -> dict[str, Any]:
         "available": engine is not None,
         "engines": engines,
         "fallback": "browser",
+        "simulate": simulate_enabled(),
     }
 
 
@@ -313,6 +315,30 @@ async def synthesize(text: str, mode: str = "auto") -> tuple[AsyncIterator[bytes
             if engine == "elevenlabs":
                 _elevenlabs_down_until = time.monotonic() + ELEVENLABS_COOLDOWN_S
     raise TtsUnavailable("No speech engine is available")
+
+
+def simulate_enabled() -> bool:
+    """Dev/test only: `POST /assistant/voice/simulate` and the UI's `?voiceSim=1` box. Off unless explicitly set."""
+    return os.getenv("AMBER_VOICE_SIMULATE", "").strip() == "1"
+
+
+async def render(text: str, mode: str = "auto") -> dict[str, Any]:
+    """Synthesize fully and describe the result with timings (used by the simulated-voice route and tooling)."""
+    started = time.perf_counter()
+    try:
+        chunks, media, engine, voice = await synthesize(text, mode)
+    except TtsUnavailable:
+        return {"available": False, "fallback": "browser"}
+    data, first_ms = bytearray(), None
+    async for chunk in chunks:
+        if first_ms is None:
+            first_ms = round((time.perf_counter() - started) * 1000)
+        data += chunk
+    return {
+        "available": True, "engine": engine, "voice": voice, "media_type": media, "bytes": len(data),
+        "ttfb_ms": first_ms, "total_ms": round((time.perf_counter() - started) * 1000),
+        "audio_b64": base64.b64encode(bytes(data)).decode("ascii"),
+    }  # fmt: skip
 
 
 # ---------------------------------------------------------------- HTTP

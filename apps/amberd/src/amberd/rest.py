@@ -1351,6 +1351,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/assistant/routines/detect", assistant.detect, methods=["POST"]),
         Route("/assistant/routines/{routine_id}/run", assistant.run_routine, methods=["POST"]),
         Route("/assistant/transcribe", assistant.transcribe, methods=["POST"]),
+        Route("/assistant/voice/simulate", assistant.voice_simulate, methods=["POST"]),
         Route("/health", api.health),
         Route("/jobs", api.list_jobs),
         Route("/jobs/{job_id}", api.job_detail),

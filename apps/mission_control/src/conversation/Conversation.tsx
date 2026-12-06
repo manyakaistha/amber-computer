@@ -13,6 +13,7 @@ import {
 import { ArrowDownGlyph, CircleButton, StopGlyph } from "./CircleButton";
 import { useVoiceSession } from "./useVoiceSession";
 import { VoicePill } from "./VoicePill";
+import { VoiceSim } from "./VoiceSim";
 
 type Turn = {
   id: string;
@@ -773,6 +774,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           {!available ? `${PRODUCT_NAME} can’t answer right now` : voice.error || "Voice is unavailable"}
         </p>}
       </form>
+      <VoiceSim disabled={busy || !available} onSay={(said) => { voiceCleanup.current.stopSpeaking(); sendVoice.current(said); }} />
       {home && (
         <div className="home-work">
           {!!brief?.requests.length && !briefError && (

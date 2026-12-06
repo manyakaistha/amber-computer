@@ -3,6 +3,7 @@
 The `say` tests run on macOS with ffmpeg (the fallback path used on a dev machine with no ElevenLabs key).
 """
 
+import base64
 import json
 import logging
 
@@ -12,6 +13,8 @@ from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
 from amberd import assistant_tts as tts
+from evals.test_assistant_agentic import live, provider  # noqa: F401  (real REST/auth/engine stack, deterministic model)
+from evals.test_e1_enterprise_auth import hdr, ids, stack  # noqa: F401
 
 SECRET = "sk-test-SECRET-must-never-leak"
 MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + bytes(range(256)) * 40
@@ -128,3 +131,52 @@ def test_local_mode_skips_elevenlabs_even_with_key(client, monkeypatch):
     resp = client.post("/assistant/speak", json={"text": "Local only.", "engine": "local"})
     assert resp.headers[tts.ENGINE_HEADER] == "say" and not seen
     assert client.get("/assistant/speak/status").json()["engines"][0] == "elevenlabs"
+
+
+@pytest.mark.anyio
+async def test_voice_simulate_is_off_by_default_and_runs_real_voice_turns(live, provider, monkeypatch):
+    stack = live
+    mine = hdr(stack.ids.amy[1])
+    url = "/api/assistant/voice/simulate"
+    monkeypatch.delenv("AMBER_VOICE_SIMULATE", raising=False)
+    assert (await stack.http.post(url, headers=mine, json={"text": "What is waiting for review?"})).status_code == 404
+    assert provider == []  # disabled means no assistant turn ran
+
+    monkeypatch.setenv("AMBER_VOICE_SIMULATE", "1")
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    assert (await stack.http.post(url, headers=mine, json={"text": "  "})).status_code == 422
+    first = await stack.http.post(url, headers=mine, json={"text": "What is waiting for review?"})
+    assert first.status_code == 200, first.text
+    turn = first.json()
+    thread_id = turn["reply"]["thread_id"]
+    assert turn["spoken_text"] and turn["spoken_text"] == tts.clean_text(turn["reply"]["spoken_summary"])
+    if tts._say_ready():
+        speech = turn["tts"]
+        assert speech["available"] and speech["engine"] == "say" and speech["ttfb_ms"] is not None
+        audio = base64.b64decode(speech["audio_b64"])
+        assert len(audio) == speech["bytes"] > 2000 and (audio[:3] == b"ID3" or audio[0] == 0xFF)
+    else:
+        assert turn["tts"] == {"available": False, "fallback": "browser"}
+
+    second = await stack.http.post(url, headers=mine, json={"text": "Show me the evidence", "thread_id": thread_id, "speak": False})
+    assert second.status_code == 200 and second.json()["reply"]["thread_id"] == thread_id and second.json()["tts"] is None
+    messages = (await stack.http.get(f"/api/assistant/threads/{thread_id}", headers=mine)).json()["messages"]
+    assert [m["role"] for m in messages] == ["user", "assistant", "user", "assistant"]
+    assert {m.get("input_mode") for m in messages if m["role"] == "user"} == {"voice"}
+    # The simulated utterance is a user turn in the caller's own scope: another user cannot read the thread.
+    assert (await stack.http.get(f"/api/assistant/threads/{thread_id}", headers=hdr(stack.ids.bob[1]))).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_speak_routes_work_for_scoped_identities(live, monkeypatch):
+    """Enterprise (identity) auth allow-lists assistant routes: talkback must be on that list."""
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    mine = hdr(live.ids.amy[1])
+    status = await live.http.get("/api/assistant/speak/status", headers=mine)
+    assert status.status_code == 200 and "engines" in status.json()
+    resp = await live.http.post("/api/assistant/speak", headers=mine, json={"text": "Your review is ready."})
+    if tts._say_ready():
+        assert resp.status_code == 200 and resp.headers[tts.ENGINE_HEADER] == "say" and len(resp.content) > 2000
+    else:
+        assert resp.status_code == 503 and resp.json()["fallback"] == "browser"
+    assert (await live.http.post("/api/assistant/speak", json={"text": "x"})).status_code == 401
