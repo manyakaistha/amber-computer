@@ -278,9 +278,11 @@ def _rule(g: Group, f: dict[str, Any], docs: int) -> Outcome | None:
         ok = sum(1 for v in verdicts if v.startswith("COMPLIANT"))
         bad = sum(1 for v in verdicts if v.startswith("NON_"))
         other = len(verdicts) - ok - bad  # e.g. PARTIAL: neither a pass nor a fail, so say so rather than drop it
-        parts = [f"{ok} meet the specification"] if ok else []
+        parts = [f"{ok} {'meets' if ok == 1 else 'meet'} the specification"] if ok else []
         parts += [f"{bad} {'does' if bad == 1 else 'do'} not"] if bad else []
         parts += [f"{other} partly {'meets' if other == 1 else 'meet'} it"] if other else []
+        unchecked = n - len(verdicts)  # a quote whose saved output carries no verdict: say so, so the counts add up
+        parts += [f"{unchecked} {'has' if unchecked == 1 else 'have'} no verdict recorded"] if verdicts and unchecked > 0 else []
         line = ", ".join(parts) if verdicts else None
         return (f"Read {_plural(n, 'quote')} and checked {'it' if n == 1 else 'them'} against the specification", line)
     if k == "schedule_risk":
