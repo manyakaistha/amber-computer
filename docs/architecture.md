@@ -120,9 +120,44 @@ Connectors implement `lookup` as well as `act` (`McpLedgeredConnector`, `McpErpC
 
 Dispatch gate (R1-M1b, issue #22). An external effect also needs a single-use receipt. Approving a HITL ticket mints one receipt bound to the exact rendered packet (recipients, subject, body or PO terms) the approver saw and to the node it was minted for; `side_effect` claims it in the same transaction as `_prepare`, and the database enforces single use. A plan with an ungated email send gets no mail and no ledger rows. A lookup hit during reconciliation needs no receipt. Cancel and expiry invalidate the receipt. Receipt lifetime is `AMBER_RECEIPT_TTL_HOURS` (default 24, on the engine clock): an expired, unclaimed receipt re-opens a freshly rendered approval ticket instead of failing or skipping the send. Evidence: `evals/test_r1_dispatch_gate.py` (ungated plan, exact-packet binding, single use, kill after prepare, cancel and expiry, in-flight invalidation) and `evals/test_r1_days_scenario.py::test_expired_receipt_reopens_a_fresh_approval_and_sends_exactly_once`. The DRAFT PO carries the vendor's quoted price (`evals/test_r1_dispatch_gate.py::test_po_effect_carries_the_vendor_quote_price_not_the_leveled_total`); the award ticket shows vendor price, owner adders and leveled total as three figures (`evals/test_r1_dates_award.py`: $1,294,350 + $24,000 = $1,318,350 for V-B Rev B).
 
-Compensation. `Engine.cancel_job` finds every `COMMITTED` ledger row with `mode='DRAFT'` and runs its stored compensation through the connector. For a PO draft that is `void_po`. It marks the row `COMPENSATED`.
+Compensation. `Engine.cancel_job` makes no connector call (R-32/R-33). A `COMMITTED` DRAFT row that has a provider record is left in place at the provider, and one without a record was only local state. `JOB_CANCELLED` records each draft's disposition and a ledger-derived `compensation_status` (`MANUAL_COMPENSATION_REQUIRED` when committed effects stand; `REVERSED` only when the ledger already says `COMPENSATED`).
 
 Gap: the blueprint's `ctx.llm` and `ctx.call` do not exist on `NodeContext` (`context.py`). Handlers call `_call` in `outbound.py`, which wraps `McpEndpoint.call` in an `MCP_CALL` span.
+
+### Cancel and user kill
+
+`Engine.cancel_job` stops work and does not just change a status. It never sends, voids or compensates anything.
+
+1. Once a cancel starts, the job's new dispatches are refused, and the scheduler claims no new steps for it.
+2. Every running node task that is not inside `Engine.dispatching` is cancelled at once. That stops in-flight LLM calls (CLI providers kill their subprocess) and specialist MCP calls.
+3. An effect already past its last receipt check is waited for, never raced. If that wait exceeds `cancel_inflight_wait_seconds`, the cancel is refused with `CONFLICT`. The stopped nodes go back to `READY` and nothing else changes.
+4. One transaction then cancels the job's open nodes, waits and tickets. It writes `JOB_CANCELLED` with `reason`, `requested_by`, `interrupted` (`[{node_id, label, status}]` for the RUNNING/WAITING steps), `interrupted_mcp_calls`, and `killed_by: "user"` for a user kill. It also writes one `MCP_CALL_INTERRUPTED` per abandoned specialist call, using the same dedupe key as the boot orphan scan.
+5. After that commit, the receipt gate refuses every effect of the job. `claim_ready` skips CANCELLED jobs, so a restart never resumes a cancelled job.
+
+Evidence is in `evals/test_kaya_kill.py`.
+
+`POST /api/jobs/{job_id}/kill` takes the body `{"reason": string|null}` and calls the registered `cancel_job` tool. It goes through `Api._tool`, so validation, actor binding and auth match `steer`; `auth.py` requires `UPDATE_RECORD` on the job. The route sets `amberd.kill.USER_KILL`, which an MCP caller cannot set.
+
+Responses:
+
+| Status | Body |
+| --- | --- |
+| 200 | `{job_id, status: "CANCELLED", killed_by: "user", reason, cancelled_at, interrupted: [{node_id, label}], warnings: [{code, message}]}` |
+| 404 | Unknown job |
+| 409 | `{"error": "already_terminal", "status": "SUCCEEDED"\|"FAILED"\|"CANCELLED"}` |
+| 409 (`CONFLICT` envelope) | An effect was still in flight when the wait timed out; retry the kill |
+
+In the 200 body, `reason` is the user's reason, or `null` if none was given. In that case the event records "Stopped by the user".
+
+After a user kill:
+
+- **Tern conversation.** `AssistantApi.report_kill` aborts any in-flight chat reply whose page is that job. That chat request returns 409 `JOB_KILLED`. It then posts a server-rendered message built from the event log and ledger, never from a model. The message starts "Okay, this was killed by the user." and has the sections Interrupted, Already done, Left as drafts and Will not run, with `outcome.kind = "killed"` and a receipt id of `JOB_CANCELLED#<seq>`. It goes into the killer's threads about the job; if there are none, into their most recent thread; if they have no threads, into a new one. It is posted at most once per thread.
+- **Amber (the MCP caller).** The frozen contract has no kill field (`get_job_state_out` and `cancel_job_out` are `additionalProperties: false`), so Amber observes the kill through three signals:
+  - `get_job_state`, the `amber://jobs/{id}` resource and `cancel_job` report `status: "CANCELLED"`. The `summary` starts "Killed by the user: <reason> (at <time>). Work in progress was stopped; nothing further will run or be sent for this job."
+  - The envelope `warnings` carry `KILLED_BY_USER`, plus `INTERRUPTED` and `MCP_CALL_INTERRUPTED` when they apply.
+  - Every committed cancel publishes `notifications/resources/updated` for `amber://jobs/{job_id}` on the server's subscription bus. That reaches 2026-07-28 `subscriptions/listen` streams, as fire-and-forget with no replay.
+  - No broadcast `notifications/message` log is sent, because the SDK drops connection-level logs on 2026-07-28 connections. Legacy `resources/subscribe` sessions are not tracked, because `MCPServer` registers no legacy subscribe handler.
+- **Outbound notifications.** `mcp_notifications.transitions_from_events` maps a user-killed `JOB_CANCELLED` to a `killed` transition ("Killed by user"). A deployment that runs `notify_pending` with a configured Slack, Teams or webhook notifier sends it. amberd itself does not run a notifier.
 
 ### Quote waits and the simulated clock (R1-M3, issue #25)
 
