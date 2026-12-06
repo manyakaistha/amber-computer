@@ -251,7 +251,7 @@ export const SLIDES = [
     id: "06-dashboard",
     theme: "light",
     bg: "porcelain",
-    glass: [{ x: 113, y: 146, w: 1374, h: 644, r: 22, style: "daylight" }],
+    glass: [{ x: 113, y: 146, w: 1374, h: 644, r: 30, style: "daylight" }],
     metal: [],
   },
   {
@@ -260,8 +260,8 @@ export const SLIDES = [
     theme: "light",
     bg: "porcelain",
     glass: [
-      { x: 84, y: 148, w: 1432, h: 314, r: 22, style: "daylight" },
-      { x: 820, y: 506, w: 684, h: 334, r: 22, style: "obsidian" },
+      { x: 84, y: 148, w: 1432, h: 314, r: 30, style: "daylight" },
+      { x: 820, y: 506, w: 684, h: 334, r: 26, style: "obsidian" },
     ],
     metal: [],
   },

@@ -42,8 +42,8 @@ function AcousticReticle({ live }) {
   // Exact 45 deg point on r=208 ring: (551, 491)
   const ox = 551;
   const oy = 491;
-  // Exact center of the glowing cyan voice button inside 608x47 composer pill at left=108
-  const bx = 648;
+  // Exact center of the glowing cyan voice button inside 602x48 concentric composer pill at left=111
+  const bx = 646;
 
   return (
     <svg
@@ -585,7 +585,7 @@ function Slide06() {
         </div>
       </div>
 
-      {/* Exact 2.1773:1 aspect container matching decide-hero.png (2456x1128) inside daylight glass (x:113, y:146, w:1374, h:644) */}
+      {/* Exact concentric rounded container (r=18 inside r=30 glass with 12px pad) with seamless #FCFDFB interior */}
       <div
         style={{
           position: "absolute",
@@ -593,16 +593,18 @@ function Slide06() {
           top: 158,
           width: 1350,
           height: 620,
-          borderRadius: 14,
+          borderRadius: 18,
+          clipPath: "inset(0 round 18px)",
           overflow: "hidden",
-          background: "#FAFBF9",
-          border: "1px solid rgba(11,31,33,0.1)",
+          background: "#FCFDFB",
+          padding: "14px 20px",
+          boxShadow: "0 1px 4px rgba(11,31,33,0.08)",
         }}
       >
         <img
           src={shotSrc("decide-hero")}
           alt="Mission Control purchase order draft for Meridian Power Systems ($1,294,350), quote comparisons, and verified evidence excerpts"
-          style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+          style={{ width: "100%", height: "100%", objectFit: "contain", objectPosition: "top center", display: "block" }}
         />
         <div
           style={{
@@ -610,8 +612,8 @@ function Slide06() {
             left: 0,
             right: 0,
             bottom: 0,
-            height: 10,
-            background: "linear-gradient(to bottom, rgba(250,251,249,0), rgba(250,251,249,0.55))",
+            height: 16,
+            background: "linear-gradient(to bottom, rgba(252,253,251,0), rgba(252,253,251,0.9))",
             pointerEvents: "none",
           }}
         />
@@ -674,23 +676,33 @@ function Slide07() {
         </div>
       </div>
 
-      {/* Wide Activity screenshot inside daylight glass frame (x:84, y:148, w:1432, h:314) */}
-      <img
-        className="shot-img"
-        src={shotSrc("activity")}
-        alt="Live Activity page showing Waiting on you: approve the award to Cobalt Switchgear Co., Review and decide, Stop, and six-phase stepper"
+      {/* Wide Activity screenshot inside concentric rounded container (r=18 inside r=30 glass, seamless card gradient) */}
+      <div
         style={{
           position: "absolute",
           left: 96,
           top: 160,
           width: 1408,
           height: 290,
-          objectFit: "contain",
-          background: "#FAFBF9",
-          borderRadius: 14,
-          border: "1px solid rgba(11,31,33,0.1)",
+          borderRadius: 18,
+          clipPath: "inset(0 round 18px)",
+          overflow: "hidden",
+          background: "linear-gradient(90deg, #F7F1E5 0%, #FBF9F4 50%, #FCFDFB 100%)",
+          padding: "16px 26px",
+          boxShadow: "0 1px 4px rgba(11,31,33,0.08)",
         }}
-      />
+      >
+        <img
+          src={shotSrc("activity")}
+          alt="Live Activity page showing Waiting on you: approve the award to Cobalt Switchgear Co., Review and decide, Stop, and six-phase stepper"
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+            display: "block",
+          }}
+        />
+      </div>
 
       {/* Bottom left: concise mechanics beside editorial PM-Stop spot art */}
       <div style={{ position: "absolute", left: 96, top: 512, width: 428, display: "flex", flexDirection: "column", gap: 18 }}>
@@ -784,15 +796,16 @@ function Slide08({ live }) {
         ASK TERN, SPEAKING · LIVE CAPTURE
       </div>
 
-      {/* Exact 13.069:1 aspect container (608x47) inside glass-pill (x:96, y:696, w:632, h:78) — zero clipping of "Message Tern..." */}
+      {/* Exact concentric capsule (r=24 inside r=39 glass-pill with uniform 15px pad on all 4 sides) */}
       <div
         style={{
           position: "absolute",
-          left: 108,
+          left: 111,
           top: 711,
-          width: 608,
-          height: 47,
+          width: 602,
+          height: 48,
           borderRadius: 999,
+          clipPath: "inset(0 round 999px)",
           overflow: "hidden",
           background: "#E8EFEA",
         }}
@@ -804,7 +817,7 @@ function Slide08({ live }) {
             width: "100%",
             height: "100%",
             display: "block",
-            objectFit: "contain",
+            objectFit: "cover",
           }}
         />
       </div>
