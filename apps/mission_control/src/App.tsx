@@ -719,7 +719,7 @@ export function App() {
           )}
           {route.area === "activity" && (
             <div className="view-pane" data-view="activity">
-              <ActivityPage onOpenJob={openJob} />
+              <ActivityPage onOpenJob={openJob} onOpenDecision={(id, hitlId) => go("actions", id, "summary", hitlId)} />
             </div>
           )}
           {visited.current.has("settings") && (
