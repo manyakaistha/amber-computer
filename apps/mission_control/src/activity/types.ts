@@ -34,7 +34,40 @@ export interface Cancellation {
   interrupted: { node_id: string; label: string }[];
 }
 
+// The plain-English view of a job (apps/amberd/src/amberd/activity_story.py): one headline, phases, outcomes.
+export type PhaseStatus = "done" | "current" | "upcoming" | "stopped" | "failed";
+export interface Outcome {
+  text: string;
+  detail: string | null;
+  at: string | null;
+  status: "done" | "failed" | "stopped";
+  took_ms: number | null;
+}
+export interface Phase {
+  id: string;
+  label: string;
+  status: PhaseStatus;
+  needs_you: boolean;
+  focus: boolean;
+  done: number;
+  total: number;
+  outcomes: Outcome[];
+}
+export interface Headline {
+  kind: "running" | "needs_you" | "waiting" | "done" | "stopped" | "failed" | "paused";
+  text: string;
+  at: string | null;
+  reason?: string | null;
+}
+export interface Story {
+  headline: Headline;
+  needs_you: { text: string; hitl_id: string | null; node: string } | null;
+  phases: Phase[];
+  summary: string;
+}
+
 export interface ActivityJob {
+  story?: Story;
   job_id: string;
   title: string;
   job_type: string | null;

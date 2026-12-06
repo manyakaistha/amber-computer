@@ -30,6 +30,7 @@ from typing import Any
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
+from amberd.activity_story import build_story, fact_refs, read_facts
 from amberd.rest import SSE_HEARTBEAT_SECONDS, SSE_POLL_SECONDS, Api, _int_param, _sse
 
 NOT_KILLABLE = frozenset({"SUCCEEDED", "FAILED", "CANCELLED"})
@@ -370,7 +371,8 @@ def job_activity(c: Any, job: Any) -> dict[str, Any]:
             "updated_at": job["updated_at"], "last_event_seq": job["last_event_seq"], "spent_usd": job["spent_usd"],
             "open_hitl": sum(1 for t in tickets if t["status"] == "OPEN"), "current": current,
             "killable": job_status not in NOT_KILLABLE, "counts": counts, "cancellation": cancellation, "steps": steps,
-            "_directory_ref": directory["output_ref"] if directory is not None and directory["status"] == "SUCCEEDED" else None}
+            "_directory_ref": directory["output_ref"] if directory is not None and directory["status"] == "SUCCEEDED" else None,
+            "_fact_refs": fact_refs(node_rows)}
 
 
 class ActivityApi:
@@ -429,6 +431,8 @@ class ActivityApi:
                     if job["cancellation"]:
                         job["cancellation"] = {**job["cancellation"], "interrupted": [
                             {**i, "label": sub(i["label"])} for i in job["cancellation"]["interrupted"]]}
+                facts = await read_facts(job.get("_fact_refs") or {}, self.api.blob_json)
+                job["story"] = build_story(job, {**facts, "vendors": names or facts["vendors"]})  # the plain-English view of the same steps
                 job["_named"] = True
             out.append({k: v for k, v in job.items() if not k.startswith("_")})
         return out

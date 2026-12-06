@@ -33,7 +33,10 @@ export function StopDialog({
       setError(null);
       setBusy(false);
       if (!dialog.open) dialog.showModal();
-    } else if (dialog.open) dialog.close();
+    } else {
+      setReason(""); // a reason typed for one stop must not linger into the next dialog
+      if (dialog.open) dialog.close();
+    }
   }, [job]);
 
   const confirm = async () => {

@@ -196,3 +196,22 @@ async def test_activity_is_auth_gated_and_filtered_to_the_principals_jobs(world)
     assert [j["job_id"] for j in json.loads((await activity_route.endpoint(request(None))).body)["jobs"]] == [world.job]
     assert [j["job_id"] for j in json.loads((await activity_route.endpoint(request({world.job}))).body)["jobs"]] == [world.job]
     assert json.loads((await activity_route.endpoint(request({"job_other_tenant"}))).body)["jobs"] == []
+
+
+async def test_activity_serves_a_plain_english_story_next_to_the_step_tree(world):
+    """The same persisted steps, folded for a manager: phases, a headline sentence, and no engineering words."""
+    before = await activity(world)
+    story = before["story"]
+    # A job type the story module has no template for is split at its approval: work / your approval / wrap-up.
+    assert [(p["label"], p["status"]) for p in story["phases"]] == [("Get started", "upcoming"), ("Your approval", "upcoming"), ("Wrap up", "upcoming")]
+    run = asyncio.create_task(world.engine.run_until_quiescent())
+    await asyncio.wait_for(world.specialist.entered.wait(), 10)
+    live = (await activity(world))["story"]
+    assert live["headline"] == {"kind": "running", "text": "Tern is working on the next step.", "at": None}
+    assert live["phases"][0]["status"] == "current" and live["phases"][0]["focus"] is True
+    world.specialist.release.set()
+    await asyncio.wait_for(run, 10)
+    waiting = (await activity(world))["story"]
+    assert waiting["headline"]["kind"] == "needs_you" and waiting["headline"]["text"] == "Waiting on you: approve the award."
+    assert waiting["needs_you"]["hitl_id"].startswith("hitl_")
+    assert [p["status"] for p in waiting["phases"]] == ["done", "current", "upcoming"] and waiting["phases"][1]["needs_you"] is True
