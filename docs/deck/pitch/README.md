@@ -30,25 +30,28 @@ npm run build        # art (SVG → PNG) → deck (pptxgenjs) → render (soffic
 | `npm run deck` | `build/build-deck.mjs` writes `pitch.pptx`; shared geometry is in `build/geometry.mjs`, tokens in `build/layout.mjs` |
 | `npm run render` | `build/render-deck.sh` hands the macOS Rockwell, Arial and Courier New fonts to an isolated LibreOffice profile, so the export does not substitute them |
 
-## Swappable screenshot slot (slide 7)
+## Screenshots and crops
 
-The Activity page is being redesigned on `feat/kaya-activity-readable`. Until a screenshot exists, slide 7 shows a
-hand-drawn concept (`art/scenes/activity-readable.svg`) with a caption that says it is an illustration. To swap in
-the real page:
+Every screenshot on a slide is a real 1600 × 1000 capture, zoomed to one region so it reads at slide size. The crop
+boxes (CSS px of the capture) live in one file, `build/crops.json`; `build/crop-screens.py` cuts them and
+`build/geometry.mjs` sizes each slot from the same boxes, so a crop is never stretched.
 
-1. Save a 1600 × 1000 capture as `assets/screens/activity/activity-readable.png`.
-2. Run `npm run build`.
+| Slide | Crop | Source capture |
+|---|---|---|
+| 6 | `decide` (hero), `watch`, `cited`, `ledger` | `assets/screens/job-*.png`, captured from the demo by `npm run screens` |
+| 7 | `activity` (hero strip) | `assets/screens/activity/02-waiting-on-you.png`, the redesigned Activity page from `feat/kaya-live` |
+| 8 | `voice-speaking` | `assets/screens/integrated/voice-speaking.png`, the composer while Tern speaks, from `feat/kaya-live` |
 
-The slide then shows the screenshot in a window frame and the caption changes. The slot is defined in
-`build/geometry.mjs` (`ACTIVITY_SLOT`, `ACT_SHOT`). The Stop dialog on the same slide is a real capture from
-`feat/kaya-live` (`assets/screens/integrated/kill-confirm.png`).
+Slide 7's chat bubble is typeset, not a screenshot: it carries Tern's kill message from `feat/kaya-live` with the
+reason recorded in `assets/screens/activity/05-stopped-by-you.png`. To change a crop, edit `build/crops.json`, then
+run `python3 build/crop-screens.py && npm run build`.
 
 ## Placeholders and limits
 
 - Team names: `{{TBD: team names and affiliations}}` on slide 10.
-- Slide 7's left panel is an illustration until the screenshot slot is filled.
-- Voice (slide 8), the Activity page and Stop (slides 5 and 7) shipped on `feat/kaya-live`, not on this branch. Their
-  figures were measured by the feature workers (ElevenLabs time to first audio of about 0.25 s over 5 warm runs;
-  barge-in in about 50 ms). They were not re-measured for this deck, and the speaker notes say so.
+- Voice (slide 8), the Activity page and Stop (slides 5 and 7) shipped on `feat/kaya-live`, not on this branch. The
+  voice figures are local measurements (first audio about 0.25 s; a second live run 248–332 ms to first byte; stop in
+  about 40 ms, 36–56 ms). They were not re-measured for this deck; FACTS.md rows 20 and 21 give what the committed
+  E2E report supports and what was only relayed.
 - Accuracy numbers come from one synthetic fixture and its oracle. No variant-suite numbers exist. Live cost per
   run is INCONCLUSIVE.
