@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getTalkback, setTalkback, subscribeTalkback, TalkbackPlayer } from "./talkback";
 
 export type VoiceState =
   | "idle"
@@ -17,7 +18,9 @@ export type VoiceState =
  *                  is transcribed and held in the pending-send window (Cancel/Edit).
  *   - `stop()`    (Escape): cancel and discard everything.
  *   - `maxMs`     (safety cap, default 90s): ends gracefully, exactly like `finish()`.
- * Speaking (TTS) gates the mic and listening does not resume by itself afterwards.
+ * Speaking (TTS) gates the mic and listening does not resume by itself afterwards. Replies are spoken by the
+ * server's streamed voice (`TalkbackPlayer`), falling back to the browser's speechSynthesis when that is
+ * unavailable. `stopSpeaking()`, `stop()` and `start()` all cut the audio and abort the stream at once.
  */
 export interface UseVoiceSessionOptions {
   transcribe(blob: Blob): Promise<string>;
@@ -44,6 +47,8 @@ export interface VoiceSession {
   stopSpeaking(): void;
   muted: boolean;
   setMuted(m: boolean): void;
+  /** Engine that voiced the latest reply: "elevenlabs", "say", "kokoro" or "browser" ("" before any). */
+  engine: string;
 }
 
 const DEFAULT_AUTO_SEND_DELAY_MS = 2000;
@@ -114,12 +119,14 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
   const [heardSpeech, setHeardSpeech] = useState(false);
   const [pendingText, setPendingTextValue] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
-  const [muted, setMutedState] = useState(false);
+  const [muted, setMutedState] = useState(() => getTalkback().muted);
+  const [engine, setEngine] = useState("");
 
   const stateRef = useRef<VoiceState>("idle");
   const levelRef = useRef(0);
   const pendingTextRef = useRef("");
-  const mutedRef = useRef(false);
+  const mutedRef = useRef(getTalkback().muted);
+  const playerRef = useRef<TalkbackPlayer | null>(null);
   const mountedRef = useRef(true);
 
   const transcribeRef = useRef(opts.transcribe);
@@ -212,8 +219,19 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     releaseCaptureMedia();
   }, [releaseCaptureMedia]);
 
+  const getPlayer = useCallback(() => {
+    playerRef.current ??= new TalkbackPlayer({
+      onLevel: (next) => setLevel(next),
+      onEngine: (name) => {
+        if (mountedRef.current) setEngine(name || "server");
+      },
+    });
+    return playerRef.current;
+  }, [setLevel]);
+
   const cancelSpeechInternal = useCallback(() => {
     speakGenRef.current++;
+    playerRef.current?.stop();
     if (speakSafetyTimerRef.current) {
       clearTimeout(speakSafetyTimerRef.current);
       speakSafetyTimerRef.current = null;
@@ -227,7 +245,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     }
   }, []);
 
-  const setMuted = useCallback(
+  const applyMuted = useCallback(
     (m: boolean) => {
       mutedRef.current = m;
       if (mountedRef.current) setMutedState(m);
@@ -237,6 +255,13 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       }
     },
     [cancelSpeechInternal, setState],
+  );
+
+  // Muting is a saved preference (Settings) shared by every voice session on the page.
+  const setMuted = useCallback((m: boolean) => setTalkback({ muted: m }), []);
+  useEffect(
+    () => subscribeTalkback(() => applyMuted(getTalkback().muted)),
+    [applyMuted],
   );
 
   const schedulePending = useCallback(() => {
@@ -535,10 +560,12 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     if (stateRef.current === "speaking") {
       cancelSpeechInternal();
     }
+    // The tap is a user gesture: unlock audio output now so the spoken reply is not blocked later.
+    getPlayer().prime();
     clearAutoSendTimer();
     setPendingText("");
     void startCapture();
-  }, [cancelSpeechInternal, clearAutoSendTimer, setPendingText, startCapture]);
+  }, [cancelSpeechInternal, clearAutoSendTimer, getPlayer, setPendingText, startCapture]);
 
   const finish = useCallback(() => {
     if (stateRef.current !== "listening") return;
@@ -585,35 +612,17 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     }
   }, [cancelSpeechInternal, setState]);
 
-  const speak = useCallback(
-    (text: string) => {
-      // Never allow the microphone to remain open while speaking.
-      abortCapture();
-      clearAutoSendTimer();
-      setPendingText("");
-
-      const clean = text.trim();
+  /** Browser speechSynthesis: the fallback voice. Returns false when it cannot speak. */
+  const speakInBrowser = useCallback(
+    (clean: string, speakGen: number): boolean => {
       const synth =
         typeof window !== "undefined" ? window.speechSynthesis : undefined;
-      const canSynthesize =
-        !mutedRef.current &&
-        Boolean(clean) &&
-        synth != null &&
-        typeof synth.speak === "function" &&
-        typeof SpeechSynthesisUtterance !== "undefined";
-
-      if (!canSynthesize || !synth) {
-        if (stateRef.current === "speaking") {
-          cancelSpeechInternal();
-        }
-        setState("idle");
-        return;
-      }
-
-      cancelSpeechInternal();
-
-      const speakGen = ++speakGenRef.current;
-      setState("speaking");
+      if (
+        !synth ||
+        typeof synth.speak !== "function" ||
+        typeof SpeechSynthesisUtterance === "undefined"
+      )
+        return false;
 
       const finishSpeak = () => {
         if (!mountedRef.current || speakGen !== speakGenRef.current) return;
@@ -650,16 +659,60 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
         );
 
         synth.speak(utterance);
+        if (mountedRef.current) setEngine("browser");
       } catch {
         finishSpeak();
       }
+      return true;
+    },
+    [setState],
+  );
+
+  const speak = useCallback(
+    (text: string) => {
+      // Never allow the microphone to remain open while speaking.
+      abortCapture();
+      clearAutoSendTimer();
+      setPendingText("");
+
+      const clean = text.trim();
+      if (mutedRef.current || !clean) {
+        if (stateRef.current === "speaking") cancelSpeechInternal();
+        setState("idle");
+        return;
+      }
+
+      cancelSpeechInternal();
+      const speakGen = ++speakGenRef.current;
+      setState("speaking");
+
+      const current = () =>
+        mountedRef.current && speakGen === speakGenRef.current;
+      const fallbackToBrowser = () => {
+        if (!current()) return;
+        if (!speakInBrowser(clean, speakGen)) setState("idle");
+      };
+
+      const { engine: preferred } = getTalkback();
+      if (preferred === "browser") {
+        fallbackToBrowser();
+        return;
+      }
+      // Rejects only if no audio started; a stop() resolves with the generation already advanced.
+      getPlayer()
+        .play(clean, preferred)
+        .then(() => {
+          if (current()) setState("idle");
+        }, fallbackToBrowser);
     },
     [
       abortCapture,
       cancelSpeechInternal,
       clearAutoSendTimer,
+      getPlayer,
       setPendingText,
       setState,
+      speakInBrowser,
     ],
   );
 
@@ -670,6 +723,8 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
       clearAutoSendTimer();
       cancelSpeechInternal();
       abortCapture();
+      playerRef.current?.destroy();
+      playerRef.current = null;
     };
   }, [abortCapture, cancelSpeechInternal, clearAutoSendTimer]);
 
@@ -689,5 +744,6 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     stopSpeaking,
     muted,
     setMuted,
+    engine,
   };
 }

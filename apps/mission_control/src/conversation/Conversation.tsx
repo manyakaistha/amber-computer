@@ -225,6 +225,18 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   }, [railOpen]);
   const voiceCleanup = useRef(voice);
   voiceCleanup.current = voice;
+  // Barge-in: Escape anywhere, or the first key typed into the composer, cuts the spoken reply at once.
+  useEffect(() => {
+    if (voice.state !== "speaking") return;
+    const onKey = (event: KeyboardEvent) => {
+      const typing = event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (event.key !== "Escape" && !typing) return;
+      voiceCleanup.current.stopSpeaking();
+      if (event.key === "Escape") event.stopPropagation();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [voice.state]);
   useEffect(() => {
     if (visible) return () => {
       const current = voiceCleanup.current;
@@ -702,7 +714,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         <CircleButton size="jump" tip="Jump to latest message" aria-label="Jump to latest message" onClick={jumpToLatest}><ArrowDownGlyph /></CircleButton>
       </div>}
       {drawer && !inThread && <div className="context-suggestions"><Chips items={jobSuggestions(explainMessage)} disabled={pending} onSend={(prompt) => void send(prompt)} /></div>}
-      <form className="chat-composer" ref={form} data-voice-covered={voiceCovered ? "true" : "false"} data-pending={voice.state === "pending-send" ? "true" : "false"} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
+      <form className="chat-composer" ref={form} data-voice-covered={voiceCovered ? "true" : "false"} data-pending={voice.state === "pending-send" ? "true" : "false"} data-tts-engine={voice.engine || undefined} onSubmit={(event) => { event.preventDefault(); sendDraft(); }}>
         <VoicePill
           size="gem"
           state={voice.state}

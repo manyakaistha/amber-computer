@@ -1,14 +1,16 @@
 import { PRODUCT_NAME } from "../brand";
 import { ConnectionsPanel } from "../panels/Inboxes";
 import { Onboarding } from "../panels/Onboarding";
+import { VoiceSettings } from "./VoiceSettings";
 import { Icon } from "../shell/Icon";
 import "./settings.css";
 
-export type SettingsSection = "connections" | "setup";
-export const SETTINGS_SECTIONS: SettingsSection[] = ["connections", "setup"];
+export type SettingsSection = "connections" | "voice" | "setup";
+export const SETTINGS_SECTIONS: SettingsSection[] = ["connections", "voice", "setup"];
 
 const SECTIONS: { id: SettingsSection; label: string; icon: string; hint: string }[] = [
   { id: "connections", label: "Connections", icon: "connect", hint: "Services Tern uses" },
+  { id: "voice", label: "Voice", icon: "speaker", hint: "How Tern talks back" },
   { id: "setup", label: "Workspace setup", icon: "settings", hint: "Project and sample data" },
 ];
 
@@ -56,6 +58,16 @@ export function Settings({
                 email, project tracker, and supplier or document systems, and whether each one is connected.
               </p>
               <ConnectionsPanel />
+            </section>
+          )}
+          {section === "voice" && (
+            <section aria-labelledby="settings-voice">
+              <h2 id="settings-voice" className="settings-title">Voice</h2>
+              <p className="settings-intro">
+                Choose whether {PRODUCT_NAME} talks back after you speak to it, and which voice it uses. Typed
+                questions are never read aloud.
+              </p>
+              <VoiceSettings />
             </section>
           )}
           {section === "setup" && (

@@ -39,3 +39,16 @@
   .settings-sections button svg, .settings-sections button small { display: none; }
   .settings-sections button[aria-current] { border-bottom-color: var(--teal); }
 }
+
+/* Voice: one row per choice, label left, control right. */
+.voice-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+  padding: var(--s-3) 0;
+}
+.voice-setting + .voice-setting { border-top: 1px solid var(--edge); }
+.voice-setting small { display: block; margin-top: 2px; color: var(--text-3); font-size: var(--type-13); }
+.voice-options { display: flex; flex-wrap: wrap; gap: var(--s-2); }
