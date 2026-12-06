@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 720" width="1040" height="720">
+<defs>
+<filter id="activity-readable-blur" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="activity-readable-glow" x="-30%" y="-50%" width="160%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<clipPath id="activity-readable-clip-current"><rect x="760" y="212" width="226" height="28" rx="14"/></clipPath>
+</defs>
+<rect x="20" y="24" width="1000" height="688" rx="28" fill="#25473B" opacity="0.12" filter="url(#activity-readable-blur)"/>
+<rect x="20" y="12" width="1000" height="696" rx="28" fill="#FBFCFA" stroke="#CDDBD5" stroke-width="2"/>
+
+<text x="52" y="73" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#456061">Procure the Alpha 480V main switchgear package</text>
+<rect x="826" y="38" width="164" height="60" rx="30" fill="#E5534B" opacity="0.45" filter="url(#activity-readable-glow)"/>
+<rect x="822" y="32" width="172" height="72" rx="36" fill="none" stroke="#E5534B" stroke-width="3" opacity="0.28"/>
+<rect x="828" y="38" width="160" height="60" rx="30" fill="#E5534B"/>
+<rect x="852" y="56" width="24" height="24" rx="6" fill="#FFFFFF"/>
+<text x="892" y="76" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF">Stop</text>
+
+<circle cx="64" cy="154" r="16" fill="#FFD889" opacity="0.6"><animate attributeName="r" values="12;18;12" dur="1.6s" repeatCount="indefinite"/></circle>
+<circle cx="64" cy="154" r="9" fill="#F4A533"/>
+<text x="96" y="166" font-family="Rockwell, Georgia, serif" font-size="34" fill="#10282B">Tern is waiting for your decision on the award.</text>
+
+<text x="988" y="204" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#456061">3 of 4 phases done</text>
+<rect x="52" y="212" width="226" height="28" rx="14" fill="#2A8C88"/>
+<rect x="288" y="212" width="226" height="28" rx="14" fill="#2A8C88"/>
+<rect x="524" y="212" width="226" height="28" rx="14" fill="#2A8C88"/>
+<rect x="760" y="212" width="226" height="28" rx="14" fill="#EDF3EF" stroke="#CDDBD5" stroke-width="2"/>
+<rect x="760" y="212" width="90" height="28" fill="#F4A533" clip-path="url(#activity-readable-clip-current)"/>
+<path d="M156,226 L162,232 L174,219" fill="none" stroke="#FBFCFA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M392,226 L398,232 L410,219" fill="none" stroke="#FBFCFA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M628,226 L634,232 L646,219" fill="none" stroke="#FBFCFA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="165" y="276" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#456061">Prepare</text>
+<text x="401" y="276" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#456061">Gather quotes</text>
+<text x="637" y="276" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#456061">Compare bids</text>
+<text x="873" y="276" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="bold" fill="#10282B">Decide and act</text>
+
+<rect x="52" y="304" width="936" height="140" rx="20" fill="#F6EEE0" stroke="#C9761A" stroke-width="2"/>
+<circle cx="102" cy="374" r="30" fill="#F4A533"/>
+<path d="M87,388 Q92,385 92,374 Q92,358 102,358 Q112,358 112,374 Q112,385 117,388 Z" fill="#FBFCFA" stroke="#10282B" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="102" cy="394" r="4" fill="#10282B"/><circle cx="102" cy="354" r="3" fill="#10282B"/>
+<text x="156" y="355" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#10282B">Needs you: approve the award draft</text>
+<text x="156" y="383" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#10282B">for Meridian Power Systems</text>
+<text x="156" y="421" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#456061">$1,294,350 quoted · a draft PO only, nothing is issued</text>
+<rect x="828" y="350" width="130" height="52" rx="26" fill="#15545A"/>
+<text x="893" y="384" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF">Review</text>
+
+<text x="52" y="490" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#10282B">What Tern got done</text>
+<circle cx="66" cy="526" r="13" fill="#3FBF8A"/><path d="M60,526 L64,530 L72,521" fill="none" stroke="#FBFCFA" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="94" y="533" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#10282B">Sent quote requests to 4 vendors, each exactly once</text>
+<circle cx="66" cy="566" r="13" fill="#3FBF8A"/><path d="M60,566 L64,570 L72,561" fill="none" stroke="#FBFCFA" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="94" y="573" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#10282B">Caught a $54,000 error in Northline’s printed total</text>
+<circle cx="66" cy="606" r="13" fill="#3FBF8A"/><path d="M60,606 L64,610 L72,601" fill="none" stroke="#FBFCFA" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="94" y="613" font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#10282B">Confirmed Meridian’s Revision B meets the 100 kA spec</text>
+
+<line x1="52" y1="642" x2="988" y2="642" stroke="#CDDBD5" stroke-width="2"/>
+<path d="M54,666 L54,686 L68,676 Z" fill="#10282B" stroke="#10282B" stroke-width="2" stroke-linejoin="round"/>
+<text x="82" y="683" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#456061">Show technical details</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300" fill="none"><defs><clipPath id="tern-fly-clip"><path d="M126 160 C156 138 205 124 246 122 C250 92 288 80 316 98 C336 110 336 138 320 150 C300 184 250 216 196 216 C180 216 168 212 156 204 L58 232 L96 188 L44 168 Z"/></clipPath></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+   <path d="M240 142 C236 86 270 36 332 16 C312 58 284 104 240 142Z" fill="#EDF3EF" stroke="#10282B" stroke-width="5"/>
+   <path d="M246 158 C250 118 280 88 334 76 C310 112 280 138 246 158Z" fill="#EDF3EF" stroke="#10282B" stroke-width="5"/>
+   <path d="M322 116 C342 120 360 128 376 140 C358 146 340 146 324 142Z" fill="#F4A533" stroke="#10282B" stroke-width="4.5"/>
+   <path d="M126 160 C156 138 205 124 246 122 C250 92 288 80 316 98 C336 110 336 138 320 150 C300 184 250 216 196 216 C180 216 168 212 156 204 L58 232 L96 188 L44 168 Z" fill="#FBFCFA"/>
+   <g clip-path="url(#tern-fly-clip)">
+     <path d="M310 150 C290 196 232 226 150 214 L170 196 C230 204 272 180 292 148Z" fill="#A6DDD0" opacity=".55"/>
+     <path d="M232 76 L346 72 L338 112 C318 110 298 114 284 122 C270 130 256 126 236 118Z" fill="#10282B"/>
+     <path d="M258 122 C278 144 280 184 260 220 L230 224 C246 190 246 152 238 124Z" fill="#15545A"/>
+     <path d="M262 150 C270 164 270 184 264 200" fill="none" stroke="#A6DDD0" stroke-width="3" opacity=".6"/>
+   </g>
+   <path d="M126 160 C156 138 205 124 246 122 C250 92 288 80 316 98 C336 110 336 138 320 150 C300 184 250 216 196 216 C180 216 168 212 156 204 L58 232 L96 188 L44 168 Z" fill="none" stroke="#10282B" stroke-width="6"/>
+   <ellipse cx="303" cy="129" rx="7.5" ry="9" fill="#10282B"/><circle cx="306" cy="125.5" r="3.4" fill="#FBFCFA"/>
+   <ellipse cx="294" cy="150" rx="9" ry="5.5" fill="#F59A8B" opacity=".55"/>
+   <path d="M218 164 C200 90 130 40 50 34 C110 84 150 130 218 164Z" fill="#FBFCFA" stroke="#10282B" stroke-width="5"/>
+   <path d="M226 182 C216 140 170 104 110 96 C148 128 188 156 226 182Z" fill="#FBFCFA" stroke="#10282B" stroke-width="5"/>
+  </g>
+</svg>

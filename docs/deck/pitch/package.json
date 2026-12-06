@@ -1,0 +1,17 @@
+{
+  "name": "tern-pitch-deck",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Hackathon pitch deck for Tern (amber-computer). Hand-authored SVG art, pptxgenjs build.",
+  "scripts": {
+    "screens": "node build/capture-screens.mjs && python3 build/crop-screens.py",
+    "art": "node build/render-art.mjs",
+    "deck": "node build/build-deck.mjs",
+    "render": "build/render-deck.sh",
+    "build": "npm run art && npm run deck && npm run render"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0",
+    "pptxgenjs": "^3.12.0"
+  }
+}
