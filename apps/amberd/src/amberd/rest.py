@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS workspace_mcp_connections(
   tools_json TEXT NOT NULL DEFAULT '[]', checked_at REAL);
 """
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+TERMINAL_JOB_STATUSES = frozenset({"SUCCEEDED", "FAILED", "CANCELLED"})
 SHA_ID = re.compile(r"sha256:[0-9a-f]{64}")  # always fullmatch: "$" would accept a trailing newline
 
 
@@ -230,6 +231,7 @@ class Api:
                 identity_store.conn.executescript(MCP_SCHEMA)
         self.economics_dir = Path(economics_dir) if economics_dir else None
         self._blob_json: dict[str, Any] = {}  # content-addressed => immutable => safe to memoize
+        self.assistant: Any = None  # amberd.assistant_api.AssistantApi, set by build_api
 
     # ------------------------------------------------------------------ blob helpers
     def _read_blob_json(self, ref: str) -> Any:
@@ -1233,6 +1235,52 @@ class Api:
         return await self._tool("steer_job", {"job_id": request.path_params["job_id"], **{k: body[k] for k in keep if k in body}},
                                 request=request)
 
+    async def kill(self, request: Request) -> Response:
+        """``POST /api/jobs/{job_id}/kill`` ``{"reason": string|null}``: a user kill through the registered ``cancel_job``
+        tool (same validation, auth and ledger safety as every write route). 200 -> ``{job_id, status: "CANCELLED",
+        killed_by: "user", reason, cancelled_at, interrupted: [{node_id, label}], warnings: [{code, message}]}``;
+        404 unknown job; 409 ``{"error": "already_terminal", "status": <status>}``. A cancel refused because an external
+        effect is still in flight past its receipt check is the tool's own 409 envelope (``CONFLICT``; retry)."""
+        from amberd.kill import DEFAULT_REASON, user_kill
+
+        job_id = request.path_params["job_id"]
+        raw = await request.body()
+        body = await _body(request) if raw.strip() else {}
+        reason = body.get("reason")
+        if reason is not None and (not isinstance(reason, str) or len(reason) > 2000):
+            raise EngineError("INVALID_INPUT", "reason must be a string of at most 2000 characters, or null")
+        reason = reason.strip() if isinstance(reason, str) and reason.strip() else None
+        await self._require_job(job_id)
+        status = await self._read(lambda c: c.execute("SELECT status FROM jobs WHERE job_id=?", (job_id,)).fetchone()[0])
+        if status in TERMINAL_JOB_STATUSES:
+            return JSONResponse({"error": "already_terminal", "status": status}, status_code=409)
+        scope = (request.scope.get("state") or {}).get(STATE_KEY)
+        requested_by = scope.actor if isinstance(scope, ActorScope) else "user"
+        with user_kill():
+            resp = await self._tool("cancel_job", {"job_id": job_id, "reason": reason or DEFAULT_REASON,
+                                                   "requested_by": requested_by}, request=request)
+        env = json.loads(resp.body)
+        if resp.status_code != 200:
+            if str((env.get("error") or {}).get("message", "")).startswith("already_terminal"):  # finished meanwhile
+                status = await self._read(lambda c: c.execute("SELECT status FROM jobs WHERE job_id=?",
+                                                              (job_id,)).fetchone()[0])
+                return JSONResponse({"error": "already_terminal", "status": status}, status_code=409)
+            return resp
+        from amber_harness.engine import cancel_record
+        rec = await self._read(lambda c: cancel_record(c, job_id))
+        warnings = list(env.get("warnings") or [])
+        if self.assistant is not None:  # report back in the conversation (receipt-backed) and stop a reply about it
+            try:
+                await self.assistant.report_kill(request, job_id)
+            except Exception as exc:  # the kill is committed: a failed chat report is said, never hidden
+                log.warning("kill report for %s failed: %r", job_id, exc)
+                warnings.append({"code": "CONVERSATION_REPORT_FAILED",
+                                 "message": "The job was stopped, but the conversation could not be updated."})
+        return JSONResponse({"job_id": job_id, "status": "CANCELLED", "killed_by": "user", "reason": reason,
+                             "cancelled_at": rec["cancelled_at"],
+                             "interrupted": [{"node_id": i["node_id"], "label": i["label"]} for i in rec["interrupted"]],
+                             "warnings": warnings})
+
     async def submit_event(self, request: Request) -> Response:
         body = await _body(request)
         keep = ("event_kind", "dedupe_key", "payload", "artifact_refs")
@@ -1338,6 +1386,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
               workspace=WorkspaceStore(workspace_db) if workspace_db else None)
     from amberd.assistant_api import AssistantApi
     assistant = AssistantApi(api)
+    api.assistant = assistant  # the kill route reports back into the conversation
     routes = [
         Route("/assistant/brief", assistant.brief),
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
@@ -1366,6 +1415,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/jobs/{job_id}/stream", api.stream),
         Route("/jobs/{job_id}/reports/{report_kind}", api.report),
         Route("/jobs/{job_id}/steer", api.steer, methods=["POST"]),
+        Route("/jobs/{job_id}/kill", api.kill, methods=["POST"]),
         Route("/jobs/{job_id}/external-events", api.submit_event, methods=["POST"]),
         Route("/hitl/{hitl_id}/resolve", api.resolve, methods=["POST"]),
         Route("/artifacts/{artifact_id}/blob", api.artifact_blob),

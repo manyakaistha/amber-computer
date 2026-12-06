@@ -52,7 +52,11 @@ class ClientDisconnected(Exception):
     pass
 
 
-async def until_disconnect(request: Request, work):
+class TurnAborted(Exception):
+    pass
+
+
+async def until_disconnect(request: Request, work, abort=None):
     task = asyncio.create_task(work)
 
     async def disconnected():
@@ -62,14 +66,15 @@ async def until_disconnect(request: Request, work):
 
     connection = asyncio.create_task(disconnected())
     try:
-        done, _ = await asyncio.wait(
-            (task, connection), return_when=asyncio.FIRST_COMPLETED
-        )
+        waiting = (task, connection) if abort is None else (task, connection, abort)
+        done, _ = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
         if task in done:
             return await task
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+        if abort is not None and abort in done:
+            raise TurnAborted
         raise ClientDisconnected
     finally:
         connection.cancel()
@@ -87,6 +92,29 @@ class AssistantApi:
         self.store = api.engine.store
         self.initialized = False
         self.job_creates = asyncio.Lock()
+        self._turns: dict[str, dict] = {}
+
+    def abort_turns(self, job_id) -> list[dict]:
+        """Abort every in-flight chat generation about ``job_id`` (the job is dead for everyone)."""
+        aborted = []
+        for entry in list(self._turns.values()):
+            if entry["job_id"] == job_id and not entry["abort"].done():
+                entry["abort"].set_result(True)
+                aborted.append(entry)
+        return aborted
+
+    async def report_kill(self, request, job_id: str) -> dict:
+        """After a user kill: stop in-flight replies about the job and post the kill report into the owner's threads."""
+        from amberd import kill
+
+        await self.initialize()
+        owner = self.owner(request)
+        aborted = self.abort_turns(job_id)
+        extra = tuple(dict.fromkeys(
+            e["thread_id"] for e in aborted if not e["new_thread"] and e["owner"] == owner
+        ))
+        threads = await self.store.tx(lambda c: kill.post_report(c, owner, job_id, extra_threads=extra))
+        return {"threads": threads, "aborted_turns": len(aborted)}
 
     async def initialize(self):
         if not self.initialized:
@@ -789,10 +817,23 @@ class AssistantApi:
             reply = {"text": summary, "sections": [], "spoken_summary": summary}
         else:
             started = asyncio.get_running_loop().time()
+            entry = {
+                "owner": owner, "thread_id": thread_id, "new_thread": new_thread,
+                "job_id": page.get("job_id"), "abort": asyncio.get_running_loop().create_future(),
+            }
+            turn_key = db.identifier()
+            self._turns[turn_key] = entry
             try:
                 reply = await until_disconnect(
                     request, asyncio.wait_for(generate_reply(message, history, snap), 95),
+                    abort=entry["abort"],
                 )
+            except TurnAborted:
+                log.info("Assistant chat aborted: job %s was killed by the user", entry["job_id"])
+                return JSONResponse({"error": {
+                    "code": "JOB_KILLED",
+                    "message": "Stopped: this job was killed by the user, so Tern stopped this reply.",
+                }}, status_code=409)
             except ClientDisconnected:
                 level = logging.WARNING if os.getenv("AMBER_ASSISTANT_DIAGNOSTICS_DIR") else logging.INFO
                 log.log(level, "Assistant chat disconnected: ClientDisconnected")
@@ -807,6 +848,8 @@ class AssistantApi:
                     type(exc).__name__, type(exc.__cause__).__name__,
                 )
                 return JSONResponse({"error": {"message": str(exc)}}, status_code=503)
+            finally:
+                self._turns.pop(turn_key, None)
 
             fresh_bindings = {}
             fresh = await self.snapshot(request, page, message, bindings=fresh_bindings)
