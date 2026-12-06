@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="fcCoat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#352E31"/>
+      <stop offset="100%" stop-color="#171315"/>
+    </linearGradient>
+    <linearGradient id="fcCurve" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ECC078" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#ECC078" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Architectural framing ticks -->
+  <rect x="44" y="44" width="312" height="312" rx="16" fill="none" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1.25"/>
+  <path d="M44 74 L44 44 L74 44 M326 44 L356 44 L356 74 M44 326 L44 356 L74 356 M326 356 L356 356 L356 326" fill="none" stroke="#ECC078" stroke-opacity="0.65" stroke-width="2"/>
+
+  <!-- Specialist surveyor bust (lower-left) -->
+  <path d="M78 342 C78 278 106 250 154 250 C202 250 230 278 230 342 Z" fill="url(#fcCoat)" stroke="#F6F1E9" stroke-opacity="0.18" stroke-width="1.5"/>
+  <path d="M124 256 L154 286 L184 256" fill="none" stroke="#ECC078" stroke-width="2.5"/>
+  <circle cx="154" cy="186" r="42" fill="#E4D7C5"/>
+  <path d="M154 144 A42 42 0 0 1 196 186 A42 42 0 0 1 154 228 Z" fill="#C9B7A1" fill-opacity="0.55"/>
+  <path d="M106 178 C106 144 127 126 154 126 C181 126 202 144 202 178 Z" fill="#F6F1E9"/>
+  <rect x="148" y="126" width="12" height="42" rx="4" fill="#ECC078"/>
+  <rect x="100" y="174" width="108" height="8" rx="4" fill="#E4D7C5"/>
+  <rect x="128" y="190" width="52" height="13" rx="6.5" fill="#181416"/>
+  <rect x="142" y="194.5" width="24" height="4" rx="2" fill="#ECC078"/>
+
+  <!-- Foreground Architectural Risk / Lead-Time Distribution Plotter -->
+  <g transform="translate(184 96)">
+    <rect x="0" y="0" width="154" height="136" rx="8" fill="#181416" stroke="#F6F1E9" stroke-opacity="0.72" stroke-width="2"/>
+    <!-- Subtle Cartesian grid -->
+    <line x1="16" y1="36" x2="138" y2="36" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1"/>
+    <line x1="16" y1="68" x2="138" y2="68" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1"/>
+    <line x1="16" y1="104" x2="138" y2="104" stroke="#F6F1E9" stroke-opacity="0.48" stroke-width="1.5"/>
+
+    <!-- Bell curve fill & stroke -->
+    <path d="M18 104 C40 104 54 26 76 26 C98 26 112 104 136 104 Z" fill="url(#fcCurve)"/>
+    <path d="M18 104 C40 104 54 26 76 26 C98 26 112 104 136 104" fill="none" stroke="#F6F1E9" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- P90 deadline threshold marker -->
+    <line x1="106" y1="18" x2="106" y2="112" stroke="#E64833" stroke-width="2" stroke-dasharray="4 3"/>
+    <circle cx="106" cy="64" r="5" fill="#E64833" stroke="#F6F1E9" stroke-width="2"/>
+    <!-- Mean pin -->
+    <line x1="76" y1="26" x2="76" y2="104" stroke="#ECC078" stroke-opacity="0.7" stroke-width="1.5"/>
+    <circle cx="76" cy="26" r="4.5" fill="#ECC078"/>
+  </g>
+</svg>

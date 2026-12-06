@@ -1,0 +1,28 @@
+{
+  "name": "tern-pitch-deck",
+  "private": true,
+  "version": "3.0.0",
+  "description": "HTML-first hackathon pitch deck for Tern (amber-computer): real WebGL ShaderGradient, liquid-glass-js and liquid-logo, hand-drawn editorial SVG cast, exported directly to 16:9 vector pitch.pdf.",
+  "scripts": {
+    "screens": "node build/capture-screens.mjs && python3 build/crop-screens.py",
+    "crops": "python3 build/crop-screens.py",
+    "shaders": "node build/bake-shaders.mjs",
+    "web": "node build/bundle-web.mjs",
+    "pdf": "node build/export-pdf.mjs",
+    "check": "node build/check-facts.mjs && node build/check-contrast.mjs && node build/check-web.mjs",
+    "compare": "python3 build/before-after.py ea169da",
+    "build": "npm run crops && npm run web && npm run pdf && node build/check-facts.mjs"
+  },
+  "devDependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@shadergradient/react": "^2.4.20",
+    "camera-controls": "^3.1.2",
+    "esbuild": "^0.25.12",
+    "playwright-core": "^1.57.0",
+    "pptxgenjs": "^3.12.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.180.0",
+    "three-stdlib": "^2.36.1"
+  }
+}

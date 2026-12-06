@@ -1,0 +1,17 @@
+{
+  "decide-hero": {
+    "src": "job-decisions",
+    "box": [208, 338, 1392, 874],
+    "note": "slide 6 single large hero: pure unclipped #FCFDFB interior with zero outer top/right hairline"
+  },
+  "activity": {
+    "src": "activity/02-waiting-on-you",
+    "box": [222, 314, 1378, 524],
+    "note": "slide 7 hero: full unclipped card interior (no outer grey/border halo)"
+  },
+  "voice-speaking": {
+    "src": "integrated/voice-speaking",
+    "box": [420, 748, 1180, 808],
+    "note": "slide 8 hero composer pill: tight interior bounds matching 602x48 concentric capsule"
+  }
+}

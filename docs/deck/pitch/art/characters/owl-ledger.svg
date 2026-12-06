@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="owlWing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#383033"/>
+      <stop offset="100%" stop-color="#171315"/>
+    </linearGradient>
+    <linearGradient id="owlBreast" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#DFD2BE"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Architectural emblem halo -->
+  <circle cx="186" cy="196" r="144" fill="none" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1.25"/>
+  <ellipse cx="186" cy="364" rx="82" ry="8" fill="#0A0708" fill-opacity="0.45"/>
+
+  <!-- Charley Harper Geometric Ledger Owl -->
+  <!-- Symmetrical swept wing mantle -->
+  <path d="M186 82 C110 82 76 156 88 266 C114 316 146 346 186 350 C226 346 258 316 284 266 C296 156 262 82 186 82 Z" fill="url(#owlWing)" stroke="#F6F1E9" stroke-opacity="0.22" stroke-width="1.6"/>
+
+  <!-- Sharp Nordic geometric ear tufts -->
+  <path d="M104 114 L92 52 L148 88 Z" fill="#2A2326" stroke="#ECC078" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M268 114 L280 52 L224 88 Z" fill="#2A2326" stroke="#ECC078" stroke-width="1.6" stroke-linejoin="round"/>
+
+  <!-- Sculpted Ivory Breast Shield -->
+  <path d="M186 172 C136 172 114 218 126 284 C142 320 162 338 186 342 C210 338 230 320 246 284 C258 218 236 172 186 172 Z" fill="url(#owlBreast)"/>
+  <!-- Graphic Charley Harper feather chevron rhythm -->
+  <path d="M150 222 L168 234 L186 222 L204 234 L222 222" fill="none" stroke="#8C7B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M142 252 L164 266 L186 252 L208 266 L230 252" fill="none" stroke="#8C7B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M152 284 L169 296 L186 284 L203 296 L220 284" fill="none" stroke="#8C7B6B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Iconic twin circular facial discs (pure geometric symmetry) -->
+  <circle cx="150" cy="144" r="38" fill="#F6F1E9"/>
+  <circle cx="222" cy="144" r="38" fill="#F6F1E9"/>
+  <!-- Brass spectacle rims -->
+  <circle cx="150" cy="144" r="31" fill="none" stroke="#ECC078" stroke-width="4"/>
+  <circle cx="222" cy="144" r="31" fill="none" stroke="#ECC078" stroke-width="4"/>
+  <line x1="181" y1="144" x2="191" y2="144" stroke="#ECC078" stroke-width="4"/>
+  <!-- Deep obsidian eyes with sharp gold iris ring -->
+  <circle cx="150" cy="144" r="14" fill="#181416"/>
+  <circle cx="222" cy="144" r="14" fill="#181416"/>
+  <circle cx="145" cy="139" r="3.5" fill="#F6F1E9"/>
+  <circle cx="217" cy="139" r="3.5" fill="#F6F1E9"/>
+  <!-- Geometric diamond brass beak -->
+  <path d="M186 156 L198 174 L186 192 L174 174 Z" fill="#ECC078" stroke="#181416" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Precision Talons gripping plinth bar -->
+  <path d="M152 344 L152 360 M162 344 L162 360 M210 344 L210 360 M220 344 L220 360" stroke="#ECC078" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Sealed Idempotency Ledger Book (foreground right) with bold 1x Vermilion Seal -->
+  <g transform="translate(224 218)">
+    <rect x="0" y="0" width="128" height="118" rx="6" fill="#FAF7F2" stroke="#181416" stroke-width="2.4"/>
+    <line x1="64" y1="0" x2="64" y2="118" stroke="#181416" stroke-width="2"/>
+    <!-- Left page ledger lines -->
+    <line x1="14" y1="24" x2="52" y2="24" stroke="#181416" stroke-width="2.4"/>
+    <line x1="14" y1="40" x2="48" y2="40" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="14" y1="56" x2="52" y2="56" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="14" y1="72" x2="44" y2="72" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="14" y1="88" x2="50" y2="88" stroke="#8C7B6B" stroke-width="2"/>
+    <!-- Right page ledger lines + 1x Vermilion wax stamp -->
+    <line x1="76" y1="24" x2="114" y2="24" stroke="#181416" stroke-width="2.4"/>
+    <line x1="76" y1="40" x2="110" y2="40" stroke="#8C7B6B" stroke-width="2"/>
+    <circle cx="95" cy="78" r="24" fill="#E64833" stroke="#181416" stroke-width="2"/>
+    <circle cx="95" cy="78" r="18" fill="none" stroke="#F6F1E9" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="3 2.5"/>
+    <!-- Graphic "1" glyph inside seal -->
+    <path d="M91 71 L96 67 L96 88 M90 88 L102 88" fill="none" stroke="#F6F1E9" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
