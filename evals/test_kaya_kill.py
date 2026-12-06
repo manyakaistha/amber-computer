@@ -355,7 +355,7 @@ async def test_rest_kill_against_a_real_amberd_reports_over_rest_mcp_subscriptio
             assert len(threads) == 1
             detail = (await http.get(f"/assistant/threads/{threads[0]['id']}")).json()
             [msg] = [m for m in detail["messages"] if m["role"] == "assistant"]
-            assert msg["content"].startswith(KILLED) and job in msg["content"]
+            assert msg["content"].startswith(KILLED) and "“" in msg["content"] and job not in msg["content"]  # plain title, no raw id
             reply = msg["reply"]
             assert reply["outcome"]["kind"] == "killed" and reply["kill"]["job_id"] == job and reply["kill"]["killed_by"] == "user"
             assert [s["heading"] for s in reply["sections"][:3]] == ["Interrupted", "Already done", "Left as drafts"]

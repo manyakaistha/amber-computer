@@ -72,17 +72,22 @@ def report_facts(c: Any, job_id: str) -> dict[str, Any]:
             "cancelled_steps": not_started}
 
 
+def _title(f: dict[str, Any]) -> str:
+    goal = " ".join((f.get("goal_text") or "").split())[:80]
+    return goal or "a job"
+
+
 def render_report(job_id: str, f: dict[str, Any]) -> dict[str, Any]:
     """A stored assistant reply (the shape ``assistant_store.messages`` and the Tern UI render), built from facts only."""
     rec = f["rec"] or {}
     goal = " ".join((f["goal_text"] or "").split())[:140]
     reason = (rec.get("reason") or "").strip()
-    lead = f"{LEAD} I stopped job {job_id}" + (f" (“{goal}”)" if goal else "") + "."
+    lead = f"{LEAD} I stopped " + (f"“{goal}”" if goal else "this job") + "."
     text = lead + " Nothing further will run or be sent for it." + (f" Reason given: {reason}." if reason
                                                                      and reason != DEFAULT_REASON else "")
-    interrupted = [f"{i['label']} (step {i['node_id']}, was {i.get('status', 'RUNNING').lower()})"
+    interrupted = [f"{i['label']} (was {i.get('status', 'RUNNING').lower().replace('_', ' ')})"
                    for i in rec.get("interrupted", [])]
-    interrupted += [f"Specialist call {m['server']}/{m['tool']} in step {m['node_id']} was cut off mid-call"
+    interrupted += [f"A {m['tool'].replace('_', ' ')} call was cut off mid-way"
                     for m in rec.get("interrupted_mcp_calls", [])]
     done = [f"Sent or recorded: {e}" for e in f["sent"]]
     if f["done_steps"]:
@@ -136,7 +141,7 @@ def post_report(c: Any, owner: tuple[str, str], job_id: str, *, extra_threads: t
         else:
             tid = db.identifier()
             c.execute("INSERT INTO assistant_threads VALUES (?, ?, ?, ?, ?, ?, ?)",
-                      (tid, *owner, f"Job {job_id} stopped", db.now(), job_id, f"Job {job_id} was killed by the user"))
+                      (tid, *owner, f"Stopped: {_title(f)}", db.now(), job_id, f"{_title(f)} was killed by the user"))
             ids = [tid]
     reply = render_report(job_id, f)
     stamp = db.now()

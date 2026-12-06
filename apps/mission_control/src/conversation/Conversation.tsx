@@ -80,8 +80,8 @@ function restore(messages: StoredMessage[]): Turn[] {
 }
 
 function Chips({ items, disabled, onSend }: { items: Suggestion[]; disabled: boolean; onSend(prompt: string): void }) {
-  return <div className="chat-chips">{items.map(({ label, prompt }) => (
-    <button type="button" key={prompt} className="btn small assistant-action chat-chip" disabled={disabled} onClick={() => onSend(prompt)}>
+  return <div className="chat-chips">{items.map(({ label, prompt }, index) => (
+    <button type="button" key={`${index}:${prompt}`} className="btn small assistant-action chat-chip" disabled={disabled} onClick={() => onSend(prompt)}>
       <span><WorkspaceText text={label} /></span><Icon name="arrow" />
     </button>
   ))}</div>;
@@ -474,10 +474,11 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   sendVoice.current = (text) => void send(text, "voice");
   const sendDraft = () => void send(session.draft, session.draftMode ?? "text");
   const activateVoice = () => {
-    if (brief?.status?.voice.available === false) return;
+    // Stopping talkback or a pending send must work even when transcription (STT) is not configured.
     if (voice.state === "speaking") voice.stopSpeaking();
-    else if (voice.state === "listening") finishVoice();
     else if (voice.state === "pending-send") voice.cancelPending();
+    else if (brief?.status?.voice.available === false) return;
+    else if (voice.state === "listening") finishVoice();
     else if (!busy && voice.state !== "transcribing") voice.start();
   };
   const voiceCovered = voice.state === "listening" || voice.state === "transcribing";
@@ -721,7 +722,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           state={voice.state}
           level={voice.level}
           covered={voiceCovered}
-          disabled={brief?.status?.voice.available === false}
+          disabled={brief?.status?.voice.available === false && voice.state !== "speaking" && voice.state !== "pending-send"}
           onActivate={activateVoice}
           onStop={voice.state === "listening" ? finishVoice : cancelVoice}
           composerRef={form}
