@@ -13,12 +13,10 @@ done
 # Isolated LibreOffice profile so a running desktop instance cannot block or alter the export.
 PROFILE="$(mktemp -d "${TMPDIR:-/tmp}/lo-profile.XXXXXX")"
 OUTDIR="$(mktemp -d "${TMPDIR:-/tmp}/lo-out.XXXXXX")"
-# The deck's fonts (Rockwell, Arial, Courier New) ship with macOS but this LibreOffice build does not see
-# /System/Library/Fonts/Supplemental, so hand them to the isolated profile; otherwise it substitutes.
+# The deck's fonts (Instrument Serif, IBM Plex Sans, IBM Plex Mono; OFL, static TTFs in assets/fonts) are
+# handed to the isolated profile, so the export never substitutes them whatever is installed system-wide.
 mkdir -p "$PROFILE/user/fonts"
-for f in Rockwell.ttc "Arial.ttf" "Arial Bold.ttf" "Arial Italic.ttf" "Arial Bold Italic.ttf" "Courier New.ttf" "Courier New Bold.ttf"; do
-  [ -f "/System/Library/Fonts/Supplemental/$f" ] && cp "/System/Library/Fonts/Supplemental/$f" "$PROFILE/user/fonts/"
-done
+cp assets/fonts/*.ttf "$PROFILE/user/fonts/"
 "$SOFFICE" -env:UserInstallation="file://$PROFILE" --headless --convert-to pdf --outdir "$OUTDIR" pitch.pptx >/dev/null
 mv "$OUTDIR/pitch.pdf" pitch.pdf
 
