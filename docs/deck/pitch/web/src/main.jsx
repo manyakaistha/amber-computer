@@ -50,6 +50,10 @@ function runStyle(base, r) {
     letterSpacing: (r.track ?? base.track) ? `${(r.track ?? base.track) * PT}px` : undefined,
   };
 }
+// PowerPoint keeps runs of spaces ("CALLER  ·  TERN"); HTML would collapse them. Make every space but the
+// last of a run non-breaking, so the gap survives and lines still break as they do in the pptx.
+const keepSpaces = (t) => t.replace(/ {2,}/g, (m) => "\u00a0".repeat(m.length - 1) + " ");
+
 function TextBlock({ b }) {
   const line = (b.line ?? 1) * NATURAL_LINE;
   const box = {
@@ -65,7 +69,7 @@ function TextBlock({ b }) {
           <p key={i} style={{ margin: 0, marginBottom: i < b.paras.length - 1 ? (b.gap ?? 0) * PT : 0 }}>
             {runs.map((r, j) => {
               const run = typeof r === "string" ? { t: r } : r;
-              return <span key={j} style={runStyle(b, run)}>{run.t}</span>;
+              return <span key={j} style={runStyle(b, run)}>{keepSpaces(run.t)}</span>;
             })}
           </p>
         );

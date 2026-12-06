@@ -1,78 +1,122 @@
-# Art direction: "The crew behind Amber"
+# Art direction: "Dusk lookout"
 
-The deck is a field manual drawn like a friendly comic. **Amber** (an AI agent, amber-coloured) delegates long,
-messy procurement work. **Tern**, our harness, is a crew of small teal specialists who do the work over MCP, watched
-by a ledger-keeping owl who never sends anything twice, and checked by a human project manager who holds the stamp and
-the red stop button. Colour carries the story: **amber = the caller**, **teal = our harness**, **coral = stop/critical**,
-**mint = done once, safely**.
+The story has not changed. **Amber** (an AI agent, amber) delegates long, messy procurement work to **Tern**, a crew
+of teal specialist agents working over MCP. A ledger-keeping owl never sends anything twice, and a human project
+manager holds the approval stamp and the stop button. Colour still carries the story: **amber is the caller and the
+light**, **teal (sea) is Tern**, **coral is stop or critical**.
 
-Everything is hand-authored SVG (paths and shapes written in code). No image generation, no stock, no clip art,
-no emoji, no icon fonts, no `<text>` inside character files (labels are added on the slide).
+What changed is the look. The first version was judged "the most AI-looking pitch deck... it looks very, very cheap".
+This file records why, and the direction that replaced it.
 
-## Canvas and coordinates
+## Why the first deck read as AI-made and cheap (diagnosis, December 2026)
 
-- Slides: 16:9, 13.333 × 7.5 in. Scene SVGs use `viewBox="0 0 1600 900"` (120 units = 1 inch).
-- Character SVGs: `viewBox="0 0 400 400"` unless noted. Character stands on a ground line at **y = 372**, centred on
-  x = 200, with a soft contact shadow ellipse (`#10282B`, opacity .14) under the feet. Leave ≥ 12 units padding.
-  Transparent background (no background rect).
-- Rendered to PNG at 3× by `build/render-svg.mjs` (headless Chrome, transparent).
+Measured against the renders at commit `c14e151` (see `review/before-after-*.png`):
 
-## Palette (use only these)
+1. **One template, ten times.** Every slide had the same skeleton: a centred slab title, a grid of white
+   rounded cards, a mascot parked in a corner and a page number. Nothing changed scale or rhythm from slide to slide,
+   so the eye had no reason to move. That sameness is the strongest "generated" signal.
+2. **Boxes around everything.** Each fact sat in its own outlined card, so a stat, a tool name and a disclaimer all
+   carried the same visual weight. With no hierarchy, the deck looked like an admin dashboard.
+3. **Default-sounding type.** Rockwell Bold over Arial and Courier New are system fonts, and the slab plus Arial
+   pairing is the stock "friendly startup" look. Titles were all centred, all the same size, and set in title
+   case with full stops.
+4. **Borrowed chrome.** Every screenshot had fake macOS traffic-light dots, along with rotated "NEW" and
+   "STOPPED BY YOU" stamps and a dotted grid paper background. These are template ornaments, not ideas.
+5. **Flat colour on cream.** The cream (sage) background with saturated amber and teal fills had no light and no
+   depth, so the deck looked like printed clip art.
+6. **Sticker characters as filler.** Thick 6 px ink outlines and contact shadows made the characters into stickers.
+   They were placed wherever space was left over (slide 10 had a row of seven) rather than composed.
 
-| Token | Hex | Use |
-|---|---|---|
-| INK | `#10282B` | all outlines, eyes, text on light |
-| NIGHT | `#0E2629` | dark slide background |
-| TEAL | `#15545A` | Tern brand, crew shadow tone |
-| TEAL_MID | `#2A8C88` | crew body fill |
-| SEAFOAM | `#A6DDD0` | crew highlight, glows on dark |
-| SAGE | `#EDF3EF` | light slide background |
-| PAPER | `#FBFCFA` | cards, paper props, eye glints |
-| AMBER | `#F4A533` | Amber's body, hard hats |
-| AMBER_DEEP | `#C9761A` | Amber shadow tone |
-| AMBER_GLOW | `#FFD889` | Amber highlight / antenna glow |
-| CORAL | `#E5534B` | stop button, critical, "X" |
-| CORAL_DEEP | `#A8322C` | coral shadow |
-| MINT | `#3FBF8A` | success, "sent once", check marks |
-| VIOLET | `#7C5CFF` | voice glow only |
-| CYAN | `#2FD0F5` | voice glow only |
-| BLUSH | `#F59A8B` | cheeks (opacity .55) |
+## The direction
 
-## Line and shading ("sticker" style)
+**Dusk lookout.** Tern is a seabird that keeps watch over long jobs, so the deck is set at dusk on deep water.
+The field is near-black sea-teal, lit by one low amber light that comes from the side Amber is on, and there is
+always only one light. Text is set like an editorial magazine, with a big condensed serif against a quiet
+grotesque, straight onto the dark water. Material is used only where it means something: smoked liquid glass
+holds dense information, and a chrome Tern tile is the single brand object.
 
-- Outline: INK, `stroke-width` 6 on the main silhouette, 4 on interior details, 3 on tiny details.
-  `stroke-linejoin="round"`, `stroke-linecap="round"` everywhere.
-- Flat fills. Each body gets **one** highlight shape (lighter tint, upper-left, no outline) and **one** shade shape
-  (darker tint, lower-right, no outline), clipped to the body with a `<clipPath>`.
-- Light comes from the upper left. No gradients on characters, except the voice orb and Amber's antenna glow.
-- Faces: two INK oval eyes (about 14 × 18) with a PAPER glint circle (r 3.5) at upper right; a simple INK smile stroke;
-  BLUSH cheeks. Expressions: happy (default), focused (one eyebrow), worried (brows up, wobbly mouth).
-- Silhouettes are chunky and rounded: big head-body, short limbs (rounded rects / capsule paths), mitten hands.
-- Every character must read clearly at 140 px tall. Test it.
+### Light and colour: ShaderGradient
 
-## Cast
+- Every background is a real `@shadergradient/react` frame (WebGL), never a CSS gradient. The families are in
+  `build/deck-spec.mjs` → `GRADIENTS`:
+  - `horizon`: cover and close;
+  - `deep`: content slides, with a dimmer ember so body text holds AA contrast;
+  - `handoff`: slide 3, warm behind Amber on the left and teal toward Tern on the right;
+  - `bench`: the screenshot slides, the calmest field, so the light UI reads first;
+  - `orb`: voice; the sphere is lit amber and falls into dusk, like a planet's terminator.
+- **Never blend amber straight into teal.** They are complements, so a direct blend turns olive, and olive mud was
+  the first thing wrong in the early bakes. `color1` is always `DUSK` (`#0A2C2F`), a near-black teal, so the light
+  falls off through dusk brown, and the brighter teal (`color3`) sits away from the light.
+- Grain is off. Its post-processing pass adds coarse colour noise and shifts the palette red.
+- Text tokens (`C` in the spec):
+
+  | Token | Hex | Use |
+  |---|---|---|
+  | NIGHT | `#06161A` | stage fill |
+  | PAPER | `#F5F0E6` | primary text, warm white |
+  | MUTED | `#D2DDD9` | secondary text |
+  | SEA | `#8FE3D5` | Tern: kickers, captions, tool names |
+  | AMBER | `#FFB547` | Amber, key numbers, section heads on glass |
+  | AMBER_SOFT | `#FFD597` | small labels on warm glass |
+  | CORAL | `#FF9C8F` | stop and critical |
+
+### Type
+
+- **Instrument Serif** for display: titles at 54 to 66 pt, 200 pt on the cover, numerals at 60 pt, and the
+  italic for the cover subtitle and Amber's quote.
+- **IBM Plex Sans** for body text at 15 to 22 pt. Heads inside groups are set in SemiBold, not bold.
+- **IBM Plex Mono Medium** for kickers, captions, tool names and eval sources, at 14 pt with 1 to 2 pt of
+  tracking, in capitals for kickers.
+- All three are OFL static TTFs in `assets/fonts`. The pptx names them, LibreOffice gets them through an isolated
+  profile, and the web deck loads them with `@font-face`. Nothing on a slide is under 14 pt; this is enforced.
+- Titles are set flush left and never centred, and slide numbers are gone.
+
+### Material: liquid glass and liquid metal
+
+- **Glass** (dashersw/liquid-glass-js shaders, vendored and reimplemented as `web/src/glass.js`) is used in only
+  three ways:
+  - smoked slabs behind dense text;
+  - a thin frame around each real screenshot;
+  - beads for the five steps on slide 4.
+
+  The glass refracts the live gradient canvas underneath it, so it is real refraction, not a blur filter. There
+  are never more than two slabs on a slide.
+- **Metal** (paper-design/liquid-logo shader, vendored, with the logo-to-bevel preprocessing ported to
+  `web/src/metal.js`) is used only on the Tern tile: the app squircle with the wing pairs cut out. It appears on
+  the cover (large), as a section mark on slide 3, and on the close.
+
+### Characters
+
+The hand-drawn SVG cast in `art/characters/` is kept and restyled at render time by `build/render-art.mjs`:
+- the sticker ink outline is removed;
+- interior detail lines stay, at 2.5 px;
+- the contact-shadow ellipse is dropped, and the deck casts a real drop shadow.
+
+A character appears only where it acts on that slide: Amber juggling (2), Amber talking (3), the crew (4), one
+figure per promise (5), the PM at the stop button (7). Never as filler.
+
+### Composition rules
+
+- One focal idea per slide. Scale does the hierarchy: one huge thing, then everything else small.
+- Text sits on dark water or on smoked glass, never on the light. `build/check-contrast.py` measures every text run
+  against the baked pixels under it and requires WCAG AA.
+- Hairlines (1.5 px, 16 to 22% opacity) replace boxes wherever a group only needs separating.
+- No emoji, icon fonts, stock art, AI-generated images, fake window chrome, stamps or dotted backgrounds.
+- Screenshots are real captures, cropped to one region, framed in glass, with a mono tag and a quiet caption above.
+
+## Cast (source art in `art/characters/`, `viewBox 0 0 400 400`)
 
 | File prefix | Character | Silhouette and props |
 |---|---|---|
-| `amber-*` | **Amber**, the delegating agent | rounded gem/drop body in AMBER, small antenna with a glowing AMBER_GLOW bulb, a headset mic, mitten arms |
-| `crew-scout` | **Scout**, document parser | round TEAL_MID body, white hard hat, giant magnifying glass held up |
-| `crew-tally` | **Tally**, bid leveler | squarish TEAL_MID body, white hard hat, holds a balance scale |
-| `crew-checkers` | **Checkers**, spec compliance | tall capsule body, white hard hat, clipboard with MINT ticks and one CORAL cross |
-| `crew-forecast` | **Forecast**, schedule risk | short wide body, white hard hat, holds a sign with a bell/fan curve, a die at its feet |
-| `owl-ledger` | **Ledger**, the ledger-keeper owl | TEAL owl with round spectacles, a big PAPER ledger book, a rubber stamp |
-| `pm-*` | **The PM**, a human approver | simple flat human, AMBER hard hat, MINT/teal vest, holds a big stamp or slams the stop button |
-| `prop-*` | props | the red stop button on a hazard base, envelopes, PDF pages, the voice orb |
-| `tern-*` | **Tern**, the lookout bird (dashboard mascot) | white seabird with swept wings (echo the app mark: two swept wing pairs), black cap, AMBER beak |
+| `amber-*` | **Amber**, the delegating agent | rounded amber drop body, antenna with a glowing bulb, headset mic, mitten arms |
+| `crew-scout` | **Scout**, document parser | round teal body, white hard hat, giant magnifying glass |
+| `crew-tally` | **Tally**, bid leveler | squarish teal body, white hard hat, balance scale |
+| `crew-checkers` | **Checkers**, spec compliance | tall capsule body, white hard hat, clipboard with ticks and one cross |
+| `crew-forecast` | **Forecast**, schedule risk | short wide body, white hard hat, a sign with a bell curve, a die |
+| `owl-ledger` | **Ledger**, the ledger-keeper owl | teal owl, round spectacles, a big ledger book, a rubber stamp |
+| `pm-*` | **The PM**, a human approver | flat human, amber hard hat, vest, a stamp or the stop button |
+| `prop-*` | props | the red stop button on a hazard base, envelopes, PDF pages |
 
-## Typography (on slides, not in art)
-
-Rockwell Bold (slab headlines, construction-signage voice) · Arial (body) · Courier New Bold (ledger lines, stamps, code).
-
-## Composition rules
-
-- One idea per slide, one focal character or diagram. Text ≥ 16 pt body, ≥ 36 pt titles.
-- Stamps are the motif: rounded rectangles, double INK outline, rotated −6° to 6°, Courier New Bold caps
-  ("SENT ONCE", "CITED", "APPROVED", "STOPPED BY YOU").
-- Connectors are hand-drawn: slightly curved INK paths, stroke 5, round caps, small filled arrowheads; dashed for
-  "would happen" or "stopped".
-- No accent bars, no title underlines, no stock-photo look, no beige.
+Source SVGs still follow their original drawing rules: flat fills, one highlight and one shade per body, light from
+the upper left, and ink `#10282B` for lines. The restyle depends on that ink value, so keep it when adding a
+character.

@@ -35,7 +35,7 @@
   .art { position: absolute; object-fit: contain; filter: drop-shadow(0 18px 24px rgba(0, 10, 12, .35)); }
   .deco { position: absolute; inset: 0; pointer-events: none; }
   .shot { position: absolute; border-radius: 12px; display: block; box-shadow: 0 1px 0 rgba(255,255,255,.4); }
-  .tb p { text-wrap: pretty; }
+  /* Greedy wrapping (no text-wrap: pretty), as in PowerPoint and LibreOffice, so the web measures what the pptx sets. */
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .fallback { color: #f5f0e6; font: 18px/1.5 "IBM Plex Sans", sans-serif; padding: 48px; }
 </style>

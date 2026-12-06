@@ -58,8 +58,8 @@ export const GRADIENTS = {
   handoff: { ...BASE, color1: DUSK, color2: EMBER, color3: NIGHT_TEAL, positionX: 1.2, positionY: -1.0, rotationZ: -30, rotationY: 0, brightness: 0.9, uTime: 1.6 },
   // Screens: the calmest field, so the light UI reads first.
   bench: { ...BASE, color1: "#145A5A", color2: "#041416", color3: "#02090A", positionX: 0.5, rotationZ: 70, uStrength: 1.6, brightness: 0.75, uTime: 3.0 },
-  // Voice: the gradient becomes the orb (shadergradient's sphere), amber over teal.
-  orb: { ...BASE, type: "sphere", color1: "#FFB547", color2: "#1C8C86", color3: "#062428", uStrength: 0.3, uDensity: 0.8, cDistance: 3.6, cameraZoom: 3.2, positionX: 1.7, positionY: 0.2, rotationZ: 0, rotationY: 0, brightness: 1.1, uSpeed: 0.2, uTime: 1.5 },
+  // Voice: the gradient becomes the orb (shadergradient's sphere): amber light falling into dusk, like a terminator.
+  orb: { ...BASE, type: "sphere", color1: "#FFB547", color2: DUSK, color3: "#1C8C86", uStrength: 0.3, uDensity: 0.8, cDistance: 3.6, cameraZoom: 3.2, positionX: 1.7, positionY: 0.2, rotationZ: 0, rotationY: 0, brightness: 1.1, uSpeed: 0.2, uTime: 1.5 },
 };
 // Stage fill per family, visible only where the orb leaves the frame empty.
 export const FILL = { horizon: "06161A", deep: "06161A", handoff: "06161A", bench: "06161A", orb: "041214" };
