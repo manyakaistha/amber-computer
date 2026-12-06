@@ -459,7 +459,13 @@ export function VoicePill({
         phase = flowPhaseRef.current;
       } else if (curState === "speaking") {
         speakPhaseRef.current += dt * 1.85;
-        drawLevel = 0.25 + 0.15 * Math.sin(speakPhaseRef.current * 2.1);
+        // Real output level when the voice is streamed through the analyser; a gentle idle swell otherwise
+        // (browser speech cannot be measured).
+        const voiceLevel = levelRef.current;
+        drawLevel =
+          voiceLevel > 0.004
+            ? 0.18 + 0.7 * Math.pow(voiceLevel, 0.6)
+            : 0.25 + 0.15 * Math.sin(speakPhaseRef.current * 2.1);
         phase = speakPhaseRef.current;
       } else if (curState === "transcribing") {
         shimmerPhaseRef.current += dt * 0.55;

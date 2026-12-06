@@ -752,6 +752,31 @@ class AssistantApi:
             log.warning("Assistant chat failed before response: %s", type(exc).__name__)
             raise
 
+    async def voice_simulate(self, request):
+        """Dev/test: enter text exactly where a transcribed utterance would (transcribe, then chat in voice mode),
+        run the real assistant turn, and return the reply with its rendered talkback audio.
+        Disabled (404) unless AMBER_VOICE_SIMULATE=1."""
+        from amberd import assistant_tts as tts
+
+        if not tts.simulate_enabled():
+            return JSONResponse({"error": {"message": "Not found"}}, status_code=404)
+        body = await self.read_body(request, 20_000)
+        text, page = body.get("text"), body.get("page_context", {})
+        if not isinstance(text, str) or not text.strip() or len(text) > 8000 or not isinstance(page, dict):
+            raise EngineError("INVALID_INPUT", "text is required")
+        started = asyncio.get_running_loop().time()
+        response = await self.turn(
+            request,
+            {"message": text.strip(), "page_context": page, "thread_id": body.get("thread_id"), "input_mode": "voice"},
+        )
+        if response.status_code != 200:
+            return response
+        reply = json.loads(response.body)
+        chat_ms = round((asyncio.get_running_loop().time() - started) * 1000)
+        spoken = tts.clean_text(reply.get("spoken_summary"))
+        speech = await tts.render(spoken, body.get("engine", "auto")) if spoken and body.get("speak", True) else None
+        return JSONResponse({"reply": reply, "spoken_text": spoken, "chat_ms": chat_ms, "tts": speech})
+
     async def turn(self, request, body, *, routine_id=None):
         await self.initialize()
         owner, visible = self.owner(request), self._visible(request)

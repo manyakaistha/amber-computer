@@ -108,10 +108,10 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
     if parts[:1] == ["assistant"]:
         rest = parts[1:]
         if (
-            (method == "GET" and rest in (["brief"], ["threads"], ["routines"]))
+            (method == "GET" and rest in (["brief"], ["threads"], ["routines"], ["speak", "status"]))
             or (method in ("GET", "DELETE") and len(rest) == 2 and rest[0] == "threads")
             or (method == "POST" and (
-                rest in (["chat"], ["transcribe"], ["routines", "detect"])
+                rest in (["chat"], ["transcribe"], ["speak"], ["voice", "simulate"], ["routines", "detect"])
                 or (len(rest) == 3 and (
                     (rest[0] == "actions" and rest[2] in {"stage", "execute"})
                     or (rest[0] == "routines" and rest[2] == "run")

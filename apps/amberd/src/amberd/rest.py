@@ -1387,7 +1387,9 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
     from amberd.assistant_api import AssistantApi
     assistant = AssistantApi(api)
     api.assistant = assistant  # the kill route reports back into the conversation
+    from amberd import assistant_tts
     routes = [
+        *assistant_tts.routes(),
         Route("/assistant/brief", assistant.brief),
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
         Route("/assistant/threads", assistant.threads),
@@ -1398,6 +1400,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/assistant/routines/detect", assistant.detect, methods=["POST"]),
         Route("/assistant/routines/{routine_id}/run", assistant.run_routine, methods=["POST"]),
         Route("/assistant/transcribe", assistant.transcribe, methods=["POST"]),
+        Route("/assistant/voice/simulate", assistant.voice_simulate, methods=["POST"]),
         Route("/health", api.health),
         Route("/jobs", api.list_jobs),
         Route("/jobs/{job_id}", api.job_detail),
