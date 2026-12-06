@@ -277,7 +277,11 @@ def _rule(g: Group, f: dict[str, Any], docs: int) -> Outcome | None:
         verdicts = [v for nid, v in f["verdicts"].items() if nid in {x["meta"].get("node_id") for x in g.done}]
         ok = sum(1 for v in verdicts if v.startswith("COMPLIANT"))
         bad = sum(1 for v in verdicts if v.startswith("NON_"))
-        line = (f"{ok} meet the specification" + (f", {bad} {'does' if bad == 1 else 'do'} not" if bad else "")) if verdicts else None
+        other = len(verdicts) - ok - bad  # e.g. PARTIAL: neither a pass nor a fail, so say so rather than drop it
+        parts = [f"{ok} meet the specification"] if ok else []
+        parts += [f"{bad} {'does' if bad == 1 else 'do'} not"] if bad else []
+        parts += [f"{other} partly {'meets' if other == 1 else 'meet'} it"] if other else []
+        line = ", ".join(parts) if verdicts else None
         return (f"Read {_plural(n, 'quote')} and checked {'it' if n == 1 else 'them'} against the specification", line)
     if k == "schedule_risk":
         return (f"Checked delivery dates for {_plural(n, 'vendor')}", f"Against the {f['need_date']} deadline" if f["need_date"] else None)
