@@ -152,7 +152,7 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
     if len(parts) >= 2 and parts[0] == "jobs":
         if method == "GET":
             return Permission.READ, "job", parts[1]
-        if method == "POST" and parts[2:] in (["steer"], ["external-events"], ["attachments"]):
+        if method == "POST" and parts[2:] in (["steer"], ["external-events"], ["attachments"], ["kill"]):
             return Permission.UPDATE_RECORD, "job", parts[1]
         # issue #54: reconciling an UNKNOWN_OUTCOME effect and assigning an owner are approve-level decisions on the job
         if method == "POST" and len(parts) == 5 and parts[2] == "ledger" and parts[4] == "reconcile":

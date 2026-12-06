@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-KINDS = ("approval_needed", "escalation", "reconciliation_required", "completed")
+KINDS = ("approval_needed", "escalation", "reconciliation_required", "completed", "killed")
 
 
 @dataclass(frozen=True)
@@ -92,7 +92,7 @@ class Webhook(Protocol):
 def render_text(t: Transition, mission_control_url: str) -> str:
     link = f"{mission_control_url.rstrip('/')}/jobs/{t.job_id}" + (f"?hitl={t.hitl_id}" if t.hitl_id else "")
     head = {"approval_needed": "Approval needed", "escalation": "Escalation", "reconciliation_required": "Reconciliation required",
-            "completed": "Completed"}[t.kind]
+            "completed": "Completed", "killed": "Killed by user"}[t.kind]
     return f"[{head}] {t.title}\n{t.detail}\n{link}\n(ref {t.key})".replace("\n\n", "\n")
 
 
@@ -213,6 +213,12 @@ def transitions_from_events(rows: list[sqlite3.Row]) -> list[Transition]:
             out.append(Transition(f"{r['job_id']}:JOB_SUCCEEDED", "completed", r["job_id"], "Job completed"))
         elif et == "JOB_FAILED":
             out.append(Transition(f"{r['job_id']}:JOB_FAILED", "escalation", r["job_id"], "Job failed", str(p.get("reason") or "")[:300]))
+        elif et == "JOB_CANCELLED" and p.get("killed_by") == "user":
+            detail = f"Reason: {p.get('reason') or 'none given'}"
+            interrupted = p.get("interrupted") or []
+            if interrupted:
+                detail += "; interrupted: " + ", ".join(f"{i.get('label')} [{i.get('node_id')}]" for i in interrupted)
+            out.append(Transition(f"{r['job_id']}:JOB_CANCELLED", "killed", r["job_id"], "Job killed by the user", detail[:300]))
     return out
 
 
@@ -221,7 +227,7 @@ def read_events(db_path: str | Path, *, after_seq: int = 0) -> list[sqlite3.Row]
     c.row_factory = sqlite3.Row
     try:
         return c.execute("SELECT seq, job_id, event_type, node_id, payload FROM event_log WHERE seq>? AND event_type IN"
-                         " ('HITL_OPENED','JOB_SUCCEEDED','JOB_FAILED') ORDER BY seq", (after_seq,)).fetchall()
+                         " ('HITL_OPENED','JOB_SUCCEEDED','JOB_FAILED','JOB_CANCELLED') ORDER BY seq", (after_seq,)).fetchall()
     finally:
         c.close()
 
