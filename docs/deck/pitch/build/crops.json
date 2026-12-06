@@ -1,0 +1,8 @@
+{
+  "decide": { "src": "job-decisions", "box": [208, 362, 900, 686], "note": "slide 6 hero: purchase order draft and the comparison with other quotes" },
+  "watch": { "src": "job-graph", "box": [1100, 128, 1394, 272], "note": "slide 6: 41 of 43 done, Decide and act waiting" },
+  "cited": { "src": "job-decisions", "box": [1118, 716, 1396, 870], "note": "slide 6: a verified source excerpt card" },
+  "ledger": { "src": "job-ledger", "box": [226, 396, 556, 528], "note": "slide 6: external actions committed in the ledger" },
+  "activity": { "src": "activity/02-waiting-on-you", "box": [224, 316, 1376, 522], "note": "slide 7 hero: sentence, Review and decide, Stop, six-phase stepper" },
+  "voice-speaking": { "src": "integrated/voice-speaking", "box": [700, 742, 1184, 816], "note": "slide 8: the composer while Tern is speaking (glowing voice button)" }
+}

@@ -1,1 +1,3 @@
 node_modules/
+# The repo root ignores build/; here build/ holds the deck sources, so keep it tracked.
+!build/
