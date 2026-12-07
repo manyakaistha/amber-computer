@@ -1,0 +1,52 @@
+/* Shared tokens for the video explainer pages.
+   Tern values mirror apps/mission_control/src/design.css; Amber values are the warm "order" world. */
+:root {
+  /* Amber world: warm ink + amber light */
+  --ink: #15120e;
+  --ink-2: #1d1812;
+  --ink-3: #2a2219;
+  --amber: #f0a43a;
+  --amber-soft: #f6c879;
+  --amber-deep: #b8741f;
+  --amber-text: #f4e8d6;
+  --amber-text-2: #cdb999;
+  --amber-text-3: #988670;
+  --amber-edge: rgba(246, 200, 121, .16);
+
+  /* Tern world (design.css) */
+  --canvas: #f2f5f2;
+  --surface: #fcfdfb;
+  --recess: #e8efeb;
+  --text: #162d30;
+  --text-2: #405b5d;
+  --text-3: #456061;
+  --edge: #cddbd5;
+  --edge-soft: #dbe5df;
+  --teal: #15545a;
+  --teal-strong: #0d4247;
+  --teal-wash: #dbece6;
+  --green: #326b54;
+  --red: #a2373e;
+  --warm-wash: #f6eee0;
+
+  --display: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+
+  /* Deterministic film grain (fixed seed). */
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='256' height='256' filter='url(%23n)'/></svg>");
+}
+
+* { box-sizing: border-box; }
+
+.amber-orb {
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #fff7e6 0%, #fbd996 20%, #f0a43a 58%, #a95d16 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 228, 180, .28), inset 0 -4px 10px rgba(110, 50, 0, .35),
+    0 0 22px rgba(240, 164, 58, .55), 0 0 60px rgba(240, 164, 58, .22);
+}
+.tern-mark { display: inline-block; flex: none; }
+.tern-mark svg { display: block; width: 100%; height: 100%; }

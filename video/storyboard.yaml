@@ -1,0 +1,366 @@
+# Single source of truth for the Amber -> Tern demo film.
+# tts.py synthesises `vo`, record.py runs the beat named by `id`, compose.py cuts the beat by `layout`,
+# make_script.py renders SCRIPT.md from this file. Edit narration here, never in SCRIPT.md.
+#
+# layout:  stage = full-frame explainer page (video/pages/stage.html)
+#          tern  = full-frame Tern app (1440x810 viewport, 2x), with zooms
+#          split = Amber console (left) + Tern (right, 1180x900 viewport) on the warm->cool backdrop
+# vo:      narration (placeholder TTS; the team re-records it, see SCRIPT.md "Re-recording the voiceover")
+# caption: on-screen lower-third, shown `at` seconds into the beat for `dur` seconds
+# camera:  what the compositor does (zooms are measured live from the DOM by record.py)
+# proves:  the fact the beat claims, and how record.py checks it on the take (a failed check fails the run)
+
+meta:
+  title: "Amber gives the order. Tern does the work."
+  subtitle: "A live, end-to-end walkthrough of Amber Computer and Tern"
+  kicker: "Kaya AI Grand Challenge · Track 01"
+  narrator_voice: af_heart      # Kokoro voice for the placeholder narration
+  user_voice: am_michael        # Kokoro voice for the project manager speaking to Tern
+  user_line: "Tern, why did the recommendation change?"
+  wpm_target: 150
+  fps: 30
+  size: [1920, 1080]
+
+beats:
+  # ------------------------------------------------------------------ OPEN
+  - id: open_title
+    chapter: Open
+    layout: stage
+    screen: "Title card. Warm amber glow on the left melting into Tern's sage on the right."
+    camera: "Slow 3% push-in."
+    vo: >-
+      Kaya's Amber coordinates procurement on big construction projects, like data centers.
+      It doesn't do every job itself. It hands each job to the agent best suited for it.
+      This is what happens when Amber hands a job to Tern.
+
+  # ------------------------------------------------------------------ HOW AN ORDER TRAVELS
+  - id: flow_amber
+    chapter: How an order travels
+    layout: stage
+    screen: "Network diagram, step 1: the Amber node lights up with the plain-English order."
+    camera: "Static; the diagram animates."
+    vo: >-
+      It starts with an order in plain English:
+      procure the 480-volt main switchgear for Project Alpha, a data center build.
+
+  - id: flow_wire
+    chapter: How an order travels
+    layout: stage
+    screen: "Step 2: a packet travels the wire to amberd. Annotations: MCP tools/call create_procurement_job, bearer token, amber.mcp.v1, trace id."
+    camera: "Static."
+    vo: >-
+      The order travels as a standard MCP tool call over HTTP, authenticated with a bearer token.
+      It names one tool, create procurement job,
+      and carries the goal and the project's details.
+
+  - id: flow_engine
+    chapter: How an order travels
+    layout: stage
+    screen: "Step 3: amberd lights up. Chips: Durable job + plan, Idempotency ledger, Approval gates."
+    camera: "Static."
+    vo: >-
+      Our server, amberd, turns it into a durable job:
+      a plan of steps, a ledger that writes down every outside effect before it happens,
+      and gates where a person has to sign off.
+
+  - id: flow_specialists
+    chapter: How an order travels
+    layout: stage
+    screen: "Step 4: nine specialist and connector MCP servers fan out from amberd with traveling pulses."
+    camera: "Static."
+    vo: >-
+      For the hard parts it calls specialists, each one its own MCP server:
+      a document parser with OCR, a bid leveler, a spec-compliance checker, a schedule-risk forecaster,
+      and connectors for email, the ERP and the project schedule.
+
+  - id: flow_tern
+    chapter: How an order travels
+    layout: stage
+    screen: "Steps 5 and 6: Tern lights up (Inbox, Jobs, Activity, Ask Tern), then the result flows back to Amber: status, evidence, PO draft."
+    camera: "Static."
+    vo: >-
+      Tern is where your team sees all of it.
+      And when the work is done, the answer flows back to Amber, with the evidence attached.
+      Let's watch it happen, live.
+
+  # ------------------------------------------------------------------ 01 THE ORDER
+  - id: ch_order
+    chapter: "01 · The order"
+    layout: stage
+    card: {index: "01", title: "The order", subtitle: "Amber hands Tern a real job over MCP"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: order_send
+    chapter: "01 · The order"
+    layout: split
+    screen: "Left: the Amber console types the order and sends tools/call create_procurement_job; the response returns a job id. Right: Tern's Activity page; the new job card appears at the top within about a second."
+    camera: "Split screen. Labels: AMBER · sends the order / TERN · does the work. No caption: the console names the call."
+    proves: "The job created over MCP appears on Tern's Activity page (record.py waits for the card with the job id)."
+    vo: >-
+      On the left is a stand-in for Amber, making real calls to our MCP server.
+      On the right is Tern.
+      Amber sends the order, and in about a second, the job appears in Tern.
+
+  - id: order_context
+    chapter: "01 · The order"
+    layout: split
+    screen: "Left: submit_external_event with the spec PDF, the budget workbook and the project context. Right: the job card advances to 'Waiting on you'."
+    camera: "Split screen."
+    proves: "A plan approval ticket opens (record.py waits for 'Approve RFQs')."
+    vo: >-
+      Amber attaches what it knows: the specification, the budget, the award date.
+      Tern reads them and builds a plan. Then it stops.
+      Before anything leaves the building, it needs a person.
+
+  # ------------------------------------------------------------------ 02 YOU STAY IN CONTROL
+  - id: ch_control
+    chapter: "02 · Nothing leaves without you"
+    layout: stage
+    card: {index: "02", title: "Nothing leaves without you", subtitle: "Every outside action waits for an approval"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: rfq_review
+    chapter: "02 · Nothing leaves without you"
+    layout: tern
+    screen: "Tern Inbox, the 'Approve RFQs' request: the exact request-for-quote packet Tern wants to send."
+    camera: "Zoom in on the request packet."
+    vo: >-
+      Here's the request in Tern's inbox.
+      It shows exactly what it wants to send: requests for quote to four vendors,
+      with the recipients, the subject and the body.
+
+  - id: rfq_approve
+    chapter: "02 · Nothing leaves without you"
+    layout: tern
+    screen: "Click the approve button, confirm in the dialog, 'Decision recorded'."
+    camera: "Zoom on the confirm dialog, then out."
+    caption: {text: "Approval mints a single-use receipt bound to this exact packet", at: 2.5, dur: 5.0}
+    vo: >-
+      I approve. That approval mints a single-use receipt, bound to exactly this packet.
+      Change one word, and the receipt no longer matches.
+
+  - id: rfq_ledger
+    chapter: "02 · Nothing leaves without you"
+    layout: tern
+    screen: "Job > Action history: four 'Send quote request' rows, all Committed, next to the event timeline."
+    camera: "Zoom on the four Committed rows."
+    proves: "Exactly 4 COMMITTED email sends in the ledger (record.py reads the REST ledger)."
+    vo: >-
+      Four requests go out through an idempotency ledger:
+      written down before the send, committed after.
+      If anything crashes halfway, Tern knows exactly what already happened.
+
+  # ------------------------------------------------------------------ 03 THE REPLIES
+  - id: ch_replies
+    chapter: "03 · The replies"
+    layout: stage
+    card: {index: "03", title: "The replies", subtitle: "Messy documents, checked line by line"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: replies
+    chapter: "03 · The replies"
+    layout: split
+    screen: "Left: Amber forwards five vendor emails as submit_external_event calls (Northline PDF, Meridian workbook, Cobalt's scanned PDF, Apex unsolicited, Ridgeway no-bid). Right: Tern's job card moves through Collect quotes and Compare & check specs."
+    camera: "Split screen. Waiting for parsing is sped up and badged."
+    vo: >-
+      Then the replies come in, and Amber forwards each one.
+      Northline's PDF. Meridian's spreadsheet. Cobalt's quote, which is a scanned image,
+      so it goes through OCR. An offer from a vendor nobody invited. And a no-bid.
+
+  - id: escalations
+    chapter: "03 · The replies"
+    layout: tern
+    screen: "Tern Inbox: escalation requests. Open the Northline arithmetic discrepancy and acknowledge it."
+    camera: "Zoom on the $54,000 discrepancy text."
+    proves: "An 'Escalation:' ticket about the vendor arithmetic opens before the award ticket."
+    vo: >-
+      Tern doesn't take totals on trust.
+      Northline's printed total is fifty-four thousand dollars off its own line items.
+      Tern raises every problem like this to a person before it will recommend anything.
+
+  # ------------------------------------------------------------------ 04 THE EVIDENCE
+  - id: ch_evidence
+    chapter: "04 · Every number has a source"
+    layout: stage
+    card: {index: "04", title: "Every number has a source", subtitle: "Recommendations you can check"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: recommend
+    chapter: "04 · Every number has a source"
+    layout: tern
+    screen: "Tern Inbox: the purchase order draft for Cobalt at $1,329,000 and 'Compared with other quotes', with the reasons Meridian and Northline are not eligible."
+    camera: "Zoom on the draft amount, then pan to the comparison table."
+    proves: "Award ticket 'Approve V-C Rev A' is open with $1,329,000."
+    vo: >-
+      Tern recommends Cobalt, at one million three hundred twenty-nine thousand dollars.
+      The cheaper quotes aren't ignored. They're explained:
+      Meridian misses a spec requirement, and Northline would deliver after the need date.
+
+  - id: citation
+    chapter: "04 · Every number has a source"
+    layout: tern
+    screen: "Evidence tab, Bid tab report: open a citation; the PDF viewer shows the page with the cited region boxed."
+    camera: "Slow zoom into the highlighted box."
+    vo: >-
+      And every claim opens its source.
+      Click a figure, and Tern shows the exact page, with a box around the words it read.
+
+  - id: compliance
+    chapter: "04 · Every number has a source"
+    layout: tern
+    screen: "Compliance matrix report: open the spec citation (2.2.B, not less than 100 kAIC), then Meridian's 65 kA citation; each opens its source."
+    camera: "Zoom on each cited region in turn."
+    proves: "The compliance report cites both the 100 kA requirement and Meridian's 65 kA rating."
+    vo: >-
+      The spec asks for one hundred kiloamps of interrupting capacity.
+      Meridian's datasheet says sixty-five.
+      That's in the compliance matrix, with both sources.
+
+  # ------------------------------------------------------------------ 05 PLANS CHANGE
+  - id: ch_change
+    chapter: "05 · Plans change"
+    layout: stage
+    card: {index: "05", title: "Plans change", subtitle: "A revised quote, mid-decision"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: rev_b
+    chapter: "05 · Plans change"
+    layout: split
+    screen: "Left: Amber forwards Meridian's Revision B email. Right: Tern's job card goes back to work, then waits on a new decision."
+    camera: "Split screen."
+    proves: "Rev B invalidates only the dependent steps (record.py counts NODE_INVALIDATED events) and a new 'Approve V-B Rev B' ticket opens."
+    vo: >-
+      While the award waits for a decision, Meridian sends a revised quote.
+      Amber forwards it. Tern re-runs only the steps that depend on it,
+      and leaves everything else alone.
+
+  - id: rev_b_result
+    chapter: "05 · Plans change"
+    layout: tern
+    screen: "Tern Inbox: the new request for Meridian Revision B: draft amount $1,294,350 (vendor price), then the comparison row with the leveled total $1,318,350 (incl. $24,000 owner's costs)."
+    camera: "Zoom on the draft amount, then on the leveled total row."
+    proves: "The award ticket shows $1,294,350, $24,000 and $1,318,350."
+    vo: >-
+      The recommendation flips to Meridian's revision B:
+      a vendor price of one million two hundred ninety-four thousand,
+      plus twenty-four thousand in owner's costs.
+      The old Cobalt approval is superseded, so nobody can approve it by mistake.
+
+  # ------------------------------------------------------------------ 06 JUST ASK
+  - id: ch_ask
+    chapter: "06 · Just ask"
+    layout: stage
+    card: {index: "06", title: "Just ask", subtitle: "Type it or say it"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: chat_brief
+    chapter: "06 · Just ask"
+    layout: tern
+    screen: "Ask Tern home: click 'Brief me'; Tern answers from the job's own records, with a 'Context & sources' disclosure."
+    camera: "Zoom on the answer as it lands. Waiting for the model is sped up and badged."
+    vo: >-
+      You don't have to dig through tabs.
+      Ask Tern for a brief, and it answers from the job's own records.
+
+  - id: voice
+    chapter: "06 · Just ask"
+    layout: tern
+    screen: "Tap the voice gem. The project manager asks out loud; the gem listens, transcribes, and Tern answers out loud (talkback)."
+    camera: "Zoom on the composer and voice gem, then on the answer."
+    vo: >-
+      Or just talk to it.
+
+  # ------------------------------------------------------------------ 07 BUILT TO SURVIVE
+  - id: ch_survive
+    chapter: "07 · Built to survive"
+    layout: stage
+    card: {index: "07", title: "Built to survive", subtitle: "A hard kill, mid-job"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: crash
+    chapter: "07 · Built to survive"
+    layout: tern
+    screen: "Sandbox demo > Simulate crash (a real kill -9 of amberd); Tern shows the server offline. Resume; Tern comes back; Action history still shows four sends."
+    camera: "Zoom on the demo controls, then the ledger."
+    caption: {text: "kill -9 · no cleanup, no handlers", at: 3.0, dur: 4.0}
+    proves: "Ledger still has exactly 4 committed sends after kill -9 and restart."
+    vo: >-
+      Real procurement runs for weeks, so Tern has to survive failure.
+      This is a hard kill of the server. No cleanup at all.
+      When it comes back, it reconciles the ledger before it does anything else.
+      Still four emails. Zero duplicates.
+
+  # ------------------------------------------------------------------ 08 THE DECISION
+  - id: ch_decide
+    chapter: "08 · The decision is yours"
+    layout: stage
+    card: {index: "08", title: "The decision is yours", subtitle: "Tern drafts. A person decides."}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: award
+    chapter: "08 · The decision is yours"
+    layout: tern
+    screen: "Approve the Meridian Revision B award in the Inbox, confirm; the drafted PO (PO-DC02-…, unissued, supplier not notified) appears."
+    camera: "Zoom on the confirm dialog, then on the drafted PO."
+    proves: "A drafted PO is shown after the award."
+    vo: >-
+      The award is a human decision, so I make it.
+      Tern drafts the purchase order at the vendor's quoted price, and stops there.
+      A person issues it in the ERP.
+
+  - id: amber_result
+    chapter: "08 · The decision is yours"
+    layout: split
+    screen: "Left: Amber calls get_job_state; the response shows SUCCEEDED and the summary. Right: Tern's job in Finished, with the draft PO."
+    camera: "Split screen."
+    proves: "get_job_state returns status SUCCEEDED and the DRAFT PO carries amount_usd 1294350."
+    vo: >-
+      And Amber gets the answer back over the same MCP connection:
+      the job succeeded, the draft purchase order is ready, and the evidence comes with it.
+
+  # ------------------------------------------------------------------ 09 YOU CAN ALWAYS STOP IT
+  - id: ch_stop
+    chapter: "09 · You can always stop it"
+    layout: stage
+    card: {index: "09", title: "You can always stop it", subtitle: "A user kill, reported both ways"}
+    screen: "Chapter card."
+    min: 2.6
+
+  - id: kill
+    chapter: "09 · You can always stop it"
+    layout: split
+    screen: "Left: Amber sends a second order, 'Chase every submittal more than a week late'. Right: it appears on Activity; click Stop, give a reason, Stop job. Left: Amber's get_job_state shows CANCELLED, 'Killed by the user'."
+    camera: "Split screen."
+    proves: "get_job_state returns CANCELLED with a summary starting 'Killed by the user'."
+    vo: >-
+      One more order: chase every submittal that's more than a week late.
+      Changed your mind? Stop it.
+      Nothing further runs or gets sent, and Amber sees that a person stopped it, and why.
+
+  # ------------------------------------------------------------------ CLOSE
+  - id: tour
+    chapter: Close
+    layout: tern
+    screen: "Activity page: what Tern is doing and everything it has done; open 'Finished and stopped'; the search palette (Cmd K)."
+    camera: "Gentle push-in."
+    vo: >-
+      Every job, what it's doing right now, and everything it has done,
+      in words a project manager can follow.
+
+  - id: end
+    chapter: Close
+    layout: stage
+    screen: "End card."
+    camera: "Hold."
+    min: 5.0
+    vo: >-
+      Amber gives the order. Tern does the work, shows its sources,
+      and waits for you when it matters.
