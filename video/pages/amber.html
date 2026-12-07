@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=800, height=960">
+<title>Amber console · stand-in client</title>
+<link rel="stylesheet" href="shared/tokens.css">
+<script src="shared/brand.js"></script>
+<style>
+html, body { margin: 0; width: 800px; height: 960px; overflow: hidden; background: var(--ink); }
+.app {
+  position: relative; width: 800px; height: 960px; display: flex; flex-direction: column; overflow: hidden;
+  color: var(--amber-text); font-family: var(--sans); -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(620px 420px at 0% 0%, rgba(240,164,58,.16), transparent 70%),
+    radial-gradient(520px 460px at 100% 100%, rgba(240,164,58,.07), transparent 70%),
+    linear-gradient(180deg, #1b1611 0%, #14110d 100%);
+}
+.grain { position: absolute; inset: 0; pointer-events: none; z-index: 20; background-image: var(--grain); background-size: 256px; opacity: .06; mix-blend-mode: overlay; }
+
+/* header */
+header { position: relative; z-index: 2; padding: 26px 30px 20px; border-bottom: 1px solid var(--amber-edge);
+  background: linear-gradient(180deg, rgba(42,34,25,.55), rgba(26,21,16,.2)); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 16px; }
+.brand .wm { font: 400 40px/1 var(--display); letter-spacing: -.01em; color: #fbf0de; }
+.brand .cap { margin-top: 6px; font: 400 18px/1.2 var(--sans); color: var(--amber-text-2); }
+.tag { margin-top: 16px; display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px;
+  border: 1px dashed rgba(246,200,121,.32); color: var(--amber-text-2); font: 500 16px/1 var(--sans); letter-spacing: .01em; }
+.tag b { font: 500 16px/1 var(--mono); color: var(--amber-soft); font-weight: 500; }
+
+.pill { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 14px; border-radius: 999px; max-width: 360px;
+  background: rgba(255,240,215,.05); border: 1px solid rgba(246,200,121,.18); white-space: nowrap;
+  transition: background .5s ease, border-color .5s ease; }
+.pill .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--c, #7d6f5e); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c, #7d6f5e) 22%, transparent); flex: none; transition: background .5s ease, box-shadow .5s ease; }
+.pill .lbl { font: 600 19px/1 var(--sans); color: var(--c, var(--amber-text-2)); transition: color .5s ease; }
+.pill .jid { font: 400 16px/1 var(--mono); color: var(--amber-text-3); overflow: hidden; text-overflow: ellipsis; }
+.pill[data-s="RUNNING"] { --c: #f0a43a; background: rgba(240,164,58,.09); border-color: rgba(240,164,58,.34); }
+.pill[data-s="RUNNING"] .dot { animation: beat 1.6s ease-in-out infinite; }
+.pill[data-s="WAITING_HUMAN"] { --c: #a9d0bf; background: rgba(169,208,191,.09); border-color: rgba(169,208,191,.34); }
+.pill[data-s="SUCCEEDED"] { --c: #84d39a; background: rgba(132,211,154,.09); border-color: rgba(132,211,154,.34); }
+.pill[data-s="CANCELLED"] { --c: #ec8a84; background: rgba(236,138,132,.09); border-color: rgba(236,138,132,.34); }
+@keyframes beat { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--c) 10%, transparent); } }
+
+/* wire */
+.wirebar { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 30px 0; color: var(--amber-text-3);
+  font: 600 15px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
+.wirebar::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--amber-edge), transparent); }
+.wirebar span { font: 400 15px/1 var(--mono); letter-spacing: 0; text-transform: none; }
+.log { position: relative; z-index: 1; flex: 1; overflow-y: auto; padding: 18px 26px 28px; display: flex; flex-direction: column; gap: 14px;
+  scrollbar-width: none; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 18px), transparent 100%); }
+.log::-webkit-scrollbar { display: none; }
+.log > * { flex: none; }
+.empty { margin: auto; text-align: center; color: var(--amber-text-3); font: 400 21px/1.4 var(--display); font-style: italic; }
+
+.card { position: relative; border-radius: 20px; padding: 18px 20px 20px; background: linear-gradient(170deg, rgba(255,240,215,.055), rgba(255,240,215,.025));
+  border: 1px solid rgba(246,200,121,.14); box-shadow: inset 0 1px 0 rgba(255,236,200,.06), 0 10px 26px rgba(0,0,0,.25); }
+.card.glow { animation: glow 1.6s var(--ease) 1; }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 rgba(240,164,58,0); border-color: rgba(246,200,121,.14); }
+  25% { box-shadow: 0 0 0 2px rgba(240,164,58,.75), 0 0 40px rgba(240,164,58,.35); border-color: rgba(246,200,121,.6); }
+  100% { box-shadow: 0 0 0 1px rgba(240,164,58,.0), 0 10px 26px rgba(0,0,0,.25); border-color: rgba(246,200,121,.14); } }
+.c-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dir { font: 500 18px/1 var(--mono); color: var(--amber-soft); }
+.meta { display: flex; align-items: center; gap: 12px; font: 400 16px/1 var(--mono); color: var(--amber-text-3); }
+.sending { display: inline-flex; align-items: center; gap: 8px; color: var(--amber); font: 500 16px/1 var(--sans); }
+.sending i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: dots 1.2s ease-in-out infinite; }
+.sending i:nth-child(2) { animation-delay: .15s; } .sending i:nth-child(3) { animation-delay: .3s; }
+@keyframes dots { 0%, 100% { opacity: .2; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.tool { margin-top: 10px; font: 600 25px/1.15 var(--mono); color: #fff3df; letter-spacing: -.01em; word-break: break-all; }
+pre.json { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: rgba(8,6,4,.42); border: 1px solid rgba(246,200,121,.08);
+  font: 400 18px/1.5 var(--mono); color: #d9cbb4; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
+.j-k { color: #f6c879; } .j-s { color: #bfdccc; } .j-n { color: #f2a65a; } .j-b { color: #e6a3c0; } .j-p { color: #8a7a66; } .j-x { color: #8a7a66; font-style: italic; }
+.chips { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 400 16px/1 var(--mono); padding: 8px 11px; border-radius: 9px; color: var(--amber-text-2); background: rgba(255,240,215,.04); border: 1px solid rgba(246,200,121,.12); white-space: nowrap; }
+.chip b { font-weight: 400; color: var(--amber-text-3); }
+.resp { overflow: hidden; }
+.resp .rule { margin: 16px 0 0; height: 1px; background: linear-gradient(90deg, rgba(246,200,121,.22), transparent); }
+.resp .st { margin-top: 14px; font: 600 18px/1 var(--mono); color: #8fdaa5; display: flex; align-items: center; gap: 10px; }
+.resp .st.err { color: #f08f86; }
+.resp .sum { margin-top: 14px; font: 400 22px/1.4 var(--display); color: #f1e4cf; }
+
+.note { display: flex; align-items: center; gap: 12px; padding: 4px 6px; font: 400 20px/1.35 var(--sans); color: var(--amber-text-2); }
+.note .g { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 50%; font: 700 13px/1 var(--sans); }
+.note.info .g { background: rgba(255,240,215,.08); color: var(--amber-text-2); }
+.note.success .g { background: rgba(132,211,154,.16); color: #8fdaa5; }
+.note.success { color: #cfe8d4; }
+.note.warn .g { background: rgba(240,164,58,.18); color: var(--amber); }
+.note.warn { color: #f3d6a6; }
+.note.time { justify-content: center; gap: 14px; padding: 10px 0; color: var(--amber-soft); font: 400 21px/1.3 var(--display); font-style: italic; }
+.note.time::before, .note.time::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(246,200,121,.3)); }
+.note.time::after { background: linear-gradient(90deg, rgba(246,200,121,.3), transparent); }
+.note.time .g { display: none; }
+
+.sent { padding: 16px 20px; border-radius: 18px; background: linear-gradient(170deg, rgba(240,164,58,.13), rgba(240,164,58,.05));
+  border: 1px solid rgba(240,164,58,.3); }
+.sent .k { display: flex; align-items: center; gap: 10px; font: 600 15px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--amber-soft); }
+.sent .k .ok { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--amber); color: #2a1a06; font: 800 12px/1 var(--sans); letter-spacing: 0; }
+.sent .k span.to { margin-left: auto; font: 400 15px/1 var(--mono); letter-spacing: 0; text-transform: none; color: var(--amber-text-3); }
+.sent p { margin: 10px 0 0; font: 400 24px/1.3 var(--display); color: #fbf0de; }
+
+/* composer */
+.composer { position: relative; z-index: 2; border-top: 1px solid var(--amber-edge); background: linear-gradient(180deg, rgba(26,21,16,.6), rgba(20,17,13,.95)); }
+.form { overflow: hidden; padding: 18px 26px 22px; }
+.form .lab { font: 600 15px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--amber-text-3); }
+.field { margin-top: 12px; min-height: 104px; padding: 16px 18px; border-radius: 18px; background: rgba(8,6,4,.45);
+  border: 1px solid rgba(246,200,121,.2); box-shadow: inset 0 2px 8px rgba(0,0,0,.35); font: 400 24px/1.35 var(--sans); color: #fbf0de;
+  transition: border-color .4s ease, box-shadow .4s ease; }
+.field.active { border-color: rgba(240,164,58,.55); box-shadow: inset 0 2px 8px rgba(0,0,0,.35), 0 0 0 4px rgba(240,164,58,.10); }
+.field .ph { color: var(--amber-text-3); }
+.caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; vertical-align: -.18em; background: var(--amber); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.actions { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; }
+.actions .hint { font: 400 16px/1 var(--mono); color: var(--amber-text-3); }
+.send { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 24px; border: 0; border-radius: 999px; cursor: default;
+  background: linear-gradient(180deg, #f7c06a, #e9952c); color: #2a1906; font: 650 20px/1 var(--sans); letter-spacing: -.005em;
+  box-shadow: inset 0 1px 0 rgba(255,245,220,.7), 0 8px 22px rgba(240,164,58,.28); transition: transform .14s ease, box-shadow .14s ease, filter .14s ease; }
+.send.press { transform: scale(.955); filter: brightness(1.08); box-shadow: inset 0 2px 6px rgba(120,60,0,.35), 0 2px 8px rgba(240,164,58,.4); }
+.footer { display: flex; align-items: center; gap: 10px; padding: 14px 28px; font: 400 16px/1 var(--mono); color: var(--amber-text-3); }
+.footer i { width: 8px; height: 8px; border-radius: 50%; background: #8fdaa5; box-shadow: 0 0 8px #8fdaa5; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="top">
+      <div class="brand">
+        <span id="orb"></span>
+        <div><div class="wm">Amber</div><div class="cap">Kaya's procurement agent</div></div>
+      </div>
+      <div class="pill" id="pill"><span class="dot"></span><span class="lbl">No job yet</span><span class="jid"></span></div>
+    </div>
+    <div class="tag">Stand-in client · real MCP calls to <b>amber-computer</b></div>
+  </header>
+  <div class="wirebar">Wire <span>amber-computer · MCP over HTTP</span></div>
+  <div class="log" id="log"></div>
+  <div class="composer">
+    <div class="form" id="form">
+      <div class="lab">New order</div>
+      <div class="field" id="field"><span class="ph">Tell Amber what to procure…</span></div>
+      <div class="actions"><span class="hint">→ create_procurement_job</span><button class="send" id="send" tabindex="-1">Send to Tern <span aria-hidden="true">→</span></button></div>
+    </div>
+    <div class="footer"><i></i>Connected · amber-computer</div>
+  </div>
+  <div class="grain"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  const { amberOrb, esc, wait, nextFrame, EASE } = window.Brand;
+  document.getElementById("orb").outerHTML = amberOrb(46);
+  const log = document.getElementById("log");
+  const form = document.getElementById("form");
+  const field = document.getElementById("field");
+  const sendBtn = document.getElementById("send");
+  const pill = document.getElementById("pill");
+  const cards = new Map();
+  const MAX_STR = 60, MAX_ITEMS = 6;
+
+  /* ---------- JSON rendering ---------- */
+  const trunc = (s) => (s.length > MAX_STR ? s.slice(0, MAX_STR - 1) + "…" : s);
+  function fmt(v, depth, ind) {
+    const pad = "  ".repeat(ind), pad2 = "  ".repeat(ind + 1);
+    if (v === null || v === undefined) return `<span class="j-b">null</span>`;
+    if (typeof v === "string") return `<span class="j-s">${esc(JSON.stringify(trunc(v)))}</span>`;
+    if (typeof v === "number") return `<span class="j-n">${esc(String(v))}</span>`;
+    if (typeof v === "boolean") return `<span class="j-b">${v}</span>`;
+    if (Array.isArray(v)) {
+      if (!v.length) return `<span class="j-p">[]</span>`;
+      if (depth >= 2) return `<span class="j-p">[…]</span>`;
+      const shown = v.slice(0, MAX_ITEMS).map((x) => pad2 + fmt(x, depth + 1, ind + 1));
+      if (v.length > MAX_ITEMS) shown.push(`${pad2}<span class="j-x">… ${v.length - MAX_ITEMS} more</span>`);
+      return `<span class="j-p">[</span>\n${shown.join(`<span class="j-p">,</span>\n`)}\n${pad}<span class="j-p">]</span>`;
+    }
+    if (typeof v === "object") {
+      const keys = Object.keys(v);
+      if (!keys.length) return `<span class="j-p">{}</span>`;
+      if (depth >= 2) return `<span class="j-p">{…}</span>`;
+      const rows = keys.map((k) => `${pad2}<span class="j-k">${esc(JSON.stringify(k))}</span><span class="j-p">: </span>${fmt(v[k], depth + 1, ind + 1)}`);
+      return `<span class="j-p">{</span>\n${rows.join(`<span class="j-p">,</span>\n`)}\n${pad}<span class="j-p">}</span>`;
+    }
+    return esc(String(v));
+  }
+  const jsonBlock = (v) => (v === undefined ? "" : `<pre class="json">${fmt(v, 0, 0)}</pre>`);
+
+  function headerChips(headers) {
+    if (!headers || typeof headers !== "object") return "";
+    const items = Object.entries(headers).map(([k, val]) => {
+      let s = String(val ?? "");
+      if (k.toLowerCase() === "authorization") s = "Bearer ••••••";
+      else if (s.length > 22) s = s.slice(0, 21) + "…";
+      return `<span class="chip"><b>${esc(k)}:</b> ${esc(s)}</span>`;
+    });
+    return items.length ? `<div class="chips">${items.join("")}</div>` : "";
+  }
+
+  /* ---------- motion helpers ---------- */
+  // `to` may be a number or a function (re-evaluated every frame so growing content is tracked).
+  function tweenScroll(to, ms = 650) {
+    const from = log.scrollTop;
+    const target = () => Math.max(0, Math.min(typeof to === "function" ? to() : to, log.scrollHeight - log.clientHeight));
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const ease = (t) => 1 - Math.pow(1 - t, 3);
+      const step = (now) => {
+        const t = Math.min(1, (now - t0) / ms);
+        log.scrollTop = from + (target() - from) * ease(t);
+        t < 1 ? requestAnimationFrame(step) : res();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  const toBottom = (ms) => tweenScroll(() => log.scrollHeight, ms);
+  function enter(el, delay = 0) {
+    return el.animate([{ opacity: 0, transform: "translateY(18px) scale(.985)" }, { opacity: 1, transform: "none" }],
+      { duration: 560, delay, easing: EASE, fill: "backwards" }).finished;
+  }
+  function append(el) {
+    const empty = log.querySelector(".empty");
+    if (empty) empty.remove();
+    log.appendChild(el);
+    return Promise.all([enter(el), toBottom()]);
+  }
+  const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+  /* ---------- API ---------- */
+  const STATUS_LABEL = { RUNNING: "Running", WAITING_HUMAN: "Waiting on a human", SUCCEEDED: "Succeeded", CANCELLED: "Cancelled" };
+
+  async function reset() {
+    cards.clear();
+    log.innerHTML = `<div class="empty">No calls yet.<br>Amber will talk to amber-computer here.</div>`;
+    log.scrollTop = 0;
+    form.getAnimations().forEach((a) => a.cancel());
+    form.style.height = ""; form.style.paddingTop = ""; form.style.paddingBottom = ""; form.style.opacity = "";
+    field.classList.remove("active");
+    field.innerHTML = `<span class="ph">Tell Amber what to procure…</span>`;
+    sendBtn.classList.remove("press");
+    pill.removeAttribute("data-s");
+    pill.querySelector(".lbl").textContent = "No job yet";
+    pill.querySelector(".jid").textContent = "";
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await nextFrame();
+  }
+
+  async function order(text) {
+    text = String(text ?? "");
+    field.classList.add("active");
+    field.innerHTML = `<span class="typed"></span><span class="caret"></span>`;
+    const typed = field.querySelector(".typed");
+    await wait(250);
+    for (let i = 0; i < text.length; i++) {
+      typed.textContent = text.slice(0, i + 1);
+      await wait(25);
+    }
+    await wait(380);
+    sendBtn.classList.add("press");
+    await wait(170);
+    sendBtn.classList.remove("press");
+    await wait(160);
+    field.querySelector(".caret")?.remove();
+    // Collapse the composer and drop a compact "Order sent" card into the log.
+    const hgt = form.offsetHeight;
+    const collapse = form.animate([{ height: hgt + "px", opacity: 1, paddingTop: "18px", paddingBottom: "22px" },
+      { height: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px" }], { duration: 520, easing: EASE, fill: "forwards" });
+    const card = h(`<div class="sent"><div class="k"><span class="ok">✓</span>Order sent<span class="to">to Tern via amber-computer</span></div><p>“${esc(text)}”</p></div>`);
+    await Promise.all([collapse.finished, wait(120).then(() => append(card))]);
+  }
+
+  async function request(req) {
+    const { id, tool, args, headers } = req || {};
+    const key = String(id ?? cards.size + 1);
+    const card = h(`<div class="card" data-id="${esc(key)}">
+      <div class="c-head"><span class="dir">→ tools/call</span><span class="meta"><span class="sending">sending<i></i><i></i><i></i></span><span>#${esc(key)}</span></span></div>
+      <div class="tool">${esc(tool ?? "")}</div>
+      ${jsonBlock(args === undefined ? {} : args)}
+      ${headerChips(headers)}
+    </div>`);
+    cards.set(key, card);
+    await append(card);
+  }
+
+  async function response(res) {
+    const { id, ok = true, ms, result, summary } = res || {};
+    const key = String(id ?? "");
+    let card = cards.get(key);
+    if (!card) {
+      card = h(`<div class="card" data-id="${esc(key)}"><div class="c-head"><span class="dir">← response</span><span class="meta"><span>#${esc(key)}</span></span></div></div>`);
+      cards.set(key, card);
+      await append(card);
+    }
+    card.querySelector(".sending")?.remove();
+    const timing = ms !== undefined && ms !== null ? ` · ${esc(Math.round(Number(ms)))} ms` : "";
+    const resp = h(`<div class="resp">
+      <div class="rule"></div>
+      <div class="st ${ok ? "" : "err"}">${ok ? `← 200 OK${timing}` : `← Error${timing}`}</div>
+      ${jsonBlock(result)}
+      ${summary ? `<div class="sum">${esc(summary)}</div>` : ""}
+    </div>`);
+    card.appendChild(resp);
+    const target = resp.offsetHeight;
+    const a = resp.animate([{ height: "0px", opacity: 0 }, { height: target + "px", opacity: 1 }], { duration: 560, easing: EASE });
+    await Promise.all([a.finished, toBottom(600)]);
+  }
+
+  async function note(text, opts) {
+    const kind = ["info", "time", "success", "warn"].includes(opts && opts.kind) ? opts.kind : "info";
+    const glyph = { info: "i", time: "", success: "✓", warn: "!" }[kind];
+    await append(h(`<div class="note ${kind}"><span class="g">${glyph}</span><span>${esc(text)}</span></div>`));
+  }
+
+  async function status(s) {
+    const { job_id, status: st, label } = s || {};
+    const lbl = pill.querySelector(".lbl"), jid = pill.querySelector(".jid");
+    const a = pill.animate([{ opacity: 1 }, { opacity: .25 }], { duration: 180, easing: "ease", fill: "forwards" });
+    await a.finished;
+    if (st) pill.dataset.s = st; else pill.removeAttribute("data-s");
+    lbl.textContent = label || STATUS_LABEL[st] || st || "No job yet";
+    jid.textContent = job_id ? String(job_id) : "";
+    a.cancel();
+    await pill.animate([{ opacity: .25, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: EASE }).finished;
+  }
+
+  async function focus(id) {
+    const card = cards.get(String(id));
+    if (!card) return;
+    const top = card.offsetTop - log.offsetTop;
+    const want = top - Math.max(16, (log.clientHeight - card.offsetHeight) / 2);
+    await tweenScroll(want, 700);
+    card.classList.remove("glow"); void card.offsetWidth; card.classList.add("glow");
+    await wait(900);
+  }
+
+  window.amber = { reset, order, request, response, note, status, focus };
+  reset();
+
+  /* ---------- demo ---------- */
+  if (new URLSearchParams(location.search).has("demo")) {
+    (async () => {
+      const H = { Authorization: "Bearer sk-demo", "amber-mcp-protocol": "amber.mcp.v1", "x-amber-trace-id": "7f3c9a2e41d84b0c9e1f" };
+      for (;;) {
+        await reset(); await wait(600);
+        await amber.order("Procure the Alpha 480V main switchgear package");
+        await amber.request({ id: 1, tool: "create_procurement_job", headers: H, args: { project: "Project Alpha – Data Center Phase 2", package_id: "SWG-480V-DC02", vendors: ["V-A", "V-B", "V-C", "V-D"], idempotency_key: "alpha-swg-480v-2026-12-06" } });
+        await wait(700);
+        await amber.response({ id: 1, ok: true, ms: 143, result: { job_id: "job_8c21", status: "RUNNING", plan: { steps: 9 } }, summary: "Tern opened a durable job with a 9-step plan." });
+        await amber.status({ job_id: "job_8c21", status: "RUNNING" });
+        await amber.note("Day 5 · reply from Northline Electrical Supply", { kind: "time" });
+        await amber.request({ id: 2, tool: "get_job_status", headers: H, args: { job_id: "job_8c21" } });
+        await wait(500);
+        await amber.response({ id: 2, ok: true, ms: 61, result: { status: "WAITING_HUMAN", gate: "award_approval" }, summary: "A buyer must approve the award in Tern." });
+        await amber.status({ job_id: "job_8c21", status: "WAITING_HUMAN" });
+        await amber.note("Approval needed before any PO is drafted", { kind: "warn" });
+        await amber.focus(1);
+        await amber.status({ job_id: "job_8c21", status: "SUCCEEDED" });
+        await amber.note("PO draft ready for Northline", { kind: "success" });
+        await wait(2500);
+      }
+    })();
+  }
+})();
+</script>
+</body>
+</html>

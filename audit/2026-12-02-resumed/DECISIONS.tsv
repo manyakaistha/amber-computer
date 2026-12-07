@@ -1,0 +1,11 @@
+ts	phase	decision	why	evidence	result
+2026-12-02T17:26:49.784986+00:00	start	Resume planning-only audit at published main	Original audit described an older revision	verification-config.json	196d721 target pinned
+2026-12-02T17:26:49.784986+00:00	delegation	Use Luna and Terra on omarchyhost	User requested these reviewers and this environment	CONCLUSIONS_AND_PLAN.md	remote source reviews completed
+2026-12-02T17:26:49.784986+00:00	isolation	Run remote reviews sequentially and read-only	Linked delegate service rejected isolated worktrees	CONCLUSIONS_AND_PLAN.md	no worker file edits
+2026-12-02T17:26:49.784986+00:00	verification	Execute archived target with existing local dependencies	Local and remote checkout HEADs were stale	source-checks.json	selected source bytes match target
+2026-12-02T17:26:49.784986+00:00	verification	Replace detached launch with tracked foreground command	Initial launch produced no result	demo-exit.json	foreground demo exit 0
+2026-12-02T17:26:49.784986+00:00	verification	Inspect receipts and provider rows after demo	Exit status alone cannot prove effects	db-summary.json	10 consumed receipts join committed effects
+2026-12-02T17:26:49.784986+00:00	verification	Run reply and days scenarios once	Current features supersede old missing-capability findings	targeted.log	2 service/scenario checks passed
+2026-12-02T17:26:49.784986+00:00	finding	Classify proof flags as exporter defects	Global ledger joins and distinct recipients contradict exporter flags	proof-countercheck.json	C-06 and C-07 confirmed
+2026-12-02T17:26:49.784986+00:00	synthesis	Reject stale portions of final Luna review	Target source and executed reply loop are stronger evidence	source-196d721/evals/test_r1_reply_loop.py	old no-reply-loop claim rejected
+2026-12-02T17:26:49.784986+00:00	planning	Prioritize proof correction then scoped real inbox	Protect competition evidence and close product integration gap	CONCLUSIONS_AND_PLAN.md	implementation not started

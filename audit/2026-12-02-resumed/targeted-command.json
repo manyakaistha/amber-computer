@@ -1,0 +1,17 @@
+{
+  "command": [
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/.venv/bin/python",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "evals/test_r1_reply_loop.py::test_a_vendor_reply_updates_the_erp_row_only_after_approval_closes_the_item_and_a_rerun_does_not_rechase",
+    "evals/test_r1_days_scenario.py::test_days_scenario_reminder_escalation_rev_b_outage_kill9_restart",
+    "--basetemp",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/targeted-runtime"
+  ],
+  "cwd": "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721",
+  "sha": "196d7218e8d25e7df70e9cbf6f4e337e56cbe2bd",
+  "mode": "one invocation; deterministic/sandbox; real MCP subprocesses; no UI/live-model test"
+}

@@ -1,0 +1,1 @@
+{"result":{"vendors":[{"db_ref":"erp:V-A","prequalified":true,"rfq_email":"bids@v-a.example","status":"ACTIVE","vendor_id":"V-A"},{"db_ref":"erp:V-B","prequalified":true,"rfq_email":"bids@v-b.example","status":"ACTIVE","vendor_id":"V-B"}]}}

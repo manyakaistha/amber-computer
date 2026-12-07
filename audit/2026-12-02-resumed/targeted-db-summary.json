@@ -1,0 +1,485 @@
+{
+  "test_a_vendor_reply_updates_th0": {
+    "jobs": [
+      [
+        "job_01M8VWE3EYZ0QR5MJ6QM7XSR1K",
+        "SUCCEEDED"
+      ],
+      [
+        "job_01M8VWE41SBK2R0JE5XJRS50M5",
+        "SUCCEEDED"
+      ]
+    ],
+    "ledger": [
+      [
+        "email",
+        "send_email",
+        "COMMIT",
+        "COMMITTED",
+        10
+      ],
+      [
+        "erp",
+        "update_submittal",
+        "COMMIT",
+        "COMMITTED",
+        2
+      ]
+    ],
+    "receipts": [
+      [
+        "CONSUMED",
+        12
+      ]
+    ],
+    "mail_outbound": 10,
+    "po": [],
+    "submittals": [
+      {
+        "submittal_id": "26 23 00-001",
+        "spec_section": "26 23 00",
+        "title": "Switchgear product data",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-02-08",
+        "status": "SUBMITTED",
+        "last_activity_at": "2027-03-02T14:05:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-002",
+        "spec_section": "26 23 00",
+        "title": "Switchgear shop drawings",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-02-17",
+        "status": "REVISE_RESUBMIT",
+        "last_activity_at": "2027-03-02T14:05:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-003",
+        "spec_section": "26 23 00",
+        "title": "Short-circuit and coordination study inputs",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-01-30",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-01-15T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-004",
+        "spec_section": "26 23 00",
+        "title": "Warranty and O&M documentation",
+        "responsible_vendor_id": null,
+        "ball_in_court": "GC",
+        "due_date": "2027-02-21",
+        "status": "SUBMITTED",
+        "last_activity_at": "2027-02-21T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-005",
+        "spec_section": "26 23 00",
+        "title": "Factory test procedures review",
+        "responsible_vendor_id": null,
+        "ball_in_court": "GC",
+        "due_date": "2027-02-14",
+        "status": "IN_REVIEW",
+        "last_activity_at": "2027-02-14T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 26-001",
+        "spec_section": "26 05 26",
+        "title": "Grounding layout drawings",
+        "responsible_vendor_id": null,
+        "ball_in_court": "ARCHITECT",
+        "due_date": "2027-02-19",
+        "status": "IN_REVIEW",
+        "last_activity_at": "2027-02-19T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 33-001",
+        "spec_section": "26 05 33",
+        "title": "Raceway routing coordination drawings",
+        "responsible_vendor_id": null,
+        "ball_in_court": "ARCHITECT",
+        "due_date": "2027-02-04",
+        "status": "REVISE_RESUBMIT",
+        "last_activity_at": "2027-02-04T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-006",
+        "spec_section": "26 23 00",
+        "title": "Seismic anchorage calculations",
+        "responsible_vendor_id": null,
+        "ball_in_court": "ENGINEER",
+        "due_date": "2027-02-20",
+        "status": "IN_REVIEW",
+        "last_activity_at": "2027-02-20T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 24 13-001",
+        "spec_section": "26 24 13",
+        "title": "Switchboard prequalification data package",
+        "responsible_vendor_id": null,
+        "ball_in_court": "OWNER",
+        "due_date": "2027-01-20",
+        "status": "SUBMITTED",
+        "last_activity_at": "2027-01-20T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-007",
+        "spec_section": "26 23 00",
+        "title": "Nameplate schedule",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-02-22",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-22T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-008",
+        "spec_section": "26 23 00",
+        "title": "Finish and color samples",
+        "responsible_vendor_id": "V-B",
+        "ball_in_court": "GC",
+        "due_date": "2027-02-26",
+        "status": "SUBMITTED",
+        "last_activity_at": "2027-02-26T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-009",
+        "spec_section": "26 23 00",
+        "title": "Spare parts list",
+        "responsible_vendor_id": "V-C",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-02-27",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-27T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 24 13-002",
+        "spec_section": "26 24 13",
+        "title": "Panelboard schedules",
+        "responsible_vendor_id": "V-D",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-03-01",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-24T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 26-002",
+        "spec_section": "26 05 26",
+        "title": "Ground fault test plan",
+        "responsible_vendor_id": null,
+        "ball_in_court": "ENGINEER",
+        "due_date": "2027-02-28",
+        "status": "IN_REVIEW",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-010",
+        "spec_section": "26 23 00",
+        "title": "Installation instructions",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "ARCHITECT",
+        "due_date": "2026-12-31",
+        "status": "APPROVED",
+        "last_activity_at": "2027-01-05T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-011",
+        "spec_section": "26 23 00",
+        "title": "Arc-flash labels",
+        "responsible_vendor_id": "V-B",
+        "ball_in_court": "OWNER",
+        "due_date": "2027-01-15",
+        "status": "APPROVED_AS_NOTED",
+        "last_activity_at": "2027-01-20T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-012",
+        "spec_section": "26 23 00",
+        "title": "Test reports",
+        "responsible_vendor_id": "V-C",
+        "ball_in_court": "GC",
+        "due_date": "2027-01-27",
+        "status": "APPROVED",
+        "last_activity_at": "2027-01-30T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 33-002",
+        "spec_section": "26 05 33",
+        "title": "Cable tray supports",
+        "responsible_vendor_id": null,
+        "ball_in_court": "OWNER",
+        "due_date": "2027-02-01",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-02T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 26-003",
+        "spec_section": "26 05 26",
+        "title": "Bonding details",
+        "responsible_vendor_id": null,
+        "ball_in_court": "ENGINEER",
+        "due_date": "2027-02-09",
+        "status": "APPROVED_AS_NOTED",
+        "last_activity_at": "2027-02-10T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-013",
+        "spec_section": "26 23 00",
+        "title": "Commissioning plan",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-03-15",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-01-30T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-014",
+        "spec_section": "26 23 00",
+        "title": "Training agenda",
+        "responsible_vendor_id": "V-B",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-03-22",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-01-30T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-015",
+        "spec_section": "26 23 00",
+        "title": "Delivery and rigging plan",
+        "responsible_vendor_id": "V-C",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-03-31",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-01-30T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 24 13-003",
+        "spec_section": "26 24 13",
+        "title": "Load schedule",
+        "responsible_vendor_id": "V-D",
+        "ball_in_court": "VENDOR",
+        "due_date": "2027-03-11",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-01-30T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 26-004",
+        "spec_section": "26 05 26",
+        "title": "Test well details",
+        "responsible_vendor_id": null,
+        "ball_in_court": "OWNER",
+        "due_date": "2027-03-06",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-14T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 33-003",
+        "spec_section": "26 05 33",
+        "title": "Sleeve and seal schedule",
+        "responsible_vendor_id": null,
+        "ball_in_court": "GC",
+        "due_date": "2027-03-08",
+        "status": "SUBMITTED",
+        "last_activity_at": "2027-02-25T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 33-004",
+        "spec_section": "26 05 33",
+        "title": "Fire-stopping details",
+        "responsible_vendor_id": null,
+        "ball_in_court": "OWNER",
+        "due_date": "2027-03-13",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-17T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-016",
+        "spec_section": "26 23 00",
+        "title": "Metering interface points",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "ENGINEER",
+        "due_date": "2027-03-04",
+        "status": "IN_REVIEW",
+        "last_activity_at": "2027-02-27T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-017",
+        "spec_section": "26 23 00",
+        "title": "Bus bracing data",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "ARCHITECT",
+        "due_date": "2027-02-24",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-25T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-018",
+        "spec_section": "26 23 00",
+        "title": "Breaker trip curves",
+        "responsible_vendor_id": "V-B",
+        "ball_in_court": "ENGINEER",
+        "due_date": "2027-02-25",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-26T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-019",
+        "spec_section": "26 23 00",
+        "title": "Enclosure details",
+        "responsible_vendor_id": "V-C",
+        "ball_in_court": "ARCHITECT",
+        "due_date": "2027-02-23",
+        "status": "APPROVED_AS_NOTED",
+        "last_activity_at": "2027-02-24T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 24 13-004",
+        "spec_section": "26 24 13",
+        "title": "Mounting details",
+        "responsible_vendor_id": "V-D",
+        "ball_in_court": "ARCHITECT",
+        "due_date": "2027-02-26",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-27T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 26-005",
+        "spec_section": "26 05 26",
+        "title": "Ground bar sizing",
+        "responsible_vendor_id": null,
+        "ball_in_court": "ENGINEER",
+        "due_date": "2027-02-27",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 33-005",
+        "spec_section": "26 05 33",
+        "title": "Conduit schedule",
+        "responsible_vendor_id": null,
+        "ball_in_court": "ARCHITECT",
+        "due_date": "2027-02-26",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-27T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 33-006",
+        "spec_section": "26 05 33",
+        "title": "Wire and cable data",
+        "responsible_vendor_id": null,
+        "ball_in_court": "OWNER",
+        "due_date": "2027-02-28",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-020",
+        "spec_section": "26 23 00",
+        "title": "Control power schematic",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "ENGINEER",
+        "due_date": "2027-02-25",
+        "status": "APPROVED",
+        "last_activity_at": "2027-02-26T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-021",
+        "spec_section": "26 23 00",
+        "title": "Record drawings",
+        "responsible_vendor_id": "V-A",
+        "ball_in_court": "OWNER",
+        "due_date": "2027-03-31",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-022",
+        "spec_section": "26 23 00",
+        "title": "Maintenance data",
+        "responsible_vendor_id": "V-B",
+        "ball_in_court": "OWNER",
+        "due_date": "2027-04-01",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 23 00-023",
+        "spec_section": "26 23 00",
+        "title": "Spare fuse data",
+        "responsible_vendor_id": "V-C",
+        "ball_in_court": "GC",
+        "due_date": "2027-04-02",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 24 13-005",
+        "spec_section": "26 24 13",
+        "title": "As-built schedules",
+        "responsible_vendor_id": "V-D",
+        "ball_in_court": "OWNER",
+        "due_date": "2027-04-03",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      },
+      {
+        "submittal_id": "26 05 26-006",
+        "spec_section": "26 05 26",
+        "title": "Grounding as-builts",
+        "responsible_vendor_id": null,
+        "ball_in_court": "OWNER",
+        "due_date": "2027-04-04",
+        "status": "NOT_SUBMITTED",
+        "last_activity_at": "2027-02-28T00:00:00Z"
+      }
+    ]
+  },
+  "test_days_scenario_reminder_es0": {
+    "jobs": [
+      [
+        "job_01M8VWE5NF8TBT8V1JGZGC0QRE",
+        "SUCCEEDED"
+      ]
+    ],
+    "ledger": [
+      [
+        "email",
+        "send_email",
+        "COMMIT",
+        "COMMITTED",
+        3
+      ],
+      [
+        "erp",
+        "create_po_draft",
+        "DRAFT",
+        "COMMITTED",
+        1
+      ]
+    ],
+    "receipts": [
+      [
+        "CONSUMED",
+        4
+      ]
+    ],
+    "mail_outbound": 3,
+    "po": [
+      {
+        "po_number": "PO-DC02-ebb583",
+        "idempotency_key": "ebb58346e03fb4bd5982ba673175eaf0bb9699c28599d8dbe367323d1e69adab",
+        "vendor_id": "V-A",
+        "erp_item_id": "EQ-SWG-480V",
+        "budget_code": "BC-26-23-00",
+        "amount_usd": 90000,
+        "status": "DRAFT",
+        "terms": "{\"quote_rev\": \"B\"}",
+        "created_at": "2026-12-02T17:22:09.190Z"
+      }
+    ],
+    "submittals": null
+  }
+}

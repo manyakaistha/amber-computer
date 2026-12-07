@@ -84,11 +84,11 @@ Speaker notes
 - Specialists and connectors are separate MCP servers over Streamable HTTP. Specialists are stateless. Each connector owns its own database file.
 - The engine pins each server's tool contract on connect. A tampered schema parks the work and opens a blocking ticket.
 - Three mechanisms carry the guarantees: the event log (replay), the idempotency ledger (no duplicate effects), and the invalidator (selective re-run).
-- The connected demo launches the servers and enables the endpoints it needs for procurement; the shipped `config/servers.yaml` has every endpoint `enabled: false`, so standalone `amberd serve` is not a full agent (README). The tool registry has 49 tools across 11 servers.
+- The connected demo launches the servers and enables the endpoints it needs for procurement; the shipped `config/servers.yaml` has every endpoint `enabled: false`, so standalone `amberd serve` is not a full agent (README). The tool registry holds 61 tools on 12 entries (the inbound server plus 11 MCP servers); 49 tools on 11 servers was the 2026-11-24 count.
 
 <!--
 Speaker notes
-- Sources: blueprint section 4 (process model); config/servers.yaml (all disabled; the demo enables them) and PROGRESS.md section "Wave 2 procurement"; decisions.tsv row dated 2026-11-24T07:35:58Z "contract" (49 tools across 11 servers); evals/test_wave2_procurement_e2e.py::test_amberd_parks_work_for_a_tampered_mcp_schema (tampered schema).
+- Sources: blueprint section 4 (process model); config/servers.yaml (all disabled; the demo enables them) and PROGRESS.md section "Wave 2 procurement"; decisions.tsv row dated 2026-11-24T07:35:58Z "contract" (49 tools across 11 servers on that date; the registry now has 61 tools on 12 entries, adding 6 mcp-gmail tools and 6 PO lifecycle tools); evals/test_wave2_procurement_e2e.py::test_amberd_parks_work_for_a_tampered_mcp_schema (tampered schema).
 - The full diagram and prose are in docs/architecture.md, written by a separate worker. Use its figure here.
 - The Windows port keeps the single-owner lock on msvcrt: decisions.tsv row 2026-11-24T09:53:25Z.
 -->
@@ -101,7 +101,7 @@ Speaker notes
 - Arithmetic, dates, percentiles and exclusion sweeps run in Python. No model produces a total.
 - Confidence bands are constants in `servers/specialist_common/.../confidence.py`: 0.85 for high and 0.60 for medium. `config/policy.yaml` repeats them but no code reads it.
 - A critical finding is recorded in the compliance matrix with two citations: the spec clause and the vendor data sheet. The recommendation step (`Recommend`) excludes that vendor, and the verdicts list all four vendors (V-D is excluded as NO_BID).
-- Specialist concerns reach a person as escalation tickets before the award. Rev A opens three (V-A $54,000 arithmetic discrepancy, V-C critical non-compliance, V-C evidence conflict). Rev B re-opens the V-A discrepancy before "Approve V-B Rev B". The demo driver acknowledges them as `script:alpha-reviewer`: scripted, not a person.
+- Specialist concerns reach a person as escalation tickets before the award. Rev A opens three (V-A $54,000 arithmetic discrepancy, V-B critical non-compliance, V-B evidence conflict). Rev B re-opens the V-A discrepancy before "Approve V-B Rev B". The demo driver acknowledges them as `script:alpha-reviewer`: scripted, not a person.
 - A guard rejects any vendor, product or model string that is absent from the sources. V-X, an unsolicited bidder, is not contacted: mail is refused for any recipient outside the ERP vendor directory (`evals/test_r1_containment.py`, `evals/test_t08_vendors_never_invented.py`).
 - Irreversible actions always wait for a human, and an approval authorizes only the packet it showed. A decision carries a nonce, and an old nonce returns STALE_NONCE. Receipts expire (`AMBER_RECEIPT_TTL_HOURS`, default 24): an expired receipt re-opens a fresh approval and the send happens exactly once.
 
@@ -181,7 +181,7 @@ The default run makes 0 paid model calls. Opt-in, local-testing-only subscriptio
 - **ESTIMATE, not measured.** The blueprint's planning figure is $1.09 of LLM cost per flagship run and about 2.5 minutes of demo wall-clock at 1 simulated day per 10 s.
 - **T-17 is INCONCLUSIVE.** The only key available is a Groq free-tier key capped at 8,000 tokens per minute. The quote requests are about 17,000 tokens, so the live call returned HTTP 413. No Anthropic or OpenAI production key was available.
 - Replay and Groq runs are never reported as MEASURED.
-- T-17 replay numbers (non-LLM, flow timing only; `evals/report_economics.py --runs 3`, `main` at `399af27`, Windows 11, 3 of 3 runs exit 0, verdict INCONCLUSIVE because replay calls no LLM): Alpha flow wall clock p50 72.4 s (min 68.3, max 79.7). Per node type, p50 / p95: `procurement.quote` 1,492 / 16,032 ms, `mcp.call` 171 / 7,548 ms, `procurement.forecast` 302 / 424 ms, `email.rfq` 74 / 160 ms. The limiter is `mcp-doc-parser` (91.5% of MCP call time, OCR of the V-C scan).
+- No T-17 replay timing report is committed (`var/economics/` is not in the repo), so this deck quotes no replay latency.
 - Demo wall-clock from a final take is not recorded; claim none.
 
 Command that produces a MEASURED verdict, given a production key:

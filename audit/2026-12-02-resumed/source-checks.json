@@ -1,0 +1,11 @@
+{
+  "sha": "196d7218e8d25e7df70e9cbf6f4e337e56cbe2bd",
+  "matched_files": {
+    "scripts/demo.py": "a73f4bf7703961f0da262d68e1ded30bce14a9cb842cee832f59add8d491ba9d",
+    "packages/amber_harness/src/amber_harness/outbound.py": "d8a989df622cc178abfe98e1ed5a073f9842d577ee507867205eeeda869868da",
+    "packages/amber_harness/src/amber_harness/core.py": "4268253b5377cd7dca073f69f30d9ffc4258349c608fff58318324ede0306ff0",
+    "evals/test_r1_reply_loop.py": "22efc352a1854bac40b4a5cffeb23b8118d58b742c3fe57bda0c20f7b06260b8",
+    "evals/test_r1_days_scenario.py": "1e4e56fe7e7cea1960ae09c2cbb3a4968e0200618fec70a41d964815eb91add1",
+    "kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md": "893272255f36b9702036a079242e9891372daa65b2a3059cbc70a43c919c10a7"
+  }
+}
