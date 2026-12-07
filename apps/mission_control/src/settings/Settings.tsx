@@ -1,15 +1,19 @@
 import { PRODUCT_NAME } from "../brand";
 import { ConnectionsPanel } from "../panels/Inboxes";
 import { Onboarding } from "../panels/Onboarding";
+import { ConnectorsPage } from "./Connectors";
+import { UnrestrictedMode } from "./UnrestrictedMode";
 import { VoiceSettings } from "./VoiceSettings";
 import { Icon } from "../shell/Icon";
 import "./settings.css";
 
-export type SettingsSection = "connections" | "voice" | "setup";
-export const SETTINGS_SECTIONS: SettingsSection[] = ["connections", "voice", "setup"];
+export type SettingsSection = "connectors" | "connections" | "autonomy" | "voice" | "setup";
+export const SETTINGS_SECTIONS: SettingsSection[] = ["connectors", "connections", "autonomy", "voice", "setup"];
 
 const SECTIONS: { id: SettingsSection; label: string; icon: string; hint: string }[] = [
-  { id: "connections", label: "Connections", icon: "connect", hint: "Services Tern uses" },
+  { id: "connectors", label: "Connectors", icon: "plug", hint: "Gmail, Slack and more" },
+  { id: "connections", label: "Service health", icon: "connect", hint: "Services Tern uses" },
+  { id: "autonomy", label: "Unrestricted mode", icon: "bolt", hint: "Act without approvals" },
   { id: "voice", label: "Voice", icon: "speaker", hint: "How Tern talks back" },
   { id: "setup", label: "Workspace setup", icon: "settings", hint: "Project and sample data" },
 ];
@@ -50,9 +54,28 @@ export function Settings({
           ))}
         </nav>
         <div className="settings-body">
+          {section === "connectors" && (
+            <section aria-labelledby="settings-connectors">
+              <h2 id="settings-connectors" className="settings-title">Connectors</h2>
+              <p className="settings-intro">
+                Connect the apps you work in. {PRODUCT_NAME} can read from them when you ask, and use them to act for
+                you. Anything that sends or changes something asks for your approval first, unless Unrestricted mode is on.
+              </p>
+              <ConnectorsPage project={project} />
+            </section>
+          )}
+          {section === "autonomy" && (
+            <section aria-labelledby="settings-autonomy">
+              <h2 id="settings-autonomy" className="settings-title">Unrestricted mode</h2>
+              <p className="settings-intro">
+                Let {PRODUCT_NAME} work without asking for approvals. It is off by default and applies to this whole workspace.
+              </p>
+              <UnrestrictedMode />
+            </section>
+          )}
           {section === "connections" && (
             <section aria-labelledby="settings-connections">
-              <h2 id="settings-connections" className="settings-title">Connections</h2>
+              <h2 id="settings-connections" className="settings-title">Service health</h2>
               <p className="settings-intro">
                 Connections are the outside services {PRODUCT_NAME} reads from and works in for you, such as your work
                 email, project tracker, and supplier or document systems, and whether each one is connected.

@@ -3,7 +3,7 @@ import type {
   Citation, Dag, Economics, EconomicsReport, Envelope, EventRow, Job, JobFile, LedgerEntry, NodeDetail, Span, Ticket,
 } from "./types";
 import type {
-  ApprovalPacket, CapabilityManifest, Completion, ConnectionHealth, EvidenceSearch, JobCreateRequest, JobCreateResponse,
+  ApprovalPacket, Autonomy, CapabilityManifest, ConnectorsResponse, Completion, ConnectionHealth, EvidenceSearch, JobCreateRequest, JobCreateResponse,
   McpConnectRequest, McpConnection, McpPreset, NextActions, PlanReview, Quarantine, Reconciliation, TimelineEntry,
   WorkspaceProjects, WorkspaceSources,
 } from "./workspaceTypes";
@@ -95,6 +95,7 @@ export async function killJob(jobId: string, reason: string | null): Promise<Kil
 const jsonPost = (body: unknown, project?: string): RequestInit => ({
   method: "POST", headers: { "Content-Type": "application/json", ...(project ? { "X-Amber-Project": project } : {}) }, body: JSON.stringify(body),
 });
+const jsonPut = (body: unknown): RequestInit => ({ method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const ws = {
   sources: () => request<WorkspaceSources>("/api/workspace/sources").then((r) => r.sources),
   nextActions: () => request<NextActions>("/api/workspace/next-actions"),
@@ -107,6 +108,13 @@ export const ws = {
   mcpConnections: () => request<{ connections: McpConnection[]; stub: boolean }>("/api/workspace/mcp/connections").then((r) => r.connections),
   connectMcp: (body: McpConnectRequest, project?: string) => request<McpConnection>("/api/workspace/mcp/connections", jsonPost(body, project)),
   checkMcp: (id: string) => request<McpConnection>(`/api/workspace/mcp/connections/${encodeURIComponent(id)}/check`, { method: "POST" }),
+  connectors: () => request<ConnectorsResponse>("/api/workspace/connectors"),
+  disconnectMcp: (id: string) => request<{ deleted: boolean; connection_id: string }>(`/api/workspace/mcp/connections/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  oauthStart: (presetId: string, redirectUri: string) =>
+    request<{ url: string }>(`/api/workspace/connectors/${encodeURIComponent(presetId)}/oauth/start`, jsonPost({ redirect_uri: redirectUri })),
+  autonomy: () => request<Autonomy>("/api/assistant/autonomy"),
+  setAutonomy: (unrestricted: boolean, acknowledge = false) =>
+    request<Autonomy>("/api/assistant/autonomy", { ...jsonPut({ unrestricted, ...(unrestricted ? { acknowledge } : {}) }) }),
   resolveQuarantine: (id: number, action: "assign" | "dismiss", body: { job_id?: string; reviewer?: string }) =>
     request<Envelope>(`/api/workspace/quarantine/${id}/${action}`, jsonPost(body)),
   createJob: (body: JobCreateRequest, project?: string) => request<JobCreateResponse>("/api/jobs", jsonPost(body, project)),

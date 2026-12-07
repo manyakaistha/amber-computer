@@ -122,7 +122,8 @@ async def serve(a: argparse.Namespace) -> None:
         if a.transport == "stdio":
             await server.run_stdio_async()
         else:
-            await _serve_http(server, a.host, a.port, engine=engine, economics_dir=a.economics_dir)
+            await _serve_http(server, a.host, a.port, engine=engine, economics_dir=a.economics_dir,
+                              connectors_dir=str(Path(a.db).resolve().parent))
     finally:
         stop.set()
         await asyncio.wait([runner], timeout=5)
@@ -133,7 +134,7 @@ async def serve(a: argparse.Namespace) -> None:
 
 
 async def _serve_http(server, host: str, port: int, *, engine: Engine | None = None,
-                      economics_dir: str | None = None) -> None:
+                      economics_dir: str | None = None, connectors_dir: str | None = None) -> None:
     """Serve Streamable HTTP (+ the Mission Control ``/api`` read API), behind static bearer auth when AMBER_TOKEN is set."""
     import uvicorn
 
@@ -153,7 +154,8 @@ async def _serve_http(server, host: str, port: int, *, engine: Engine | None = N
         if os.environ.get("AMBER_VAULT_KEYS"):
             vault = Vault(id_store, Keyring.from_env(os.environ))
     if engine is not None:
-        app = mount_api(app, build_api(engine, server, economics_dir=economics_dir, identity_store=id_store, vault=vault))
+        app = mount_api(app, build_api(engine, server, economics_dir=economics_dir, identity_store=id_store, vault=vault,
+                                              connectors_dir=connectors_dir))
 
     identity_app = identity_auth_from_env(app, os.environ, engine, store=id_store)
     if identity_app is not None:

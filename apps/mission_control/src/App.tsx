@@ -24,6 +24,7 @@ import { UploadEvidence } from "./panels/UploadEvidence";
 import { JobFiles } from "./panels/JobFiles";
 import { ManagerInbox } from "./panels/ManagerInbox";
 import { WorkActivity, WorkMilestones, WorkResult } from "./panels/WorkStory";
+import { UnrestrictedBadge } from "./settings/UnrestrictedMode";
 import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
@@ -53,7 +54,7 @@ type Area =
   | "new";
 const AREAS: Area[] = ["chat", "jobs", "detail", "actions", "activity", "settings", "new"];
 // Old deep links: ?view=connections and ?view=setup now open the matching Settings section.
-const LEGACY_SETTINGS: Record<string, SettingsSection> = { connections: "connections", setup: "setup" };
+const LEGACY_SETTINGS: Record<string, SettingsSection> = { connections: "connections", setup: "setup", connectors: "connectors", autonomy: "autonomy" };
 const TABS: Tab[] = [
   "summary",
   "dag",
@@ -74,7 +75,7 @@ function readRoute() {
   const area = (legacy ? "settings" : view) as Area;
   const requested = (legacy ?? q.get("section")) as SettingsSection;
   return {
-    section: SETTINGS_SECTIONS.includes(requested) ? requested : ("connections" as SettingsSection),
+    section: SETTINGS_SECTIONS.includes(requested) ? requested : ("connectors" as SettingsSection),
     area: AREAS.includes(area) ? area : ("chat" as Area),
     tab: TABS.includes(tab) ? tab : ("summary" as Tab),
     job: q.get("job"),
@@ -120,7 +121,7 @@ export function App() {
   visited.current.add(route.area);
   const go = useCallback(
     (
-      target: Area | "connections" | "setup",
+      target: Area | "connections" | "setup" | "connectors" | "autonomy",
       job = route.job,
       tab: Tab = "summary",
       request: string | null = null,
@@ -341,6 +342,7 @@ export function App() {
           />
           <div className="topbar-tools">
             <div ref={setHistorySlot} className="topbar-history-slot" />
+            <UnrestrictedBadge className="topbar-unrestricted" onClick={() => go("settings", route.job, "summary", null, "autonomy")} />
             <button
               className="topbar-search"
               onClick={showPalette}
@@ -838,9 +840,11 @@ export function App() {
                 ["jobs", "All jobs", "jobs", ""],
                 ["activity", "What " + PRODUCT_NAME + " is doing", "activity", ""],
                 ["new", "Create a job", "plus", ""],
-                ["connections", "Connections", "connect", "Settings"],
+                ["connectors", "Connectors", "plug", "Settings"],
+                ["autonomy", "Unrestricted mode", "bolt", "Settings"],
+                ["connections", "Service health", "connect", "Settings"],
                 ["setup", "Workspace setup", "settings", "Settings"],
-              ] as [Area | "connections" | "setup", string, string, string][]
+              ] as [Area | "connections" | "setup" | "connectors" | "autonomy", string, string, string][]
             ).filter(([, name]) => name.toLowerCase().includes(needle));
             const matches = jobs.filter((j) => jobTitle(j).toLowerCase().includes(needle));
             return (

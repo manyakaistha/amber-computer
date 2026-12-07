@@ -3,6 +3,8 @@ import { TernMark } from "../brand/TernMark";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../shell/Icon";
+import { UnrestrictedBadge } from "../settings/UnrestrictedMode";
+import { ConnectorLogo } from "../settings/ConnectorLogo";
 import { decisionNeeded, workspaceCopy, WorkspaceText, workspaceTime } from "../ui";
 import { ActionCard, ReceiptView } from "./ActionCard";
 import {
@@ -14,6 +16,9 @@ import { ArrowDownGlyph, CircleButton, StopGlyph } from "./CircleButton";
 import { useVoiceSession } from "./useVoiceSession";
 import { VoicePill } from "./VoicePill";
 import { VoiceSim } from "./VoiceSim";
+
+const CONNECTOR_NAMES: Record<string, string> = { gmail: "Gmail", m365: "Outlook", slack: "Slack", jira: "Jira", linear: "Linear", custom: "custom server" };
+const connectorName = (id: string) => CONNECTOR_NAMES[id] ?? id;
 
 type Turn = {
   id: string;
@@ -565,6 +570,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       {drawer && (
         <header className="context-chat-heading">
           <div><strong>{job || `Ask ${PRODUCT_NAME}`}</strong><p><WorkspaceText text={[{ hitl: "Requests", summary: "Job overview", citations: "Evidence", dag: "Workflow", actions: "Inbox" }[context.view] ?? context.view, request?.display_title || request?.title || (context.request_id ? "Review request" : "")].filter(Boolean).join(" · ")} suppliers={suppliers} /></p></div>
+          <UnrestrictedBadge />
           <button type="button" className="btn ghost icon-only" aria-label="Close chat" onClick={onClose}><Icon name="close" /></button>
         </header>
       )}
@@ -643,6 +649,16 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                 {turn.answer ? (
                   <div className="amber-message">
                     <header className="answer-meta"><TernMark size={24} /><strong>{PRODUCT_NAME}</strong></header>
+                    {!!turn.answer.connectors_used?.length && (
+                      <p className="connectors-used" aria-label="Connected apps used for this answer">
+                        {turn.answer.connectors_used.map((u, i) => (
+                          <span key={i} className={`connector-used-chip${u.ok ? "" : " failed"}`}>
+                            <ConnectorLogo id={u.connector} label={connectorName(u.connector)} size="sm" />
+                            Used {connectorName(u.connector)} · <span className="mono">{u.tool}</span>{u.ok ? "" : " (failed)"}
+                          </span>
+                        ))}
+                      </p>
+                    )}
                     {!executed.length && !tapped.length && !outcomeOnly && summaryOf(turn.answer) && <p className="answer-summary"><WorkspaceText text={chatCopy(summaryOf(turn.answer))} suppliers={suppliers} /></p>}
                     {receipts.map(({ receipt, outcome }, index) =>
                       <ReceiptView key={index} receipt={receipt} summary={outcome?.text || (receipt.status === "APPROVED" ? "Approval recorded." : undefined)} suppliers={suppliers} />)}
