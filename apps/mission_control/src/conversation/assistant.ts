@@ -8,7 +8,10 @@ export type Context = {
 };
 export type ChatAction = {
   id: string;
-  kind: "open_review" | "start_job" | "answer_request" | "approve" | "reject" | "run_routine" | "review_request" | "open_job";
+  kind: "open_review" | "start_job" | "answer_request" | "approve" | "reject" | "run_routine" | "review_request" | "open_job" | "connector_call";
+  connector?: string;
+  tool?: string;
+  arguments?: Record<string, unknown>;
   label: string;
   title?: string;
   consequence?: string;
@@ -40,6 +43,8 @@ export type Reply = {
   review?: Review;
   routine_id?: string;
   outcome?: Outcome;
+  unrestricted?: boolean;
+  connectors_used?: { connector: string; tool: string; read_only: boolean; ok: boolean }[];
 };
 type BriefRequest = {
   hitl_id: string;
@@ -54,7 +59,7 @@ export type Brief = {
   actions: ChatAction[];
   total_requests: number;
   total_jobs: number;
-  status?: { chat: { available: boolean }; voice: { available: boolean } };
+  status?: { chat: { available: boolean }; voice: { available: boolean }; unrestricted?: boolean };
 };
 
 export function supplierNamesFor(requests: BriefRequest[], jobId?: string | null) {

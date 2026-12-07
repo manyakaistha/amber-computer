@@ -23,7 +23,6 @@ from amber_harness.core import EngineError
 from amber_harness.engine import Engine, cancel_record
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for
-from amber_harness.llm import structured_llm_from_env
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
 from amber_harness.planner.adaptive import adaptive_planner_enabled, plan_adaptive
 from amber_harness.planner.catalog_planner import catalog_planner_enabled, compose_plan
@@ -36,6 +35,7 @@ from mcp.server import MCPServer
 from mcp.shared.subscriptions import ResourceUpdated
 from mcp_types import ToolAnnotations
 
+from amberd.autonomy import planner_router
 from amberd.kill import USER_KILL, kill_warnings
 
 SERVER = "amber-computer"
@@ -67,7 +67,8 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
                  router: Any = "env") -> MCPServer:
     s = MCPServer(name=SERVER, version=VERSION, instructions=INSTRUCTIONS)
     if isinstance(router, str) and router == "env":  # an explicit router (or None) is for tests / embedding; default = env
-        router = structured_llm_from_env() if os.environ.get("AMBER_LLM_PROVIDERS") else None
+        # per call: the larger model while Unrestricted mode is on for the caller's tenant (budget.wrap still guards it)
+        router = planner_router(engine.store) if os.environ.get("AMBER_LLM_PROVIDERS") else None
     goal_schema = goal_validator()
 
     async def goal_spec_of(job_id: str) -> dict[str, Any]:

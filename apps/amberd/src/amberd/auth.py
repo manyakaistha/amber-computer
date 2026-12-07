@@ -31,6 +31,15 @@ from amberd.identity.store import IdentityStore
 from amberd.workspace_store import MAX_ATTACHMENT_BYTES
 
 
+OAUTH_CALLBACK_PATH = "/api/workspace/connectors/oauth/callback"
+
+
+def _is_oauth_callback(scope: Scope) -> bool:
+    """The provider's browser redirect carries no bearer token; its single-use ``state`` (issued by an authenticated
+    ``oauth/start``, 10 minute TTL) is the credential."""
+    return scope["method"] == "GET" and scope["path"] == OAUTH_CALLBACK_PATH
+
+
 class BearerAuth:
     def __init__(self, app: ASGIApp, token: str) -> None:
         if not token or token != token.strip():
@@ -45,6 +54,9 @@ class BearerAuth:
             return
         if scope["type"] != "http":  # amberd serves no websockets; refuse rather than pass through
             await send({"type": "websocket.close", "code": 1008})
+            return
+        if _is_oauth_callback(scope):
+            await self.app(scope, receive, send)
             return
         authorizations = [
             value for name, value in scope["headers"] if name.lower() == b"authorization"
@@ -107,8 +119,10 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
     if parts[:1] == ["assistant"]:
         rest = parts[1:]
+        if method == "PUT" and rest == ["autonomy"]:  # switches off human approvals for the tenant: approvers/admins only
+            return Permission.APPROVE_ACTION, "ADMIN_ANY", None  # held in at least one visible project
         if (
-            (method == "GET" and rest in (["brief"], ["threads"], ["routines"], ["speak", "status"]))
+            (method == "GET" and rest in (["autonomy"], ["brief"], ["threads"], ["routines"], ["speak", "status"]))
             or (method in ("GET", "DELETE") and len(rest) == 2 and rest[0] == "threads")
             or (method == "POST" and (
                 rest in (["chat"], ["transcribe"], ["speak"], ["voice", "simulate"], ["routines", "detect"])
@@ -137,17 +151,26 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
                 return Permission.READ, "LIST_ITEMS_JOB", None
             if rest == ["quarantine"]:
                 return Permission.READ, "LIST_ITEMS_PROJECT", None
-            if rest == ["mcp", "connections"]:
+            if rest in (["mcp", "connections"], ["connectors"]):
                 return Permission.READ, "LIST_CONNECTIONS", None
+            if rest == ["mcp", "tools"]:
+                return Permission.READ, "PROJECT_HDR", None  # tools of the connections in the X-Amber-Project project
             if rest == ["projects"]:
                 return Permission.READ, "LIST_PROJECTS", None
             if rest == ["connections", "health"]:
                 return Permission.ADMIN_CONNECTIONS, "ADMIN_ANY", None  # registry health is global: admins only
+        elif method == "DELETE":
+            if len(rest) == 3 and rest[:2] == ["mcp", "connections"]:
+                return Permission.ADMIN_CONNECTIONS, "mcpconn", rest[2]
         elif method == "POST":
             if rest == ["mcp", "connections"]:
                 return Permission.ADMIN_CONNECTIONS, "PROJECT_HDR", None
             if len(rest) == 4 and rest[:2] == ["mcp", "connections"] and rest[3] == "check":
                 return Permission.ADMIN_CONNECTIONS, "mcpconn", rest[2]
+            if len(rest) == 4 and rest[:2] == ["mcp", "connections"] and rest[3] == "call":
+                return Permission.UPDATE_RECORD, "mcpconn", rest[2]  # write tools are further gated by Unrestricted mode
+            if len(rest) == 4 and rest[0] == "connectors" and rest[2:] == ["oauth", "start"]:
+                return Permission.ADMIN_CONNECTIONS, "PROJECT_HDR", None
             if len(rest) == 3 and rest[0] == "quarantine" and rest[2] in ("assign", "dismiss"):
                 return Permission.UPDATE_RECORD, "quarantine", rest[1]
         raise _Deny(403, "ROUTE_NOT_ALLOWED", "route is not available to tenant-scoped principals")
@@ -224,6 +247,9 @@ class IdentityAuth:
             return
         if scope["type"] != "http":
             await send({"type": "websocket.close", "code": 1008})
+            return
+        if _is_oauth_callback(scope):
+            await self.app(scope, receive, send)
             return
         try:
             p = self._authenticate(scope)
@@ -317,9 +343,10 @@ class IdentityAuth:
 
                 scope["state"]["amber_assistant_authorize"] = authorize_assistant_write
                 scope["state"]["amber_assistant_register_job"] = register_assistant_job
-            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body and not _ATTACHMENT_PATH.fullmatch(path):
+            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR", "mcpconn") and body and not _ATTACHMENT_PATH.fullmatch(path):
                 force = (("resolved_by",) if kind == "hitl" or path.endswith("/reconcile") else ("reviewer",) if kind == "quarantine"
                          else ("connected_by",) if path.endswith("/mcp/connections") else
+                         ("actor",) if path.endswith("/call") else
                          ("assigned_by",) if path.endswith("/owner") else
                          ("requested_by",) if path.endswith("/steer") else ())
                 new_body = self._stamp(p, body, force)
