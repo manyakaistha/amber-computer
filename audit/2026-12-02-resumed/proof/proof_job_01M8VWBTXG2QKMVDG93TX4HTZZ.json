@@ -1,0 +1,1460 @@
+{
+  "chains": [
+    {
+      "approval": {
+        "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+        "resolved_at": "2026-12-02T17:20:47.676Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve 5 submittal follow-up email(s)"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:47.687Z",
+        "connector": "email",
+        "external_ref": "<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>",
+        "idem_key": "401789cb7b6089647b4d8680596f7148c9f466fee580a09ee2f201f7b0ce4564",
+        "mode": "COMMIT",
+        "node_id": "chase",
+        "phase": "chase",
+        "prepared_at": "2026-12-02T17:20:47.683Z",
+        "status": "COMMITTED",
+        "vendor": null
+      },
+      "evidence": {
+        "approval_node": "hitl_followups",
+        "evidence_revision": "38b56197d90ac2ada49294a93b6a3554f5fda5b742503747c5d24de0e5833481",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          },
+          {
+            "read_key": "late",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:923655d0663e894b921a2b1b36107ceab1217e65f462ab6779cd0251e08c3d39"
+          },
+          {
+            "read_key": "need_date",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_key": "parties",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:26c16d1f09149357c4b22b9b702dfebf0352259c848fdcc3ee5f83085fdac40b"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Status as of 2027-03-01: the following 2 submittal(s) are open and more than 7 days past due, and the next action is with ARCHITECT.\n\n- 26 05 26-001 | spec 26 05 26 | Grounding layout drawings | status IN_REVIEW | due 2027-02-19 (10 days overdue)\n- 26 05 33-001 | spec 26 05 33 | Raceway routing coordination drawings | status REVISE_RESUBMIT | due 2027-02-04 (25 days overdue)\n\nPlease reply with the current status and a committed date for each item.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "401789cb7b6089647b4d8680596f7148c9f466fee580a09ee2f201f7b0ce4564",
+        "in_reply_to": null,
+        "message_id": "<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>",
+        "subject": "Overdue submittals (2) awaiting ARCHITECT as of 2027-03-01",
+        "thread_id": "<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>",
+        "to_addrs": "[\"architect@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:47.683292Z",
+        "expires_at": "2026-12-03T17:20:47.676463Z",
+        "minted_at": "2026-12-02T17:20:47.676463Z",
+        "packet_hash": "007a353cf4539fe35eb88b46b0581a27a0007e695b6db3d0d259c5f49ed71953",
+        "receipt_id": "rcpt_ce79033ecc6a0be3bbde24f7",
+        "request_hash": "30d301f549684e5ea38edd1a5128005fe5ebee192710ae3334f062d2e30371e2",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+        "resolved_at": "2026-12-02T17:20:47.676Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve 5 submittal follow-up email(s)"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:47.691Z",
+        "connector": "email",
+        "external_ref": "<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>",
+        "idem_key": "0546557077b827c6e22d72daf4d080eb4a9df1226adfe879126b510ed7abb5e8",
+        "mode": "COMMIT",
+        "node_id": "chase",
+        "phase": "chase",
+        "prepared_at": "2026-12-02T17:20:47.688Z",
+        "status": "COMMITTED",
+        "vendor": null
+      },
+      "evidence": {
+        "approval_node": "hitl_followups",
+        "evidence_revision": "38b56197d90ac2ada49294a93b6a3554f5fda5b742503747c5d24de0e5833481",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          },
+          {
+            "read_key": "late",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:923655d0663e894b921a2b1b36107ceab1217e65f462ab6779cd0251e08c3d39"
+          },
+          {
+            "read_key": "need_date",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_key": "parties",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:26c16d1f09149357c4b22b9b702dfebf0352259c848fdcc3ee5f83085fdac40b"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Status as of 2027-03-01: the following 1 submittal(s) are open and more than 7 days past due, and the next action is with ENGINEER.\n\n- 26 23 00-006 | spec 26 23 00 | Seismic anchorage calculations | status IN_REVIEW | due 2027-02-20 (9 days overdue)\n\nSpec 26 23 00 items gate package SWG-480V-DC02: schedule task PR-SWGR-2A-DLV must finish by 2027-12-01.\n\nPlease reply with the current status and a committed date for each item.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "0546557077b827c6e22d72daf4d080eb4a9df1226adfe879126b510ed7abb5e8",
+        "in_reply_to": null,
+        "message_id": "<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>",
+        "subject": "Overdue submittals (1) awaiting ENGINEER as of 2027-03-01",
+        "thread_id": "<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>",
+        "to_addrs": "[\"engineer@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:47.688177Z",
+        "expires_at": "2026-12-03T17:20:47.676463Z",
+        "minted_at": "2026-12-02T17:20:47.676463Z",
+        "packet_hash": "007a353cf4539fe35eb88b46b0581a27a0007e695b6db3d0d259c5f49ed71953",
+        "receipt_id": "rcpt_be471171fe78ef0039697d94",
+        "request_hash": "1e3df2cd8b5434faa79dcb4e75e2bdbe0bb41488b7f9cc9da52ced5edb7f5b0d",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+        "resolved_at": "2026-12-02T17:20:47.676Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve 5 submittal follow-up email(s)"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:47.694Z",
+        "connector": "email",
+        "external_ref": "<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>",
+        "idem_key": "d7300c92fa25a0f5bdd4fda64bd5bbe8c23e1c574f7546a5eb5e579e76206f93",
+        "mode": "COMMIT",
+        "node_id": "chase",
+        "phase": "chase",
+        "prepared_at": "2026-12-02T17:20:47.691Z",
+        "status": "COMMITTED",
+        "vendor": null
+      },
+      "evidence": {
+        "approval_node": "hitl_followups",
+        "evidence_revision": "38b56197d90ac2ada49294a93b6a3554f5fda5b742503747c5d24de0e5833481",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          },
+          {
+            "read_key": "late",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:923655d0663e894b921a2b1b36107ceab1217e65f462ab6779cd0251e08c3d39"
+          },
+          {
+            "read_key": "need_date",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_key": "parties",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:26c16d1f09149357c4b22b9b702dfebf0352259c848fdcc3ee5f83085fdac40b"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Status as of 2027-03-01: the following 2 submittal(s) are open and more than 7 days past due, and the next action is with GC.\n\n- 26 23 00-004 | spec 26 23 00 | Warranty and O&M documentation | status SUBMITTED | due 2027-02-21 (8 days overdue)\n- 26 23 00-005 | spec 26 23 00 | Factory test procedures review | status IN_REVIEW | due 2027-02-14 (15 days overdue)\n\nSpec 26 23 00 items gate package SWG-480V-DC02: schedule task PR-SWGR-2A-DLV must finish by 2027-12-01.\n\nPlease reply with the current status and a committed date for each item.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "d7300c92fa25a0f5bdd4fda64bd5bbe8c23e1c574f7546a5eb5e579e76206f93",
+        "in_reply_to": null,
+        "message_id": "<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>",
+        "subject": "Overdue submittals (2) awaiting GC as of 2027-03-01",
+        "thread_id": "<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>",
+        "to_addrs": "[\"gc@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:47.691604Z",
+        "expires_at": "2026-12-03T17:20:47.676463Z",
+        "minted_at": "2026-12-02T17:20:47.676463Z",
+        "packet_hash": "007a353cf4539fe35eb88b46b0581a27a0007e695b6db3d0d259c5f49ed71953",
+        "receipt_id": "rcpt_f3e547e681f65b06c765b751",
+        "request_hash": "5ced6dd6bfc38d6bcc4103ba3950d7808bbe1936db5d39362b94082a062e0169",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+        "resolved_at": "2026-12-02T17:20:47.676Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve 5 submittal follow-up email(s)"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:47.697Z",
+        "connector": "email",
+        "external_ref": "<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>",
+        "idem_key": "7775fa58566eaccc4239cb506d8c2220d359680768d8509e2bbf18b02077436a",
+        "mode": "COMMIT",
+        "node_id": "chase",
+        "phase": "chase",
+        "prepared_at": "2026-12-02T17:20:47.694Z",
+        "status": "COMMITTED",
+        "vendor": null
+      },
+      "evidence": {
+        "approval_node": "hitl_followups",
+        "evidence_revision": "38b56197d90ac2ada49294a93b6a3554f5fda5b742503747c5d24de0e5833481",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          },
+          {
+            "read_key": "late",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:923655d0663e894b921a2b1b36107ceab1217e65f462ab6779cd0251e08c3d39"
+          },
+          {
+            "read_key": "need_date",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_key": "parties",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:26c16d1f09149357c4b22b9b702dfebf0352259c848fdcc3ee5f83085fdac40b"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Status as of 2027-03-01: the following 1 submittal(s) are open and more than 7 days past due, and the next action is with OWNER.\n\n- 26 24 13-001 | spec 26 24 13 | Switchboard prequalification data package | status SUBMITTED | due 2027-01-20 (40 days overdue)\n\nPlease reply with the current status and a committed date for each item.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "7775fa58566eaccc4239cb506d8c2220d359680768d8509e2bbf18b02077436a",
+        "in_reply_to": null,
+        "message_id": "<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>",
+        "subject": "Overdue submittals (1) awaiting OWNER as of 2027-03-01",
+        "thread_id": "<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>",
+        "to_addrs": "[\"owner@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:47.694825Z",
+        "expires_at": "2026-12-03T17:20:47.676463Z",
+        "minted_at": "2026-12-02T17:20:47.676463Z",
+        "packet_hash": "007a353cf4539fe35eb88b46b0581a27a0007e695b6db3d0d259c5f49ed71953",
+        "receipt_id": "rcpt_239c3dc7226cc748c34e2d9e",
+        "request_hash": "74afbf8897ab1fe867efca7b6443ef0e4c0b820a467a8f9af7e87957f7b79150",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+        "resolved_at": "2026-12-02T17:20:47.676Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve 5 submittal follow-up email(s)"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:47.700Z",
+        "connector": "email",
+        "external_ref": "<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>",
+        "idem_key": "c19ad747ddbc1f6b473282e51dae0ae052e3b6a8c98be1ee79546e925592d7a9",
+        "mode": "COMMIT",
+        "node_id": "chase",
+        "phase": "chase",
+        "prepared_at": "2026-12-02T17:20:47.697Z",
+        "status": "COMMITTED",
+        "vendor": null
+      },
+      "evidence": {
+        "approval_node": "hitl_followups",
+        "evidence_revision": "38b56197d90ac2ada49294a93b6a3554f5fda5b742503747c5d24de0e5833481",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          },
+          {
+            "read_key": "late",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:923655d0663e894b921a2b1b36107ceab1217e65f462ab6779cd0251e08c3d39"
+          },
+          {
+            "read_key": "need_date",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_key": "parties",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:26c16d1f09149357c4b22b9b702dfebf0352259c848fdcc3ee5f83085fdac40b"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Status as of 2027-03-01: the following 3 submittal(s) are open and more than 7 days past due, and the next action is with V-A.\n\n- 26 23 00-001 | spec 26 23 00 | Switchgear product data | status NOT_SUBMITTED | due 2027-02-08 (21 days overdue)\n- 26 23 00-002 | spec 26 23 00 | Switchgear shop drawings | status REVISE_RESUBMIT | due 2027-02-17 (12 days overdue)\n- 26 23 00-003 | spec 26 23 00 | Short-circuit and coordination study inputs | status NOT_SUBMITTED | due 2027-01-30 (30 days overdue)\n\nSpec 26 23 00 items gate package SWG-480V-DC02: schedule task PR-SWGR-2A-DLV must finish by 2027-12-01.\n\nPlease reply with the current status and a committed date for each item.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "c19ad747ddbc1f6b473282e51dae0ae052e3b6a8c98be1ee79546e925592d7a9",
+        "in_reply_to": null,
+        "message_id": "<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>",
+        "subject": "Overdue submittals (3) awaiting V-A as of 2027-03-01",
+        "thread_id": "<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>",
+        "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:47.697915Z",
+        "expires_at": "2026-12-03T17:20:47.676463Z",
+        "minted_at": "2026-12-02T17:20:47.676463Z",
+        "packet_hash": "007a353cf4539fe35eb88b46b0581a27a0007e695b6db3d0d259c5f49ed71953",
+        "receipt_id": "rcpt_c8d68ecac97aa82f430568a2",
+        "request_hash": "733d2bbbd861b240c2c7107b9c4245d819aa0c59a7f63af3996bbf2991394096",
+        "status": "CONSUMED"
+      }
+    }
+  ],
+  "checks": {
+    "approvals_reopened_after_receipt_expiry": 0,
+    "committed_effects_without_consumed_receipt": 0,
+    "committed_effects_without_provider_row": 0,
+    "provider_rows_without_ledger_row": 5,
+    "receipts_consumed": 5,
+    "receipts_minted": 5,
+    "repeated_logical_sends": 1
+  },
+  "clock_note": "recorded_at is wall time; engine-clock (simulated) instants are in waits.wake_at, NODE_WOKEN.payload.at, receipts.minted_at/expires_at",
+  "created_at": "2026-12-02T17:20:47.536Z",
+  "goal_text": "Chase every submittal more than a week late",
+  "job_id": "job_01M8VWBTXG2QKMVDG93TX4HTZZ",
+  "logical_sends": [
+    {
+      "action": "send_email",
+      "connector": "email",
+      "count": 5,
+      "phase": "chase",
+      "vendor": null
+    }
+  ],
+  "outcome": "COMPLETED",
+  "outcomes": {
+    "handed_off": [],
+    "met": [
+      "email/send_email by chase (<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>)",
+      "email/send_email by chase (<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>)",
+      "email/send_email by chase (<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>)",
+      "email/send_email by chase (<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>)",
+      "email/send_email by chase (<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>)"
+    ]
+  },
+  "provider_deltas": {
+    "mail_messages": {
+      "count": 9,
+      "outbound": 9,
+      "rows": [
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "d6d3681d301879e5d67c5e9765f64eb49beacc77ae9541fd7dba8d66ebb5be37",
+          "message_id": "<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "9a8039e48bb165b3a9b4e35b7e74c1687aca026e4bf241f54950424e587ba4f4",
+          "message_id": "<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@meridian-power-systems.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "20fb0d06ad8b2c6e751b22d14d342978d5f4e12e8be440810df6dba309785e50",
+          "message_id": "<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@cobalt-switchgear-co.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "44686a26e1a27638f5a6a3d751cbf2a6f13b5224fb2b1461a479cb185bb3ce48",
+          "message_id": "<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@ridgeway-electric-mfg.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "401789cb7b6089647b4d8680596f7148c9f466fee580a09ee2f201f7b0ce4564",
+          "message_id": "<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>",
+          "subject": "Overdue submittals (2) awaiting ARCHITECT as of 2027-03-01",
+          "to_addrs": "[\"architect@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "0546557077b827c6e22d72daf4d080eb4a9df1226adfe879126b510ed7abb5e8",
+          "message_id": "<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>",
+          "subject": "Overdue submittals (1) awaiting ENGINEER as of 2027-03-01",
+          "to_addrs": "[\"engineer@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "d7300c92fa25a0f5bdd4fda64bd5bbe8c23e1c574f7546a5eb5e579e76206f93",
+          "message_id": "<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>",
+          "subject": "Overdue submittals (2) awaiting GC as of 2027-03-01",
+          "to_addrs": "[\"gc@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "7775fa58566eaccc4239cb506d8c2220d359680768d8509e2bbf18b02077436a",
+          "message_id": "<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>",
+          "subject": "Overdue submittals (1) awaiting OWNER as of 2027-03-01",
+          "to_addrs": "[\"owner@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "c19ad747ddbc1f6b473282e51dae0ae052e3b6a8c98be1ee79546e925592d7a9",
+          "message_id": "<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>",
+          "subject": "Overdue submittals (3) awaiting V-A as of 2027-03-01",
+          "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]"
+        }
+      ]
+    },
+    "purchase_orders": {
+      "count": 1,
+      "rows": [
+        {
+          "amount_usd": 1294350,
+          "created_at": "2026-12-02T17:20:47Z",
+          "idempotency_key": "f981227ee491087af5f8bca0a5448b35237977412737a24db40c65c0e9232d89",
+          "po_number": "PO-DC02-000123",
+          "status": "DRAFT",
+          "vendor_id": "V-B"
+        }
+      ]
+    }
+  },
+  "status": "SUCCEEDED",
+  "tickets": [
+    {
+      "created_at": "2026-12-02T17:20:47.592Z",
+      "effects": [
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "chase",
+          "request_hash": "1e3df2cd8b5434faa79dcb4e75e2bdbe0bb41488b7f9cc9da52ced5edb7f5b0d",
+          "subject": "Overdue submittals (1) awaiting ENGINEER as of 2027-03-01",
+          "to_addrs": [
+            "engineer@project-alpha-data-center-phase-2.sandbox.invalid"
+          ],
+          "vendor_id": null
+        },
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "chase",
+          "request_hash": "30d301f549684e5ea38edd1a5128005fe5ebee192710ae3334f062d2e30371e2",
+          "subject": "Overdue submittals (2) awaiting ARCHITECT as of 2027-03-01",
+          "to_addrs": [
+            "architect@project-alpha-data-center-phase-2.sandbox.invalid"
+          ],
+          "vendor_id": null
+        },
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "chase",
+          "request_hash": "5ced6dd6bfc38d6bcc4103ba3950d7808bbe1936db5d39362b94082a062e0169",
+          "subject": "Overdue submittals (2) awaiting GC as of 2027-03-01",
+          "to_addrs": [
+            "gc@project-alpha-data-center-phase-2.sandbox.invalid"
+          ],
+          "vendor_id": null
+        },
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "chase",
+          "request_hash": "733d2bbbd861b240c2c7107b9c4245d819aa0c59a7f63af3996bbf2991394096",
+          "subject": "Overdue submittals (3) awaiting V-A as of 2027-03-01",
+          "to_addrs": [
+            "rfq@northline-electrical-supply.sandbox.invalid"
+          ],
+          "vendor_id": null
+        },
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "chase",
+          "request_hash": "74afbf8897ab1fe867efca7b6443ef0e4c0b820a467a8f9af7e87957f7b79150",
+          "subject": "Overdue submittals (1) awaiting OWNER as of 2027-03-01",
+          "to_addrs": [
+            "owner@project-alpha-data-center-phase-2.sandbox.invalid"
+          ],
+          "vendor_id": null
+        }
+      ],
+      "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+      "node_id": "hitl_followups",
+      "resolved_at": "2026-12-02T17:20:47.676Z",
+      "resolved_by": "script:alpha-reviewer",
+      "severity": "HIGH",
+      "status": "APPROVED",
+      "title": "Approve 5 submittal follow-up email(s)",
+      "trigger_type": "IRREVERSIBLE_ACTION"
+    }
+  ],
+  "timeline": [
+    {
+      "actor": "caller",
+      "causation_seq": null,
+      "event_type": "JOB_CREATED",
+      "node_id": null,
+      "payload": {
+        "goal_spec": {
+          "job_type": "chase_late_submittals",
+          "objective": "Chase every submittal more than a week late",
+          "package_id": "SWG-480V-DC02",
+          "spec_section": "26 23 00"
+        },
+        "goal_text": "Chase every submittal more than a week late"
+      },
+      "recorded_at": "2026-12-02T17:20:47.536Z",
+      "seq": 269
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "PLAN_COMPILED",
+      "node_id": null,
+      "payload": {
+        "edge_count": 16,
+        "node_count": 14
+      },
+      "recorded_at": "2026-12-02T17:20:47.537Z",
+      "seq": 270
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_context",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.537Z",
+      "seq": 271
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "directory",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.538Z",
+      "seq": 272
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "need_date",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.538Z",
+      "seq": 273
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "parties",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.538Z",
+      "seq": 274
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_context",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.538Z",
+      "seq": 275
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "directory",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.538Z",
+      "seq": 276
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "need_date",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.538Z",
+      "seq": 277
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "parties",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.538Z",
+      "seq": 278
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "directory",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBTXK7H76XCV9ACRNWS0H",
+        "server": "mcp-erp",
+        "span_id": "span_01M8VWBTXKRWGWB0FEEEKTK8C3",
+        "tool": "list_vendors"
+      },
+      "recorded_at": "2026-12-02T17:20:47.539Z",
+      "seq": 279
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "need_date",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBTXKK71SK1MGQ7E9WRJ2",
+        "server": "mcp-schedule",
+        "span_id": "span_01M8VWBTXKS2FWMCY0ZW9BF7B7",
+        "tool": "need_date"
+      },
+      "recorded_at": "2026-12-02T17:20:47.539Z",
+      "seq": 280
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "parties",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBTXKYGRMDT3H6SQZ78D7",
+        "server": "mcp-erp",
+        "span_id": "span_01M8VWBTXKYHQ3T629A53B66FC",
+        "tool": "list_project_parties"
+      },
+      "recorded_at": "2026-12-02T17:20:47.540Z",
+      "seq": 281
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_context",
+      "payload": {
+        "wait_id": "wait_EQHS393XBNJZ07N8NKXX00HMBE",
+        "wait_kind": "EVENT",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.543Z",
+      "seq": 282
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "directory",
+      "payload": {
+        "output_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.545Z",
+      "seq": 283
+    },
+    {
+      "actor": "external:document_uploaded",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:f5da7a22b7a0bcd68fe199fc3e8b2e72f7dcc225a1726790c05a975c1e3946e0"
+        ],
+        "dedupe_key": "window:2027-03-01:7",
+        "event_kind": "document_uploaded",
+        "payload": {
+          "kind": "submittal_context"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:47.546Z",
+      "seq": 284
+    },
+    {
+      "actor": "system",
+      "causation_seq": 284,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:f5da7a22b7a0bcd68fe199fc3e8b2e72f7dcc225a1726790c05a975c1e3946e0",
+        "logical_name": "submittal_context",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.546Z",
+      "seq": 285
+    },
+    {
+      "actor": "system",
+      "causation_seq": 284,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_context",
+      "payload": {
+        "by_seq": 284,
+        "wait_id": "wait_EQHS393XBNJZ07N8NKXX00HMBE"
+      },
+      "recorded_at": "2026-12-02T17:20:47.546Z",
+      "seq": 286
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_context",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:47.565Z",
+      "seq": 287
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "parties",
+      "payload": {
+        "output_ref": "sha256:26c16d1f09149357c4b22b9b702dfebf0352259c848fdcc3ee5f83085fdac40b",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.567Z",
+      "seq": 288
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "need_date",
+      "payload": {
+        "output_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.568Z",
+      "seq": 289
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_context",
+      "payload": {
+        "output_ref": "sha256:e4a08962afd6e1111c7d3dbfd388de2e8347577c2c3dbe3d5ea7867f9605ad26",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.569Z",
+      "seq": 290
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "window",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.570Z",
+      "seq": 291
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "window",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.570Z",
+      "seq": 292
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "window",
+      "payload": {
+        "output_ref": "sha256:13c9df9cd6eb5b6f78dd73ee8525151364552b4b686ef911d5e39dff3dcebd75",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.571Z",
+      "seq": 293
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "late",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.571Z",
+      "seq": 294
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "late",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.571Z",
+      "seq": 295
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "late",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBTYM9EJ21WSKJ8A9W8ZS",
+        "server": "mcp-erp",
+        "span_id": "span_01M8VWBTYMNHD0K5142XEXX55X",
+        "tool": "list_submittals"
+      },
+      "recorded_at": "2026-12-02T17:20:47.572Z",
+      "seq": 296
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "late",
+      "payload": {
+        "output_ref": "sha256:923655d0663e894b921a2b1b36107ceab1217e65f462ab6779cd0251e08c3d39",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.590Z",
+      "seq": 297
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_followups",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.590Z",
+      "seq": 298
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_followups",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.591Z",
+      "seq": 299
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "hitl_followups",
+      "payload": {
+        "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+        "severity": "HIGH",
+        "title": "Approve 5 submittal follow-up email(s)",
+        "trigger_type": "IRREVERSIBLE_ACTION"
+      },
+      "recorded_at": "2026-12-02T17:20:47.592Z",
+      "seq": 300
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "hitl_followups",
+      "payload": {
+        "wait_id": "wait_7PQW9W4DSARNSRGX9SME1RZ4R6",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.592Z",
+      "seq": 301
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "hitl_followups",
+      "payload": {
+        "hitl_id": "hitl_EBCSJ22SWXWQ2EGW7Z3S1SEARF",
+        "resolution": {
+          "comment": null,
+          "constraint_patch": null,
+          "decision": "approve",
+          "option_id": null,
+          "resolved_by": "script:alpha-reviewer"
+        },
+        "status": "APPROVED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.676Z",
+      "seq": 302
+    },
+    {
+      "actor": "system",
+      "causation_seq": 302,
+      "event_type": "NODE_WOKEN",
+      "node_id": "hitl_followups",
+      "payload": {
+        "by_seq": 302,
+        "wait_id": "wait_7PQW9W4DSARNSRGX9SME1RZ4R6"
+      },
+      "recorded_at": "2026-12-02T17:20:47.676Z",
+      "seq": 303
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_followups",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:47.678Z",
+      "seq": 304
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "hitl_followups",
+      "payload": {
+        "output_ref": "sha256:c56a9e25f622fca902ed582ed719e96d83c9b7fc7a28de35a3b5309bad0d4d6b",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.681Z",
+      "seq": 305
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "chase",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.681Z",
+      "seq": 306
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "chase",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.682Z",
+      "seq": 307
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "chase",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "401789cb7b6089647b4d8680596f7148c9f466fee580a09ee2f201f7b0ce4564",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:47.683Z",
+      "seq": 308
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "chase",
+      "payload": {
+        "external_ref": "<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>",
+        "key": "401789cb7b6089647b4d8680596f7148c9f466fee580a09ee2f201f7b0ce4564",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:47.687Z",
+      "seq": 309
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "chase",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "0546557077b827c6e22d72daf4d080eb4a9df1226adfe879126b510ed7abb5e8",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:47.688Z",
+      "seq": 310
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "chase",
+      "payload": {
+        "external_ref": "<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>",
+        "key": "0546557077b827c6e22d72daf4d080eb4a9df1226adfe879126b510ed7abb5e8",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:47.691Z",
+      "seq": 311
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "chase",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "d7300c92fa25a0f5bdd4fda64bd5bbe8c23e1c574f7546a5eb5e579e76206f93",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:47.691Z",
+      "seq": 312
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "chase",
+      "payload": {
+        "external_ref": "<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>",
+        "key": "d7300c92fa25a0f5bdd4fda64bd5bbe8c23e1c574f7546a5eb5e579e76206f93",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:47.694Z",
+      "seq": 313
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "chase",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "7775fa58566eaccc4239cb506d8c2220d359680768d8509e2bbf18b02077436a",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:47.694Z",
+      "seq": 314
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "chase",
+      "payload": {
+        "external_ref": "<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>",
+        "key": "7775fa58566eaccc4239cb506d8c2220d359680768d8509e2bbf18b02077436a",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:47.697Z",
+      "seq": 315
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "chase",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "c19ad747ddbc1f6b473282e51dae0ae052e3b6a8c98be1ee79546e925592d7a9",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:47.697Z",
+      "seq": 316
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "chase",
+      "payload": {
+        "external_ref": "<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>",
+        "key": "c19ad747ddbc1f6b473282e51dae0ae052e3b6a8c98be1ee79546e925592d7a9",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:47.700Z",
+      "seq": 317
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "chase",
+      "payload": {
+        "output_ref": "sha256:635470504d739c1b2ae4ea35cda9144103d20f3a4481f69bcb2bc98f4f869b65",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.701Z",
+      "seq": 318
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "replies",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.701Z",
+      "seq": 319
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "report",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.701Z",
+      "seq": 320
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "replies",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.702Z",
+      "seq": 321
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "report",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.702Z",
+      "seq": 322
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "replies",
+      "payload": {
+        "output_ref": "sha256:7582256efcaa47e4170f4c3210d704008be6fb6cfc9036b033507a80657cf215",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.702Z",
+      "seq": 323
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "exposure",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.703Z",
+      "seq": 324
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "exposure",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.703Z",
+      "seq": 325
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "report",
+      "payload": {
+        "output_ref": "sha256:9f502e4044004c9925f836990b41c6fee5f9dd62231ce52020985c8024720525",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.703Z",
+      "seq": 326
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "exposure",
+      "payload": {
+        "output_ref": "sha256:7582256efcaa47e4170f4c3210d704008be6fb6cfc9036b033507a80657cf215",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.704Z",
+      "seq": 327
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_log",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.704Z",
+      "seq": 328
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_log",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.705Z",
+      "seq": 329
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "hitl_log",
+      "payload": {
+        "output_ref": "sha256:334231190ad8d0745201cbb1bcd88808edf5aa989aa94fef6cf5d425f99b8ab4",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.705Z",
+      "seq": 330
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "log_update",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.705Z",
+      "seq": 331
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "log_update",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.706Z",
+      "seq": 332
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "log_update",
+      "payload": {
+        "output_ref": "sha256:b7dcb9b64a2291ac39d3c764231df603d004a0674209c393f606f09a2472b08a",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.707Z",
+      "seq": 333
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "reply_report",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.707Z",
+      "seq": 334
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "reply_report",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.707Z",
+      "seq": 335
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "reply_report",
+      "payload": {
+        "output_ref": "sha256:365b606bedbf0399935eece10ed41a92fb6c1d18245af0b87f85611ed6cdefeb",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.708Z",
+      "seq": 336
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "JOB_SUCCEEDED",
+      "node_id": null,
+      "payload": {},
+      "recorded_at": "2026-12-02T17:20:47.708Z",
+      "seq": 337
+    }
+  ],
+  "waits": [
+    {
+      "node_id": "await_context",
+      "satisfied_by": 284,
+      "status": "SATISFIED",
+      "wait_id": "wait_EQHS393XBNJZ07N8NKXX00HMBE",
+      "wait_kind": "EVENT",
+      "wake_at": null
+    },
+    {
+      "node_id": "hitl_followups",
+      "satisfied_by": 302,
+      "status": "SATISFIED",
+      "wait_id": "wait_7PQW9W4DSARNSRGX9SME1RZ4R6",
+      "wait_kind": "HITL",
+      "wake_at": null
+    }
+  ]
+}

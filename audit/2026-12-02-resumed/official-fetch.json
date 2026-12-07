@@ -1,0 +1,14 @@
+[
+  {
+    "url": "https://kaya-ai-grand-challenge.devpost.com/details/dates",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "url": "https://kaya-ai-grand-challenge.devpost.com/rules",
+    "error": "HTTP Error 403: Forbidden"
+  },
+  {
+    "url": "https://kaya-ai-grand-challenge.devpost.com/",
+    "error": "HTTP Error 403: Forbidden"
+  }
+]

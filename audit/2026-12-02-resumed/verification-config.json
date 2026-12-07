@@ -1,0 +1,38 @@
+{
+  "sha": "196d7218e8d25e7df70e9cbf6f4e337e56cbe2bd",
+  "source": "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721",
+  "command": [
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/.venv/bin/python",
+    "scripts/demo.py",
+    "--dir",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/demo-data",
+    "--finish",
+    "--ui",
+    "none",
+    "--no-hold",
+    "--amberd-port",
+    "58595",
+    "--demo-port",
+    "58596"
+  ],
+  "cwd": "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721",
+  "pythonpath": [
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/packages/amber_schemas/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/packages/amber_connectors_sdk/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/packages/amber_harness/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_email/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_vault/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_schedule_risk/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_doc_parser/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_spec_compliance/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_vendor_intel/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/specialist_common/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_schedule/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_erp/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/servers/mcp_bid_leveler/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/apps/amberd/src",
+    "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/source-196d721/apps/mission_control/src"
+  ],
+  "pid": 67817,
+  "mode": "deterministic replay; sandbox connectors; one demo run; no UI; no live model"
+}

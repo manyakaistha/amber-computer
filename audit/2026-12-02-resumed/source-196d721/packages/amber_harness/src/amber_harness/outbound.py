@@ -1,0 +1,761 @@
+"""Pinned outbound Streamable HTTP MCP calls and the deterministic procurement handlers."""
+from __future__ import annotations
+
+import json
+import re
+from contextlib import asynccontextmanager
+from datetime import date
+from typing import Any
+
+from amber_connectors_sdk.protocols import ConnectorUnavailable
+
+from amber_harness.context import ConnectorRateLimited, NodeContext, NodeRejected
+from amber_harness.core import EngineError
+from amber_harness.events import canonical, emit, sha256_hex
+from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
+from amber_harness.ids import span_id
+from amber_harness.nodes import email_effect
+from amber_harness.receipts import effect_record
+
+
+def _ok(server: str, tool: str, env: dict[str, Any]) -> dict[str, Any]:
+    if env.get("status") == "ERROR":
+        err = env.get("error") or {}
+        if err.get("retryable"):
+            msg = f"{server}.{tool}: {err.get('code')} {err.get('message')}"
+            if "LLM_RATE_LIMITED" in str(err.get("message")):
+                from amber_specialist_common.llm import parse_reset_at_from_message
+                raise ConnectorRateLimited(msg, parse_reset_at_from_message(str(err.get("message"))))
+            raise ConnectorUnavailable(msg)
+        raise EngineError(err["code"], f"{server}.{tool}: {err['message']}")
+    return env["result"]
+
+
+_USAGE_FIELD = re.compile(r"(\w+)=(\[[^\]]*\]|[^,]+)")
+
+
+def specialist_usage(env: dict[str, Any]) -> dict[str, Any]:
+    """LLM usage a specialist reported in its envelope (``LLM_USAGE`` warning; the envelope ``telemetry`` field is frozen at zero)."""
+    out: dict[str, Any] = {"llm_calls": 0}
+    for w in env.get("warnings") or []:
+        if w.get("code") != "LLM_USAGE":
+            continue
+        for key, raw in _USAGE_FIELD.findall(w.get("message", "")):
+            raw = raw.strip()
+            if key == "models":
+                out["models"] = re.findall(r"'([^']+)'", raw)
+            elif key == "pricing_version":
+                out[key] = raw
+            elif key == "cost_usd":
+                out[key] = float(raw)
+            elif key == "cost_basis":
+                out[key] = raw
+            elif key == "cost_unavailable":
+                out[key] = raw == "True"
+            elif key in {"llm_calls", "input_tokens", "output_tokens"}:
+                out[key] = int(raw)
+    return out
+
+
+class McpLedgeredConnector:
+    """``LedgeredConnector`` over ``mcp-email``: the provider dedupes on ``idempotency_key``."""
+
+    def __init__(self, endpoint: McpEndpoint, name: str = "email") -> None:
+        self.endpoint, self.name = endpoint, name
+
+    async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+        if action not in ("send_email", "send_rfq", "send_clarification", "send_reminder"):
+            raise EngineError("INTERNAL", f"mcp-email cannot perform {action!r}")
+        env = await self.endpoint.call("send_email", {**args, "idempotency_key": idempotency_key, "mode": mode})
+        res = _ok(self.endpoint.server, "send_email", env)
+        return {**res, "external_ref": res["message_id"]}
+
+    async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        env = await self.endpoint.call("lookup_send", {"idempotency_key": idempotency_key})
+        res = _ok(self.endpoint.server, "lookup_send", env)
+        if not res.get("found"):
+            return None
+        return {**res, "external_ref": res["message_id"]}
+
+
+class McpErpConnector:
+    """Reconcile ERP drafts against the ERP system of record."""
+
+    name = "erp"
+
+    def __init__(self, endpoint: McpEndpoint) -> None:
+        self.endpoint = endpoint
+
+    async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+        if mode != "DRAFT" or action not in {"create_po_draft", "void_po"}:
+            raise EngineError("INVALID_INPUT", f"unsupported ERP operation {action}/{mode}")
+        env = await self.endpoint.call(action, {**args, "idempotency_key": idempotency_key})
+        result = _ok(self.endpoint.server, action, env)
+        return {**result, "external_ref": result["po_number"]}
+
+    async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        env = await self.endpoint.call("lookup_effect", {"action": action, "idempotency_key": idempotency_key})
+        result = _ok(self.endpoint.server, "lookup_effect", env)
+        if not result["found"]:
+            return None
+        effect = {"external_ref": result["external_ref"], "po_number": result["external_ref"], "status": result["status"]}
+        if action == "create_po_draft":
+            effect["created"] = False
+        return effect
+
+
+class McpScheduleConnector:
+    """Reconcile DRAFT schedule proposals against the schedule system of record."""
+
+    name = "schedule"
+
+    def __init__(self, endpoint: McpEndpoint) -> None:
+        self.endpoint = endpoint
+
+    async def act(self, action: str, args: dict[str, Any], *, idempotency_key: str, mode: str) -> dict[str, Any]:
+        if action not in {"apply_forecast", "propose_update"} or mode != "DRAFT":
+            raise EngineError("INVALID_INPUT", f"unsupported schedule operation {action}/{mode}")
+        env = await self.endpoint.call("propose_update", {**args, "idempotency_key": idempotency_key})
+        result = _ok(self.endpoint.server, "propose_update", env)
+        return {**result, "external_ref": result["proposal_id"]}
+
+    async def lookup(self, action: str, *, idempotency_key: str) -> dict[str, Any] | None:
+        if action not in {"apply_forecast", "propose_update"}:
+            raise EngineError("INVALID_INPUT", f"unsupported schedule operation {action}")
+        env = await self.endpoint.call("lookup_proposal", {"idempotency_key": idempotency_key})
+        result = _ok(self.endpoint.server, "lookup_proposal", env)
+        if not result["found"]:
+            return None
+        return {"external_ref": result["external_ref"], "proposal_id": result["external_ref"], "status": "DRAFT"}
+
+
+@asynccontextmanager
+async def _park_on_outage(ctx: NodeContext, endpoint: McpEndpoint):
+    server = endpoint.server
+    try:
+        yield
+    except (ContractMismatch, ConnectorUnavailable) as exc:
+        # Leave brief transport failures to normal node retries; park if the
+        # specialist cannot be pinned or the breaker has opened.
+        if isinstance(exc, ConnectorRateLimited):
+            raise  # the engine parks the node until reset_at; not an outage ticket
+        if isinstance(exc, ConnectorUnavailable) and not endpoint.breaker_open:
+            raise
+        resolution = await ctx.ask_human(
+            trigger_type="MISSING_DATA", severity="HIGH", title=f"Specialist unavailable: {server}",
+            question="Restore the configured specialist and its pinned MCP contract, then approve a retry.",
+            options=[{"option_id": "approve", "label": "Retry", "effect": "Retry the specialist"},
+                     {"option_id": "reject", "label": "Stop", "effect": "Fail this step"}],
+            key=f"contract:{server}")
+        if resolution["status"] == "REJECTED":
+            raise NodeRejected(f"Stopped after specialist outage for {server}") from exc
+        raise
+
+
+async def _call(ctx: NodeContext, endpoints: dict[str, McpEndpoint], server: str, tool: str,
+                args: dict[str, Any]) -> dict[str, Any]:
+    endpoint = endpoints.get(server)
+    if endpoint is None:
+        raise EngineError("INVALID_INPUT", f"no endpoint configured for {server}")
+    async with _park_on_outage(ctx, endpoint):
+        sid = span_id()
+        # R-35: a durable record BEFORE dispatch. The span is written only when the call ends, so a kill mid-call would
+        # otherwise leave nothing; on boot a start with no span becomes an INTERRUPTED span (telemetry.interrupt_orphan_calls).
+        started = {"span_id": sid, "parent_span_id": ctx.span.span_id, "server": server, "tool": tool, "attempt": ctx.attempt}
+        await ctx.engine.store.tx(lambda c: emit(c, ctx.job_id, "MCP_CALL_STARTED", node_id=ctx.node_id, payload=started,
+                                                 dedupe_key=f"mcp_call_started:{sid}"))
+        async with ctx.engine.spans.span(ctx.job_id, "MCP_CALL", f"{server}/{tool}", node_id=ctx.node_id,
+                                         parent_span_id=ctx.span.span_id, span_id_=sid) as span:
+            env = await endpoint.call(tool, args, parent_span_id=span.span_id)
+            span.attrs["specialist_usage"] = specialist_usage(env)  # persisted for T-17 economics
+            _ok(server, tool, env)
+            return env
+
+
+# Tickets a specialist reason can open (the harness.sql trigger_type CHECK); anything else is a low-confidence escalation.
+_TRIGGERS = frozenset({"CRITICAL_NON_COMPLIANCE", "EVIDENCE_CONFLICT", "LOW_CONFIDENCE", "BUDGET_THRESHOLD", "SCHEDULE_RISK",
+                       "MISSING_DATA", "VENDOR_ARITHMETIC_DISCREPANCY"})
+_TICKET_SEVERITIES = frozenset({"MEDIUM", "HIGH", "CRITICAL"})
+
+
+def hitl_reasons(source: str, env: dict[str, Any]) -> list[dict[str, Any]]:
+    """R-22: every ``hitl`` reason of a specialist envelope, whatever its status (OK or NEEDS_HUMAN), with the envelope's
+    blocking flag and the reason's citations, so none is lost between the specialist and a person."""
+    hitl = env.get("hitl") or {}
+    if not hitl.get("required"):
+        return []
+    return [{"source": source, "envelope_status": env.get("status"), "envelope_blocking": bool(hitl.get("blocking")),
+             "trigger_type": r.get("trigger_type"), "severity": r.get("severity"), "message": r.get("message", ""),
+             "citation_ids": list(r.get("citation_ids") or [])} for r in hitl.get("reasons") or []]
+
+
+def _put(ctx: NodeContext, obj: Any) -> str:
+    data = canonical(obj).encode()
+    ref = "sha256:" + sha256_hex(data)
+    ctx.engine.store.blobs.put(ref, data)
+    return ref
+
+
+def _dig(obj: Any, path: str | None) -> Any:
+    for part in (path or "").split(".") if path else []:
+        obj = obj[int(part)] if isinstance(obj, list) else obj[part]
+    return obj
+
+
+async def bind(ctx: NodeContext, spec: Any) -> Any:
+    """Resolve argument bindings. Every lookup goes through ``ctx`` so it is a recorded read.
+
+    ``{"$artifact": name}`` -> artifact_id; ``{"$ref": node}`` -> that node's ``result_ref``;
+    ``"$refs"`` gathers the direct parents' quote references;
+    ``{"$out": node, "path": "a.b"}`` -> a value from an upstream output; ``{"$constraint": key}``.
+    """
+    if isinstance(spec, dict):
+        if "$artifact" in spec:
+            return (await ctx.read_artifact(spec["$artifact"])).artifact_id
+        if "$ref" in spec:
+            return (await ctx.upstream(spec["$ref"]))["result_ref"]
+        if "$refs" in spec:
+            return [o["result_ref"] for p, o in (await ctx.inputs()).items() if p.startswith(spec["$refs"])]
+        if "$out" in spec:
+            return _dig(await ctx.upstream(spec["$out"]), spec.get("path"))
+        if "$constraint" in spec:
+            return _dig(await ctx.constraint(spec["$constraint"]), spec.get("path"))
+        return {k: await bind(ctx, v) for k, v in spec.items()}
+    if isinstance(spec, list):
+        return [await bind(ctx, v) for v in spec]
+    return spec
+
+
+READ_TOOLS: dict[str, frozenset[str]] = {
+    "mcp-doc-parser": frozenset({"parse_document", "parse_email", "parse_xlsx", "get_block"}),
+    "mcp-bid-leveler": frozenset({"level_bids", "extract_quote", "diff_revisions"}),
+    "mcp-spec-compliance": frozenset({"check_compliance", "extract_requirements"}),
+    "mcp-schedule-risk": frozenset({"forecast_delivery", "critical_path", "impact_on_successors"}),
+    "mcp-erp": frozenset({"list_vendors", "get_budget", "list_submittals", "list_project_parties", "lookup_effect"}),
+    "mcp-schedule": frozenset({"get_task", "need_date", "get_schedule", "lookup_proposal"}),
+    "mcp-email": frozenset({"lookup_send", "list_inbound"}),
+    "mcp-vault": frozenset({"vault_get", "vault_versions"}),  # vault_put/vault_supersede are writes: ledgered nodes only
+    "mcp-vendor-intel": frozenset({"vendor_history", "registry_check", "financial_flags"}),
+    "mcp-notify": frozenset({"lookup_effect"}),
+}
+
+
+class McpCall:
+    node_type = "mcp.call"
+    version = "0.1.0"
+    side_effecting = False
+
+    def __init__(self, endpoints: dict[str, McpEndpoint]) -> None:
+        self.endpoints = endpoints
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        server, tool = params["server"], params["tool"]
+        if tool not in READ_TOOLS.get(server, frozenset()):  # R-30: an allowlist, so a new write tool is closed by default
+            raise EngineError("INVALID_INPUT", f"{server}.{tool} is not an allowlisted read tool; effects need a ledgered node")
+        env = await _call(ctx, self.endpoints, server, tool, await bind(ctx, params.get("args", {})))
+        result = env["result"]
+        out = {"server": server, "tool": tool, "status": env["status"], "result": result, "result_ref": _put(ctx, result),
+               "citations": env["citations"]}
+        if reasons := hitl_reasons(f"{server}/{tool}", env):
+            out["hitl"] = reasons
+        return out
+
+
+class ReadProcurementContext:
+    node_type = "procurement.context"
+    version = "0.1.0"
+    side_effecting = False
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        artifact = await ctx.read_artifact(params["logical_name"])
+        try:
+            result = json.loads(artifact.data)
+        except (ValueError, UnicodeError) as exc:
+            raise EngineError("INVALID_INPUT", "procurement context must be JSON") from exc
+        keys = ("erp_item_id", "budget_code")
+        if not isinstance(result, dict) or not all(isinstance(result.get(k), str) and result[k] for k in keys):
+            raise EngineError("INVALID_INPUT", "procurement context requires award_date, erp_item_id, and budget_code")
+        items = result.get("scope_items")
+        if not isinstance(items, list) or not items or not all(isinstance(item, str) and item for item in items):
+            raise EngineError("INVALID_INPUT", "procurement context requires a nonempty list of scope_items")
+        # R-11: the planned award date is stated, never assumed. The uploaded context or a ``planned_award_date``
+        # constraint supplies it; otherwise a person is asked, and resolving with a constraint_patch re-runs this node.
+        award = result.get("award_date") or await ctx.constraint("planned_award_date")
+        if not award:
+            res = await ctx.ask_human(
+                trigger_type="MISSING_DATA", severity="HIGH", title="Planned award date is not stated",
+                question="The procurement context has no planned award date, so no delivery forecast can be dated. "
+                         "Resolve with edit and constraint_patch {\"planned_award_date\": \"YYYY-MM-DD\"}.",
+                options=[{"option_id": "provide", "label": "Provide the date (edit with constraint_patch)",
+                          "effect": "Re-runs the context and forecasts with this award date"},
+                         {"option_id": "stop", "label": "Stop", "effect": "No award"}], key="planned_award_date")
+            raise NodeRejected(f"Planned award date not provided ({res['status']})")
+        if as_date(award) is None:
+            raise EngineError("INVALID_INPUT", f"planned award date {award!r} is not an ISO date (YYYY-MM-DD)")
+        return {"award_date": award, **{k: result[k] for k in keys}, "scope_items": items}
+
+
+def as_date(v: Any) -> date | None:
+    """Strict ISO calendar date (deterministic date compares never use free text)."""
+    try:
+        return date.fromisoformat(v) if isinstance(v, str) and len(v) == 10 else None
+    except ValueError:
+        return None
+
+
+_CARRIES_PRIOR_TERMS = re.compile(
+    r"\ball other terms of Rev(?:ision)?\.?\s*[A-Z]\s+(?:remain|are) unchanged\b", re.I)
+
+
+class EvaluateQuote:
+    """Read the submitted EML and its attachments, then call the specialists."""
+
+    node_type = "procurement.quote"
+    version = "0.1.0"
+    side_effecting = False
+
+    def __init__(self, endpoints: dict[str, McpEndpoint]) -> None:
+        self.endpoints = endpoints
+
+    async def _parse_email(self, ctx: NodeContext, artifact_id: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        args = {"artifact_id": artifact_id}
+        mail = (await _call(ctx, self.endpoints, "mcp-doc-parser", "parse_email", args))["result"]
+        docs = []
+        for a in mail["attachments"]:
+            name = a["filename"].lower()
+            if name.endswith((".pdf", ".xlsx")):
+                tool = "parse_xlsx" if name.endswith(".xlsx") else "parse_document"
+                env = await _call(ctx, self.endpoints, "mcp-doc-parser", tool, {"artifact_id": a["artifact_id"]})
+                docs.append(env["result"])
+        return mail, docs
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        vendor = params["vendor_id"]
+        artifact = await ctx.read_artifact(f"quote:{vendor}")
+        mail, docs = await self._parse_email(ctx, artifact.artifact_id)
+        if artifact.meta.get("disposition") == "NO_BID" and not mail["attachments"]:
+            ref = _put(ctx, {"vendor_id": vendor, "disposition": "NO_BID"})
+            return {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"]}
+        if not docs:
+            raise EngineError("INVALID_INPUT", f"{vendor} quote has no PDF or XLSX attachment")
+        evidence = [*mail["body_blocks"], *(block for doc in docs for block in doc["blocks"])]
+        if any(_CARRIES_PRIOR_TERMS.search(block["text"]) for block in evidence):
+            if previous := await ctx.predecessor_id(artifact):
+                _, older_docs = await self._parse_email(ctx, previous)
+                docs.extend(older_docs)
+        inputs = await bind(ctx, params["input"])
+        parsed_refs = [_put(ctx, d) for d in (mail, *docs)]
+        q = await _call(ctx, self.endpoints, "mcp-bid-leveler", "extract_quote", {
+            "vendor_id": vendor, "rev": artifact.revision, "package_id": inputs["package_id"],
+            "parsed_doc_refs": parsed_refs, "scope_items": inputs["scope_items"],
+        })
+        ref = _put(ctx, q)
+        compliance = await _call(ctx, self.endpoints, "mcp-spec-compliance", "check_compliance", {
+            "spec_ref": inputs["spec_ref"], "quote_ref": ref,
+        })
+        result = {"vendor_id": vendor, "result_ref": ref, "message_id": mail["message_id"],
+                  "parsed_doc_refs": parsed_refs, "compliance": compliance["result"], "compliance_citations": compliance["citations"]}
+        if validity := quote_validity(q):
+            result["quote_validity"] = validity
+        if reasons := [*hitl_reasons(f"mcp-bid-leveler/extract_quote:{vendor}", q),
+                       *hitl_reasons(f"mcp-spec-compliance/check_compliance:{vendor}", compliance)]:
+            result["hitl"] = reasons
+        if "need_date" in inputs:
+            # Existing persisted plans had the forecast in the quote node.
+            date = await ctx.constraint("required_on_site_date") or inputs["need_date"]
+            env = await _forecast(ctx, self.endpoints, q["result"], inputs["award_date"], date)
+            result["schedule"] = env["result"]
+            if reasons := hitl_reasons(f"mcp-schedule-risk/forecast_delivery:{vendor}", env):
+                result["hitl"] = [*result.get("hitl", []), *reasons]
+        return result
+
+
+async def _forecast(ctx, endpoints, quote, award_date, need_date):
+    env = await _call(ctx, endpoints, "mcp-schedule-risk", "forecast_delivery", {
+        "vendor_id": quote["vendor_id"], "lead_time": quote["lead_time"],
+        "award_date": award_date, "need_date": need_date,
+    })
+    return env
+
+
+def quote_validity(env: dict[str, Any]) -> dict[str, Any] | None:
+    """R-67: parse the ``QUOTE_VALIDITY`` warning of extract_quote (``key=value; ...``). The compare with the award date is
+    deterministic Python in ``Recommend``."""
+    for w in env.get("warnings") or []:
+        if w.get("code") == "QUOTE_VALIDITY":
+            kv = dict(re.findall(r"(\w+)=([^;]*)", w.get("message", "")))
+            return {"valid_until": kv.get("valid_until", "unknown").strip(), "quote_date": kv.get("quote_date", "unknown").strip(),
+                    "message": w.get("message", "")}
+    return None
+
+
+def forecast_flags(env: dict[str, Any]) -> list[dict[str, Any]]:
+    """R-56: surface the specialist's own flags (PRIOR_BAND, LEAD_BASIS_ASSUMED) and its confidence band in our output."""
+    band = (env.get("confidence") or {}).get("band")
+    return [{"code": w["code"], "message": w.get("message", ""), "confidence_band": band}
+            for w in env.get("warnings") or [] if w.get("code") in {"PRIOR_BAND", "LEAD_BASIS_ASSUMED"}]
+
+
+class ForecastQuote:
+    node_type = "procurement.forecast"
+    version = "0.1.0"
+    side_effecting = False
+
+    def __init__(self, endpoints):
+        self.endpoints = endpoints
+
+    async def run(self, ctx, params):
+        quote_output = await ctx.upstream(params["quote"])
+        if "compliance" not in quote_output:
+            return {"vendor_id": quote_output["vendor_id"], "disposition": "NO_BID"}
+        quote = json.loads(ctx.engine.store.blobs.get(quote_output["result_ref"]))["result"]
+        inputs = await bind(ctx, params["input"])
+        need_date = await ctx.constraint("required_on_site_date") or inputs["need_date"]
+        env = await _forecast(ctx, self.endpoints, quote, inputs["award_date"], need_date)
+        out = {"vendor_id": quote["vendor_id"], "schedule": env["result"], "need_date": need_date,
+               "award_date": inputs["award_date"]}
+        if flags := forecast_flags(env):
+            out["forecast_flags"] = flags
+        if reasons := hitl_reasons(f"mcp-schedule-risk/forecast_delivery:{quote['vendor_id']}", env):
+            out["hitl"] = reasons  # R-22/R-56: #23's escalation turns a MEDIUM+ reason into a ticket; nothing duplicated here
+        # R-11: latest-date sensitivity. Same quote, award moved to order_by (only when a valid, unexpired order_by lies
+        # inside the window the forecaster accepts: as_of <= order_by < need, and order_by != the planned award).
+        order_by, as_of = as_date(await ctx.constraint("order_by_date")), ctx.engine.clock.now().date()
+        award, need = as_date(inputs["award_date"]), as_date(need_date)
+        if order_by and award and need and as_of <= order_by < need and order_by != award:
+            sens = await _forecast(ctx, self.endpoints, quote, order_by.isoformat(), need_date)
+            out["schedule_at_order_by"] = {"award_date": order_by.isoformat(), **sens["result"]}
+        return out
+
+
+class VendorRfqEmail:
+    """Ledgered RFQ addressed from the ERP vendor directory only (never-invent-vendors, E-31)."""
+
+    node_type = "email.rfq"
+    version = "0.1.0"
+    side_effecting = True
+
+    def __init__(self, endpoints: dict[str, McpEndpoint]) -> None:
+        self.endpoints = endpoints
+
+    @staticmethod
+    async def _vendor(ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any] | None:
+        directory = (await ctx.upstream(params["directory"]))["result"]["vendors"]
+        row = next((v for v in directory if v["vendor_id"] == params["vendor_id"]), None)
+        if row is None or not row.get("prequalified") or row.get("status") != "ACTIVE":
+            return None
+        return row
+
+    @staticmethod
+    def _effect(row: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+        return email_effect([row["rfq_email"]], params["subject"], params.get("body_text", ""),
+                            mode=params.get("mode", "COMMIT"), vendor_id=row["vendor_id"])
+
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        row = await self._vendor(ctx, params)
+        return [] if row is None else [self._effect(row, params)]  # an invalid vendor is refused by run() itself
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        vid = params["vendor_id"]
+        row = await self._vendor(ctx, params)
+        if row is None:
+            raise EngineError("INVALID_INPUT", f"vendor {vid!r} is not an ACTIVE prequalified ERP vendor; RFQ refused")
+        e = self._effect(row, params)
+        async with _park_on_outage(ctx, self.endpoints["mcp-email"]):
+            r = await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"])
+        return {"message_id": r["external_ref"], "to_addrs": e["to_addrs"], "vendor_id": vid, "erp_ref": row["db_ref"]}
+
+
+def _award_facts(ctx: NodeContext, rows: list[dict[str, Any]], quotes: dict[str, Any], best: dict[str, Any]) -> dict[str, Any]:
+    """Deterministic money for the award (R-10): the PO carries the vendor's QUOTED price; the owner's leveling adders
+    and the leveled total are shown beside it, never substituted for it. Terms and citations come from the quote."""
+    row = next(r for r in rows if r["vendor_id"] == best["vendor_id"])
+    quote = json.loads(ctx.engine.store.blobs.get(quotes[best["vendor_id"]]["result_ref"]))["result"]
+    price = sum(li["amount"] for li in quote["line_items"])
+    adders = [{"scope_item": a["scope_item"], "amount": a["amount"], "reason": a["reason"]} for a in row["adders"]]
+    adder_sum = sum(a["amount"] for a in adders)
+    if price != row["line_item_sum"] or price + adder_sum != row["leveled_total"]:
+        raise EngineError("INTERNAL", f"{best['vendor_id']}: quote price {price} + adders {adder_sum} != leveled {row['leveled_total']}")
+    lt = quote["lead_time"]
+    terms = {"quote_rev": quote["rev"], "price_basis": "vendor quoted price (line-item sum); owner leveling adders excluded",
+             "printed_total_usd": quote["printed_total"]["amount"],
+             "lead_time": {k: lt.get(k) for k in ("raw", "basis", "lo_weeks", "hi_weeks", "ship_date", "approval_deadline")},
+             "scope_not_in_quote": sorted(a["scope_item"] for a in adders)}
+    cids = {quote["printed_total"]["citation_id"], lt["citation_id"], *(li["citation_id"] for li in quote["line_items"]),
+            *(c for a in row["adders"] for c in a["citation_ids"])}
+    return {"recommended_price_usd": price, "owner_adders_usd": adder_sum, "owner_adders": adders,
+            "recommended_terms": terms, "award_citation_ids": sorted(cids)}
+
+
+class Recommend:
+    """Deterministic award rule over specialist outputs; the LLM never ranks."""
+
+    node_type = "decide.recommend"
+    version = "0.1.0"
+    side_effecting = False
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        level_out = await ctx.upstream(params["level"])
+        level = level_out["result"]
+        inputs = await ctx.inputs()
+        quotes = {o["vendor_id"]: o for p, o in inputs.items() if p.startswith(params["quote_prefix"])}
+        forecasts = {o["vendor_id"]: o["schedule"] for p, o in inputs.items()
+                     if p.startswith("schedule_risk:") and "schedule" in o}
+        fflags = {o["vendor_id"]: o["forecast_flags"] for p, o in inputs.items()
+                  if p.startswith("schedule_risk:") and o.get("forecast_flags")}
+        need = await ctx.constraint("required_on_site_date") or await bind(ctx, params["need_date"])
+        cap = await ctx.constraint("budget_cap_usd")
+        at_order_by = {o["vendor_id"]: o["schedule_at_order_by"] for p, o in inputs.items()
+                       if p.startswith("schedule_risk:") and "schedule_at_order_by" in o}
+        dates = await self._dates(ctx, params, need, forecasts, at_order_by)
+        excluded = {e["vendor_id"]: e["reason"] for e in level["excluded"]}
+        rows = sorted(level["bid_tab"], key=lambda r: (r["leveled_total"], r["vendor_id"]))
+        verdicts = []
+        for r in rows:
+            v, why = r["vendor_id"], []
+            if v in excluded:
+                why.append(f"excluded:{excluded[v]}")
+            evaluation = quotes.get(v, {})
+            compliance = evaluation.get("compliance")
+            if compliance is None:
+                why.append("no_compliance_result")
+            else:
+                why.extend(f"{f['verdict'].lower()}:{f['req_id']}" for f in compliance["findings"]
+                           if f["verdict"] in {"CRITICAL_NON_COMPLIANCE", "UNVERIFIABLE"})
+            s = forecasts.get(v, evaluation.get("schedule"))
+            if s is None:
+                why.append("no_schedule_result")
+            elif s["dates"]["P80"] > need:
+                why.append(f"p80_late:{s['dates']['P80']}>{need}")
+            if cap is not None and r["leveled_total"] > cap:
+                why.append(f"over_cap:{r['leveled_total']}>{cap}")
+            if dates["order_by_status"] in {"EXPIRED", "UNPARSEABLE"}:
+                why.append(f"order_by_{dates['order_by_status'].lower()}:{dates['order_by_date']}")
+            flags = [f"forecast_{f['code'].lower()}:{f['confidence_band']}" for f in fflags.get(v, evaluation.get("forecast_flags")) or []]
+            validity = evaluation.get("quote_validity")
+            if validity:  # R-67: a deterministic date compare, flagged (not auto-excluded; a person decides)
+                until, award = as_date(validity["valid_until"]), as_date(dates["planned_award_date"])
+                if until is None:
+                    flags.append("quote_validity_unknown")
+                elif award and until < award:
+                    flags.append(f"quote_expires_before_award:{until.isoformat()}<{award.isoformat()}")
+            verdicts.append({"vendor_id": v, "rev": r["rev"], "leveled_total": r["leveled_total"],
+                             "eligible": not why, "reasons": why, "flags": flags})
+        for v in sorted(set(excluded) - {r["vendor_id"] for r in rows}):  # R-22: an excluded vendor must not vanish
+            verdicts.append({"vendor_id": v, "rev": None, "leveled_total": None, "eligible": False,
+                             "reasons": [f"excluded:{excluded[v]}"], "flags": []})
+        escalations = await self._escalate(ctx, [*(level_out.get("hitl") or []),
+                                                 *(r for _, o in sorted(inputs.items()) for r in o.get("hitl") or [])])
+        best = next((x for x in verdicts if x["eligible"]), None)
+        cheapest = rows[0]["vendor_id"] if rows else None
+        award = _award_facts(ctx, rows, quotes, best) if best else {}
+        infeasible = None if best else self._infeasible(verdicts, dates, cap, rows)
+        return {**award, "dates": dates, "infeasible": infeasible,
+                "flags": sorted({f"{x['vendor_id']}:{f}" for x in verdicts for f in x["flags"]}),
+                "recommended_vendor": best["vendor_id"] if best else None,
+                "recommended_rev": best["rev"] if best else None,
+                "recommended_total_usd": best["leveled_total"] if best else None,
+                "cheapest_leveled_vendor": cheapest,
+                "premium_vs_cheapest_usd": (best["leveled_total"] - rows[0]["leveled_total"]) if best else None,
+                "pct_of_budget_cap": round(best["leveled_total"] / cap, 4) if best and cap else None,
+                "verdicts": verdicts, "escalations": escalations}
+
+    @staticmethod
+    async def _dates(ctx: NodeContext, params: dict[str, Any], need: str, forecasts: dict[str, Any],
+                     at_order_by: dict[str, Any]) -> dict[str, Any]:
+        """R-11. The planned award is stated; order_by is checked against a NAMED as-of clock (the engine's injectable
+        clock, UTC date) and is never substituted for the award date. The forecast stays at the planned award, and a
+        latest-date sensitivity (award at order_by) is reported beside it."""
+        as_of = ctx.engine.clock.now().date()
+        award = (await bind(ctx, params["award_date"])) if "award_date" in params else await ctx.constraint("planned_award_date")
+        raw = await ctx.constraint("order_by_date")
+        order_by = as_date(raw)
+        if raw in (None, ""):
+            status = "NOT_SET"
+        elif order_by is None:
+            status = "UNPARSEABLE"
+        elif order_by < as_of:
+            status = "EXPIRED"
+        elif as_date(award) and order_by < as_date(award):
+            status = "BEFORE_PLANNED_AWARD"
+        else:
+            status = "OK"
+        sens = {v: {"award_date": s["award_date"], "p80": s["dates"]["P80"], "late_vs_need": s["dates"]["P80"] > need,
+                    "p80_at_planned_award": forecasts[v]["dates"]["P80"] if v in forecasts else None}
+                for v, s in sorted(at_order_by.items())}
+        return {"as_of": as_of.isoformat(), "as_of_clock": "engine clock (UTC date)", "planned_award_date": award,
+                "order_by_date": raw, "order_by_status": status, "need_date": need, "forecast_basis": "planned_award_date",
+                "order_by_sensitivity": sens}
+
+    @staticmethod
+    def _infeasible(verdicts: list[dict[str, Any]], dates: dict[str, Any], cap: Any, rows: list[dict[str, Any]]) -> dict[str, Any]:
+        """R-11/R-06: no award can be recommended. Name why and what could change it (each mitigation is a constraint_patch)."""
+        status = dates["order_by_status"]
+        mitigations: list[dict[str, Any]] = []
+        if status == "EXPIRED":
+            kind, summary = "ORDER_BY_EXPIRED", (f"The order-by deadline {dates['order_by_date']} is before the as-of date "
+                                                 f"{dates['as_of']} ({dates['as_of_clock']}); no award can meet it.")
+            mitigations += [{"action": "Confirm a new order-by date", "constraint_patch": {"order_by_date": "<YYYY-MM-DD>"}},
+                            {"action": "Drop the order-by constraint if it no longer applies", "constraint_patch": {"order_by_date": None}}]
+        elif status == "UNPARSEABLE":
+            kind, summary = "ORDER_BY_UNPARSEABLE", f"The order-by date {dates['order_by_date']!r} is not an ISO date (YYYY-MM-DD)."
+            mitigations.append({"action": "Restate the order-by date", "constraint_patch": {"order_by_date": "<YYYY-MM-DD>"}})
+        else:
+            kind, summary = "NO_ELIGIBLE_VENDOR", "No vendor is eligible: " + "; ".join(
+                f"{x['vendor_id']} ({', '.join(x['reasons'])})" for x in verdicts)
+            if cap is not None and rows and any(r.startswith("over_cap") for x in verdicts for r in x["reasons"]):
+                low = rows[0]["leveled_total"]
+                mitigations.append({"action": f"Raise the budget cap to at least USD {low:,} (lowest leveled total)",
+                                    "constraint_patch": {"budget_cap_usd": low}})
+            if any(r.startswith("p80_late") for x in verdicts for r in x["reasons"]):
+                both = bool(dates["order_by_sensitivity"]) and all(s["late_vs_need"] for s in dates["order_by_sensitivity"].values())
+                mitigations += [{"action": "Move the required on-site date later", "constraint_patch": {"required_on_site_date": "<YYYY-MM-DD>"}},
+                                {"action": "Pull the planned award earlier or ask vendors to expedite", "constraint_patch": None}]
+                if both:
+                    summary += ". Late at the planned award and also at the order-by date."
+            if any(r.startswith(("excluded", "critical", "unverifiable", "no_")) for x in verdicts for r in x["reasons"]):
+                mitigations.append({"action": "Re-open bidding or request a revised quote", "constraint_patch": None})
+        return {"kind": kind, "summary": summary, "mitigations": mitigations, "dates": dates,
+                "vendor_reasons": {x["vendor_id"]: x["reasons"] for x in verdicts}}
+
+    @staticmethod
+    async def _escalate(ctx: NodeContext, reasons: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """R-22: a specialist reason that is blocking, or MEDIUM or worse, opens an escalation ticket here, so the award
+        ticket (a descendant of this node) cannot open until a person has seen it. Lower reasons are recorded, not ticketed.
+        The ticket carries the reason's citations and no effects, so approving it mints no dispatch receipt."""
+        seen: dict[str, dict[str, Any]] = {}
+        for r in reasons:
+            seen.setdefault(sha256_hex(canonical([r["source"], r["trigger_type"], r["message"]]))[:16], r)
+        out = []
+        for key, r in sorted(seen.items(), key=lambda kv: (kv[1]["source"], kv[0])):
+            entry = {**r, "blocking": bool(r["envelope_blocking"] or r["severity"] in _TICKET_SEVERITIES)}
+            if entry["blocking"]:
+                res = await ctx.ask_human(
+                    trigger_type=r["trigger_type"] if r["trigger_type"] in _TRIGGERS else "LOW_CONFIDENCE",
+                    severity=r["severity"] if r["severity"] in {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"} else "MEDIUM",
+                    title=f"Escalation: {r['message'][:100]}",
+                    question=f"{r['message']} (reported by {r['source']}, envelope {r['envelope_status']}). "
+                             "Acknowledge to continue to the award recommendation, or stop the award.",
+                    options=[{"option_id": "approve", "label": "Acknowledge", "effect": "Continue; no external effect"},
+                             {"option_id": "reject", "label": "Stop", "effect": "Stop the award"}],
+                    citation_ids=r["citation_ids"], proposed_diff={"escalation": r}, key=f"escalation:{key}")
+                if res["status"] != "APPROVED":
+                    raise NodeRejected(f"Escalation not acknowledged: {r['message'][:120]}")
+                entry["hitl_id"] = res["hitl_id"]
+            out.append(entry)
+        return out
+
+
+
+def po_effect(rec: dict[str, Any], hitl_id: str, project: dict[str, Any]) -> dict[str, Any]:
+    """The one canonical PO DRAFT: shown in the award ticket, hashed into its receipt, and dispatched by ``po_draft``."""
+    args = {"vendor_id": rec["recommended_vendor"], "erp_item_id": project["erp_item_id"],
+            "budget_code": project["budget_code"], "amount_usd": rec["recommended_price_usd"],
+            "terms": rec["recommended_terms"], "hitl_approval_id": hitl_id}
+    return effect_record("erp", "create_po_draft", args, "DRAFT", vendor_id=args["vendor_id"],
+                         amount_usd=args["amount_usd"], terms=args["terms"], owner_adders_usd=rec["owner_adders_usd"],
+                         leveled_total_usd=rec["recommended_total_usd"])
+
+
+class ApproveAward:
+    node_type = "procurement.award_approval"
+    version = "0.1.0"
+    side_effecting = False
+    approval = True
+
+    @staticmethod
+    async def _infeasible(ctx: NodeContext, rec: dict[str, Any]) -> dict[str, Any]:
+        """R-06/R-11: no award is possible. Open a ticket with mitigations instead of failing the node. It carries no
+        effects (the PO preview is empty without a vendor), so acknowledging it mints no receipt and creates no PO."""
+        inf = rec.get("infeasible") or {"kind": "NO_ELIGIBLE_VENDOR", "summary": "No eligible vendor.", "mitigations": []}
+        titles = {"ORDER_BY_EXPIRED": "Order-by deadline expired", "ORDER_BY_UNPARSEABLE": "Infeasible award: order-by date unusable"}
+
+        async def packet(hitl_id: str) -> dict[str, Any]:
+            return {**rec, "effects": await ctx.gated_effects(pending={"hitl_id": hitl_id, **rec})}
+
+        res = await ctx.ask_human(
+            trigger_type="SCHEDULE_RISK" if inf["kind"].startswith("ORDER_BY") else "BUDGET_THRESHOLD", severity="HIGH",
+            title=titles.get(inf["kind"], "Infeasible award: no eligible vendor"),
+            question=inf["summary"] + " Mitigations: " + "; ".join(m["action"] for m in inf["mitigations"])
+                     + ". Edit with a constraint_patch to re-plan, or acknowledge to close with no award.",
+            options=[{"option_id": "ack", "label": "Acknowledge: no award", "effect": "No PO is created"}],
+            proposed_diff=packet, key=f"infeasible:{inf['kind']}")
+        if res["status"] != "APPROVED":
+            raise NodeRejected("Infeasible award was not acknowledged")
+        return {"hitl_id": res["hitl_id"], **rec}
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        rec = await ctx.upstream(params["recommendation"])
+        vendor = rec["recommended_vendor"]
+        if vendor is None:
+            return await ApproveAward._infeasible(ctx, rec)
+
+        async def packet(hitl_id: str) -> dict[str, Any]:
+            return {**rec, "pricing": {"vendor_price_usd": rec["recommended_price_usd"],
+                                       "owner_adders_usd": rec["owner_adders_usd"],
+                                       "leveled_total_usd": rec["recommended_total_usd"]},
+                    "effects": await ctx.gated_effects(pending={"hitl_id": hitl_id, **rec})}
+
+        result = await ctx.ask_human(
+            trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
+            title=f"Approve {vendor} Rev {rec['recommended_rev']}",
+            question=(f"Create a purchase order draft for {vendor} at USD {rec['recommended_price_usd']:,} (vendor quote). "
+                      f"Owner adders USD {rec['owner_adders_usd']:,} give the leveled comparison total "
+                      f"USD {rec['recommended_total_usd']:,}. Planned award date {rec['dates']['planned_award_date']} "
+                      f"(order-by {rec['dates']['order_by_date'] or 'not set'}; as-of {rec['dates']['as_of']}, "
+                      f"{rec['dates']['as_of_clock']})."
+                      + (f" Flags: {', '.join(rec['flags'])}." if rec.get("flags") else "")),
+            options=[{"option_id": "approve", "label": "Approve", "effect": "Create the draft"},
+                     {"option_id": "reject", "label": "Reject", "effect": "Stop the award"}],
+            citation_ids=rec["award_citation_ids"], proposed_diff=packet)
+        if result["status"] != "APPROVED":
+            raise NodeRejected("Award was not approved")
+        return {"hitl_id": result["hitl_id"], **rec}
+
+
+class DraftPurchaseOrder:
+    node_type = "procurement.po_draft"
+    version = "0.1.0"
+    side_effecting = True
+
+    def __init__(self, endpoints: dict[str, McpEndpoint]) -> None:
+        self.endpoints = endpoints
+
+    async def preview(self, ctx: NodeContext, params: dict[str, Any], pending: dict[str, Any] | None) -> list[dict[str, Any]]:
+        if pending is None or ctx.node_id != params["approval"] or pending.get("recommended_vendor") is None:
+            return []  # only the award approval can render this PO; any other gate leaves it without a receipt
+        return [po_effect(pending, pending["hitl_id"], await ctx.upstream(params["context"]))]
+
+    async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
+        approval = await ctx.upstream(params["approval"])
+        if approval.get("recommended_vendor") is None:  # R-06/R-11: an acknowledged infeasible award creates no PO
+            return {"skipped": "NO_AWARD", "reason": (approval.get("infeasible") or {}).get("kind")}
+        project = await ctx.upstream(params["context"])
+        e = po_effect(approval, approval["hitl_id"], project)
+        async with _park_on_outage(ctx, self.endpoints["mcp-erp"]):
+            return await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"])
+
+
+PROCUREMENT_SERVERS = {"mcp-doc-parser", "mcp-bid-leveler", "mcp-spec-compliance", "mcp-schedule-risk",
+                       "mcp-email", "mcp-erp", "mcp-schedule"}
+
+
+def outbound_handlers(endpoints: dict[str, McpEndpoint]) -> dict[str, Any]:
+    handlers = (McpCall(endpoints), ReadProcurementContext(), EvaluateQuote(endpoints), ForecastQuote(endpoints), VendorRfqEmail(endpoints),
+                Recommend(), ApproveAward(), DraftPurchaseOrder(endpoints))
+    from amber_harness.submittal_nodes import submittal_handlers  # local: that module imports this one
+
+    return {**{h.node_type: h for h in handlers}, **submittal_handlers(endpoints)}
+
+
+def endpoints_from_config(servers: list[dict[str, Any]]) -> dict[str, McpEndpoint]:
+    return {
+        server["server"]: McpEndpoint(
+            server["server"], server["url"],
+            timeout_s=float(server.get("timeout_s", 120)),
+            max_concurrency=int(server.get("max_concurrency", 4)),
+            failure_threshold=int(server.get("failure_threshold", 3)),
+            breaker_seconds=float(server.get("breaker_seconds", 30)),
+        )
+        for server in servers if server.get("enabled")
+    }

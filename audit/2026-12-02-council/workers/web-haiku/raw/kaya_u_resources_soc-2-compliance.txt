@@ -1,0 +1,198 @@
+Kaya AI SOC 2 Compliance
+
+BuiltWorlds AI Top 50, 2026: Kaya recognized for AI-native procurement in construction.→ See whyBuiltWorlds AI Top 50, 2026: Kaya recognized for AI-native procurement in construction.→ See why
+
+ProductsIndustriesCase StudyAbout UsNewsResources
+LoginRequest a Demo
+
+Products
+
+AmberAI assistant for construction teamsAtlasKaya Data Center build guideOFCIManage owner-furnished workflowsSupply ChainTrack materials, risks, and progressLast Mile DeliveryCoordinate deliveries to siteVoice AgentAI-powered calling assistant
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Industries
+
+Data CenterMission critical facility buildsHealthcareHospital and clinical buildsAirportTerminal and airfield buildsCommercialCommercial build coordinationUtilitiesPower and grid infrastructure
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Case Study
+
+Suffolk ConstructionHow Suffolk scaled with KayaTurner ConstructionHow Turner improved visibility
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+About Us
+
+Who We AreLearn about Kaya
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Resources
+
+Press Coverage & AwardsIndustry insights and coverage
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Resources
+
+Privacy PolicyHow your data is protectedTerms of UseRules for using KayaDelete Your AccountRemove your account and dataSOC 2 ComplianceSecurity and trust standards
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Products
+
+Products
+Amber AI assistant for construction teamsAtlas Kaya Data Center build guideOFCI Manage owner-furnished workflowsSupply Chain Track materials, risks, and progressLast Mile Delivery Coordinate deliveries to siteVoice Agent AI-powered calling assistant
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Industries
+
+Industries
+Data Center Mission critical facility buildsHealthcare Hospital and clinical buildsAirport Terminal and airfield buildsCommercial Commercial build coordinationUtilities Power and grid infrastructure
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Case Study
+
+Case Study
+Suffolk Construction How Suffolk scaled with KayaTurner Construction How Turner improved visibility
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+About Us
+
+About Us
+Who We Are Learn about Kaya
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+News
+
+Resources
+Press Coverage & Awards Industry insights and coverage
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Resources
+
+Resources
+Privacy Policy How your data is protectedTerms of Use Rules for using KayaDelete Your Account Remove your account and dataSOC 2 Compliance Security and trust standards
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+LoginRequest a Demo
+
+Announcing
+
+Announcing
+
+Announcing
+
+SOC 2 Compliance
+
+SOC 2 Compliance
+
+SOC 2 Compliance
+
+A major milestone in our ongoing investment in security and platform trust
+
+Data security is a fundamental part of how we build and operate Kaya AI.
+
+As an AI powered platform trusted with sensitive customer conversations, operational data, and business workflows, we take our responsibility to protect user information seriously. Our goal is not only to meet industry standards for security, but to consistently strengthen our controls as we scale with our customers.
+
+Today, we are proud to announce that Kaya AI has successfully completed an independent audit and achieved SOC 2 compliance, validating our commitment to security, availability, and confidentiality.
+
+Kaya AI’s SOC 2 Report
+
+SOC 2 is an auditing framework developed by the American Institute of Certified Public Accountants that evaluates how service providers manage and protect customer data. The audit focuses on whether an organization has appropriate controls in place and whether those controls operate effectively over time.
+
+For Kaya AI, this audit examined the systems and processes that support our platform, including how we manage access, monitor systems, protect data, and maintain operational reliability.
+
+Achieving SOC 2 compliance confirms that our internal controls are designed and operating in alignment with industry recognized security standards.
+
+What SOC 2 Compliance Means for Customers
+
+SOC 2 compliance provides independent validation that Kaya AI has implemented safeguards to protect sensitive information and maintain platform reliability. This is especially important for organizations that rely on Kaya AI for customer communication, operational automation, and AI driven workflows.
+
+For our customers, this means greater confidence that:
+
+Customer and business data is protected by strong security controls
+
+Access to systems is managed and monitored appropriately
+
+Platform operations are designed for reliability and availability
+
+Security practices are reviewed and validated by an independent auditor
+
+The Components of SOC 2 Compliance
+
+SOC 2 is commonly used by organizations that rely on cloud based and third party technology services to assess risk and security posture. The framework evaluates controls across several trust principles, including security, availability, and confidentiality.
+
+As part of our SOC 2 compliance, Kaya AI’s controls include areas such as:
+
+Logical access controls to restrict and monitor system access
+
+Application development and change management controls
+
+System monitoring and incident response processes
+
+Data protection and confidentiality safeguards
+
+These controls help ensure that customer data is handled securely throughout its lifecycle.
+
+Our Ongoing Commitment to Security
+
+SOC 2 compliance is an important milestone, but it is not the end of our security journey.
+
+We are committed to continuously reviewing and improving how we collect, manage, and protect customer data. As part of this commitment, Kaya AI plans to maintain ongoing SOC 2 compliance and continue investing in additional security and compliance initiatives as our platform evolves.
+
+Security, availability, and trust remain core to how we build Kaya AI.
+
+If you would like to learn more about our security practices or compliance posture, please contact our team.
+
+Privacy Policy
+
+Terms of Use
+
+ © 2026 Kaya AI. All rights reserved.
+
+"C_pDiDyyY7Hos": { "on": "visible", "vars": { "event_name": "conversion", "send_to": ["AW-16831319329/zyxOCPuNurwaEKGa5tk-"] } }
