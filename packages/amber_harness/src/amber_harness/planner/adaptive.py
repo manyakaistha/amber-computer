@@ -98,8 +98,14 @@ Node types (output "params_json" is a JSON object encoded as a string):
   "quorum": 1..10 optional, "reply_to": <upstream effect.email id> optional}}. No wait is unbounded.
 - fanout: params {{"over": [ids quoted from the goal] or {{"$constraint":"vendor_pool"}}, "max_width": <=8, "body": [nodes]}};
   one copy of body per item; write "$item" where the item belongs. Body nodes may be any node type above (no nesting).
-- loop: params {{"max_iterations": <=5, "body": [nodes]}}; runs exactly that many times in sequence ({{iter}} = 1..n), no early
-  exit, so keep it for polling/reminder rhythms. Every effect inside a body still needs its own approval inside the body.
+- loop: params {{"max_iterations": <=5, "body": [nodes], "until_event": <local wait.event id> optional}}; sequential,
+  bounded ({{iter}} = 1..n). With until_event, a matching event STOPS the loop: remaining nodes and future iterations
+  are skipped, including open reminder approvals. A timeout continues to the reminder. The named wait.event must be
+  a body entry and all other body nodes must follow it. Without until_event, every iteration runs even after an event.
+  For "remind until confirmed, at most 2 times", use loop max_iterations=2, until_event="confirmation", body:
+  confirmation (wait.event, where={{"kind":"confirmation"}}, reply_to=<original email id>, timeout_after={{"days":3}})
+  -> hitl.approval -> effect.email. Do not use wait.timer for this conditional pattern. Every effect inside a body still
+  needs its own approval. A send already dispatched before confirmation cannot be recalled.
 - check.evidence: params {{"nodes": [upstream mcp.call ids], "agree": [{{"a": {{"node","path"}}, "b": {{"node","path"}}, "label"}}]
   optional}}. Compares what specialists returned; a non-OK read or a disagreement opens an EVIDENCE_CONFLICT ticket for a person.
   REQUIRED upstream of any approval whose effect depends on reads from two or more different servers (directory reads excluded).

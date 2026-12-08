@@ -215,16 +215,31 @@ def connected_world(tmp_path: Path, planner_env: dict[str, str]):
 
 
 @pytest.mark.e2e
-async def test_connected_unfamiliar_goal_plans_parks_and_sends_only_after_approval(tmp_path, monkeypatch):
+@pytest.mark.parametrize("stop_on_confirmation", [False, True])
+async def test_connected_unfamiliar_goal_plans_parks_and_sends_only_after_approval(tmp_path, monkeypatch, stop_on_confirmation):
     for k in KEYS + ("AMBER_LLM_RECORD", "AMBER_ADAPTIVE_PLANNER", "AMBER_CATALOG_PLANNER"):
         monkeypatch.delenv(k, raising=False)
-    # Precondition: the exact planner request this path sends is committed (and the suite is still frozen).
+    # Replay unchanged frozen answers under the evolved prompt; never rewrite or re-freeze the held-out suite.
+    replay = held_out_harness.stage_frozen_replay(tmp_path / "replay")
     key = planner_key(set(CONNECTED_SERVERS))
-    assert (REPLAY_DIR / f"{key}.json").is_file(), f"missing replay key {key}"
+    assert (replay / f"{key}.json").is_file(), f"missing replay key {key}"
+    if stop_on_confirmation:
+        # A new hand-authored regression variant, confined to this test's disposable replay directory.
+        # The frozen held-out answer remains unchanged and still exercises its original timer behavior.
+        path = replay / f"{key}.json"
+        record = json.loads(path.read_text())
+        loop = next(n for n in record["response"]["nodes"] if n["type"] == "loop")
+        params = json.loads(loop["params_json"])
+        params["until_event"] = "gap"
+        params["body"][0].update(type="wait.event", params={
+            "where": {"kind": "confirmation"}, "reply_to": "email_pm", "timeout_after": {"days": 3}})
+        loop["params_json"] = json.dumps(params)
+        record["source"] = "hand-authored until_event regression variant; not a live recording"
+        path.write_text(json.dumps(record))
     assert held_out_harness.frozen_problems() == []
     replay_before = sorted(p.name for p in REPLAY_DIR.iterdir())
     # The planner model: replay-only Anthropic provider (no key anywhere), reading the committed held-out answers.
-    replay_env = {"AMBER_LLM_PROVIDERS": "anthropic", "AMBER_ANTHROPIC_MODEL": MODEL, "AMBER_LLM_REPLAY_DIR": str(REPLAY_DIR)}
+    replay_env = {"AMBER_LLM_PROVIDERS": "anthropic", "AMBER_ANTHROPIC_MODEL": MODEL, "AMBER_LLM_REPLAY_DIR": str(replay)}
     with connected_world(tmp_path, replay_env) as (url, harness_db, mail):
         async with Client(url) as c:
             created = await tool(c, "create_procurement_job", {"goal_text": GOAL, "client_request_id": "unfamiliar-0001"})
@@ -260,6 +275,14 @@ async def test_connected_unfamiliar_goal_plans_parks_and_sends_only_after_approv
             await asyncio.sleep(1.0)
             assert len(outbound(mail)) == 1
             assert rows(harness_db, "SELECT status FROM idempotency_ledger WHERE job_id=?", job) == [("COMMITTED",)]
+            if stop_on_confirmation:
+                [(message_id,)] = rows(harness_db, "SELECT external_ref FROM idempotency_ledger WHERE job_id=?", job)
+                await tool(c, "submit_external_event", {"job_id": job, "event_kind": "webhook", "dedupe_key": "confirmed",
+                    "payload": {"kind": "confirmation", "in_reply_to": message_id}})
+                st = await until(c, job, lambda s: s["status"] == "SUCCEEDED")
+                assert not st["open_hitl"] and len(outbound(mail)) == 1
+                assert rows(harness_db, "SELECT status FROM dag_nodes WHERE job_id=? AND node_id IN"
+                            " ('nudge_mail__i1', 'nudge_mail__i2')", job) == [("SKIPPED",), ("SKIPPED",)]
     assert sorted(p.name for p in REPLAY_DIR.iterdir()) == replay_before  # the replay-only run recorded nothing
     log = (tmp_path / "amberd.cli.log").read_text()
     assert "Traceback" not in log, log[-3000:]

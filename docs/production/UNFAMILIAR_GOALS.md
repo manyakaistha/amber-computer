@@ -35,7 +35,7 @@ accepted with the default, with the opt-out and with `=1`
 
 | Bound | Where |
 |---|---|
-| At most 60 plan nodes after expansion; fan-out at most 8; loops at most 5 iterations with no early exit; every wait at most 90 days | `plan_validator.MAX_NODES_ADAPTIVE`, `ir.MAX_FANOUT`, `ir.MAX_LOOP`, `plan_validator.MAX_WAIT_MINUTES` |
+| At most 60 plan nodes after expansion; fan-out at most 8; loops at most 5 iterations, with optional `until_event` early exit; every wait at most 90 days | `plan_validator.MAX_NODES_ADAPTIVE`, `ir.MAX_FANOUT`, `ir.MAX_LOOP`, `plan_validator.MAX_WAIT_MINUTES` |
 | Only read tools from the E3 capability catalog, filtered by enabled servers and the actor's permissions | `capabilities.CapabilityCatalog`, validator V2 |
 | Unknown node types, tools, arguments or invented literals are rejected, never repaired | `plan_validator` V1-V3, V8, V11 |
 | Every `effect.email` sits behind a `hitl.approval` whose packet shows the real recipients; recipients must exist in the live ERP directory | V4, V7 |
@@ -43,6 +43,46 @@ accepted with the default, with the opt-out and with `=1`
 | Budget guard before every planner call (goal classification, adaptive plan, steering replan), against the job cap, the project budget and the pricing table | `budget_guard.GuardedLLM` wraps the router in `create_procurement_job` and `steering._steer_revision` |
 | At most `MAX_PLAN_REVISIONS` (8) applied replans per job; past it, steering refuses before any model call | `adaptive.MAX_PLAN_REVISIONS`, `steering._steer_revision` |
 | The planner never runs inside a scheduler wake. A create makes at most 2 model calls (classify and plan); each steering request makes at most 1 | `server.create_procurement_job`, `steering.steer` |
+
+## Reminders that stop on confirmation
+
+`loop.params.until_event` names a local `wait.event` in the loop body. The wait must be an entry node.
+Every other body node must follow that wait. For example, this body sends at most two reminders, three days apart:
+
+```json
+{
+  "id": "reminders",
+  "type": "loop",
+  "after": ["email_pm"],
+  "params": {
+    "max_iterations": 2,
+    "until_event": "confirmation",
+    "body": [
+      {"id": "confirmation", "type": "wait.event", "after": [], "params": {
+        "where": {"kind": "confirmation"}, "reply_to": "email_pm", "timeout_after": {"days": 3}
+      }},
+      {"id": "approve", "type": "hitl.approval", "after": ["confirmation"], "params": {
+        "title": "Approve reminder {iter}", "question": "Send this reminder to the Superintendent?"
+      }},
+      {"id": "send", "type": "effect.email", "after": ["approve"], "params": {
+        "directory": "parties", "party_roles": ["Superintendent"],
+        "subject": "Confirmation pending", "body_text": "Please confirm the decision."
+      }}
+    ]
+  }
+}
+```
+
+The surrounding plan supplies the `parties` directory read, the approved original `email_pm`, and a final `complete.check`.
+A timeout advances to the reminder approval. A matching event skips the remaining loop nodes and later iterations.
+Confirmation also stops the loop after a timeout while an approval is open or approved but undispatched.
+An open approval is superseded, so its old decision nonce cannot release a reminder.
+The stop state and event match survive restart. A send already prepared for dispatch retains its actual delivery and reconciliation outcome.
+
+`reply_to` correlates confirmation with the original email's message ID in every iteration.
+The event predicate uses the same job-scoped fields as `wait.event`. The event source must supply those fields.
+Without `until_event`, a loop runs every iteration, even if a `wait.event` receives its event.
+`wait.timer` alone cannot express "only if no confirmation arrives."
 
 ## Connected proof (replay, no model key)
 
@@ -56,8 +96,9 @@ uv run --all-packages pytest -q evals/test_unfamiliar_goal_connected.py
   `mcp-vendor-intel`) on ports 19700-19799.
 - It submits held-out goal A (`evals/held_out/scenarios.py`) through MCP `create_procurement_job`, with no overrides
   and no planner flag.
-- The daemon's provider is `anthropic` in replay-only mode (no key in any process). It reads the committed, frozen
-  `evals/held_out/replay`. The planner request key is `d85ba559ef5fe690a518f9a7ebe5df6b6e091dfb52a35873136cdaf38fde439f`.
+- The daemon's provider is `anthropic` in replay-only mode, with no key in any process.
+  `held_out.harness.stage_frozen_replay` verifies the frozen manifest and copies the unchanged answers to a temporary
+  replay directory under current request keys. Prompt changes do not rewrite or re-freeze the held-out answers.
 - The test asserts the job planned (14 DAG nodes: 5 real reads, approval, effect, a 2-iteration reminder loop and a
   sink). The first send parked behind `Approve go/no-go request to the Project Manager`, and no mail or ledger row
   existed before approval. After approval, exactly one email went to the Project Manager and its ledger row is
@@ -80,6 +121,10 @@ Limits of that proof:
 - **Not a live model.** The replayed answer is hand-authored in replay format (each replay file says so; see
   `evals/held_out/scenarios.py`). `evals/held_out/MANIFEST.json` only pins their hashes. This
   proves the deterministic pipeline and the daemon wiring, not that a live model gives that answer.
+- **The frozen reminder answer uses timers.** It proves bounded sends and approvals but does not stop on confirmation.
+  The event-stop, reply-correlation, revision, and restart regressions run in `evals/test_e7_adaptive_planning.py`.
+  The connected test also runs a hand-authored `until_event` variant in its temporary replay directory.
+  That variant submits confirmation through MCP `submit_external_event` and verifies that both reminders skip with no further mail.
 
 ## Recording a live answer (owner only, once)
 

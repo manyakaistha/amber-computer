@@ -126,6 +126,7 @@ def promote_ready(c: sqlite3.Connection, job_id: str, dag: Dag | None = None) ->
     if job_row(c, job_id)["status"] == "CANCELLED":
         return []
     dag = dag or load_dag(c, job_id)
+    stop_confirmed_loops(c, job_id, dag)
     out = []
     for nid in dag.topo(set(dag.nodes)):
         row = c.execute("SELECT status FROM dag_nodes WHERE job_id=? AND node_id=?", (job_id, nid)).fetchone()
@@ -314,6 +315,48 @@ def fail_node(c: sqlite3.Connection, job_id: str, node_id: str, *, error: str, r
 
 
 # ------------------------------------------------------------------------------------ waits
+def loop_confirmation(c: sqlite3.Connection, job_id: str, params: dict[str, Any]) -> int | None:
+    """Match the persisted event-wait specs, including reply correlation, even after a timeout. Job scoped."""
+    for nid in params.get("_loop_until", []):
+        for w in c.execute("SELECT * FROM waits WHERE job_id=? AND node_id=? AND wait_kind IN ('EVENT','QUORUM')",
+                           (job_id, nid)):
+            spec = json.loads(w["match_spec"])
+            evs = _matching_events(c, job_id, spec)
+            if evs and (w["wait_kind"] != "QUORUM" or _quorum_met(evs, w["quorum_n"] or 1, spec.get("distinct"))):
+                return evs[-1][0]
+    return None
+
+
+def stop_confirmed_loops(c: sqlite3.Connection, job_id: str, dag: Dag | None = None) -> list[str]:
+    """Durably skip undispatched loop work. Never relabel an in-flight external effect as skipped."""
+    stopped = []
+    dag = dag or load_dag(c, job_id)
+    for nid in dag.topo(set(dag.nodes)):
+        n = _node(c, job_id, nid)
+        if n["status"] not in ("PENDING", "STALE", "READY", "WAITING", "RUNNING"):
+            continue
+        if not (seq := loop_confirmation(c, job_id, json.loads(n["params"]))):
+            continue
+        # Keep causal ordering while a preceding external effect finishes or reconciles. Skipping all future
+        # iterations at once would let complete.check run before that effect has an observable outcome.
+        if any(_node(c, job_id, p)["status"] not in DONE for p in dag.parents[nid]):
+            continue
+        # A prepared effect may already have left the process; preserve reconciliation and its actual outcome.
+        if n["side_effecting"] and c.execute("SELECT 1 FROM idempotency_ledger WHERE job_id=? AND node_id=?",
+                                             (job_id, n["node_id"])).fetchone():
+            continue
+        supersede_node_tickets(c, job_id, n["node_id"], seq)
+        proj = [{"t": "node", "id": n["node_id"], "status": "SKIPPED"}]
+        for w in c.execute("SELECT wait_id FROM waits WHERE job_id=? AND node_id=? AND status='OPEN'",
+                           (job_id, n["node_id"])):
+            proj.append({"t": "wait", "id": w[0], "status": "CANCELLED"})
+        emit(c, job_id, "NODE_INVALIDATED", node_id=n["node_id"],
+             payload={"node_status": "SKIPPED", "prev_status": n["status"], "reason": "loop_event_received"},
+             proj=proj, causation_seq=seq)
+        stopped.append(n["node_id"])
+    return stopped
+
+
 def _flat(event_payload: dict[str, Any]) -> dict[str, Any]:
     return {"event_kind": event_payload.get("event_kind"), **(event_payload.get("payload") or {})}
 

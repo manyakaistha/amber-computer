@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-08",
+  "command": "env -u ANTHROPIC_API_KEY -u OPENAI_API_KEY uv run --all-packages python scripts/live_model_runs.py --matrix var/reminder-stop-terra-matrix.yaml --scenarios heldout --heldout a_unfamiliar_job_waits_and_loop --repeats 1 --codex-home ~/.codex --max-usd-imputed 0.3 --out var/reminder-stop-terra-1",
+  "matrix": {
+    "provider": "codex_cli",
+    "model": "gpt-6.1-terra",
+    "effort": "low"
+  },
+  "attempt": 1,
+  "attempt_limit": 3,
+  "further_attempts": 0,
+  "limiter": "Requested model unavailable for the logged-in Codex ChatGPT account; no inference completed.",
+  "quality_verdict": "INCONCLUSIVE",
+  "outcome": "PLANNER_UNAVAILABLE",
+  "passed": false,
+  "detail": "all LLM providers failed: codex turn failed: {\"type\":\"error\",\"status\":400,\"error\":{\"type\":\"invalid_request_error\",\"message\":\"The 'gpt-6.1-terra' model is not supported when using Codex with a ChatGPT account.\",\"code\":\"model_not_found\",\"subreason\":\"model_not_in_accessible_catalog\"}}",
+  "cli_stdout": {
+    "basis": "CLI stdout usage per call (AMBER_CLI_USAGE_LOG)",
+    "calls": 1,
+    "error_calls": 1,
+    "failed_calls": [
+      "LlmUnavailable"
+    ],
+    "schema_invalid": 0,
+    "usage_limited_calls": 0,
+    "tokens": {
+      "input_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "cache_write_1h_tokens": 0,
+      "output_tokens": 0,
+      "reasoning_tokens": 0,
+      "total_tokens": 0
+    }
+  },
+  "transcript_totals": {
+    "calls": 0,
+    "input_tokens": 0,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0,
+    "cache_write_1h_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "models": {},
+    "total_tokens": 0
+  },
+  "transcript_status": "FOUND",
+  "imputed_usd": {
+    "basis": "imputed: cli_stdout tokens x LiteLLM list snapshot 2026-12-08 (docs/production/USAGE_SOURCES.md)",
+    "usd": 0.0
+  },
+  "replay": {
+    "dir_empty_at_start": true,
+    "hits": 0,
+    "check": "PASS"
+  }
+}
