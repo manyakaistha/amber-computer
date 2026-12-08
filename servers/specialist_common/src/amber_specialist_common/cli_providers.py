@@ -24,6 +24,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,49 @@ DEFAULT_CONCURRENCY = 2
 # instead of the subscription login. OPENAI_API_KEY: codex must use the ChatGPT login in AMBER_CODEX_HOME.
 _STRIPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT",
                  "OPENAI_API_KEY", "CODEX_API_KEY", "GROQ_API_KEY")
+# Live-run measurement (scripts/live_model_runs.py). All three are OFF unless set; none changes a call's request or answer.
+#   AMBER_CLI_USAGE_LOG           append one JSON line per call (replay hit, live call, error) with numbers, ids and the cwd
+#                                 only: never prompt, response, schema or credentials. Lets a run assert zero replay hits,
+#                                 keep the CLI-reported $ and match each call to its CLI transcript.
+#   AMBER_CLI_KEEP_TRANSCRIPTS=1  drop --no-session-persistence / --ephemeral so the CLI writes its own transcript, the
+#                                 independent second count of the same tokens (usage_transcripts.py).
+#   AMBER_CLI_CWD_ROOT            parent directory for each call's empty temp cwd (a short known prefix for the slug).
+USAGE_LOG_ENV, KEEP_TRANSCRIPTS_ENV, CWD_ROOT_ENV = "AMBER_CLI_USAGE_LOG", "AMBER_CLI_KEEP_TRANSCRIPTS", "AMBER_CLI_CWD_ROOT"
+
+
+def keep_transcripts() -> bool:
+    return os.environ.get(KEEP_TRANSCRIPTS_ENV) == "1"
+
+
+def log_usage(event: str, **fields: Any) -> None:
+    """Append one usage line to ``AMBER_CLI_USAGE_LOG`` (no-op when unset). One ``write`` on an O_APPEND file, so lines
+    from concurrent specialist processes do not interleave. Callers pass numbers, ids and paths only."""
+    path = os.environ.get(USAGE_LOG_ENV)
+    if not path:
+        return
+    line = json.dumps({"event": event, "ts": time.time(), "pid": os.getpid(), **fields}, sort_keys=True, default=str) + "\n"
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, line.encode("utf-8"))
+    finally:
+        os.close(fd)
+
+
+def _numbers(d: Any) -> dict[str, Any]:
+    """Only the numeric (and nested numeric) fields of a usage object."""
+    if not isinstance(d, dict):
+        return {}
+    out: dict[str, Any] = {}
+    for k, v in d.items():
+        if isinstance(v, bool):
+            continue
+        if isinstance(v, (int, float)):
+            out[k] = v
+        elif isinstance(v, dict) and (sub := _numbers(v)):
+            out[k] = sub
+    return out
+
+
 # cmd.exe would interpret these inside a Windows .cmd/.bat shim: refuse rather than risk argument injection.
 _CMD_META = re.compile(r'[&|<>^%]')  # newlines are flattened to spaces instead (lossy but safe)
 
@@ -196,12 +240,20 @@ class _CliStructuredLLM:
         key = self.cache_key(system, messages, schema)
         hit = self.cache.get(key)
         if hit is not None:
+            log_usage("replay_hit", provider=self.provider, model=self.model, key=key[:16])
             return LlmResult(hit["response"], LlmUsage())
-        with tempfile.TemporaryDirectory(prefix=f"amber-{self.provider}-") as cwd:  # empty cwd: no project files leak in
-            data, usage = await self._call(system=system, messages=messages, schema=schema, cwd=cwd)
+        root = os.environ.get(CWD_ROOT_ENV) or None
+        with tempfile.TemporaryDirectory(prefix=f"amber-{self.provider}-", dir=root) as cwd:  # empty cwd: no project files leak in
+            try:
+                data, usage = await self._call(system=system, messages=messages, schema=schema, cwd=cwd)
+            except BaseException as e:
+                log_usage("call_failed", provider=self.provider, model=self.model, key=key[:16],
+                          cwd=os.path.realpath(cwd), error=type(e).__name__)
+                raise
         from jsonschema import Draft202012Validator
         errs = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.path))
         if errs:
+            log_usage("schema_invalid", provider=self.provider, model=self.model, key=key[:16])
             raise LlmUnavailable(f"{self.provider} output failed schema validation: {errs[0].message[:200]}")
         if self.record:
             self.cache.put(key, {"key": key, "provider": self.provider, "model": self.model, "response": data,
@@ -224,9 +276,10 @@ class ClaudeCodeStructuredLLM(_CliStructuredLLM):
         # The isolation flags are mandatory: without them the user's CLAUDE.md, skills, MCP tools and plugins load
         # (~182k tokens vs 1.6k measured). NEVER add --bare (it disables OAuth and needs ANTHROPIC_API_KEY).
         # No prompt argument: `claude -p` reads the prompt from stdin (kept out of argv: size, process listings).
+        persist = [] if keep_transcripts() else ["--no-session-persistence"]
         return [exe, "-p", "--model", self.model, "--output-format", "json",
                 "--json-schema", json.dumps(schema, separators=(",", ":")),
-                "--tools", "", "--no-session-persistence", "--system-prompt", system,
+                "--tools", "", *persist, "--system-prompt", system,
                 "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "",
                 "--disable-slash-commands", "--exclude-dynamic-system-prompt-sections"]
 
@@ -243,6 +296,9 @@ class ClaudeCodeStructuredLLM(_CliStructuredLLM):
             obj = next((o for o in reversed(obj) if isinstance(o, dict) and o.get("type") == "result"), None)
         if not isinstance(obj, dict):
             self._raise_for_text(err or out, f"claude exited {rc} without a JSON result: {(err or out)[:300]!r}")
+        log_usage("call", provider=self.provider, model=self.model, cwd=os.path.realpath(cwd),
+                  session_id=obj.get("session_id"), is_error=bool(obj.get("is_error")),
+                  usage=_numbers(obj.get("usage")), total_cost_usd=obj.get("total_cost_usd"))
         if obj.get("is_error") or (obj.get("subtype") or "success") != "success":
             msg = str(obj.get("result") or obj.get("error") or err or "")
             self._raise_for_text(msg, f"claude error subtype={obj.get('subtype')}: {msg[:300]}")
@@ -276,7 +332,8 @@ class CodexCliStructuredLLM(_CliStructuredLLM):
         self.codex_home = codex_home or os.environ.get("AMBER_CODEX_HOME")
 
     def build_argv(self, exe: str, *, schema_path: str) -> list[str]:
-        return [exe, "exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only",
+        persist = [] if keep_transcripts() else ["--ephemeral"]
+        return [exe, "exec", "--json", *persist, "--skip-git-repo-check", "-s", "read-only",
                 "-c", "model_provider=openai", "-c", "mcp_servers={}", "-c", f"model_reasoning_effort={self.effort}",
                 "-m", self.model, "--output-schema", schema_path, "-"]  # "-": read the prompt from stdin
 
@@ -295,6 +352,7 @@ class CodexCliStructuredLLM(_CliStructuredLLM):
         final: str | None = None
         usage_raw: dict[str, Any] | None = None
         failure: str | None = None
+        thread_id: str | None = None
         for line in out.splitlines():
             try:
                 ev = json.loads(line)
@@ -303,7 +361,9 @@ class CodexCliStructuredLLM(_CliStructuredLLM):
             if not isinstance(ev, dict):
                 continue
             kind = ev.get("type")
-            if kind == "item.completed" and (ev.get("item") or {}).get("type") == "agent_message":
+            if kind == "thread.started":
+                thread_id = ev.get("thread_id")
+            elif kind == "item.completed" and (ev.get("item") or {}).get("type") == "agent_message":
                 final = (ev["item"].get("text") or "")
             elif kind == "turn.completed":
                 usage_raw = ev.get("usage") or {}
@@ -311,6 +371,9 @@ class CodexCliStructuredLLM(_CliStructuredLLM):
                 failure = str((ev.get("error") or {}).get("message") or ev.get("message") or "turn failed")
             elif kind == "error" and failure is None:
                 failure = str(ev.get("message") or "error")
+        log_usage("call", provider=self.provider, model=self.model, effort=self.effort, cwd=os.path.realpath(cwd),
+                  thread_id=thread_id, is_error=failure is not None, usage=_numbers(usage_raw),
+                  codex_home=self.codex_home)
         if failure is not None:
             if is_usage_limit(failure):
                 raise LlmRateLimited(failure.strip()[:300], parse_reset_at(failure))
