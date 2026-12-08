@@ -40,6 +40,6 @@ npm run build        # crops → web bundle → pitch.pdf + renders → facts ch
 
 ## Placeholders & Honest Scope
 
-- Slide 10 preserves `Team: {{TBD: team names and affiliations}}` and the independent/synthetic-data disclaimer.
+- Slide 10 names Team Terner and carries the independent/synthetic-data disclaimer (all vendors, people, prices and quotes are fictional).
 - Voice figures on Slide 8 quote the committed local Mac E2E measurements (`248–310 ms` TTFB over 5 requests, `37 ms` tap-to-stop; see `FACTS.md` rows 20–21).
-- Accuracy figures come from one synthetic fixture and its oracle; live cost per run remains `INCONCLUSIVE`.
+- Accuracy figures come from one synthetic fixture and its oracle; live cost per run remains `INCONCLUSIVE`; the planning ESTIMATE is about $1.09 per flagship run (slide 9, FACTS.md row 13d).
