@@ -158,6 +158,23 @@ Result: `results.md` has a "Billed run" section. Its tokens are the API response
 
 Offline proof (no network, no real key): `evals/test_live_model_runs.py -k billed` points the real Anthropic SDK at a local stub server that returns canned `messages` responses with `usage`. The installed SDK (2.13.0) sends the key as `Authorization: Bearer <key>`, not as `x-api-key`; the tests check either header.
 
+### Result of the one billed run, 2026-12-08
+
+Command above, from a frozen worktree at commit 7da7f69, with an Anthropic API key read from a file (the key was found
+in no output file afterwards, and the file was deleted). **One run.**
+
+| Model | Scenario | Pass | Billed calls | Input | Cache read | Cache write | Output | Total tokens | Billed $ (API usage x list) | Span $ | Wall s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| claude-sonnet-5-5 (metered API) | demo, 14 steps | yes | 8 | 142,695 | 0 | 0 | 12,013 | 154,708 | $0.40552 | $0.40552 | 88 |
+
+- $0.40552 = 142,695 x $2/M + 12,013 x $10/M, from the API's own `usage` on each response, recorded in Amber's spans
+  with `basis=billed`. Every live span was billed (0 non-billed live spans). The Anthropic console invoice itself
+  was not read: NOT VERIFIED against the invoice.
+- The same demo on the Claude Code subscription CLI (commit 1643380) cost $0.3840 at list price with 6 calls and
+  157,625 tokens, most of the input written to and read from the prompt cache. The metered provider sent no
+  cache-control, so all 142,695 input tokens were full-price input. Adding prompt caching to the metered provider is
+  the obvious next saving.
+
 ## Smoke run on the development Mac, 2026-12-08
 
 The evidence is in `live-runs-smoke-2026-12-08/`, produced by this command:
