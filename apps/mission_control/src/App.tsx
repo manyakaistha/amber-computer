@@ -27,6 +27,7 @@ import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
 import { Conversation, type ChatAction } from "./conversation/Conversation";
 import { ReliabilityPanel } from "./panels/Reliability";
+import { UsageIcon, UsagePage } from "./panels/Usage";
 
 type Tab =
   | "summary"
@@ -45,6 +46,7 @@ type Area =
   | "detail"
   | "actions"
   | "connections"
+  | "usage"
   | "new"
   | "setup";
 const AREAS: Area[] = [
@@ -53,6 +55,7 @@ const AREAS: Area[] = [
   "detail",
   "actions",
   "connections",
+  "usage",
   "new",
   "setup",
 ];
@@ -288,6 +291,13 @@ export function App() {
             >
               <Icon name="connect" />
               Connections
+            </button>
+            <button
+              aria-current={route.area === "usage" ? "page" : undefined}
+              onClick={() => go("usage")}
+            >
+              <UsageIcon />
+              Usage
             </button>
           </nav>
           <div className="topbar-tools">
@@ -724,6 +734,7 @@ export function App() {
               <ConnectionsPanel />
             </>
           )}
+          {route.area === "usage" && <UsagePage headingRef={first} />}
           {route.area === "new" && (
             <>
               <div className="page-heading">
@@ -799,6 +810,7 @@ export function App() {
               ["jobs", "All jobs"],
               ["actions", "Inbox"],
               ["connections", "Connections"],
+              ["usage", "Usage"],
               ["new", "Create a job"],
             ] as [Area, string][]
           )

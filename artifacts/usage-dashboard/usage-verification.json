@@ -1,0 +1,61 @@
+{
+  "data": "fixtures/usage_api/*.json served by the mock in this script",
+  "checks": {
+    "cost_daily": {
+      "total": "$78.71",
+      "bars": 86,
+      "claude_code_fill": "#d97757",
+      "unpriced_not_zero": true
+    },
+    "tokens_hourly": {
+      "request": {
+        "from": "2026-12-07T11:00:00.000Z",
+        "to": "2026-12-08T11:00:00.000Z",
+        "bucket": "hour"
+      },
+      "window_hours": 24.0,
+      "total_tokens": 7370901
+    },
+    "price_editor": {
+      "invalid_blocks_save": true,
+      "messages": [
+        "Use non-negative numbers for prices.",
+        "Map to a different model.",
+        "Input is required."
+      ],
+      "put_body": {
+        "models": {
+          "llama-4-scout": {
+            "input": 0.11,
+            "output": 0.34,
+            "cache_read": 0.02,
+            "cache_write": null
+          }
+        },
+        "reset": [
+          "claude-haiku-5-5"
+        ]
+      },
+      "server_422_surfaces_as_ApiError": true
+    },
+    "unpriced_only_window": {
+      "headline": "Unpriced",
+      "never_zero_dollars": true
+    },
+    "empty": {
+      "chart_and_table_empty_state": true
+    },
+    "nav_entry": {
+      "heading_focused": true
+    }
+  },
+  "screenshots": [
+    "cost-daily.png",
+    "tokens-hourly.png",
+    "price-editor-invalid.png",
+    "price-editor-invalid-panel.png",
+    "unpriced-only.png",
+    "empty.png"
+  ],
+  "page_errors": []
+}
