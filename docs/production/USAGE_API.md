@@ -16,6 +16,8 @@ Every model call (an `LLM` span in `telemetry_spans`, or specialist usage carrie
 
 `cost_usd` = `billed_usd + imputed_usd`. A figure is never presented without its basis.
 
+Multi-model calls carry `by_model` token counters, with each model priced at its own rate, including 1-hour cache writes. Reports count the call once, attribute tokens to each model, and flag the call unpriced if any model lacks a rate; replay keeps the breakdown in `recorded_by_model`.
+
 ## Token types
 
 `input_tokens` (uncached input), `cache_read_tokens`, `cache_write_tokens`, `cache_write_1h_tokens` (the 1-hour subset of cache writes), `output_tokens` (includes reasoning), `reasoning_tokens` (subset of output when the provider reports it), `total_tokens` = input + cache_read + cache_write + output.

@@ -63,6 +63,36 @@ class ReplayCacheMiss(LlmUnavailable):
     """No recorded response for this request and no ANTHROPIC_API_KEY to make a live call."""
 
 
+TOKEN_FIELDS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens",
+                "cache_write_1h_tokens", "reasoning_tokens")
+
+
+def model_tokens(usage: Any, *, recorded: bool = False) -> dict[str, dict[str, int]]:
+    """Per-model counters, with legacy single-model totals attributed to the first model."""
+    prefix = "recorded_" if recorded else ""
+    if not recorded and getattr(usage, "replay", False):
+        return {}
+    breakdown = getattr(usage, f"{prefix}by_model", None)
+    if breakdown:
+        return {model: {key: int(tokens.get(key) or 0) for key in TOKEN_FIELDS}
+                for model, tokens in breakdown.items()}
+    tokens = {key: int(getattr(usage, f"{prefix}{key}", 0) or 0) for key in TOKEN_FIELDS}
+    models = getattr(usage, "models", [])
+    if recorded and not any(tokens.values()):
+        return {}
+    return {(models[0] if models else "unknown"): tokens} if models or any(tokens.values()) else {}
+
+
+def merge_model_tokens(*parts: dict[str, dict[str, int]]) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for part in parts:
+        for model, tokens in part.items():
+            target = out.setdefault(model, dict.fromkeys(TOKEN_FIELDS, 0))
+            for key in TOKEN_FIELDS:
+                target[key] += tokens.get(key, 0)
+    return out
+
+
 @dataclass
 class LlmUsage:
     calls: int = 0
@@ -73,6 +103,7 @@ class LlmUsage:
     cache_write_1h_tokens: int = 0  # subset of cache_write_tokens
     reasoning_tokens: int = 0  # the reasoning SHARE of output_tokens, as reported: never add or price it on top
     models: list[str] = field(default_factory=list)
+    by_model: dict[str, dict[str, int]] = field(default_factory=dict)
     provider: str | None = None  # who reported the counts; "mixed" once parts from different providers are summed
     subscription: bool = False  # tokens measured on a logged-in CLI subscription; cost is imputed at list API price
     reported_cost_usd: float | None = None  # the CLI's own cost figure (not a billed amount on a subscription)
@@ -83,11 +114,18 @@ class LlmUsage:
     recorded_cache_write_tokens: int = 0
     recorded_cache_write_1h_tokens: int = 0  # subset of recorded_cache_write_tokens
     recorded_reasoning_tokens: int = 0
+    recorded_by_model: dict[str, dict[str, int]] = field(default_factory=dict)
 
     def add(self, other: LlmUsage) -> None:
         """Sum ``other`` into this one. An untouched ``LlmUsage()`` is neutral on either side. ``replay`` stays true
         only while no live call is in the sum. ``reported_cost_usd`` is None only if every part is None, so after
         summing with parts that report no cost it covers the reporting parts alone (a lower bound)."""
+        for recorded in (False, True):
+            attr = "recorded_by_model" if recorded else "by_model"
+            if (getattr(self, attr) or getattr(other, attr)
+                    or (self.models and other.models and self.models != other.models)):
+                setattr(self, attr, merge_model_tokens(model_tokens(self, recorded=recorded),
+                                                      model_tokens(other, recorded=recorded)))
         if other.calls or other.replay or other.provider:
             if not (self.calls or self.replay or self.provider):
                 self.provider = other.provider
@@ -130,6 +168,7 @@ def replay_usage(hit: dict[str, Any], *, model: str) -> LlmUsage:
         recorded_cache_write_tokens=int(rec.get("recorded_cache_write_tokens") or rec.get("cache_write_tokens") or 0),
         recorded_cache_write_1h_tokens=int(rec.get("recorded_cache_write_1h_tokens") or rec.get("cache_write_1h_tokens") or 0),
         recorded_reasoning_tokens=int(rec.get("recorded_reasoning_tokens") or rec.get("reasoning_tokens") or 0),
+        recorded_by_model=rec.get("recorded_by_model") or rec.get("by_model") or {},
     )
 
 
@@ -155,27 +194,35 @@ class Pricing:
         raise FileNotFoundError("config/pricing.yaml not found (set AMBER_CONFIG_DIR)")
 
     def priced(self, u: LlmUsage) -> bool:
-        return all(m in self.models for m in u.models)
+        return all(m in self.models for m in model_tokens(u))
+
+    def rates(self, model: str) -> dict[str, float] | None:
+        if model not in self.models:
+            return None
+        p = self.models[model]
+        cw = p.get("cache_write")
+        cw = p["input"] * self.write_mult if cw is None else cw
+        return {**p, "cache_write": cw, "cache_write_1h": cw if p.get("cache_write_1h") is None else p["cache_write_1h"]}
 
     def cost_usd(self, u: LlmUsage) -> float | None:
         """List-price cost, or None (``cost_unavailable``) when any model is missing from pricing.yaml (R-57):
         an unpriced model must never raise and must never silently cost 0."""
         if u.replay:
             return 0.0
-        if not u.models:
+        if not model_tokens(u):
             return 0.0
         if not self.priced(u):
             return None
-        # usage is accumulated across models; the live client records one model per call, so price by the first.
-        p = self.models[u.models[0]]
-        cw_rate = p.get("cache_write")
-        cw = float(cw_rate) if cw_rate is not None else p["input"] * self.write_mult
-        total = u.input_tokens * p["input"] / 1e6
-        total += u.output_tokens * p["output"] / 1e6
-        total += u.cache_read_tokens * p["cache_read"] / 1e6
-        one_hour = min(u.cache_write_tokens, max(0, u.cache_write_1h_tokens))
-        cw1h = p.get("cache_write_1h")
-        total += ((u.cache_write_tokens - one_hour) * cw + one_hour * (cw if cw1h is None else cw1h)) / 1e6
+        total = 0.0
+        for model, tokens in model_tokens(u).items():
+            p = self.models[model]
+            cw_rate = p.get("cache_write")
+            cw = float(cw_rate) if cw_rate is not None else p["input"] * self.write_mult
+            total += (tokens["input_tokens"] * p["input"] + tokens["output_tokens"] * p["output"]
+                      + tokens["cache_read_tokens"] * p["cache_read"]) / 1e6
+            one_hour = min(tokens["cache_write_tokens"], max(0, tokens["cache_write_1h_tokens"]))
+            cw1h = p.get("cache_write_1h")
+            total += ((tokens["cache_write_tokens"] - one_hour) * cw + one_hour * (cw if cw1h is None else cw1h)) / 1e6
         return round(total, 8)
 
     def telemetry(self, u: LlmUsage) -> dict[str, Any]:
@@ -202,6 +249,8 @@ class Pricing:
             }
             if u.models:
                 t["models"] = list(u.models)
+            if u.recorded_by_model or u.by_model:
+                t["recorded_by_model"] = u.recorded_by_model or u.by_model
             return t
         t = {
             "llm_calls": u.calls,
@@ -214,6 +263,9 @@ class Pricing:
         }
         if u.provider:
             t["provider"] = u.provider
+        if u.by_model:
+            t["by_model"] = u.by_model
+            t["price_rates_by_model"] = {m: rates for m in u.by_model if (rates := self.rates(m)) is not None}
         cost = self.cost_usd(u)
         if cost is None:
             t["cost_unavailable"] = True
@@ -224,7 +276,9 @@ class Pricing:
         t["pricing_version"] = self.version
         if u.subscription:
             t["cost_basis"] = SUBSCRIPTION_COST_LABEL
-        if u.reported_cost_usd is not None and (not u.subscription or cost is None):
+        if cost is None and u.by_model:
+            t["basis"] = "unpriced"
+        elif u.reported_cost_usd is not None and (not u.subscription or cost is None):
             t["basis"] = "reported"
         elif cost is None:
             t["basis"] = "unpriced"
@@ -241,6 +295,9 @@ def usage_warning(usage: LlmUsage | None, pricing: Pricing | None = None) -> lis
     if usage is None or (not usage.calls and not usage.replay):
         return []
     t = (pricing or Pricing.default()).telemetry(usage)
+    if usage.by_model or usage.recorded_by_model:
+        # Nested model counters must survive the envelope intact; the legacy prose format truncates at 900 chars.
+        return [{"code": "LLM_USAGE", "message": json.dumps(t, separators=(",", ":"))}]
     return [{"code": "LLM_USAGE", "message": ", ".join(f"{k}={v}" for k, v in t.items())[:900]}]
 
 

@@ -13,6 +13,8 @@ T3 checks two invariants on Codex usage: `cached_input_tokens + cache_write_inpu
 
 Each subscription call runs in its own empty temporary working directory. The Claude transcript for a call therefore sits under that directory's slug, so a run's calls can be counted a second time from the transcripts as an independent check on the stdout figures.
 
+Claude result `modelUsage` covers every turn and supplies per-model counters; the top-level `usage` is the fallback when that breakdown is absent. Amber and `scripts/live_model_runs.py` preserve the totals and price each model's counters at that model's rate, flagging missing prices as unpriced.
+
 ## Prices: the LiteLLM price list
 
 T3 fetches `https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json`, caches it, and lets the user override any model or map one model id to another. The snapshot fetched on 2026-12-08 (7,345 entries) gives these USD per 1M tokens:

@@ -27,19 +27,30 @@ def test_promoted_contract_is_byte_identical_to_blueprint(name):
     assert sha(CONTRACTS / name) == sha(BLUEPRINT / "schemas" / name), f"{name} drifted from the frozen blueprint"
 
 
-def test_envelope_contract_adds_only_optional_cache_write_1h_tokens():
+def test_envelope_contract_adds_only_optional_usage_breakdowns_and_cache_write_1h_tokens():
     bp = json.loads((BLUEPRINT / "schemas/envelope.schema.json").read_text())
     pk = json.loads((CONTRACTS / "envelope.schema.json").read_text())
     props = pk["$defs"]["cost_telemetry"]["properties"]
     assert props.pop("cache_write_1h_tokens") == {"type": "integer", "minimum": 0}
+    for key in ("by_model", "recorded_by_model"):
+        assert props.pop(key) == {"$ref": "#/$defs/model_token_counts"}
+    assert pk["$defs"].pop("model_token_counts") == {
+        "type": "object", "additionalProperties": {
+            "type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}}
     assert pk == bp
     telemetry = E.CostTelemetry(latency_ms=1, llm_calls=1, input_tokens=2, output_tokens=133,
-                                cache_write_tokens=1172, cache_write_1h_tokens=1172, cost_usd=0.0003011)
+                                cache_write_tokens=1172, cache_write_1h_tokens=1172, cost_usd=0.0003011,
+                                by_model={"claude-haiku-5-5": {"input_tokens": 2}},
+                                recorded_by_model={"claude-haiku-5-5": {"output_tokens": 133}})
     env = build_envelope(server="amber-computer", tool="list_capabilities", tool_version="t", input_obj={},
                          result={"job_templates": [], "servers": []})
     env["telemetry"] = telemetry.model_dump(mode="json", by_alias=True)
     V.validate_boundary("amber-computer", "list_capabilities", env)
     env["telemetry"]["cache_write_1h_tokens"] = -1
+    with pytest.raises(V.ContractViolation):
+        V.validate_boundary("amber-computer", "list_capabilities", env)
+    env["telemetry"]["cache_write_1h_tokens"] = 1172
+    env["telemetry"]["by_model"]["claude-haiku-5-5"]["input_tokens"] = -1
     with pytest.raises(V.ContractViolation):
         V.validate_boundary("amber-computer", "list_capabilities", env)
 

@@ -124,16 +124,16 @@ class CallBudget:
 
     async def after(self, usage: Any) -> None:
         """Account for a completed call. Usage with no calls (a replayed answer) costs nothing and says so."""
-        if getattr(usage, "replay", False) or not getattr(usage, "calls", 0) or not usage.models:
+        if (getattr(usage, "replay", False) or not getattr(usage, "calls", 0)
+                or not (usage.models or getattr(usage, "by_model", {}))):
             return
-        g, model = self.guard, usage.models[0]
+        g, model = self.guard, usage.models[0] if usage.models else "unknown"
         tokens = usage.input_tokens + usage.output_tokens + usage.cache_read_tokens + usage.cache_write_tokens
         pricing = await self.pricing()
         cost: Decimal | None = None
-        if pricing is not None and pricing.rates(model) is not None:
-            cost = _usd(pricing.cost(model, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
-                                     cache_read_tokens=usage.cache_read_tokens, cache_write_tokens=usage.cache_write_tokens,
-                                     cache_write_1h_tokens=getattr(usage, "cache_write_1h_tokens", 0)))
+        amount = pricing.usage_cost(usage, provider=getattr(usage, "provider", None)) if pricing is not None else None
+        if amount is not None:
+            cost = _usd(amount)
             self.pending_usd += cost
         else:
             self.unpriced = True  # never $0: everything after this is refused until the model is priced

@@ -85,7 +85,7 @@ def test_claude_extra_internal_models_are_all_recorded_and_counted():
         12, 153, 30, 1212, 85)
     assert u.cache_write_1h_tokens == 1172
     assert u.reported_cost_usd == pytest.approx(0.0013011)
-    # the requested model stays first even if the CLI lists it last (Pricing prices by models[0])
+    # The requested model stays first even if the CLI lists it last; pricing uses the breakdown.
     result["modelUsage"] = dict(reversed(result["modelUsage"].items()))
     assert cp.claude_usage(result, "claude-haiku-5-5").models[0] == "claude-haiku-5-5"
 
@@ -268,3 +268,150 @@ def test_claude_tokens_come_from_model_usage_which_covers_every_turn():
             u.reasoning_tokens) == (4218, 1973, 3700, 3700, 3959, 2000)
     list_usd = (4218 * 0.10 + 1973 * 0.01 + 3700 * 0.20 + 3959 * 0.50) / 1e6  # haiku list, 1h cache write
     assert list_usd == pytest.approx(u.reported_cost_usd, abs=1e-9)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("span_kind", ["LLM", "MCP_CALL"])
+@pytest.mark.parametrize("unknown_internal", [False, True])
+async def test_claude_multi_model_real_numbers_through_telemetry_and_usage_report(
+    monkeypatch, tmp_path, span_kind, unknown_internal,
+):
+    """Counters from the 2026-12-08 Sonnet call, including its internal Haiku work. No live CLI is spawned."""
+    from datetime import UTC, datetime, timedelta
+    from decimal import Decimal
+    from amber_harness.budget_guard import BudgetExceeded
+    from amber_harness.engine import Engine
+    from amber_harness.llm import RoutedStructuredLLM
+    from amber_harness.outbound import specialist_usage
+    from amber_harness.store import HarnessStore
+    from amber_harness.telemetry import Pricing, cost_report, job_spend
+    from amber_harness.usage_report import observed_usage_models, usage_report
+    from amber_schemas.envelope import build_error_envelope
+    from amber_specialist_common.llm import Pricing as SpecialistPricing, usage_warning
+
+    internal = "unknown-internal" if unknown_internal else "claude-haiku-5-5"
+    result = {"type": "result", "subtype": "success", "is_error": False,
+              "structured_output": {"answer": "363"}, "total_cost_usd": 0.0419488,
+              "modelUsage": {
+                  "sonnet-alias": {"canonicalModel": "claude-sonnet-5-5", "inputTokens": 2,
+                      "cacheCreationInputTokens": 3739, "cacheCreationEphemeral1hInputTokens": 3739,
+                      "outputTokens": 2673, "thinkingTokens": 1006, "costUSD": 0.04169},
+                  internal: {"inputTokens": 1283, "outputTokens": 261, "thinkingTokens": 239, "costUSD": 0.0002588}}}
+
+    async def fake_run(argv, **kw):
+        return 0, json.dumps(result), ""
+
+    monkeypatch.setattr(cp, "run_cli", fake_run)
+    monkeypatch.setattr(cp, "resolve_binary", lambda binary: binary)
+    usage_log = tmp_path / "cli_usage.jsonl"
+    monkeypatch.setenv(cp.USAGE_LOG_ENV, str(usage_log))
+    claude = llm("claude_code", tmp_path, model="claude-sonnet-5-5")
+    live = await run(RoutedStructuredLLM([claude]))
+    assert LlmUsage(**asdict(live.usage)) == live.usage
+    assert set(live.usage.by_model) == {"claude-sonnet-5-5", internal}
+    assert live.usage.by_model[internal]["input_tokens"] == 1283
+    from scripts.live_model_runs import stdout_by_model
+    logged = next(json.loads(line) for line in usage_log.read_text().splitlines() if json.loads(line)["event"] == "call")
+    assert stdout_by_model(logged) == live.usage.by_model
+    replay = await run(claude)
+    assert replay.usage.by_model == {} and replay.usage.recorded_by_model == live.usage.by_model
+    combined = total(live.usage, live.usage)
+    assert combined.by_model[internal]["input_tokens"] == 2566
+    assert combined.recorded_by_model == {}
+
+    pricing = Pricing.load(FIXTURES.parents[1] / "config/pricing.yaml")
+    engine = Engine(HarnessStore(tmp_path / "harness.db"), handlers={}, pricing=pricing)
+    try:
+        job, _ = await engine.create_job(goal_text="Multi-model cost", client_request_id="multi-model",
+                                        goal_spec={"job_type": "generic", "objective": "Multi-model cost"})
+        budget = engine.budget_guard.for_job(job)
+        await budget.after(live.usage)
+        if unknown_internal:
+            assert budget.unpriced and budget.pending_usd == 0
+            with pytest.raises(BudgetExceeded, match="PRICE_UNKNOWN"):
+                await budget.before([])
+        else:
+            assert budget.pending_usd == Decimal("0.0419488")
+        specialist = SpecialistPricing.default().telemetry(live.usage)
+        assert specialist["by_model"] == live.usage.by_model
+        if unknown_internal:
+            assert specialist["cost_unavailable"] and specialist["basis"] == "unpriced"
+            assert "cost_usd" not in specialist
+        else:
+            assert specialist["cost_usd"] == pytest.approx(0.0419488, abs=1e-9)
+
+        for response in (live, replay):
+            if span_kind == "LLM":
+                await engine.spans.observe_llm(job, "planner.goal", response.usage, 10)
+            else:
+                env = build_error_envelope(server="mcp-bid-leveler", tool="diff_revisions", tool_version="test",
+                    input_obj={}, code="INTERNAL", message="fixture failure after model completion", retryable=False,
+                    warnings=usage_warning(response.usage))
+                usage = specialist_usage(env)
+                attr = "recorded_by_model" if response.usage.replay else "by_model"
+                assert usage[attr] == live.usage.by_model
+                async with engine.spans.span(job, "MCP_CALL", "mcp-bid-leveler.diff_revisions") as span:
+                    span.attrs["specialist_usage"] = usage
+            if response is live:
+                costs = await engine.store.read(lambda c: cost_report(c, job))
+                assert costs["total"]["runs"] == 1
+                assert {m["model"] for m in costs["models"]} == {"claude-sonnet-5-5", internal}
+                if unknown_internal:
+                    assert costs["total"]["cost_usd"] is None and costs["total"]["status"] == "UNAVAILABLE"
+                else:
+                    assert costs["total"]["cost_usd"] == pytest.approx(0.0419488, abs=1e-9)
+        observed = await engine.store.read(observed_usage_models)
+        assert {"claude-sonnet-5-5", internal} <= observed.keys()
+        spend = await engine.store.read(lambda c: job_spend(c, job))
+        assert bool(spend["unpriced"]) == unknown_internal
+        if not unknown_internal:
+            assert spend["spent_usd"] == pytest.approx(0.0419488, abs=1e-9)
+        now = datetime.now(UTC)
+
+        async def report(model=None):
+            return await engine.store.read(lambda c: usage_report(
+                c, base=pricing, tenant_id="default", start=now - timedelta(days=1), end=now + timedelta(days=1),
+                bucket="day", projects={}, project=None, default_project="default", scoped=False, model=model))
+
+        usage = await report()
+        totals = usage["totals"]
+        assert totals["calls"] == 2 and totals["replay_calls"] == 1
+        assert totals["total_tokens"] == totals["recorded_total_tokens"] == 7958
+        assert totals["reported_usd"] == pytest.approx(0.0419488, abs=1e-9)
+        models = {r["model"]: r for r in usage["by_model"] if r["basis"] != "replay"}
+        assert set(models) == {"claude-sonnet-5-5", internal}
+        assert models[internal]["input_tokens"] == 1283
+        assert models[internal]["output_tokens"] == 261
+        if unknown_internal:
+            assert totals["unpriced_calls"] == 1 and totals["cost_usd"] is None
+            assert models[internal]["cost_usd"] is None and not models[internal]["priced"]
+        else:
+            assert totals["imputed_usd"] == pytest.approx(0.0419488, abs=1e-9)
+            assert totals["imputed_usd"] == pytest.approx(live.usage.reported_cost_usd, abs=1e-9)
+            assert models[internal]["imputed_usd"] == pytest.approx(0.0002588, abs=1e-9)
+            filtered = (await report(internal))["totals"]
+            assert filtered["total_tokens"] == 1544 and filtered["calls"] == 2
+            assert filtered["imputed_usd"] == pytest.approx(0.0002588, abs=1e-9)
+            await engine.store.tx(lambda c: pricing.update(c, "default", "test", models={internal: {
+                "input": 0.1, "output": 1, "cache_read": 0.01, "cache_write": 0.125, "cache_write_1h": 0.2}},
+                mappings={}, reset=[]))
+            assert (await report())["totals"]["imputed_usd"] == pytest.approx(0.0420793, abs=1e-9)
+    finally:
+        await engine.close()
+
+
+def test_add_attributes_legacy_totals_before_merging_breakdowns():
+    legacy = LlmUsage(calls=1, models=["claude-sonnet-5-5"], input_tokens=2)
+    multi = cp.claude_usage({"modelUsage": {
+        "claude-sonnet-5-5": {"inputTokens": 3}, "claude-haiku-5-5": {"inputTokens": 5}}}, "claude-sonnet-5-5")
+    for parts in ((legacy, multi), (multi, legacy)):
+        combined = total(*parts)
+        assert combined.input_tokens == 10
+        assert {m: t["input_tokens"] for m, t in combined.by_model.items()} == {
+            "claude-sonnet-5-5": 5, "claude-haiku-5-5": 5}
+        assert combined.recorded_by_model == {}
+    from amber_specialist_common.llm import replay_usage
+    replay = replay_usage({"model": "unknown-replay-model", "usage": asdict(multi)}, model="fallback")
+    combined = total(legacy, replay)
+    assert set(combined.by_model) == {"claude-sonnet-5-5"}
+    assert combined.recorded_by_model == multi.by_model

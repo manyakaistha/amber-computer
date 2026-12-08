@@ -47,6 +47,9 @@ def specialist_usage(env: dict[str, Any]) -> dict[str, Any]:
     for w in env.get("warnings") or []:
         if w.get("code") != "LLM_USAGE":
             continue
+        if w.get("message", "").startswith("{"):
+            out.update(json.loads(w["message"]))
+            continue
         for key, raw in _USAGE_FIELD.findall(w.get("message", "")):
             raw = raw.strip()
             if key == "models":

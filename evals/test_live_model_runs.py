@@ -197,6 +197,32 @@ def test_usage_log_summary_counts_hits_failures_and_cli_reported_cost(tmp_path):
     assert s["reported_usd"] == 0.0012 and s["codex_calls"] == [("t", "/b")] and s["window"] == (1.0, 3.5)
 
 
+def test_multi_model_stdout_log_prices_internal_models_and_flags_missing_prices(tmp_path):
+    log = tmp_path / "cli_usage.jsonl"
+    call = {"event": "call", "ts": 1, "provider": "claude_code", "model": "claude-sonnet-5-5",
+            "total_cost_usd": 0.0419488, "usage": {"input_tokens": 2}, "model_usage": {
+                "sonnet-alias": {"canonicalModel": "claude-sonnet-5-5", "inputTokens": 2,
+                    "cacheCreationInputTokens": 3739, "cacheCreationEphemeral1hInputTokens": 3739,
+                    "outputTokens": 2673, "thinkingTokens": 1006},
+                "claude-haiku-5-5": {"inputTokens": 1283, "outputTokens": 261, "thinkingTokens": 239}}}
+    log.write_text(json.dumps(call) + "\n")
+    summary = lmr.read_usage_log(log)
+    assert summary["calls"] == 1 and summary["tokens"]["total_tokens"] == 7958
+    assert summary["by_model"]["claude-haiku-5-5"]["total_tokens"] == 1544
+    assert lmr.impute_by_model(summary["by_model"], lmr.LITELLM_PRICES) == pytest.approx(0.0419488, abs=1e-9)
+    assert lmr.impute_by_model(lmr.stdout_by_model(call), lmr.LITELLM_PRICES) == summary["reported_usd"]
+    prices = {m: p for m, p in lmr.LITELLM_PRICES.items() if m != "claude-haiku-5-5"}
+    assert lmr.impute_by_model(summary["by_model"], prices) is None
+
+    rec = _run("claude-sonnet-5-5", True, 1, 7958, None, 1)
+    rec.update(run_id="offline-multi", outcome="DONE", final_status="SUCCEEDED",
+               diff_spans_minus_transcripts=None, diff_stdout_minus_transcripts=None)
+    assert lmr.aggregate([rec])[0]["imputed_usd_per_run"] is None
+    markdown = lmr.render_md({"command": "offline", "started_at": "t", "git_sha": "g", "cli_versions": {},
+                             "price_source": "test"}, lmr.aggregate([rec]), [rec])
+    assert "unpriced" in markdown
+
+
 def test_cli_provider_keeps_transcripts_only_when_asked(monkeypatch):
     from amber_specialist_common.cli_providers import (
         ClaudeCodeStructuredLLM,

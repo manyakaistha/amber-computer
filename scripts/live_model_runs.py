@@ -186,6 +186,22 @@ def stdout_usage(call: dict[str, Any]) -> dict[str, int]:
             "output_tokens": int(u.get("output_tokens", 0)), "reasoning_tokens": int(u.get("reasoning_output_tokens", 0))}
 
 
+def stdout_by_model(call: dict[str, Any]) -> dict[str, dict[str, int]]:
+    """Keep internal Claude models separate while preserving the existing aggregate counters."""
+    if call.get("provider") == "claude_code" and call.get("model_usage"):
+        from amber_specialist_common.cli_providers import claude_usage
+        from amber_specialist_common.llm import model_tokens
+        return model_tokens(claude_usage({"modelUsage": call["model_usage"]}, call.get("model") or "unknown"))
+    return {call.get("model") or "unknown": stdout_usage(call)}
+
+
+def impute_by_model(by_model: dict[str, dict[str, int]], prices: dict[str, dict[str, float | None]]) -> float | None:
+    """Unknown internal models flag the call as unpriced rather than borrowing the requested model's rate."""
+    if any(model not in prices for model in by_model):
+        return None
+    return round(sum(impute_usd(tokens, prices[model]) for model, tokens in by_model.items()), 8)
+
+
 def with_total(t: dict[str, int]) -> dict[str, int]:
     out = {k: int(t.get(k, 0)) for k in TOKEN_KEYS if k != "total_tokens"}
     out["total_tokens"] = out["input_tokens"] + out["cache_read_tokens"] + out["cache_write_tokens"] + out["output_tokens"]
@@ -212,15 +228,21 @@ def read_usage_log(path: Path) -> dict[str, Any]:
                 continue
     calls = [e for e in events if e.get("event") == "call"]
     tokens = {k: 0 for k in TOKEN_KEYS if k != "total_tokens"}
+    by_model: dict[str, dict[str, int]] = {}
     for c in calls:
         for k, v in stdout_usage(c).items():
             tokens[k] += v
+        for model, counts in stdout_by_model(c).items():
+            target = by_model.setdefault(model, dict.fromkeys(tokens, 0))
+            for key, count in counts.items():
+                target[key] += count
     reported = [c["total_cost_usd"] for c in calls if isinstance(c.get("total_cost_usd"), (int, float))]
     return {"calls": len(calls), "error_calls": sum(1 for c in calls if c.get("is_error")),
             "failed_calls": [e.get("error") for e in events if e.get("event") == "call_failed"],
             "schema_invalid": sum(1 for e in events if e.get("event") == "schema_invalid"),
             "replay_hits": sum(1 for e in events if e.get("event") == "replay_hit"),
             "tokens": with_total(tokens),
+            "by_model": {model: with_total(counts) for model, counts in by_model.items()},
             "reported_usd": round(sum(reported), 8) if reported else None,
             "reported_calls": len(reported),
             # a call that failed before printing usage (timeout, crash) still spent tokens: its cwd is scanned too
@@ -589,8 +611,8 @@ class Runner:
         log = read_usage_log(log_path)
         spans = span_totals(Path(res["store"]), res["job_ids"] or None) if res.get("store") else span_totals(Path("-"))
         cc = cross_check(row, log, codex_home=self.codex_home, run_window=(t_start, time.time()))
-        imputed = impute_usd(log["tokens"], self.prices[row.model])
-        self.imputed_so_far += imputed
+        imputed = impute_by_model(log["by_model"], self.prices)
+        self.imputed_so_far += imputed or 0.0
         limited = [e for e in log["failed_calls"] if e == "LlmRateLimited"]
         rec = {
             "run_id": rid, "provider": row.provider, "model": row.model, "effort": row.effort, "scenario": plan.scenario,
@@ -600,11 +622,11 @@ class Runner:
             "cli_stdout": {"basis": "CLI stdout usage per call (AMBER_CLI_USAGE_LOG)", "calls": log["calls"],
                            "error_calls": log["error_calls"], "failed_calls": log["failed_calls"],
                            "schema_invalid": log["schema_invalid"], "usage_limited_calls": len(limited),
-                           "tokens": log["tokens"]},
+                           "tokens": log["tokens"], "by_model": log["by_model"]},
             "spans": {"basis": "telemetry_spans in the run's Amber store", **spans},
             "transcripts": {"basis": "CLI transcript files for each call's own cwd (amber_harness.usage_transcripts)", **cc},
             "imputed_usd": {"basis": f"imputed: cli_stdout tokens x {self.price_source}",
-                            "usd": imputed},
+                            "usd": imputed, "unpriced_models": sorted(set(log["by_model"]) - self.prices.keys())},
             "reported_usd": {"basis": "CLI-reported total_cost_usd (Claude only)", "usd": log["reported_usd"],
                              "calls_reporting": log["reported_calls"]},
         }
@@ -616,6 +638,11 @@ class Runner:
 
     def run_all(self, plans: list[RunPlan]) -> None:
         for i, plan in enumerate(plans, 1):
+            if any(r.get("imputed_usd", {}).get("unpriced_models") for r in self.runs):
+                self.runs.append({"run_id": f"{i:03d}-skipped", "provider": plan.row.provider, "model": plan.row.model,
+                                  "effort": plan.row.effort, "scenario": plan.scenario, "repeat": plan.repeat,
+                                  "skipped": "an earlier run used an unpriced model"})
+                continue
             if self.max_usd_imputed is not None and self.imputed_so_far > self.max_usd_imputed:
                 self.runs.append({"run_id": f"{i:03d}-skipped", "provider": plan.row.provider, "model": plan.row.model,
                                   "effort": plan.row.effort, "scenario": plan.scenario, "repeat": plan.repeat,
@@ -627,8 +654,9 @@ class Runner:
             # saved as each run ends, so a killed runner (out of memory, Ctrl-C) loses at most the run in progress
             with (self.out / "runs.partial.jsonl").open("a") as f:
                 f.write(json.dumps(rec, default=str) + "\n")
+            cost_label = "unpriced" if rec["imputed_usd"]["usd"] is None else f"${rec['imputed_usd']['usd']:.6f}"
             sys.stderr.write(f"[{i}/{len(plans)}] {rec['run_id']}: passed={rec['passed']} calls={rec['cli_stdout']['calls']}"
-                             f" tokens={rec['cli_stdout']['tokens']['total_tokens']} imputed=${rec['imputed_usd']['usd']:.6f}"
+                             f" tokens={rec['cli_stdout']['tokens']['total_tokens']} imputed={cost_label}"
                              f" transcripts={rec['transcripts'].get('status')} wall={rec['wall_s']}s\n")
 
 
@@ -656,7 +684,8 @@ def aggregate(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "scenarios": sorted({r["scenario"] for r in rs}),
             "calls": _stats([r["cli_stdout"]["calls"] for r in rs]),
             "tokens": {k: _stats([r["cli_stdout"]["tokens"][k] for r in rs]) for k in TOKEN_KEYS},
-            "imputed_usd_per_run": _stats([r["imputed_usd"]["usd"] for r in rs]),
+            "imputed_usd_per_run": _stats([r["imputed_usd"]["usd"] for r in rs if r["imputed_usd"]["usd"] is not None]),
+            "unpriced_runs": sum(r["imputed_usd"]["usd"] is None for r in rs),
             "reported_usd_per_run": _stats(reported), "runs_with_reported_usd": len(reported),
             "wall_s": _stats([r["wall_s"] for r in rs]),
             "replay_hits": sum(r["replay"]["hits"] for r in rs),
@@ -688,6 +717,7 @@ def render_md(meta: dict[str, Any], summary: list[dict[str, Any]], runs: list[di
               f"| model calls per run (CLI stdout) | {_fmt(s['calls'])} |"]
         L += [f"| {k} per run (CLI stdout) | {_fmt(s['tokens'][k])} |" for k in TOKEN_KEYS]
         L += [f"| imputed $ per run ({meta['price_source']}) | {_fmt(s['imputed_usd_per_run'], True)} |",
+              f"| unpriced runs | {s['unpriced_runs']} |",
               (f"| CLI-reported $ per run (total_cost_usd) | {_fmt(s['reported_usd_per_run'], True)}"
               f" ({s['runs_with_reported_usd']} runs reporting) |"),
               f"| wall time per run, s | {_fmt(s['wall_s'])} |",
@@ -706,8 +736,10 @@ def render_md(meta: dict[str, Any], summary: list[dict[str, Any]], runs: list[di
             return "n/a" if x is None else " / ".join(str(x[k]) for k in ("calls", "input_tokens", "cache_read_tokens",
                                                                         "cache_write_tokens", "output_tokens"))
         rep = r["reported_usd"]["usd"]
+        imputed = r["imputed_usd"]["usd"]
+        cost_label = "unpriced" if imputed is None else f"${imputed:.6f}"
         L.append(f"| {r['run_id']} | {r['outcome']} | {r['passed']} | {r['final_status']} | {r['cli_stdout']['calls']} | "
-                 f"{r['cli_stdout']['tokens']['total_tokens']:,} | ${r['imputed_usd']['usd']:.6f} | "
+                 f"{r['cli_stdout']['tokens']['total_tokens']:,} | {cost_label} | "
                  f"{'n/a' if rep is None else f'${rep:.6f}'} | {r['transcripts'].get('status')} | "
                  f"{d(r['diff_spans_minus_transcripts'])} | {d(r['diff_stdout_minus_transcripts'])} | {r['wall_s']} |")
     L += ["", ("Spans for each run are kept in that run's Amber store (`store` in results.json). Replay hits are recorded "
@@ -801,7 +833,9 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         summary = aggregate(runner.runs)
         meta["finished_at"] = datetime.now(UTC).isoformat()
-        meta["imputed_usd_total"] = round(runner.imputed_so_far, 8)
+        unpriced = any(r.get("imputed_usd", {}).get("unpriced_models") for r in runner.runs)
+        meta["imputed_usd_total"] = None if unpriced else round(runner.imputed_so_far, 8)
+        meta["imputed_usd_known_subtotal"] = round(runner.imputed_so_far, 8)
         (out / "results.json").write_text(json.dumps({"meta": meta, "by_model": summary, "runs": runner.runs},
                                                      indent=1, default=str) + "\n")
         (out / "results.md").write_text(render_md(meta, summary, runner.runs))

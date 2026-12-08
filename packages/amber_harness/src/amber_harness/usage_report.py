@@ -37,9 +37,10 @@ class Usage:
     components: dict[str, float] = field(default_factory=dict)
     cache_savings: float = 0.0
     list_price: float | None = None
+    parts: list[Usage] = field(default_factory=list)
 
 
-def _usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
+def _single_usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
     attrs = _json_obj(row["attrs"])
     if row["span_kind"] == "LLM":
         fields = {**dict(row), **attrs}
@@ -114,6 +115,51 @@ def _usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
         call.cost = sum(call.components.values())
         call.cache_savings = tokens["cache_read_tokens"] / 1_000_000 * (rates["input"] - rates["cache_read"])
     return call
+
+
+def _combine(parts: list[Usage], *, reported: float | None = None) -> Usage:
+    """A CLI call stays one call even when several models contributed tokens."""
+    first = parts[0]
+    call = Usage(first.model, first.provider, first.basis, first.calls,
+                 {key: sum(p.tokens[key] for p in parts) for key in TOKEN_FIELDS}, first.error,
+                 reported=reported, parts=parts)
+    if any(p.basis == "unpriced" for p in parts):
+        call.basis = "unpriced"
+        return call
+    call.cost = sum(p.cost for p in parts)
+    call.components = {key: sum(p.components.get(key, 0.0) for p in parts) for key in PRICE_TYPES}
+    call.cache_savings = sum(p.cache_savings for p in parts)
+    return call
+
+
+def _usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
+    attrs = _json_obj(row["attrs"])
+    fields = attrs if row["span_kind"] == "LLM" else _json_obj(attrs.get("specialist_usage"))
+    replay = fields.get("replay") or fields.get("basis") == "replay" or fields.get("provider") == "replay"
+    breakdown = fields.get("recorded_by_model" if replay else "by_model")
+    if not breakdown:
+        return _single_usage(row, base, pricing)
+    parts = []
+    for model, tokens in breakdown.items():
+        per = {k: v for k, v in fields.items()
+               if k not in {"by_model", "recorded_by_model", "reported_cost_usd", "cost_usd", "price_rates",
+                            "cost_unavailable", "basis"}}
+        per.update(tokens, model=model, models=[model])
+        if replay:
+            per.update(basis="replay", **{f"recorded_{k}": v for k, v in tokens.items()})
+        elif (rates := (fields.get("price_rates_by_model") or {}).get(model)) is not None:
+            per["price_rates"] = rates
+            per["cost_usd"] = sum(cost_by_type(rates, **{k: int(tokens.get(k) or 0)
+                                                      for k in (*TOTAL_TOKEN_FIELDS, "cache_write_1h_tokens")}).values())
+        split = dict(row) | {"model": model, "cost_usd": None}
+        split["attrs"] = json.dumps(per if row["span_kind"] == "LLM" else {"specialist_usage": per})
+        part = _single_usage(split, base, pricing)
+        if part is not None:
+            parts.append(part)
+    if not parts:
+        return None
+    reported = fields.get("reported_cost_usd")
+    return _combine(parts, reported=float(reported) if reported is not None and not replay else None)
 
 
 @dataclass
@@ -197,6 +243,7 @@ def observed_usage_models(c: Any, *, jobs: Iterable[str] | None = None) -> dict[
             model = row["model"] or attrs.get("model")
             models = [model] if isinstance(model, str) and model and model != "unknown" else []
             prov = usage_provider(row["name"], attrs)
+            models.extend((attrs.get("by_model") or attrs.get("recorded_by_model") or {}).keys())
         else:
             specialist = _json_obj(attrs.get("specialist_usage"))
             if not int(specialist.get("llm_calls") or 0):
@@ -207,6 +254,7 @@ def observed_usage_models(c: Any, *, jobs: Iterable[str] | None = None) -> dict[
                 m for m in raw_models if isinstance(m, str) and m
             ]
             models = [m for m in candidates if m != "unknown"]
+            models.extend((specialist.get("by_model") or specialist.get("recorded_by_model") or {}).keys())
             prov = usage_provider(row["name"], {**attrs, **specialist})
         hint = None if prov in ("unknown", "replay") else prov
         for m in models:
@@ -245,14 +293,24 @@ def usage_report(c: Any, *, base: Pricing, tenant_id: str, start: datetime, end:
         if not start <= started < end:
             continue
         usage = _usage(row, base, pricing)
-        if usage is None or (provider is not None and usage.provider != provider) or (model is not None and usage.model != model):
+        if usage is None or (provider is not None and usage.provider != provider):
             continue
+        if model is not None:
+            if usage.parts:
+                selected = [p for p in usage.parts if p.model == model]
+                if not selected:
+                    continue
+                usage = _combine(selected)
+            elif usage.model != model:
+                continue
         bucket_start = started.replace(hour=0 if bucket == "day" else started.hour, minute=0, second=0, microsecond=0)
         stamp = bucket_start.isoformat(timespec="seconds").replace("+00:00", "Z")
         titles[job_id] = row["title"]
-        for group in (totals, providers[usage.provider], models[usage.model, usage.provider, usage.basis],
+        for group in (totals, providers[usage.provider],
                       series[stamp, usage.provider], jobs[job_id]):
             group.add(usage)
+        for part in usage.parts or [usage]:
+            models[part.model, part.provider, part.basis].add(part)
 
     return {
         "window": {"from": start.isoformat().replace("+00:00", "Z"), "to": end.isoformat().replace("+00:00", "Z"),

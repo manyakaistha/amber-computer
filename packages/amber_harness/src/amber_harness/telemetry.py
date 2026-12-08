@@ -24,6 +24,7 @@ import yaml
 from amber_harness.actor_context import CURRENT_ACTOR
 from amber_harness.clock import iso
 from amber_harness.ids import span_id
+from amber_harness.llm import model_tokens
 
 
 # Append-only snapshots double as the audit log. The write and its actor/version commit together.
@@ -108,6 +109,18 @@ class Pricing:
         return round(sum(cost_by_type(rates, input_tokens=input_tokens, output_tokens=output_tokens,
                                       cache_read_tokens=cache_read_tokens, cache_write_tokens=cache_write_tokens,
                                       cache_write_1h_tokens=cache_write_1h_tokens).values()), 8)
+
+    def usage_cost(self, usage: Any, *, provider: str | None = None) -> float | None:
+        """Price each model's own tokens; one missing model makes the call unpriced."""
+        if getattr(usage, "replay", False):
+            return 0.0
+        total = 0.0
+        for model, tokens in model_tokens(usage).items():
+            rates = self.rates(model, provider=provider)
+            if rates is None:
+                return None
+            total += sum(cost_by_type(rates, **{k: v for k, v in tokens.items() if k != "reasoning_tokens"}).values())
+        return round(total, 8)
 
     def _with_overrides(self, revision: int, models: dict[str, Any], mappings: dict[str, str]) -> Pricing:
         return Pricing(f"{self.version}+overrides-{revision}", self.models | models, self.cache_write_multiplier,
@@ -277,6 +290,9 @@ class SpanRecorder:
         subscription = getattr(usage, "subscription", False) or provider in SUBSCRIPTION_PROVIDERS
         sp.attrs.update(provider=provider, reasoning_tokens=reasoning, reported_cost_usd=reported,
                         llm_calls=usage.calls or 1)
+        breakdown = getattr(usage, "by_model", {})
+        if breakdown and not replay:
+            sp.attrs["by_model"] = breakdown
         actor = CURRENT_ACTOR.get()
         tenant = actor.tenant_id if actor and actor.actor != "legacy_static" else None
 
@@ -287,6 +303,9 @@ class SpanRecorder:
                     **{f"recorded_{key}": getattr(usage, f"recorded_{key}", 0) or value for key, value in tokens.items()},
                     recorded_reasoning_tokens=getattr(usage, "recorded_reasoning_tokens", 0) or reasoning,
                 )
+                recorded = getattr(usage, "recorded_by_model", {}) or breakdown
+                if recorded:
+                    sp.attrs["recorded_by_model"] = recorded
             else:
                 for key, count in tokens.items():
                     if key == "cache_write_1h_tokens":
@@ -295,17 +314,23 @@ class SpanRecorder:
                         setattr(sp, key, count)
                 job = c.execute("SELECT tenant_id FROM jobs WHERE job_id=?", (trace_id,)).fetchone()
                 pricing = self.pricing.effective(c, tenant or (job[0] if job else "default")) if self.pricing else None
-                rates = pricing.rates(model, provider=provider) if pricing else None
-                if rates is not None:
-                    sp.cost_usd = pricing.cost(model, provider=provider, **tokens)
-                    sp.attrs.update(pricing_version=pricing.version, price_rates=rates)
+                cost = pricing.usage_cost(usage, provider=provider) if pricing else None
+                if cost is not None:
+                    sp.cost_usd = cost
+                    sp.attrs.update(pricing_version=pricing.version)
+                    if breakdown:
+                        sp.attrs["price_rates_by_model"] = {m: pricing.rates(m, provider=provider) for m in breakdown}
+                    else:
+                        sp.attrs["price_rates"] = pricing.rates(model, provider=provider)
                 else:
                     sp.attrs["cost_unavailable"] = True
                 if subscription:
                     sp.attrs["cost_basis"] = "SUBSCRIPTION (imputed at list API price)"
-                if reported is not None and (not subscription or rates is None):
+                if cost is None and breakdown:
+                    sp.attrs["basis"] = "unpriced"
+                elif reported is not None and (not subscription or cost is None):
                     sp.attrs["basis"] = "reported"
-                elif rates is None:
+                elif cost is None:
                     sp.attrs["basis"] = "unpriced"
                 else:
                     sp.attrs["basis"] = "imputed" if subscription else "billed"
@@ -433,22 +458,38 @@ def cost_report(c: Any, job_id: str, *, pricing: Pricing | None = None) -> dict[
     """
     default_pv = pricing.version if pricing else None
     calls: list[dict[str, Any]] = []
+    total_runs = 0
     for s in _rows(c, "SELECT span_id,span_kind,name,model,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,"
                       "cost_usd,attrs FROM telemetry_spans WHERE trace_id=? ORDER BY started_at, span_id", (job_id,)):
         a = _json_obj(s["attrs"])
         if s["span_kind"] == "LLM":
             u = {"input_tokens": s["input_tokens"], "output_tokens": s["output_tokens"],
                  "cache_read_tokens": s["cache_read_tokens"], "cache_write_tokens": s["cache_write_tokens"],
-                 "cost_usd": s["cost_usd"], "cost_unavailable": a.get("cost_unavailable"),
-                 "pricing_version": a.get("pricing_version"), "cost_basis": a.get("cost_basis"),
-                 "replay": a.get("replay") or a.get("replayed"), "cache_hit": a.get("cache_hit")}
-            calls.append({"model": s["model"] or "unknown", "runs": 1, "usage": u})
+                 "cost_usd": s["cost_usd"], **a}
+            models = [s["model"] or "unknown"]
         elif isinstance(a.get("specialist_usage"), dict) and a["specialist_usage"].get("llm_calls"):
             u = dict(a["specialist_usage"])
             u.setdefault("replay", a.get("replay") or a.get("replayed"))
             models = u.get("models") or ["unknown"]
+        else:
+            continue
+        runs = int(u.get("llm_calls") or 1)
+        total_runs += runs
+        replay = u.get("replay") or u.get("replayed") or u.get("basis") == "replay"
+        breakdown = u.get("recorded_by_model" if replay else "by_model")
+        if breakdown:
+            for m, tokens in breakdown.items():
+                per = {**u, **(dict.fromkeys(tokens, 0) if replay else tokens)}
+                if not replay:
+                    rates = (u.get("price_rates_by_model") or {}).get(m)
+                    if rates is None and pricing is not None:
+                        rates = pricing.rates(m, provider=u.get("provider"))
+                    per["cost_unavailable"] = rates is None
+                    per["cost_usd"] = (sum(cost_by_type(rates, **tokens).values()) if rates is not None else None)
+                calls.append({"model": m, "runs": runs, "usage": per})
+        else:
             for m in models:
-                calls.append({"model": m, "runs": int(u["llm_calls"]) if len(models) == 1 else 1, "usage": u})
+                calls.append({"model": m, "runs": runs if len(models) == 1 else 1, "usage": u})
     groups: dict[str, dict[str, Any]] = {}
     for call in calls:
         u = call["usage"]
@@ -487,7 +528,7 @@ def cost_report(c: Any, job_id: str, *, pricing: Pricing | None = None) -> dict[
         st = combine({m["status"] for m in models})
         priced = round(sum(m["priced_subset_usd"] for m in models), 8)
         total = {"status": st, "cost_usd": priced if st in ("MEASURED", "ESTIMATE") else None, "priced_subset_usd": priced,
-                 "runs": sum(m["runs"] for m in models),
+                 "runs": total_runs,
                  "reason": "; ".join(sorted({m["reason"] for m in models if m["reason"]})) or None,
                  "pricing_versions": sorted({v for m in models for v in m["pricing_versions"]})}
     return {"job_id": job_id, "statuses": list(COST_STATUSES), "models": models, "total": total}

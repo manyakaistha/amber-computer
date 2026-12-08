@@ -275,15 +275,19 @@ def claude_usage(result: dict[str, Any], model: str) -> LlmUsage:
     Tokens come from ``modelUsage`` (keyed by model, summed) whenever it is present: the top-level ``usage`` block
     covers only the LAST turn of the call, while ``modelUsage`` covers every turn the CLI made and prices exactly to
     ``total_cost_usd`` (seen live on 2026-12-08: top-level input 2 vs modelUsage input 4,218 on one call). The
-    top-level block is the fallback for results without ``modelUsage``. Every model is recorded, the requested one first (``Pricing`` prices by ``models[0]``).
+    top-level block is the fallback for results without ``modelUsage``. The breakdown preserves each model's own tokens.
     ``thinking_tokens`` is part of ``output_tokens``. ``total_cost_usd`` is kept as ``reported_cost_usd``."""
     per_model = result.get("modelUsage") or {}
+    by_model: dict[str, dict[str, int]] = {}
     if per_model:
-        tokens = {name: sum(int(m.get(key) or 0) for m in per_model.values()) for name, key in (
-            ("input_tokens", "inputTokens"), ("output_tokens", "outputTokens"),
-            ("cache_read_tokens", "cacheReadInputTokens"), ("cache_write_tokens", "cacheCreationInputTokens"),
-            ("cache_write_1h_tokens", "cacheCreationEphemeral1hInputTokens"),
-            ("reasoning_tokens", "thinkingTokens"))}
+        for key, m in per_model.items():
+            target = by_model.setdefault(m.get("canonicalModel") or key, {})
+            for name, source in (
+                ("input_tokens", "inputTokens"), ("output_tokens", "outputTokens"),
+                ("cache_read_tokens", "cacheReadInputTokens"), ("cache_write_tokens", "cacheCreationInputTokens"),
+                ("cache_write_1h_tokens", "cacheCreationEphemeral1hInputTokens"), ("reasoning_tokens", "thinkingTokens")):
+                target[name] = target.get(name, 0) + int(m.get(source) or 0)
+        tokens = {name: sum(m[name] for m in by_model.values()) for name in next(iter(by_model.values()))}
     else:
         u = result.get("usage") or {}
         tokens = {"input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
@@ -293,7 +297,8 @@ def claude_usage(result: dict[str, Any], model: str) -> LlmUsage:
                   "reasoning_tokens": int((u.get("output_tokens_details") or {}).get("thinking_tokens") or 0)}
     names = [m.get("canonicalModel") or key for key, m in per_model.items()]
     cost = result.get("total_cost_usd")
-    return LlmUsage(calls=1, **tokens, models=list(dict.fromkeys([model, *names])), subscription=True,
+    return LlmUsage(calls=1, **tokens, by_model=by_model if set(by_model) != {model} else {},
+                    models=list(dict.fromkeys([model, *names])), subscription=True,
                     provider="claude_code", reported_cost_usd=None if cost is None else float(cost))
 
 
@@ -330,7 +335,9 @@ class ClaudeCodeStructuredLLM(_CliStructuredLLM):
         log_usage("call", provider=self.provider, model=self.model, cwd=os.path.realpath(cwd),
                   session_id=obj.get("session_id"), is_error=bool(obj.get("is_error")),
                   usage=_numbers(obj.get("usage")), total_cost_usd=obj.get("total_cost_usd"),
-                  model_usage={str(k): _numbers(v) for k, v in (obj.get("modelUsage") or {}).items()})
+                  model_usage={str(k): {**_numbers(v), **({"canonicalModel": v["canonicalModel"]}
+                               if isinstance(v.get("canonicalModel"), str) else {})}
+                               for k, v in (obj.get("modelUsage") or {}).items()})
         usage = claude_usage(obj, self.model)
         has_tokens = any((usage.input_tokens, usage.output_tokens, usage.cache_read_tokens, usage.cache_write_tokens))
         err_usage = usage if (has_tokens or usage.reported_cost_usd is not None) else None

@@ -7,7 +7,7 @@ from typing import Any
 
 from amber_specialist_common.llm import (
     MODEL, AnthropicStructuredLLM, LlmRateLimited, LlmResult, LlmUnavailable, LlmUsage,
-    ReplayCache, ReplayCacheMiss, StructuredLLM, replay_usage, request_key,
+    ReplayCache, ReplayCacheMiss, StructuredLLM, model_tokens, replay_usage, request_key,
 )
 
 
