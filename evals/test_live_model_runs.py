@@ -556,3 +556,34 @@ def test_scrub_and_leak_scan_catch_a_planted_key(tmp_path):
     assert len(lmr.scrub_tree(tmp_path, SENTINEL)) == 2 and lmr.leak_scan(tmp_path, SENTINEL) == []
     assert (tmp_path / "b.db").stat().st_size == 2 + len(SENTINEL) + 1  # same length: a database stays valid
     assert lmr.redact(f"a {SENTINEL} b", SENTINEL) == f"a {lmr.REDACTED} b"
+
+
+@pytest.mark.e2e
+def test_billed_demo_scenario_end_to_end_against_the_stub_children_get_the_key_and_nothing_leaks(tmp_path, anthropic_stub):
+    """The path the documented command takes (--scenarios demo): amberd and the specialist subprocesses get the key
+    through their environment and call the stub; the demo itself fails by design (canned answers are not extractor output)."""
+    stub, decoy = anthropic_stub
+    cmd = _billed_cmd(tmp_path, stub, "--state-timeout-s", "40", "--specialist-timeout-s", "60")
+    cmd[cmd.index("--scenarios") + 1] = "demo"
+    i = cmd.index("--heldout")
+    del cmd[i:i + 2]
+    p = subprocess.run(cmd, env={**_billed_env(), "ANTHROPIC_BASE_URL": decoy.url}, capture_output=True, text=True,
+                       timeout=500, check=False)
+    assert p.returncode != 3, p.stderr[-1500:]  # 3 = the key reached a file
+    [r] = json.loads((tmp_path / "out/results.json").read_text())["runs"]
+    assert stub.requests and {_key_of(q) for q in stub.requests} == {SENTINEL} and decoy.requests == []
+    assert r["billed"]["calls"] > 0 and r["billed"]["non_billed_live_spans"]["spans"] == 0
+    assert r["billed"]["billed_usd"] == pytest.approx(r["span_cost_usd"])
+    assert not [f for f in _everything_under(tmp_path / "out") if SENTINEL.encode() in f.read_bytes()]
+    assert SENTINEL not in p.stdout + p.stderr
+
+
+def test_the_documented_command_plans_exactly_one_demo_run(tmp_path):
+    (tmp_path / "key.txt").write_text(SENTINEL + "\n")
+    p = subprocess.run([sys.executable, str(ROOT / "scripts/live_model_runs.py"), "--matrix",
+                        str(ROOT / "config/live_model_matrix_billed.yaml"), "--scenarios", "demo", "--billed-key-file",
+                        str(tmp_path / "key.txt"), "--max-usd-billed", "2", "--out", str(tmp_path / "o"), "--dry-run"],
+                       env=_billed_env(), capture_output=True, text=True, timeout=60, check=False)
+    assert p.returncode == 0, p.stderr
+    assert json.loads(p.stdout) == [{"model": "anthropic:claude-sonnet-5-5", "scenario": "demo", "repeat": 1}]
+    assert SENTINEL not in p.stdout + p.stderr

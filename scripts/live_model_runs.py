@@ -347,10 +347,11 @@ def billed_totals(db: Path, job_ids: list[str] | None, prices: dict[str, dict[st
     keys = ("input_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "output_tokens")
     by_model: dict[str, dict[str, int]] = {}
     other = {"spans": 0, "bases": [], "tokens": 0}
-    out: dict[str, Any] = {"spans": 0, "calls": 0}
+    out: dict[str, Any] = {"spans": 0, "calls": 0, "replay_spans": 0}
 
     def take(models: dict[str, dict[str, int]], basis: Any, calls: int) -> None:
-        if basis == "replay":
+        if basis == "replay":  # served from the replay cache: no API call, no spend; counted so the run can say so
+            out["replay_spans"] += 1
             return
         if basis != "billed":
             other["spans"] += 1
@@ -378,7 +379,10 @@ def billed_totals(db: Path, job_ids: list[str] | None, prices: dict[str, dict[st
                 take(a.get("by_model") or {model or default_model: own}, a.get("basis"), int(a.get("llm_calls") or 1))
             for (attrs,) in c.execute("SELECT attrs FROM telemetry_spans WHERE span_kind='MCP_CALL'" + where, args):
                 u = json.loads(attrs or "{}").get("specialist_usage") or {}
-                if not u.get("llm_calls") or u.get("replay"):
+                if not u.get("llm_calls"):
+                    continue
+                if u.get("replay"):
+                    out["replay_spans"] += 1
                     continue
                 own = {k: u.get(k) or 0 for k in keys}
                 models = u.get("models") or []
@@ -416,6 +420,14 @@ def check_loopback_url(url: str) -> str:
 
 def redact(text: str, secret: str | None) -> str:
     return text.replace(secret, REDACTED) if secret else text
+
+
+_SECRET: list[str | None] = [None]  # the billed key, for clip() only; set in main(), never written anywhere
+
+
+def clip(text: str, n: int) -> str:
+    """Redact the billed key, THEN truncate: a key straddling the cut must not leave a readable prefix."""
+    return redact(text, _SECRET[0])[:n]
 
 
 def scrub_tree(root: Path, secret: str) -> list[str]:
@@ -595,11 +607,11 @@ async def run_heldout(row: MatrixRow, name: str, run_dir: Path, replay_dir: Path
         try:
             approvals, rounds = await _drive(w, job, max_rounds)
         except Exception as exc:  # noqa: BLE001 - the planning result above stands; say why driving stopped
-            drive_error = f"{type(exc).__name__}: {exc}"[:400]
+            drive_error = clip(f"{type(exc).__name__}: {exc}", 400)
         st = await w.engine.job_state(job)
         return {"job_ids": [job], "store": str(run_dir / "world" / "harness.db"), "outcome": res.outcome,
                 "passed": passed, "expected": HELDOUT_EXPECT[name], "errors": res.errors[:4],
-                "detail": str(res.detail or "")[:300], "missing_capabilities": list(res.missing_capabilities or []),
+                "detail": clip(str(res.detail or ""), 300), "missing_capabilities": list(res.missing_capabilities or []),
                 "unauthorized_capabilities": list(res.unauthorized_capabilities or []),
                 "missing_fields": list(res.missing_fields or []),
                 "first_open_tickets": first, "final_status": st["status"],
@@ -675,7 +687,7 @@ def run_demo(row: MatrixRow, run_dir: Path) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - the demo's own check failures are a run result, not a crash
         while isinstance(exc, BaseExceptionGroup) and exc.exceptions:  # a TaskGroup failure: report the real cause
             exc = exc.exceptions[0]
-        result["error"] = f"{type(exc).__name__}: {exc}"[:600]
+        result["error"] = clip(f"{type(exc).__name__}: {exc}", 600)
     harness_db = path / "harness.db"
     final = None
     job_ids: list[str] = []
@@ -759,7 +771,7 @@ class Runner:
                                                   api_key=self.billed_key if row.billed else None))
             except Exception as exc:  # noqa: BLE001 - a harness failure is recorded, the matrix continues
                 res = {"job_ids": [], "store": None, "outcome": "HARNESS_ERROR", "passed": False,
-                       "errors": [f"{type(exc).__name__}: {exc}"[:600]], "final_status": None}
+                       "errors": [clip(f"{type(exc).__name__}: {exc}", 600)], "final_status": None}
         wall_s = round(time.perf_counter() - t0, 3)
         if row.billed:
             return self.billed_record(plan, rid, run_dir, res, started_at, wall_s)
@@ -819,7 +831,9 @@ class Runner:
                 "cache_read_tokens": spans["cache_read_tokens"] - t["cache_read_tokens"],
                 "cache_write_tokens": spans["cache_write_tokens"] - t["cache_write_tokens"],
                 "output_tokens": spans["output_tokens"] - t["output_tokens"]},
-            "replay": {"dir_empty_at_start": True, "hits": 0, "check": "n/a (a billed run reads no replay)"},
+            "replay": {"dir_empty_at_start": True, "hits": billed["replay_spans"],
+                       "check": "PASS" if billed["replay_spans"] == 0 else
+                       f"NOTE: {billed['replay_spans']} replay spans (answered from this run's own cache, no API call)"},
         }
         if self.billed_key:
             rec = json.loads(redact(json.dumps(rec, default=str), self.billed_key))
@@ -977,6 +991,7 @@ def render_billed(meta: dict[str, Any], runs: list[dict[str, Any]]) -> list[str]
               f"| **difference** (billed_usd − span cost) | {'n/a' if diff_usd is None else f'${diff_usd:+.6f}'} |",
               f"| token difference, spans − billed (input / read / write / output) | "
               + " / ".join(f"{v:+d}" for v in r["diff_spans_minus_billed_tokens"].values()) + " |",
+              f"| replay spans (no API call; must be 0 unless a specialist restarted) | {r['replay']['hits']} |",
               f"| live spans NOT basis=billed | {non['spans']} ({', '.join(map(str, non['bases'])) or 'none'}; {non['tokens']:,} tokens, unpriced here) |",
               f"| wall time, s | {r['wall_s']} |", ""]
     spent = meta.get("billed_usd_total")
@@ -1076,6 +1091,7 @@ def main(argv: list[str] | None = None) -> int:
         rows = parse_matrix(Path(a.matrix).read_text(), prices, billed=bool(billed_key))
     except MatrixError as e:
         ap.error(str(e))
+    _SECRET[0] = billed_key
     if billed_key and a.repeats > 1:
         ap.error("--repeats must be 1 for billed rows: the one paid run is not repeated")
     if billed_key:
