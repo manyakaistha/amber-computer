@@ -65,6 +65,21 @@ The run then counts the same tokens three ways:
 
 Calls with no transcript are listed, never guessed.
 
+Each run's spans stay in its own Amber store (the `store` path in `results.json`). Whether the usage page shows them when amberd is pointed at that store is NOT VERIFIED.
+
+Replay hits are recorded and shown, but they do not change `passed` or the exit code. The demo restarts a specialist mid-run, so a legitimate in-run cache hit is possible there.
+
+`--max-usd-imputed` is checked between runs, so one run can overshoot it.
+
+Run settings, recorded in `results.json` under `meta.run_env`:
+
+| Option | Default | Sets |
+|---|---|---|
+| `--cli-timeout-s` | 300 | `AMBER_CLI_LLM_TIMEOUT_S` |
+| `--concurrency` | 2 | `AMBER_CLI_LLM_CONCURRENCY` |
+| `--state-timeout-s` (demo) | 900 | `AMBER_E2E_STATE_TIMEOUT_S`, how long each scripted wait for a job state may take |
+| `--specialist-timeout-s` (demo) | 900 | Specialist `timeout_s` in the demo's own `servers.yaml` |
+
 Costs are labelled by basis:
 
 - **Imputed $** is `cli_stdout` tokens priced at the LiteLLM snapshot in `USAGE_SOURCES.md`.
@@ -90,8 +105,16 @@ That was 1 run per model. CLI versions: claude 2.1.339 and codex-cli 0.174.0.
 - **Imputed cost:** $0.029574 = 28,674 × $1.00/M + 180 × $5.00/M.
 - **Replay hits:** 0.
 - **Outcome:** `CAPABILITY_GAP`, so the scenario check failed (it expects `PLANNED`). The model said the catalog cannot stop reminders once confirmation arrives, and named `mcp-workflow.conditional_branch` as missing.
-- **Run-to-run:** an earlier identical run used 29,468 input and 245 output tokens ($0.030693) and also ended in `CAPABILITY_GAP`.
-- **Caveat:** this used the default `~/.codex` home, not an isolated `AMBER_CODEX_HOME`. Most of the ~28.7k input tokens are probably the CLI's own instructions and this machine's user configuration (a bare probe in the same home used 27,802 input tokens). This was not measured separately, and an isolated home should cost less.
+- **Run-to-run:** there were 3 real runs of this row, all ending in `CAPABILITY_GAP`:
+
+  | Run | Input | Output | Imputed $ |
+  |---|---|---|---|
+  | First | 29,468 | 245 | 0.030693 |
+  | Committed evidence | 28,674 | 180 | 0.029574 |
+  | Final code (`final-code-codex/`) | 29,468 | 297 | 0.030953 |
+
+  Each run is one call. Spans, stdout and transcript agreed exactly every time.
+- **Caveat:** this used the default `~/.codex` home, not an isolated `AMBER_CODEX_HOME`. Most of the ~28.7k input tokens are probably the CLI's own instructions and this machine's user configuration (a bare probe in the same home used 27,802 input tokens). This was not measured separately, and an isolated home should cost less. The home's instructions may also have influenced the planning outcome itself.
 - **Span cost:** the span is flagged as unpriced, because `config/pricing.yaml` has no `gpt-6.x` entry.
 
 ### `claude-haiku-5-5`: NOT VERIFIED
@@ -99,6 +122,15 @@ That was 1 run per model. CLI versions: claude 2.1.339 and codex-cli 0.174.0.
 The `claude` CLI is not logged in on this machine: `Not logged in · Please run /login` under the inherited `CLAUDE_CONFIG_DIR`, and a 401 under the default home. The run recorded 1 failed call with 0 tokens, outcome `PLANNER_UNAVAILABLE`.
 
 The transcript reader found that call's transcript and correctly counted no API message, because the error is a local `<synthetic>` message.
+
+### Demo with real models: NOT VERIFIED
+
+No live demo run was made; the authorized smoke run was one held-out scenario. The wiring was checked two other ways:
+
+- **Deterministic specialists:** the demo passed, the job ended `SUCCEEDED`, and every listener sat on ports 20000–20008.
+- **Stub `claude` CLI with model-backed specialists:** 9 extractor calls ran from a specialist subprocess. All 9 transcripts were found, and stdout and transcript totals agreed exactly. The stub answers were schema-invalid by design, so no usage reached a span (spans − transcript = −14,292 tokens) and the demo failed. This is the gap the cross-check exists to catch.
+
+One risk for real models: the demo sets the bid-leveler's `failure_threshold` to 1. A single failed model call can therefore open its outage ticket early and fail a demo check.
 
 ### Covered offline only
 

@@ -183,6 +183,15 @@ def with_total(t: dict[str, int]) -> dict[str, int]:
     return out
 
 
+def _codex_calls(events: list[dict[str, Any]]) -> list[tuple[str | None, str | None]]:
+    out: dict[str, tuple[str | None, str | None]] = {}
+    for e in events:
+        if (e.get("provider") == "codex_cli" and e.get("event") in {"call", "call_failed"} and e.get("cwd")
+                and (e["event"] == "call" or e["cwd"] not in out)):
+            out[e["cwd"]] = (e.get("thread_id"), e["cwd"])
+    return list(out.values())
+
+
 def read_usage_log(path: Path) -> dict[str, Any]:
     """Summarise ``AMBER_CLI_USAGE_LOG``: live calls, replay hits, failures, stdout tokens and CLI-reported $."""
     events = []
@@ -205,8 +214,9 @@ def read_usage_log(path: Path) -> dict[str, Any]:
             "tokens": with_total(tokens),
             "reported_usd": round(sum(reported), 8) if reported else None,
             "reported_calls": len(reported),
-            "cwds": [c["cwd"] for c in calls if c.get("cwd")],
-            "codex_calls": [(c.get("thread_id"), c.get("cwd")) for c in calls if c.get("provider") == "codex_cli"],
+            # a call that failed before printing usage (timeout, crash) still spent tokens: its cwd is scanned too
+            "cwds": list(dict.fromkeys(e["cwd"] for e in events if e.get("event") in {"call", "call_failed"} and e.get("cwd"))),
+            "codex_calls": _codex_calls(events),
             "window": (min((e["ts"] for e in events), default=None), max((e["ts"] for e in events), default=None))}
 
 
@@ -265,15 +275,21 @@ def diff(a: dict[str, Any], b: dict[str, Any] | None) -> dict[str, int] | None:
 
 
 # ==================================================================================================== cross-check
-def cross_check(row: MatrixRow, log: dict[str, Any], *, codex_home: str | None) -> dict[str, Any]:
-    from amber_harness.usage_transcripts import claude_projects_dir, claude_usage_for_cwds, codex_sessions_dir, codex_usage
+def cross_check(row: MatrixRow, log: dict[str, Any], *, codex_home: str | None,
+                run_window: tuple[float, float] | None = None) -> dict[str, Any]:
+    from amber_harness.usage_transcripts import (
+        claude_projects_dir,
+        claude_usage_for_cwds,
+        codex_sessions_dir,
+        codex_usage,
+    )
     if not log["calls"]:
         return {"status": "NO_CALLS", "source": None}
     if row.provider == "claude_code":
         cc = claude_usage_for_cwds(log["cwds"])
         src = str(claude_projects_dir())
     else:
-        lo, hi = log["window"]
+        lo, hi = run_window or log["window"]  # the run's own start/end: a session starts BEFORE its call is logged
         cc = codex_usage(codex_home=codex_home, since=lo, until=hi, calls=log["codex_calls"])
         src = str(codex_sessions_dir(codex_home))
     d = cc.as_dict()
@@ -409,20 +425,11 @@ async def run_heldout(row: MatrixRow, name: str, run_dir: Path, replay_dir: Path
         first = [t["trigger_type"] for t in (await w.engine.job_state(job))["open_hitl"]]
         passed = heldout_check(name, res, first)
         approvals = rounds = 0
-        for rounds in range(1, max_rounds + 1):  # scripted, offline continuation: approve approvals, let days pass
-            st = await w.engine.job_state(job)
-            if st["status"] in TERMINAL:
-                break
-            todo = [t for t in st["open_hitl"] if t["trigger_type"] not in {"MISSING_DATA", "EVIDENCE_CONFLICT"}]
-            for t in todo:
-                await w.engine.resolve_hitl(hitl_id=t["hitl_id"], decision_nonce=t["decision_nonce"], decision="approve",
-                                            option_id="approve", resolved_by="script:live-model-runs")
-                approvals += 1
-            if not todo:
-                if not st["node_counts"] or st["open_hitl"]:
-                    break  # nothing will move without a person (gap / missing info / conflict ticket)
-                w.clock.advance(days=3, minutes=1)
-            await w.engine.run_until_quiescent()
+        drive_error = None
+        try:
+            approvals, rounds = await _drive(w, job, max_rounds)
+        except Exception as exc:  # noqa: BLE001 - the planning result above stands; say why driving stopped
+            drive_error = f"{type(exc).__name__}: {exc}"[:400]
         st = await w.engine.job_state(job)
         return {"job_ids": [job], "store": str(run_dir / "world" / "harness.db"), "outcome": res.outcome,
                 "passed": passed, "expected": HELDOUT_EXPECT[name], "errors": res.errors[:4],
@@ -431,9 +438,48 @@ async def run_heldout(row: MatrixRow, name: str, run_dir: Path, replay_dir: Path
                 "missing_fields": list(res.missing_fields or []),
                 "first_open_tickets": first, "final_status": st["status"],
                 "open_tickets_at_end": [t["trigger_type"] for t in st["open_hitl"]],
-                "scripted_approvals": approvals, "drive_rounds": rounds, "mail_sent": w.mail_count()}
+                "scripted_approvals": approvals, "drive_rounds": rounds, "drive_error": drive_error,
+                "mail_sent": w.mail_count()}
     finally:
         await w.close()
+
+
+async def _drive(w: Any, job: str, max_rounds: int) -> tuple[int, int]:
+    """Scripted, offline continuation: approve approval tickets, let simulated days pass; stop at a terminal status or
+    when only a person can move the job (gap, missing info or evidence-conflict ticket)."""
+    approvals = rounds = 0
+    for rounds in range(1, max_rounds + 1):
+        st = await w.engine.job_state(job)
+        if st["status"] in TERMINAL:
+            break
+        todo = [t for t in st["open_hitl"] if t["trigger_type"] not in {"MISSING_DATA", "EVIDENCE_CONFLICT"}]
+        for t in todo:
+            await w.engine.resolve_hitl(hitl_id=t["hitl_id"], decision_nonce=t["decision_nonce"], decision="approve",
+                                        option_id="approve", resolved_by="script:live-model-runs")
+            approvals += 1
+        if not todo:
+            if not st["node_counts"] or st["open_hitl"]:
+                break  # nothing will move without a person (gap / missing info / conflict ticket)
+            w.clock.advance(days=3, minutes=1)
+        await w.engine.run_until_quiescent()
+    return approvals, rounds
+
+
+def _live_world(rd: Any) -> Any:
+    """The demo's world, with each specialist's call timeout raised to ``AMBER_LIVE_SPECIALIST_TIMEOUT_S`` in the demo's
+    own servers.yaml (default 120 s is sized for deterministic extraction, not several sequential CLI model calls)."""
+    class LiveResilienceWorld(rd.ResilienceWorld):
+        def start(self, proc: Any) -> Any:
+            t = os.environ.get("AMBER_LIVE_SPECIALIST_TIMEOUT_S")
+            if proc.module == "amberd.cli" and t:
+                config = self.path / "config" / "servers.yaml"
+                data = yaml.safe_load(config.read_text())
+                for r in data["servers"]:
+                    if r.get("kind") == "specialist":
+                        r["timeout_s"] = float(t)
+                config.write_text(yaml.safe_dump(data))
+            return super().start(proc)
+    return LiveResilienceWorld
 
 
 def run_demo(row: MatrixRow, run_dir: Path) -> dict[str, Any]:
@@ -452,7 +498,7 @@ def run_demo(row: MatrixRow, run_dir: Path) -> dict[str, Any]:
     result: dict[str, Any] = {"status": "FAILED", "steps": steps}
     try:
         with ports_in_range(), ExitStack() as cleanup:
-            world = rd.ResilienceWorld(path, cleanup, token, economics_dir=path / "economics")
+            world = _live_world(rd)(path, cleanup, token, economics_dir=path / "economics")
             world.clock_file = path / "clock.json"
             world.clock_file.write_text('{"offset_seconds": 0}')
             world.start_specialists()
@@ -460,6 +506,8 @@ def run_demo(row: MatrixRow, run_dir: Path) -> dict[str, Any]:
             result["job_id"] = asyncio.run(rd.drive(world, token, steps))
         result["status"] = "PASSED"
     except Exception as exc:  # noqa: BLE001 - the demo's own check failures are a run result, not a crash
+        while isinstance(exc, BaseExceptionGroup) and exc.exceptions:  # a TaskGroup failure: report the real cause
+            exc = exc.exceptions[0]
         result["error"] = f"{type(exc).__name__}: {exc}"[:600]
     harness_db = path / "harness.db"
     final = None
@@ -492,6 +540,7 @@ class Runner:
     codex_home: str | None
     max_usd_imputed: float | None
     price_source: str = PRICE_SOURCE
+    run_env: dict[str, str] = field(default_factory=dict)  # timeouts / concurrency applied to every run
     runs: list[dict[str, Any]] = field(default_factory=list)
     imputed_so_far: float = 0.0
 
@@ -505,7 +554,7 @@ class Runner:
         assert not any(replay_dir.iterdir()), "replay dir must start empty"
         env = {"AMBER_LLM_REPLAY_DIR": str(replay_dir), "AMBER_LLM_RECORD": "1", "AMBER_CLI_USAGE_LOG": str(log_path),
                "AMBER_CLI_KEEP_TRANSCRIPTS": "1", "AMBER_CLI_CWD_ROOT": str(cwd_root),
-               "AMBER_LLM_PROVIDERS": row.provider}
+               "AMBER_LLM_PROVIDERS": row.provider, **self.run_env}
         if row.provider == "claude_code":
             env["AMBER_CLAUDE_MODEL"] = row.model
         else:
@@ -514,6 +563,7 @@ class Runner:
             env.update(AMBER_E2E_LIVE="1", AMBER_QUOTE_EXTRACTOR=row.provider, AMBER_SPEC_EXTRACTOR=row.provider,
                        AMBER_PARAM_MAPPER=row.provider)
         started_at = datetime.now(UTC).isoformat()
+        t_start = time.time()
         t0 = time.perf_counter()
         with scoped_env(env):
             try:
@@ -527,7 +577,7 @@ class Runner:
         wall_s = round(time.perf_counter() - t0, 3)
         log = read_usage_log(log_path)
         spans = span_totals(Path(res["store"]), res["job_ids"] or None) if res.get("store") else span_totals(Path("-"))
-        cc = cross_check(row, log, codex_home=self.codex_home)
+        cc = cross_check(row, log, codex_home=self.codex_home, run_window=(t_start, time.time()))
         imputed = impute_usd(log["tokens"], self.prices[row.model])
         self.imputed_so_far += imputed
         limited = [e for e in log["failed_calls"] if e == "LlmRateLimited"]
@@ -577,16 +627,17 @@ def _stats(values: list[float]) -> dict[str, float] | None:
 
 def aggregate(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Per model (and effort): runs, pass rate, mean/min/max tokens by type, imputed and CLI-reported $, wall time."""
-    groups: dict[tuple[str, str, str | None], list[dict[str, Any]]] = {}
+    groups: dict[tuple[str, str, str | None, str], list[dict[str, Any]]] = {}
     for r in runs:
         if "skipped" in r:
             continue
-        groups.setdefault((r["provider"], r["model"], r.get("effort")), []).append(r)
+        kind = r["scenario"].split(":", 1)[0]  # demo and held-out runs are never averaged together
+        groups.setdefault((r["provider"], r["model"], r.get("effort"), kind), []).append(r)
     out = []
-    for (provider, model, effort), rs in groups.items():
+    for (provider, model, effort, kind), rs in groups.items():
         reported = [r["reported_usd"]["usd"] for r in rs if r["reported_usd"]["usd"] is not None]
         out.append({
-            "provider": provider, "model": model, "effort": effort, "runs": len(rs),
+            "provider": provider, "model": model, "effort": effort, "scenario_kind": kind, "runs": len(rs),
             "passed": sum(1 for r in rs if r["passed"]), "pass_rate": round(sum(1 for r in rs if r["passed"]) / len(rs), 4),
             "scenarios": sorted({r["scenario"] for r in rs}),
             "calls": _stats([r["cli_stdout"]["calls"] for r in rs]),
@@ -615,23 +666,24 @@ def render_md(meta: dict[str, Any], summary: list[dict[str, Any]], runs: list[di
          "run, not a bill); **CLI-reported $** = Claude's own `total_cost_usd` (Codex reports none); **wall** = whole run "
          "including offline driving. Each cell is mean (min–max) over the model's runs.", ""]
     for s in summary:
-        L += [f"## {s['provider']} `{s['model']}`" + (f" effort {s['effort']}" if s["effort"] else ""), "",
+        L += [f"## {s['provider']} `{s['model']}`" + (f" effort {s['effort']}" if s["effort"] else "")
+              + f" — {s.get('scenario_kind', '')}", "",
               "| measure | value |", "|---|---|",
               f"| runs | {s['runs']} ({', '.join(s['scenarios'])}) |",
               f"| pass rate (scenario's own checks) | {s['passed']}/{s['runs']} = {s['pass_rate']:.0%} |",
               f"| model calls per run (CLI stdout) | {_fmt(s['calls'])} |"]
         L += [f"| {k} per run (CLI stdout) | {_fmt(s['tokens'][k])} |" for k in TOKEN_KEYS]
         L += [f"| imputed $ per run ({meta['price_source']}) | {_fmt(s['imputed_usd_per_run'], True)} |",
-              f"| CLI-reported $ per run (total_cost_usd) | {_fmt(s['reported_usd_per_run'], True)}"
-              f" ({s['runs_with_reported_usd']} runs reporting) |",
+              (f"| CLI-reported $ per run (total_cost_usd) | {_fmt(s['reported_usd_per_run'], True)}"
+              f" ({s['runs_with_reported_usd']} runs reporting) |"),
               f"| wall time per run, s | {_fmt(s['wall_s'])} |",
               f"| replay hits (must be 0) | {s['replay_hits']} |",
               f"| runs whose transcripts were all found | {s['transcripts_found_runs']}/{s['runs']} |", ""]
     L += ["## Per run: three counts of the same tokens", "",
-          "spans = Amber's telemetry_spans; stdout = CLI stdout usage; transcript = the CLI's transcript files for each "
-          "call's cwd. diff = first minus second, per token type (calls / input / cache read / cache write / output).", "",
-          "| run | outcome | passed | final status | calls | total tokens (stdout) | imputed $ | reported $ | transcripts |"
-          " spans − transcript | stdout − transcript | wall s |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+          ("spans = Amber's telemetry_spans; stdout = CLI stdout usage; transcript = the CLI's transcript files for each "
+          "call's cwd. diff = first minus second, per token type (calls / input / cache read / cache write / output)."), "",
+          ("| run | outcome | passed | final status | calls | total tokens (stdout) | imputed $ | reported $ | transcripts |"
+          " spans − transcript | stdout − transcript | wall s |"), "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in runs:
         if "skipped" in r:
             L.append(f"| {r['run_id']} | SKIPPED: {r['skipped']} | | | | | | | | | | |")
@@ -644,15 +696,15 @@ def render_md(meta: dict[str, Any], summary: list[dict[str, Any]], runs: list[di
                  f"{r['cli_stdout']['tokens']['total_tokens']:,} | ${r['imputed_usd']['usd']:.6f} | "
                  f"{'n/a' if rep is None else f'${rep:.6f}'} | {r['transcripts'].get('status')} | "
                  f"{d(r['diff_spans_minus_transcripts'])} | {d(r['diff_stdout_minus_transcripts'])} | {r['wall_s']} |")
-    L += ["", "Spans for each run are in that run's Amber store (`store` in results.json); point amberd's `--db` at it "
-          "to see them on the usage page.", ""]
+    L += ["", ("Spans for each run are kept in that run's Amber store (`store` in results.json). Replay hits are recorded "
+          "and shown, not folded into pass/fail. `--max-usd-imputed` is checked between runs, not inside one."), ""]
     return "\n".join(L)
 
 
 # ============================================================================================================== main
 def _cli_version(exe: str) -> str:
     try:
-        return subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30).stdout.strip() or "?"
+        return subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30, check=False).stdout.strip() or "?"
     except (OSError, subprocess.SubprocessError):
         return "not installed"
 
@@ -675,6 +727,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prices", help="YAML of per-model price overrides (USD per 1M tokens)")
     ap.add_argument("--codex-home", default=os.environ.get("AMBER_CODEX_HOME"),
                     help="logged-in CODEX_HOME for codex_cli rows (default $AMBER_CODEX_HOME)")
+    ap.add_argument("--cli-timeout-s", type=float, default=300.0, help="per CLI call wall-clock limit (AMBER_CLI_LLM_TIMEOUT_S)")
+    ap.add_argument("--concurrency", type=int, default=2, help="CLI calls in flight per process (AMBER_CLI_LLM_CONCURRENCY)")
+    ap.add_argument("--state-timeout-s", type=float, default=900.0,
+                    help="demo: how long each scripted wait for a job state may take (AMBER_E2E_STATE_TIMEOUT_S)")
+    ap.add_argument("--specialist-timeout-s", type=float, default=900.0,
+                    help="demo: amberd's per-call timeout to each specialist (servers.yaml timeout_s)")
     ap.add_argument("--dry-run", action="store_true", help="validate the matrix and print the plan; call nothing")
     a = ap.parse_args(argv)
 
@@ -712,15 +770,18 @@ def main(argv: list[str] | None = None) -> int:
     for k in [k for k in os.environ if k.startswith("AMBER_")]:  # hermetic: only what each run sets is in effect
         os.environ.pop(k)
 
-    git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+    run_env = {"AMBER_CLI_LLM_TIMEOUT_S": f"{a.cli_timeout_s:g}", "AMBER_CLI_LLM_CONCURRENCY": str(max(1, a.concurrency)),
+               "AMBER_E2E_STATE_TIMEOUT_S": f"{a.state_timeout_s:g}",
+               "AMBER_LIVE_SPECIALIST_TIMEOUT_S": f"{a.specialist_timeout_s:g}"}
+    git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT, check=False).stdout.strip()
     meta = {"command": " ".join(["scripts/live_model_runs.py", *(argv if argv is not None else sys.argv[1:])]),
             "started_at": datetime.now(UTC).isoformat(), "git_sha": git or "?", "price_source": price_source,
             "prices": {r.model: prices[r.model] for r in rows},
             "cli_versions": {"claude": _cli_version("claude"), "codex": _cli_version("codex")},
             "claude_config_dir": os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude"),
-            "codex_home": a.codex_home, "concurrency": os.environ.get("AMBER_CLI_LLM_CONCURRENCY", "2 (default)"),
+            "codex_home": a.codex_home, "run_env": run_env,
             "max_usd_imputed": a.max_usd_imputed, "env_vars_dropped": dropped}
-    runner = Runner(out, prices, a.codex_home, a.max_usd_imputed, price_source)
+    runner = Runner(out, prices, a.codex_home, a.max_usd_imputed, price_source, run_env)
     try:
         runner.run_all(plans)
     finally:

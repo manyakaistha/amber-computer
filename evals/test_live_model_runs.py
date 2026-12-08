@@ -23,7 +23,7 @@ from amber_harness import usage_transcripts as ut
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "evals"))
-import live_model_runs as lmr  # noqa: E402
+import live_model_runs as lmr
 
 pytestmark = pytest.mark.anyio
 
@@ -198,7 +198,10 @@ def test_usage_log_summary_counts_hits_failures_and_cli_reported_cost(tmp_path):
 
 
 def test_cli_provider_keeps_transcripts_only_when_asked(monkeypatch):
-    from amber_specialist_common.cli_providers import ClaudeCodeStructuredLLM, CodexCliStructuredLLM
+    from amber_specialist_common.cli_providers import (
+        ClaudeCodeStructuredLLM,
+        CodexCliStructuredLLM,
+    )
     c, x = ClaudeCodeStructuredLLM(model="claude-haiku-5-5"), CodexCliStructuredLLM(model="gpt-6.1-terra", codex_home="h")
     monkeypatch.delenv("AMBER_CLI_KEEP_TRANSCRIPTS", raising=False)
     assert "--no-session-persistence" in c.build_argv("claude", system="s", schema={})
@@ -300,7 +303,7 @@ def test_whole_run_loop_against_a_stub_cli_three_counts_agree(stub_world, row, e
     out = tmp / "out"
     p = subprocess.run([sys.executable, str(ROOT / "scripts/live_model_runs.py"), "--matrix", str(tmp / "m.yaml"),
                         "--scenarios", "heldout", "--heldout", "a_unfamiliar_job_waits_and_loop", "--out", str(out),
-                        "--codex-home", str(tmp / "codex")], env=env, capture_output=True, text=True, timeout=180)
+                        "--codex-home", str(tmp / "codex")], env=env, capture_output=True, text=True, timeout=180, check=False)
     assert p.returncode == 0, p.stderr[-2000:]
     res = json.loads((out / "results.json").read_text())
     [r] = res["runs"]
@@ -329,7 +332,7 @@ def test_budget_stop_skips_the_remaining_runs(stub_world):
     out = tmp / "out"
     p = subprocess.run([sys.executable, str(ROOT / "scripts/live_model_runs.py"), "--matrix", str(tmp / "m.yaml"),
                         "--heldout", "d_deadline_v1", "--repeats", "3", "--out", str(out), "--codex-home", str(tmp / "codex"),
-                        "--max-usd-imputed", "0.0000001"], env=env, capture_output=True, text=True, timeout=180)
+                        "--max-usd-imputed", "0.0000001"], env=env, capture_output=True, text=True, timeout=180, check=False)
     runs = json.loads((out / "results.json").read_text())["runs"]
     assert [("skipped" in r) for r in runs] == [False, True, True], p.stderr[-1500:]
 
@@ -338,5 +341,5 @@ def test_refuses_to_start_with_a_metered_api_key(tmp_path):
     (tmp_path / "m.yaml").write_text("runs:\n  - {provider: claude_code, model: claude-haiku-5-5}\n")
     env = {**os.environ, "ANTHROPIC_API_KEY": "sk-test-not-real"}
     p = subprocess.run([sys.executable, str(ROOT / "scripts/live_model_runs.py"), "--matrix", str(tmp_path / "m.yaml"),
-                        "--out", str(tmp_path / "o")], env=env, capture_output=True, text=True, timeout=60)
+                        "--out", str(tmp_path / "o")], env=env, capture_output=True, text=True, timeout=60, check=False)
     assert p.returncode == 2 and "metered API credentials" in p.stderr and not (tmp_path / "o").exists()

@@ -212,7 +212,7 @@ def _ts(v: Any) -> float | None:
     if not isinstance(v, str):
         return None
     try:
-        return datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
+        return datetime.fromisoformat(v).timestamp()
     except ValueError:
         return None
 
@@ -237,12 +237,13 @@ def codex_usage(*, codex_home: str | os.PathLike[str] | None = None, since: floa
                 continue
             with path.open(encoding="utf-8", errors="replace") as fh:
                 s = codex_session_from_lines(fh, path)
-            start = _ts(s.started_at)
-            if start is not None and not (since - slack_s <= start <= until + slack_s):
-                continue
             cwd = os.path.realpath(s.cwd) if s.cwd else None
-            if not ((s.session_id and s.session_id in want_tid) or (cwd and cwd in want_cwd)):
+            by_id = bool(s.session_id and s.session_id in want_tid)
+            if not (by_id or (cwd and cwd in want_cwd)):
                 continue
+            start = _ts(s.started_at)
+            if not by_id and start is not None and not (since - slack_s <= start <= until + slack_s):
+                continue  # a cwd match outside the window is another run's session; an exact id needs no window
             seen_tid.add(s.session_id)
             seen_cwd.add(cwd)
             files += 1
