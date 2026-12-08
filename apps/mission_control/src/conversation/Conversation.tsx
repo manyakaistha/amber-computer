@@ -127,6 +127,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const form = useRef<HTMLFormElement>(null);
   const pendingVoice = useRef<HTMLDivElement>(null);
   const pendingHovered = useRef(false);
+  const pendingFocused = useRef(false);
   const scroll = useRef<HTMLDivElement>(null);
   const newestReply = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -280,19 +281,24 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   }, [inThread]);
 
   useLayoutEffect(() => {
+    const mic = form.current?.querySelector<HTMLButtonElement>(".voice-gem-button");
     if (voice.state !== "pending-send") {
       pendingHovered.current = false;
+      // The strip empties when the message goes or is dropped: keep keyboard focus on the mic, not <body>.
+      const active = document.activeElement;
+      if (pendingFocused.current && (!active || active === document.body || pendingVoice.current?.contains(active))) {
+        mic?.focus({ preventScroll: true });
+      }
+      pendingFocused.current = false;
       return;
     }
-    const mic = form.current?.querySelector<HTMLButtonElement>(".voice-gem-button");
     const hovered = Boolean(pendingVoice.current?.matches(":hover"));
     pendingHovered.current = hovered;
     if (hovered) voice.pausePending(true);
+    // Keyboard users land on the strip (Enter sends now, Esc cancels, Tab reaches Cancel/Edit/Send). Focus on the
+    // strip itself does not hold the countdown, so finishing with Enter still auto-sends.
     if (document.activeElement === mic && mic?.matches(":focus-visible")) {
       pendingVoice.current?.focus({ preventScroll: true });
-    }
-    if (pendingVoice.current?.contains(document.activeElement)) {
-      voice.pausePending(true);
     }
   }, [voice.state]);
 
@@ -757,9 +763,23 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
         />
         <div ref={pendingVoice} className="voice-status" data-active={voice.state === "pending-send" ? "true" : undefined} inert={voiceCovered} aria-hidden={voiceCovered || undefined}
           tabIndex={voice.state === "pending-send" ? -1 : undefined}
-          onFocus={() => voice.pausePending(true)}
+          // Hold the countdown while a control inside the strip (Cancel/Edit/Send) has focus, or the pointer is over it.
+          onFocus={(event) => {
+            pendingFocused.current = true;
+            if (event.target !== event.currentTarget) voice.pausePending(true);
+          }}
           onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget) && !pendingHovered.current) voice.pausePending(false);
+            const next = event.relatedTarget;
+            if (next && !event.currentTarget.contains(next)) pendingFocused.current = false;
+            const controlFocused = next !== event.currentTarget && event.currentTarget.contains(next);
+            if (!controlFocused && !pendingHovered.current) voice.pausePending(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.repeat && event.target === event.currentTarget && voice.state === "pending-send") {
+              event.preventDefault();
+              event.stopPropagation();
+              voice.sendPendingNow();
+            }
           }}
           onPointerEnter={(event) => {
             if (event.pointerType === "touch") return;
@@ -768,9 +788,10 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           }}
           onPointerLeave={(event) => {
             pendingHovered.current = false;
-            if (!event.currentTarget.contains(document.activeElement)) voice.pausePending(false);
+            const active = document.activeElement;
+            if (active === event.currentTarget || !event.currentTarget.contains(active)) voice.pausePending(false);
           }}>
-          <span className="voice-status-text" aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `Sending… ${voice.pendingText}` : ""}</span>
+          <span className="voice-status-text" aria-live="polite" aria-atomic="true">{voice.state === "pending-send" ? `${voice.pendingPaused ? "Paused ·" : "Sending…"} ${voice.pendingText}` : ""}</span>
           {voice.state === "pending-send" && <>
             <button type="button" className="btn small" onClick={cancelVoice}>Cancel</button>
             <button type="button" className="btn small" onClick={() => {
@@ -778,6 +799,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
               patch((s) => ({ ...s, draftMode: "voice", draft: [s.draft.trim(), text].filter(Boolean).join(" ") }));
               requestAnimationFrame(() => input.current?.focus());
             }}>Edit</button>
+            <button type="button" className="btn small" onClick={() => voice.sendPendingNow()}>Send</button>
           </>}
         </div>
         <div className="composer-controls" inert={voiceCovered} aria-hidden={voiceCovered || undefined}>
