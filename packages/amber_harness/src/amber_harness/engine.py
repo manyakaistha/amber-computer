@@ -13,6 +13,8 @@ import json
 import logging
 import os
 import random
+import sqlite3
+import time
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -76,6 +78,8 @@ class Engine:
         self._cancelling: set[str] = set()
         self._inflight_changed = asyncio.Condition()
         self.started = False
+        self._scheduler_tick_started: float | None = None
+        self._wake_requested_at: float | None = None
         # (goal_spec, dry_run) -> (plan | None, intake ticket specs); installed by amberd, which owns the templates
         self.intake_planner: Any = None
         # E7: the E1 authority gate (planner.authority.AuthorityGate) revisions and deferred plans are checked against;
@@ -109,6 +113,8 @@ class Engine:
         return {"reclaimed": reclaimed, "interrupted_calls": interrupted, "verified_jobs": hashes}
 
     def wake(self) -> None:
+        if self._wake_requested_at is None:
+            self._wake_requested_at = time.monotonic()
         self._wake.set()
 
     rate_limit_max_parks = 12
@@ -425,15 +431,39 @@ class Engine:
             await asyncio.sleep(delay)
 
     async def run_forever(self, stop: asyncio.Event) -> None:
+        stall_file = (
+            os.environ.get("AMBER_SCHEDULER_STALL_FILE")
+            if os.environ.get("AMBER_ENV", "development") != "production"
+            else None
+        )
         while not stop.is_set():
             self._wake.clear()
-            await self._tick()
-            nxt = await self.store.read(core.next_wake_at)
+            self._wake_requested_at = None
+            storage_err = False
+            self._scheduler_tick_started = time.monotonic()
+            try:
+                while stall_file and Path(stall_file).exists() and not stop.is_set():
+                    await asyncio.sleep(0.05)
+                if stop.is_set():
+                    break
+                try:
+                    await self._tick()
+                    nxt = await self.store.read(core.next_wake_at)
+                except (sqlite3.Error, OSError) as exc:
+                    log.warning("scheduler tick deferred after storage error: %s", exc)
+                    nxt = None
+                    storage_err = True
+            finally:
+                self._scheduler_tick_started = None
             timeout = None
-            if nxt is not None:
+            if storage_err:
+                timeout = 0.5
+            elif nxt is not None:
                 timeout = max(0.0, (parse_iso(nxt) - self.clock.now()).total_seconds())
                 if not isinstance(self.clock, SystemClock):
                     timeout = min(timeout, 0.5)
+            elif stall_file:
+                timeout = 0.1
             waiters = [asyncio.create_task(self._wake.wait()), asyncio.create_task(stop.wait()),
                        *self._running.values()]
             await asyncio.wait(waiters, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
