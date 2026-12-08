@@ -53,13 +53,16 @@ def specialist_usage(env: dict[str, Any]) -> dict[str, Any]:
                 out["models"] = re.findall(r"'([^']+)'", raw)
             elif key == "pricing_version":
                 out[key] = raw
-            elif key == "cost_usd":
+            elif key in {"cost_usd", "reported_cost_usd"} and raw != "None":
                 out[key] = float(raw)
-            elif key == "cost_basis":
+            elif key in {"basis", "cost_basis", "provider"}:
                 out[key] = raw
-            elif key == "cost_unavailable":
+            elif key in {"cost_unavailable", "replay"}:
                 out[key] = raw == "True"
-            elif key in {"llm_calls", "input_tokens", "output_tokens"}:
+            elif key in {"llm_calls", "input_tokens", "output_tokens", "cache_read_tokens",
+                         "cache_write_tokens", "reasoning_tokens",
+                         "recorded_input_tokens", "recorded_output_tokens", "recorded_cache_read_tokens",
+                         "recorded_cache_write_tokens", "recorded_reasoning_tokens"}:
                 out[key] = int(raw)
     return out
 

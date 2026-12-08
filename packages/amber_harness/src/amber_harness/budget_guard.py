@@ -28,7 +28,7 @@ from typing import Any
 
 from amber_harness.context import NodeRejected
 from amber_harness.events import DuplicateEvent, emit
-from amber_harness.telemetry import job_spend
+from amber_harness.telemetry import Pricing, job_spend
 
 log = logging.getLogger("amber.budget")
 
@@ -85,12 +85,21 @@ class CallBudget:
             await self.guard.emit_exceeded(self.job_id, exc)
         raise exc
 
+    async def pricing(self) -> Pricing | None:
+        base = self.guard.engine.pricing
+        if base is None:
+            return None
+        scope = self.scope or (self.guard.scope_of_job(self.job_id) if self.job_id else None)
+        tenant = scope[0] if scope else "default"
+        return await self.guard.engine.store.read(lambda c: base.effective(c, tenant))
+
     async def before(self, models: list[str]) -> None:
         g = self.guard
-        priced = g.engine.pricing.models if g.engine.pricing is not None else {}
-        bad = sorted(m for m in models if m not in priced)
-        if bad:
-            await self._refuse("PRICE_UNKNOWN", {"models": bad, "pricing_version": getattr(g.engine.pricing, "version", None)})
+        if models:
+            pricing = await self.pricing()
+            bad = sorted(m for m in models if pricing is None or pricing.rates(m) is None)
+            if bad:
+                await self._refuse("PRICE_UNKNOWN", {"models": bad, "pricing_version": getattr(pricing, "version", None)})
         if self.unpriced:
             await self._refuse("PRICE_UNKNOWN", {"note": "an earlier call in this request returned usage with no known price"})
         spent, cap = self.pending_usd, self.cap_usd
@@ -114,13 +123,13 @@ class CallBudget:
 
     async def after(self, usage: Any) -> None:
         """Account for a completed call. Usage with no calls (a replayed answer) costs nothing and says so."""
-        if not getattr(usage, "calls", 0) or not usage.models:
+        if getattr(usage, "replay", False) or not getattr(usage, "calls", 0) or not usage.models:
             return
         g, model = self.guard, usage.models[0]
         tokens = usage.input_tokens + usage.output_tokens + usage.cache_read_tokens + usage.cache_write_tokens
-        pricing = g.engine.pricing
+        pricing = await self.pricing()
         cost: Decimal | None = None
-        if pricing is not None and model in pricing.models:
+        if pricing is not None and pricing.rates(model) is not None:
             cost = _usd(pricing.cost(model, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
                                      cache_read_tokens=usage.cache_read_tokens, cache_write_tokens=usage.cache_write_tokens))
             self.pending_usd += cost

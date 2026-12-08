@@ -12,6 +12,7 @@ import sqlite3
 import json
 import re
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from secrets import compare_digest
 from typing import Any
 from urllib.parse import parse_qs
@@ -23,11 +24,27 @@ from amber_harness.actor_context import STATE_KEY, STATE_KEY_MCP, ActorScope
 from amberd.identity.budgets import Budgets, RateLimited
 from amberd.identity.mandates import Authorizer
 from amberd.identity.models import (
-    ActionSpec, AuthError, AuthorizationError, Permission, Principal, WILDCARD_PROJECT,
+    ActionSpec, AuthError, AuthorizationError, Permission, Principal, Role, WILDCARD_PROJECT,
 )
 from amberd.identity.sso import OidcVerifier, principal_for
 from amberd.identity.store import IdentityStore
 from amberd.workspace_store import MAX_ATTACHMENT_BYTES
+
+
+USAGE_STATE = "amber_usage_access"
+
+
+@dataclass(frozen=True)
+class UsageAccess:
+    actor: str
+    tenant: str
+    projects: dict[str, str] | None  # None is reserved for the explicit local-dev administrator
+    admin: bool = False
+
+
+def _usage_path(path: str) -> str | None:
+    path = path.removeprefix("/api").rstrip("/")
+    return path if path in ("/v1/usage", "/v1/usage/prices") else None
 
 
 class BearerAuth:
@@ -55,6 +72,8 @@ class BearerAuth:
                                     headers={"WWW-Authenticate": "Bearer"})
             await response(scope, receive, send)
             return
+        if _usage_path(scope["path"]):
+            scope["state"] = {**(scope.get("state") or {}), USAGE_STATE: UsageAccess("legacy_static", "default", None, True)}
         await self.app(scope, receive, send)
 
 
@@ -222,6 +241,8 @@ class IdentityAuth:
             return
         try:
             if p.legacy:
+                if _usage_path(scope["path"]):
+                    scope["state"] = {**(scope.get("state") or {}), USAGE_STATE: UsageAccess(p.actor, "default", None, True)}
                 if scope["path"].startswith("/api/assistant/"):
                     scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, None)}
                 await self.app(scope, receive, send)
@@ -245,7 +266,10 @@ class IdentityAuth:
             body = await self._read_body(receive, ATTACHMENT_BODY if upload else VOICE_BODY if path == "/api/assistant/transcribe" else MAX_BODY)
         wrap_send, new_body, register_project, list_filter = send, body, None, None
         actor_project: str | None = None
-        if path.startswith("/api/") or path == "/api":
+        if usage_path := _usage_path(path):
+            access = self._usage_access(p, scope, usage_path)
+            scope["state"] = {**(scope.get("state") or {}), USAGE_STATE: access}
+        elif path.startswith("/api/") or path == "/api":
             perm, kind, rid = _rest_route(method, path)
             if kind == "GLOBAL":
                 raise _Deny(403, "ROUTE_NOT_ALLOWED", "cross-tenant aggregate; tenant-scoped principals cannot read it")
@@ -350,6 +374,35 @@ class IdentityAuth:
         if actors:
             scope["state"] = {**(scope.get("state") or {}), STATE_KEY_MCP: actors}
         return json.dumps(msg).encode(), create_project
+
+    def _usage_access(self, p: Principal, scope: Scope, path: str) -> UsageAccess:
+        """Resolve authorized jobs before any usage rows are aggregated."""
+        assert p.user_id
+        visible = self.store.visible_projects(p.tenant_id, p.user_id)
+        roles = {project: self.store.roles_for(p.tenant_id, p.user_id, project) for project in visible}
+        admin = any(Role.ADMIN in project_roles for project_roles in roles.values())
+        if scope["method"] == "PUT":
+            if not admin:
+                raise _Deny(403, "PERMISSION_DENIED", "price overrides require an administrator")
+            return UsageAccess(p.actor, p.tenant_id, {}, True)
+
+        query = parse_qs(scope.get("query_string", b"").decode("latin-1"))
+        wanted = query.get("project", [])
+        if path == "/v1/usage" and wanted:
+            self._authorize_project_param(p, scope)
+            projects = wanted
+        elif len(visible) == 1:
+            self._authorize(p, visible[0], Permission.READ)
+            projects = visible
+        else:
+            projects = [project for project, project_roles in roles.items()
+                        if Permission.USAGE_READ in self.authorizer.rbac.permissions(project_roles)]
+            if not projects:
+                raise _Deny(403, "PERMISSION_DENIED", "workspace usage requires usage:read")
+        if path == "/v1/usage/prices":
+            return UsageAccess(p.actor, p.tenant_id, {}, admin)
+        jobs = {job: project for project in projects for job in self.store.list_resources("job", p.tenant_id, [project])}
+        return UsageAccess(p.actor, p.tenant_id, jobs, admin)
 
     def _header_project(self, p: Principal, scope: Scope) -> str:
         """The project a create/connect request targets (X-Amber-Project): 404 when it is not in the caller's tenant."""

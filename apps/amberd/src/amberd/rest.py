@@ -1443,8 +1443,11 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
               gmail_server=gmail_server, notifications=notifications,
               workspace=WorkspaceStore(workspace_db) if workspace_db else None)
     from amberd.assistant_api import AssistantApi
+    from amberd.usage_api import UsageApi
     assistant = AssistantApi(api)
+    usage_routes = UsageApi(api).routes()
     routes = [
+        *usage_routes,
         Route("/assistant/brief", assistant.brief),
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
         Route("/assistant/transcribe", assistant.transcribe, methods=["POST"]),
@@ -1498,6 +1501,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
     ]
     app = Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
     app.state.api = api
+    app.state.usage_routes = usage_routes
     return app
 
 
@@ -1505,5 +1509,10 @@ def mount_api(mcp_app: Starlette, api: Starlette) -> Starlette:
     """Serve ``api`` at ``/api`` from the MCP app itself: one process, one port, one auth wrapper, one lifespan."""
     from starlette.routing import Mount
 
+    if usage_routes := getattr(api.state, "usage_routes", None):
+        # The public contract uses /v1. Also keep these routes under the existing same-origin /api mount.
+        mcp_app.router.routes.insert(0, Mount("/v1", routes=[
+            Route(route.path.removeprefix("/v1"), route.endpoint, methods=route.methods) for route in usage_routes
+        ]))
     mcp_app.router.routes.insert(0, Mount("/api", app=api))
     return mcp_app
