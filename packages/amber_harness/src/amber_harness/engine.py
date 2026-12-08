@@ -256,11 +256,14 @@ class Engine:
             aid = "sha256:" + sha256_hex(data)
             p = self.store.blobs.put(aid, data)
             meta = a.get("meta", {})
+            revision = a.get("revision", "A")
             if a["logical_name"].startswith("quote:"):
                 meta = quote_metadata(data, a.get("mime_type", "text/plain"), meta)
+                # Do not invent a supplier revision for an unlabeled quote: dates may establish its order.
+                revision = a.get("revision") or ""
             rows.append({"artifact_id": aid, "logical_name": a["logical_name"], "kind": a.get("kind", "SOURCE_EMAIL"),
                          "mime_type": a.get("mime_type", "text/plain"), "byte_size": len(data), "uri": p.as_uri(),
-                         "revision": a.get("revision", "A"), "source_ref": a.get("source_ref"), "meta": meta})
+                         "revision": revision, "source_ref": a.get("source_ref"), "meta": meta})
         return rows
 
     async def submit_external_event(self, *, event_kind: str, dedupe_key: str, payload: dict[str, Any],

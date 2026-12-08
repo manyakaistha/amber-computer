@@ -51,7 +51,9 @@ def quote_metadata(data: bytes, mime_type: str, meta: dict[str, Any]) -> dict[st
 def stale_reasons(revision: str, meta: dict[str, Any], current_revision: str,
                   current_meta: dict[str, Any]) -> list[str]:
     reasons = []
-    if revision_key(revision) < revision_key(current_revision):
+    incoming_revision, previous_revision = revision_key(revision), revision_key(current_revision)
+    # An absent label (including a bare "Rev") conveys no revision order. A known date can still order it.
+    if incoming_revision and previous_revision and incoming_revision < previous_revision:
         reasons.append("older_revision")
     incoming, current = quote_date(meta.get("quote_date")), quote_date(current_meta.get("quote_date"))
     if incoming is not None and current is not None and incoming < current:

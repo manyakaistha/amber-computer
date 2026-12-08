@@ -165,6 +165,34 @@ async def connect(world, chat, token=SECRET, preset="slack"):
     return r.json()
 
 
+async def test_production_host_approval_is_checked_at_connect_check_and_call(world, chat, monkeypatch):
+    monkeypatch.setenv("AMBER_ENV", "production")
+    monkeypatch.delenv("AMBER_MCP_ALLOWED_HOSTS", raising=False)
+    body = {"preset_id": "slack", "url": chat.url, "credential": SECRET}
+    denied = await world.api("POST", "/workspace/mcp/connections", json=body)
+    assert denied.status_code == 422 and "not approved" in denied.text
+    monkeypatch.setenv("AMBER_MCP_ALLOWED_HOSTS", " other.example, 127.0.0.1 ")
+    connection = await connect(world, chat)
+    cid = connection["connection_id"]
+    path = f"/workspace/mcp/connections/{cid}"
+    checked = await world.api("POST", path + "/check")
+    assert checked.status_code == 200 and checked.json()["health"]["state"] == "CONNECTED", checked.text
+    unlocked(world, True)
+    call = {"tool": "post_message", "arguments": {"channel": "ops", "text": "approved"}}
+    sent = await world.api("POST", path + "/call", json=call)
+    assert sent.status_code == 200 and sent.json()["ok"] and chat.posted == ["ops:approved"]
+    monkeypatch.setenv("AMBER_MCP_ALLOWED_HOSTS", "other.example")
+    for suffix, kwargs in (("/check", {}), ("/call", {"json": call})):
+        denied = await world.api("POST", path + suffix, **kwargs)
+        assert denied.status_code == 403 and denied.json()["error"]["code"] == "HOST_NOT_APPROVED", denied.text
+    assert chat.posted == ["ops:approved"]
+    # The documented development default permits local synthetic MCP servers without an operator allowlist.
+    monkeypatch.delenv("AMBER_ENV", raising=False)
+    monkeypatch.delenv("AMBER_MCP_ALLOWED_HOSTS", raising=False)
+    assert (await world.api("POST", path + "/call", json=call)).json()["ok"]
+    assert chat.posted == ["ops:approved", "ops:approved"]
+
+
 async def test_catalog_lists_the_apps_and_never_leaks_oauth_config(world):
     r = await world.api("GET", "/workspace/connectors")
     body = r.json()

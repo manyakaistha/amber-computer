@@ -14,6 +14,7 @@ decision on the expired ticket is refused (``core.resolve_hitl``). The delegated
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -43,12 +44,15 @@ def parse(section: Any) -> ApprovalDelegation | None:
         return None
     if not isinstance(section, dict):
         raise ValueError(f"{DELEGATION_KEY} must be a mapping")
-    if not section.get("enabled", False):
+    enabled = section.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ValueError(f"{DELEGATION_KEY}.enabled must be a boolean")
+    if not enabled:
         return None
     hours, backup = section.get("timeout_hours"), section.get("backup_approver")
     types = section.get("trigger_types", ["IRREVERSIBLE_ACTION"])
-    if isinstance(hours, bool) or not isinstance(hours, (int, float)) or hours <= 0:
-        raise ValueError(f"{DELEGATION_KEY}.timeout_hours must be a positive number")
+    if isinstance(hours, bool) or not isinstance(hours, (int, float)) or not math.isfinite(hours) or hours <= 0:
+        raise ValueError(f"{DELEGATION_KEY}.timeout_hours must be a finite positive number")
     if not isinstance(backup, str) or not backup.strip():
         raise ValueError(f"{DELEGATION_KEY}.backup_approver must name an actor")
     if not isinstance(types, list) or not types or not set(types) <= HITL_TRIGGERS:
