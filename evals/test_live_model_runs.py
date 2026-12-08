@@ -32,7 +32,7 @@ pytestmark = pytest.mark.anyio
 def test_owner_matrix_parses_with_codex_default_effort_and_every_model_priced():
     rows = lmr.parse_matrix((ROOT / "config/live_model_matrix.yaml").read_text(), lmr.LITELLM_PRICES)
     assert [r.label for r in rows] == ["codex_cli:gpt-6.1-sol@low", "codex_cli:gpt-6.1-terra@low",
-                                       "codex_cli:gpt-6.2-sol@low", "claude_code:claude-haiku-5-5",
+                                       "claude_code:claude-haiku-5-5",
                                        "claude_code:claude-sonnet-5-5", "claude_code:claude-opus-5-5"]
     assert lmr.parse_matrix("- {provider: codex_cli, model: gpt-6.1-terra}", lmr.LITELLM_PRICES)[0].effort == "low"
 
