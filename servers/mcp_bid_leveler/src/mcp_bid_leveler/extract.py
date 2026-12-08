@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 from mcp_bid_leveler.amounts import AmountNote
 from mcp_bid_leveler.drafts import ExtractionDraft, ExtractRequest, Extractor, LeadDraft, Ref, ScopeDraft
+from mcp_bid_leveler.revisions import reconcile_revisions
 from mcp_bid_leveler.table_extractor import TableExtractor
 from mcp_bid_leveler.validity import parse_validity, quote_date_of, valid_until
 
@@ -83,6 +84,8 @@ async def build_quote(src: SourceSet, req: ExtractRequest, extractor: Extractor)
     """-> (QuoteExtraction dict, meta). ``meta`` = usage, disagreements, warnings, confidence inputs."""
     det = await TableExtractor().extract(src, req)
     primary: ExtractionDraft = det if extractor.name == "table" else await extractor.extract(src, req)
+    if primary is not det:
+        det, primary = reconcile_revisions([det, primary], src, req.rev)
     disagreements: list[str] = []
     warnings: list[dict[str, str]] = []
     compared = 0
