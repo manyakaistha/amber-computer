@@ -317,7 +317,15 @@ class Api:
                 if allowed is None or row["job_id"] in allowed:
                     out[row["status"]] = out.get(row["status"], 0) + 1
             return out
-        snapshot["jobs_by_status"] = await self._read(counts)
+        if snapshot["checks"].get("database", True):
+            try:
+                snapshot["jobs_by_status"] = await asyncio.wait_for(self._read(counts), 2)
+            except Exception:
+                snapshot["jobs_by_status"] = None
+                snapshot["checks"]["database"] = False
+                snapshot["status"] = "not_ready"
+        else:
+            snapshot["jobs_by_status"] = None
         return JSONResponse(snapshot, status_code=200 if snapshot["status"] == "ready" else 503)
 
     # ------------------------------------------------------------------ blob helpers

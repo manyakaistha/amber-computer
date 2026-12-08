@@ -84,7 +84,7 @@ def validate(a: Any, environ: Mapping[str, str] | None = None) -> Profile:
         problems.append("production requires the authenticated HTTP transport")
     if "AMBER_TOKEN" in env or env.get("AMBER_ALLOW_STATIC_TOKEN", "0") != "0":
         problems.append("production refuses legacy static-token authentication")
-    for name in ("AMBER_CHAOS_KILL", "AMBER_EMAIL_CHAOS_FILE", "AMBER_FIXTURE"):
+    for name in ("AMBER_CHAOS_KILL", "AMBER_EMAIL_CHAOS_FILE", "AMBER_FIXTURE", "AMBER_SCHEDULER_STALL_FILE"):
         if env.get(name):
             problems.append(f"production refuses {name}")
     try:
@@ -98,6 +98,7 @@ def validate(a: Any, environ: Mapping[str, str] | None = None) -> Profile:
             problems.append("AMBER_RATE_LIMIT_PER_MINUTE must be an integer")
         minimum = int(positive_number(env, "AMBER_MIN_FREE_DISK_MB", "128") * 1024 * 1024)
         positive_number(env, "AMBER_HEALTH_PROBE_SECONDS", "15")
+        positive_number(env, "AMBER_SCHEDULER_STALL_SECONDS", "5")
     except ProductionError as exc:
         problems.append(str(exc))
         minimum = 0
@@ -313,6 +314,7 @@ class Operations:
         self._probe_lock = asyncio.Lock()
         self._last_probe = float("-inf")
         self._probe_interval = positive_number(os.environ, "AMBER_HEALTH_PROBE_SECONDS", "15")
+        self._scheduler_stall_seconds = positive_number(os.environ, "AMBER_SCHEDULER_STALL_SECONDS", "5")
         self._probe_ok: dict[str, bool] = {}
 
     async def refresh_services(self, *, force: bool = False) -> None:
@@ -332,9 +334,39 @@ class Operations:
     async def snapshot(self) -> dict[str, Any]:
         if self.profile.enabled and not self.stopping:
             await self.refresh_services()
-        checks: dict[str, bool] = {"scheduler": self.engine.started and (self.scheduler is None or not self.scheduler.done()) and not self.stopping}
+        tick_started = getattr(self.engine, "_scheduler_tick_started", None)
+        wake_requested = getattr(self.engine, "_wake_requested_at", None)
+        now = time.monotonic()
+        stalled = (
+            (tick_started is not None and (now - tick_started) >= self._scheduler_stall_seconds)
+            or (self.scheduler is not None and wake_requested is not None
+                and (now - wake_requested) >= self._scheduler_stall_seconds)
+        )
+        checks: dict[str, bool] = {
+            "scheduler": (self.engine.started
+                          and (self.scheduler is None or not self.scheduler.done())
+                          and not self.stopping
+                          and not stalled)
+        }
         try:
-            checks["database"] = await asyncio.wait_for(self.engine.store.read(lambda c: c.execute("SELECT 1").fetchone()[0] == 1), 2)
+            db_raw = str(self.engine.store.path)
+            if db_raw != ":memory:":
+                db_path = Path(db_raw)
+                if not (os.access(db_path, os.R_OK | os.W_OK) and os.access(db_path.parent, os.R_OK | os.W_OK)):
+                    raise PermissionError("database path is not readable and writable")
+
+            def _check_db(c: sqlite3.Connection) -> bool:
+                c.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
+                prev_timeout = int(c.execute("PRAGMA busy_timeout").fetchone()[0])
+                try:
+                    c.execute("PRAGMA busy_timeout=100")
+                    c.execute("BEGIN IMMEDIATE")
+                    c.execute("ROLLBACK")
+                finally:
+                    c.execute(f"PRAGMA busy_timeout={prev_timeout}")
+                return True
+
+            checks["database"] = await asyncio.wait_for(self.engine.store.read(_check_db), 2)
         except Exception:
             checks["database"] = False
         try:
