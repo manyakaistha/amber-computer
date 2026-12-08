@@ -10,7 +10,11 @@ and IMAP (LOGIN/LIST with ``\\Sent`` special-use/SELECT/EXAMINE/UID SEARCH/UID F
 * ``UID SEARCH UID n:*`` returns the last message even when n is above every UID (RFC 3501 quirk), so a client that fails to
   filter ``uid > high-water mark`` would re-ingest it;
 * ``BODY.PEEK[]`` leaves the ``\\Seen`` flag alone, ``BODY[]`` sets it (tests assert polling never marks mail read);
-* ``bump_uidvalidity`` simulates a mailbox whose UIDVALIDITY changed (UIDs renumbered).
+* ``bump_uidvalidity`` simulates a mailbox whose UIDVALIDITY changed (UIDs renumbered);
+* plus-addressing like Gmail: a recipient ``user+tag@domain`` is delivered to the ``user@domain`` mailbox (the ``To:``
+  header is left as written), so ONE account can play both Amber and the "vendor";
+* ``rewrite_from=True`` replaces a submitted ``From:`` that is not the authenticated login with the login (what Gmail does
+  for an address it does not accept as a send-as alias); the default keeps the client's ``From:``.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ import asyncio
 import base64
 import datetime as dt
 import email
+import email.utils
 import ipaddress
 import re
 import ssl
@@ -99,9 +104,11 @@ def _hdr(raw: bytes, name: str) -> str:
 
 
 class SimMailServer:
-    def __init__(self, accounts: dict[str, str], *, auto_file_sent: bool = True, workdir: Path | None = None) -> None:
+    def __init__(self, accounts: dict[str, str], *, auto_file_sent: bool = True, workdir: Path | None = None,
+                 rewrite_from: bool = False) -> None:
         self.accounts = dict(accounts)
         self.auto_file_sent = auto_file_sent
+        self.rewrite_from = rewrite_from
         self.boxes: dict[str, dict[str, Folder]] = {u: {INBOX: Folder(), SENT: Folder()} for u in accounts}
         self.data_transactions: list[dict[str, Any]] = []
         self.auth_failures = 0
@@ -253,12 +260,24 @@ class SimMailServer:
         finally:
             w.close()
 
+    @staticmethod
+    def base_address(addr: str) -> str:
+        """``user+tag@domain`` -> ``user@domain`` (plus-addressing), lower-cased."""
+        local, at, dom = addr.strip().lower().partition("@")
+        return local.split("+", 1)[0] + at + dom
+
     def _deliver(self, sender: str, mail_from: str, rcpts: list[str], raw: bytes) -> None:
+        if self.rewrite_from and sender:
+            msg = email.message_from_bytes(raw)
+            if email.utils.parseaddr(msg.get("From", ""))[1].lower() != sender.lower():
+                msg.replace_header("From", sender)
+                raw = msg.as_bytes()
         self.data_transactions.append({"sender": sender, "mail_from": mail_from, "rcpts": list(rcpts),
-                                       "message_id": _hdr(raw, "Message-ID"), "x_amber_key": _hdr(raw, "X-Amber-Key")})
-        for rc in rcpts:
-            if rc in self.boxes:
-                self.boxes[rc][INBOX].add(raw)
+                                       "message_id": _hdr(raw, "Message-ID"), "x_amber_key": _hdr(raw, "X-Amber-Key"),
+                                       "from": _hdr(raw, "From")})
+        for box in dict.fromkeys(self.base_address(rc) for rc in rcpts):  # one copy per mailbox, like Gmail
+            if box in self.boxes:
+                self.boxes[box][INBOX].add(raw)
         if self.auto_file_sent and sender in self.boxes:
             self.boxes[sender][SENT].add(raw)
 

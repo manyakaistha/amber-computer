@@ -2,11 +2,19 @@
 
     uv run --all-packages python scripts/verify_live_mail.py \\
         --agent-account-file ~/secrets/agent.acct --vendor-account-file ~/secrets/vendor.acct --out-dir <fresh dir>
+    uv run --all-packages python scripts/verify_live_mail.py --single-account-file ~/secrets/me.acct --out-dir <fresh dir>
     uv run --all-packages python scripts/verify_live_mail.py --dry-run          # local TLS SMTP/IMAP server, no network
+    uv run --all-packages python scripts/verify_live_mail.py --dry-run --single # same, one mailbox plays both sides
 
 Credentials are read ONLY from the account files named on the command line (key=value: host/imap_host/smtp_host, user,
 password, ...; see docs/production/LIVE_MAIL.md). They are never taken from argv values or the environment and never
 printed; the run ends by scanning every artifact it wrote for the passwords.
+
+Single-mailbox mode (``--single-account-file F``): A is F and the "vendor" is the plus-address ``user+vendor-<runid>@domain``
+of the SAME account (delivered to the same INBOX; the vendor side logs in with F too). Vendor-side checks select by the
+``To:`` plus-address and the run's unique key, never "the whole inbox"; Amber's own RFQ copy that lands in the shared INBOX
+must be recognised by mcp_email as its own outbound mail, not as a vendor message. Before the server first starts, the
+script records the INBOX's current UIDNEXT-1 as Amber's high-water mark, so the owner's existing mail is never fetched.
 
 Flow (mailbox A = Amber's agent mailbox, B = the "vendor"):
   1. mcp-email (a real subprocess, ``--account-file A``) sends an RFQ A -> B under an idempotency key;
@@ -37,7 +45,7 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.message import EmailMessage
-from email.utils import format_datetime
+from email.utils import format_datetime, getaddresses
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +54,7 @@ from amber_connectors_sdk.blobs import BlobStore
 from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
-from mcp_email.live import LiveAccount, LiveMailbox
+from mcp_email.live import JOURNAL_DDL, LiveAccount, LiveMailbox
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures" / "rendered" / "quote_VB_revB.pdf"
@@ -96,8 +104,11 @@ def observer(acct: LiveAccount, scratch: Path) -> LiveMailbox:
     return LiveMailbox(acct, scratch / "observer.live.db", blobs=BlobStore(scratch / "blobs"))
 
 
-def count_key(mb: LiveMailbox, folder: str | None, key: str) -> int:
-    """Messages in ``folder`` (None = the Sent folder) whose real X-Amber-Key header equals ``key``."""
+def find_key(mb: LiveMailbox, folder: str | None, key: str, to: str | None = None) -> list[tuple[int, Any]]:
+    """(uid, headers) of messages in ``folder`` (None = the Sent folder) whose real X-Amber-Key header equals ``key`` and,
+    if ``to`` is given, whose ``To:`` contains exactly that address. IMAP header search is substring-based, so every hit is
+    re-checked on the fetched headers. With ``to`` set this is how a vendor-side check reads "the vendor's inbox" when the
+    vendor is a plus-address of the agent's own account (one shared INBOX)."""
     im = mb._imap()
     try:
         name = folder or mb._sent_folder(im)
@@ -105,13 +116,17 @@ def count_key(mb: LiveMailbox, folder: str | None, key: str) -> int:
         if typ != "OK":
             raise ConnectionError(f"cannot open {name}")
         typ, data = im.uid("SEARCH", "HEADER", "X-Amber-Key", f'"{key}"')
-        n = 0
+        hits = []
         for uid in (data[0] or b"").split():
-            typ, parts = im.uid("FETCH", uid.decode(), "(BODY.PEEK[HEADER.FIELDS (X-AMBER-KEY MESSAGE-ID)])")
+            typ, parts = im.uid("FETCH", uid.decode(), "(BODY.PEEK[HEADER.FIELDS (X-AMBER-KEY MESSAGE-ID TO)])")
             raw = b"".join(p[1] for p in parts if isinstance(p, tuple))
-            if email.message_from_bytes(raw).get("X-Amber-Key", "").strip() == key:
-                n += 1
-        return n
+            h = email.message_from_bytes(raw)
+            if h.get("X-Amber-Key", "").strip() != key:
+                continue
+            if to is not None and to.lower() not in [x.lower() for _, x in getaddresses(h.get_all("To", []))]:
+                continue
+            hits.append((int(uid), h))
+        return hits
     finally:
         try:
             im.logout()
@@ -119,23 +134,48 @@ def count_key(mb: LiveMailbox, folder: str | None, key: str) -> int:
             pass
 
 
-def header_in(mb: LiveMailbox, folder: str, key: str, name: str) -> str | None:
+def count_key(mb: LiveMailbox, folder: str | None, key: str, to: str | None = None) -> int:
+    return len(find_key(mb, folder, key, to))
+
+
+def header_in(mb: LiveMailbox, folder: str, key: str, name: str, to: str | None = None) -> str | None:
+    for _, h in find_key(mb, folder, key, to):
+        if h.get(name):
+            return h.get(name).strip()
+    return None
+
+
+def plus_address(addr: str, tag: str) -> str:
+    local, _, dom = addr.partition("@")
+    return f"{local.split('+', 1)[0]}+{tag}@{dom}"
+
+
+def seed_inbox_hwm(mb: LiveMailbox, work: Path) -> dict[str, int]:
+    """Single-mailbox mode: the shared INBOX is the owner's real inbox. Record its current top UID as Amber's high-water
+    mark in the server's journal BEFORE the server first polls, so Amber watches from now on and never downloads the
+    owner's existing mail (the first poll would otherwise fetch every message with BODY.PEEK[])."""
     im = mb._imap()
     try:
-        im.select('"' + folder + '"', readonly=True)
-        typ, data = im.uid("SEARCH", "HEADER", "X-Amber-Key", f'"{key}"')
-        for uid in (data[0] or b"").split():
-            typ, parts = im.uid("FETCH", uid.decode(), f"(BODY.PEEK[HEADER.FIELDS ({name.upper()})])")
-            raw = b"".join(p[1] for p in parts if isinstance(p, tuple))
-            v = email.message_from_bytes(raw).get(name)
-            if v:
-                return v.strip()
-        return None
+        typ, _ = im.select('"' + mb.acct.inbox_folder + '"', readonly=True)
+        if typ != "OK":
+            raise ConnectionError("cannot open the inbox folder")
+        uv = int(im.response("UIDVALIDITY")[1][0])
+        nxt = im.response("UIDNEXT")[1]
+        if nxt and nxt[0]:
+            top = int(nxt[0]) - 1
+        else:
+            typ, data = im.uid("SEARCH", "ALL")
+            top = max(map(int, (data[0] or b"").split()), default=0)
     finally:
         try:
             im.logout()
         except Exception:  # noqa: BLE001
             pass
+    with closing(sqlite3.connect(work / "mail.live.db")) as c:
+        c.executescript(JOURNAL_DDL)
+        c.execute("INSERT INTO hwm(folder, uidvalidity, last_uid) VALUES (?,?,?)", (mb.acct.inbox_folder, uv, top))
+        c.commit()
+    return {"uidvalidity": uv, "last_uid": top}
 
 
 def wait_for(fn: Callable[[], Any], want: Callable[[Any], bool], timeout: float, every: float = 2.0) -> Any:
@@ -217,12 +257,23 @@ def execute(a: argparse.Namespace) -> int:
     work = out / "state"
     work.mkdir(exist_ok=True)
     sim = None
-    if a.dry_run:
+    if a.dry_run and a.single:
+        from live_mail_sim import SimMailServer, raw_message
+        agent_u = "agent@amber-agent.invalid"
+        # rewrite_from: the harder case for C11 (the vendor reply arrives From the base address, not the plus-address)
+        sim = SimMailServer({agent_u: "pw-" + uuid.uuid4().hex}, rewrite_from=True).start()
+        for i in range(3):  # the owner's pre-existing mail: must never be fetched or listed (hwm seed)
+            sim.inject(agent_u, raw_message(frm="someone@example.invalid", to=agent_u, subject=f"pre-existing {i}",
+                                            body="not part of the run", message_id=f"<pre-existing-{i}@example.invalid>"))
+        agent_f = vendor_f = sim.write_account_file(agent_u, out / "account_single.dryrun")
+    elif a.dry_run:
         from live_mail_sim import SimMailServer
         agent_u, vendor_u = "agent@amber-agent.invalid", "quotes@meridian-vendor.invalid"
         sim = SimMailServer({agent_u: "pw-" + uuid.uuid4().hex, vendor_u: "pw-" + uuid.uuid4().hex}).start()
         agent_f = sim.write_account_file(agent_u, out / "account_agent.dryrun")
         vendor_f = sim.write_account_file(vendor_u, out / "account_vendor.dryrun")
+    elif a.single:
+        agent_f = vendor_f = Path(a.single_account_file)
     else:
         agent_f, vendor_f = Path(a.agent_account_file), Path(a.vendor_account_file)
     try:
@@ -234,11 +285,16 @@ def execute(a: argparse.Namespace) -> int:
 
 def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path, vendor_f: Path) -> int:
     A, B = LiveAccount.from_file(agent_f), LiveAccount.from_file(vendor_f)
-    run = Run(out, [A.password, B.password])
+    single = bool(a.single)
+    run = Run(out, list(dict.fromkeys([A.password, B.password])))
     run_id = uuid.uuid4().hex[:12]
     key = hashlib.sha256(f"amber-live-mail-verify|{run_id}".encode()).hexdigest()
-    run.ids.update({"run_id": run_id, "idempotency_key": key})
-    mode = "dry-run (local TLS SMTP/IMAP server)" if a.dry_run else "LIVE (real mailboxes)"
+    # The vendor's address: B's own address, or (single) a run-unique plus-address of A's account.
+    vendor_addr = plus_address(A.from_addr, f"vendor-{run_id}") if single else B.from_addr
+    run.ids.update({"run_id": run_id, "idempotency_key": key, "mailbox_mode": "single" if single else "two",
+                    "vendor_address": vendor_addr})
+    mode = ("dry-run (local TLS SMTP/IMAP server)" if a.dry_run else "LIVE (real mailboxes)") + \
+        (", single mailbox (vendor = plus-address of the agent account)" if single else ", two mailboxes")
     started = datetime.now(UTC)
     obs_a, obs_b = observer(A, work / "obs_a"), observer(B, work / "obs_b")
 
@@ -247,14 +303,14 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
     erp = work / "erp.db"
     seed_database(erp)
     with closing(sqlite3.connect(erp)) as c:
-        c.execute("UPDATE vendors SET rfq_email=? WHERE vendor_id='V-B'", (B.from_addr,))
+        c.execute("UPDATE vendors SET rfq_email=? WHERE vendor_id='V-B'", (vendor_addr,))
         c.commit()
     chaos = work / "chaos.json"
     chaos.write_text(json.dumps({"kill_after_smtp_accept": 1}))
     port = free_port()
     ports = {"mcp_email": port}
     run.ids["ports"] = ports
-    args = {"idempotency_key": key, "to_addrs": [B.from_addr], "subject": f"RFQ SWG-480V-DC02 live-mail check {run_id}",
+    args = {"idempotency_key": key, "to_addrs": [vendor_addr], "subject": f"RFQ SWG-480V-DC02 live-mail check {run_id}",
             "body_text": f"SYNTHETIC RFQ for the live-mail check {run_id}. Please quote.", "mode": "COMMIT"}
     s1 = Server(run, work, port, agent_f, erp, chaos, "1")
     servers = [s1]
@@ -265,43 +321,62 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
             if not acct.password or not acct.user:
                 return False, f"{label}: missing user/password", {}
         same = A.user.lower() == B.user.lower()
-        return (not same), f"A={A.user} B={B.user} (distinct mailboxes: {not same}); TLS only, ports imap/smtp " \
-                           f"A={A.imap_port}/{A.smtp_port} B={B.imap_port}/{B.smtp_port}", {}
+        ports = f"TLS only, ports imap/smtp A={A.imap_port}/{A.smtp_port} B={B.imap_port}/{B.smtp_port}"
+        if single:
+            local = A.from_addr.partition("@")[0]
+            ok = same and "+" not in local and vendor_addr.lower() != A.from_addr.lower() and \
+                vendor_addr.partition("@")[2] == A.from_addr.partition("@")[2]
+            return ok, f"mode=single: A=B={A.user}; vendor = plus-address {vendor_addr}; {ports}", \
+                {"mode": "single", "vendor_address": vendor_addr}
+        return (not same), f"mode=two: A={A.user} B={B.user} (distinct mailboxes: {not same}); {ports}", {"mode": "two"}
 
-    run.check("C01", "accounts_loaded", "both account files parse; the two mailboxes differ; implicit-TLS ports", c_accounts)
+    run.check("C01", "accounts_loaded", "the account file(s) parse; two-mailbox mode: the mailboxes differ; single mode "
+              "(mode=single): the same mailbox on both sides and a run-unique plus-address as the vendor; implicit-TLS ports",
+              c_accounts)
 
     def c_login() -> tuple[bool, str, dict]:
         res = {}
-        for label, acct, mb in (("A", A, obs_a), ("B", B, obs_b)):
+        for label, acct, mb in ((("A=B", A, obs_a),) if single else (("A", A, obs_a), ("B", B, obs_b))):
             im = mb._imap()
             folder = mb._sent_folder(im)
             im.logout()
             with smtplib.SMTP_SSL(acct.smtp_host, acct.smtp_port, timeout=acct.timeout, context=acct.tls_context()) as s:
                 s.login(acct.user, acct.password)
             res[label] = {"sent_folder": folder}
-        return True, f"IMAP+SMTP TLS login ok for A and B; Sent folders {res}", res
+        return True, f"IMAP+SMTP TLS login ok for {'/'.join(res)}; Sent folders {res}", res
 
     run.check("C02", "tls_login_and_sent_folder_discovery", "certificates verify, app passwords work for IMAP and SMTP, "
               "the Sent folder is found by its \\Sent special-use flag", c_login)
 
     def c_baseline() -> tuple[bool, str, dict]:
-        b, s = count_key(obs_b, "INBOX", key), count_key(obs_a, None, key)
-        return b == 0 and s == 0, f"before send: B inbox={b}, A Sent={s} for this run's key", {"b_inbox": b, "a_sent": s}
+        b, s = count_key(obs_b, "INBOX", key, vendor_addr), count_key(obs_a, None, key)
+        if single:  # the owner's real inbox: Amber starts watching it from now on (never downloads existing mail)
+            st["hwm_seed"] = seed_inbox_hwm(obs_a, work)
+            run.ids["inbox_hwm_seed"] = st["hwm_seed"]
+        return b == 0 and s == 0, (f"before send: vendor inbox (To {vendor_addr})={b}, A Sent={s} for this run's key"
+                                   + (f"; INBOX high-water mark seeded at {st['hwm_seed']}" if single else "")), \
+            {"b_inbox": b, "a_sent": s, **({"hwm_seed": st["hwm_seed"]} if single else {})}
 
     run.check("C03", "clean_baseline", "the run's unique key is not already in either mailbox", c_baseline)
 
     def c_guard() -> tuple[bool, str, dict]:
         s1.start()
         before = len(sim.data_transactions) if sim else None
-        env = s1.rpc("send_email", {**args, "idempotency_key": hashlib.sha256(b"guard" + run_id.encode()).hexdigest(),
-                                    "to_addrs": ["stranger@not-in-erp.invalid"]})
-        refused = env.get("status") == "ERROR" and env["error"]["code"] == "INVALID_INPUT"
+        bad = ["stranger@not-in-erp.invalid"]
+        if single:  # the guard is not satisfied by "same mailbox": only the exact registered plus-address passes
+            bad += [A.from_addr, plus_address(A.from_addr, f"other-{run_id}")]
+        codes = {}
+        for i, to in enumerate(bad):
+            env = s1.rpc("send_email", {**args, "idempotency_key": hashlib.sha256(f"guard{i}{run_id}".encode()).hexdigest(),
+                                        "to_addrs": [to]})
+            codes[to] = env.get("error", {}).get("code") if env.get("status") == "ERROR" else env.get("status")
         after = len(sim.data_transactions) if sim else None
-        ok = refused and before == after
-        return ok, f"non-ERP recipient -> {env.get('error', {}).get('code')}; SMTP DATA count {before}->{after}", {}
+        ok = all(c == "INVALID_INPUT" for c in codes.values()) and before == after
+        return ok, f"non-ERP recipients -> {codes}; SMTP DATA count {before}->{after}", {"refused": codes}
 
     run.check("C04", "recipient_guard_blocks_non_vendor", "the ERP recipient guard still sits in front of the live path; "
-              "nothing reaches SMTP", c_guard)
+              "nothing reaches SMTP (single mode: the vendor's registered ERP address is the run's plus-address; the "
+              "account's base address and another plus-tag of the same mailbox are refused too)", c_guard)
 
     def c_kill() -> tuple[bool, str, dict]:
         t0 = time.monotonic()
@@ -372,22 +447,26 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
               "not sent again", c_reconcile)
 
     def c_one_copy() -> tuple[bool, str, dict]:
-        b = wait_for(lambda: count_key(obs_b, "INBOX", key), lambda n: n >= 1, a.timeout)
+        wait_for(lambda: count_key(obs_b, "INBOX", key, vendor_addr), lambda n: n >= 1, a.timeout)
         time.sleep(0 if a.dry_run else 5)  # live: give a duplicate time to show itself
-        b = count_key(obs_b, "INBOX", key)
+        hits = find_key(obs_b, "INBOX", key, vendor_addr)
+        b = len(hits)
+        st["rfq_inbox_uid"] = hits[0][0] if hits else None
         s = count_key(obs_a, None, key)
         run.counts.update({"b_inbox_copies": b, "a_sent_copies": s})
         extra = f"; SMTP DATA transactions for the RFQ key: {sum(1 for t in sim.data_transactions if t['x_amber_key'] == key)}" if sim else ""
         ok = b == 1 and s == 1 and (not sim or sum(1 for t in sim.data_transactions if t["x_amber_key"] == key) == 1)
-        return ok, f"B inbox copies={b} (must be 1), A Sent copies={s} (must be 1){extra}", {"b": b, "s": s}
+        return ok, (f"vendor inbox copies (key + To {vendor_addr})={b} (must be 1), A Sent copies={s} (must be 1){extra}"), \
+            {"b": b, "s": s, "rfq_inbox_uid": st["rfq_inbox_uid"]}
 
     run.check("C08", "vendor_inbox_has_exactly_one_rfq", "the crash + reconcile + replay produced exactly ONE delivered "
-              "message (counted in B's real INBOX)", c_one_copy)
+              "message (counted in the vendor's real INBOX, selected by the run's key AND To: = the vendor address)",
+              c_one_copy)
 
     def c_mid() -> tuple[bool, str, dict]:
-        got = header_in(obs_b, "INBOX", key, "Message-ID")
+        got = header_in(obs_b, "INBOX", key, "Message-ID", vendor_addr)
         st["b_seen_mid"] = got
-        return got == st["message_id"], f"Message-ID in B's copy {got!r} vs journal {st['message_id']!r}", {"seen": got}
+        return got == st["message_id"], f"Message-ID in the vendor's copy {got!r} vs journal {st['message_id']!r}", {"seen": got}
 
     run.check("C09", "message_id_preserved_by_provider", "the provider kept Amber's Message-ID, so Message-ID is a valid "
               "idempotency key for this mailbox (unverified for Gmail until a live run says so)", c_mid)
@@ -398,7 +477,9 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
 
     def c_reply() -> tuple[bool, str, dict]:
         m = EmailMessage(policy=email.policy.SMTP)
-        m["From"], m["To"] = B.from_addr, A.from_addr
+        m["From"], m["To"] = vendor_addr, A.from_addr
+        if single:  # same login as A; the provider may keep this From or rewrite it to the base address
+            m["Reply-To"] = vendor_addr
         m["Subject"] = f"RE: RFQ SWG-480V-DC02 live-mail check {run_id}"
         m["Message-ID"], m["Date"] = reply_id, format_datetime(datetime.now(UTC))
         m["In-Reply-To"] = m["References"] = st.get("b_seen_mid") or st["message_id"]  # what B actually received
@@ -410,9 +491,12 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
                 s.send_message(m)
         except smtplib.SMTPAuthenticationError:
             raise RuntimeError("vendor SMTP login refused") from None
-        return True, f"vendor B sent {reply_id} ({len(quote)} B attachment) over B's SMTP", {"attachment_bytes": len(quote)}
+        return True, (f"vendor sent {reply_id} From {vendor_addr} ({len(quote)} B attachment) over "
+                      f"{'the shared account' if single else 'B'}'s SMTP"), {"attachment_bytes": len(quote)}
 
-    run.check("C10", "vendor_reply_sent", "the 'vendor' mailbox answers the RFQ with a quote attachment", c_reply)
+    run.check("C10", "vendor_reply_sent", "the 'vendor' answers the RFQ with a quote attachment and In-Reply-To/References = "
+              "the RFQ Message-ID it received (single mode: From/Reply-To = the plus-address, sent with the same login)",
+              c_reply)
 
     def c_inbound() -> tuple[bool, str, dict]:
         def poll() -> tuple[list[dict[str, Any]], str | None]:
@@ -422,18 +506,46 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
         second, _ = poll()  # polled twice: a full re-read from the start
         hits2 = [m for m in second if m["message_id"] == reply_id]
         third, _ = drain(s2, cur)
+        if single:  # the owner's real inbox may receive unrelated mail mid-run; only this run's messages count here
+            third = [m for m in third if m["message_id"] == reply_id or m["thread_id"] == st["thread_id"]]
         st["reply"] = hits[0] if hits else None
+        on_thread = s2.rpc("list_inbound", {"thread_id": st["thread_id"], "limit": 200}).get("result", {}).get("messages", [])
+        with closing(journal(work)) as j:
+            own_rows = j.execute("SELECT count(*) FROM inbound WHERE message_id=?", (st["message_id"],)).fetchone()[0]
+            hwm = j.execute("SELECT last_uid FROM hwm WHERE folder='INBOX'").fetchone()
+            seed = st.get("hwm_seed") or {}
+            old_rows = j.execute("SELECT count(*) FROM inbound WHERE uidvalidity=? AND uid<=?",
+                                 (seed.get("uidvalidity", -1), seed.get("last_uid", -1))).fetchone()[0] if single else 0
         run.counts.update({"inbound_reply_poll1": len(hits), "inbound_reply_poll2": len(hits2),
-                           "inbound_new_after_cursor": len(third), "inbound_total_messages_in_A": len(second)})
+                           "inbound_new_after_cursor": len(third), "inbound_total_messages_in_A": len(second),
+                           "inbound_on_rfq_thread": len(on_thread), "inbound_rows_for_own_rfq": own_rows})
         ok = (len(hits) == 1 and len(hits2) == 1 and len(third) == 0
               and bool(hits) and hits[0]["in_reply_to"] == (st.get("b_seen_mid") or st["message_id"])
-              and hits[0]["thread_id"] == st["thread_id"])
+              and hits[0]["thread_id"] == st["thread_id"]
+              and [m["message_id"] for m in on_thread] == [reply_id] and own_rows == 0)
+        extra = ""
+        if single:  # Amber's own RFQ copy sits in this INBOX: the poll must have passed over it without listing it
+            rfq_uid = st.get("rfq_inbox_uid")
+            passed = rfq_uid is not None and hwm is not None and hwm[0] >= rfq_uid
+            # nothing from before the run was ingested (the hwm seed held); unrelated mail that ARRIVED during the run is
+            # legitimately inbound and only reported, since a real inbox is not quiet
+            unrelated = sum(1 for m in second if m["message_id"] != reply_id)
+            ok = ok and passed and old_rows == 0
+            run.counts.update({"reply_from_as_received": hits[0]["from_addr"] if hits else None,
+                               "inbound_rows_from_before_run": old_rows, "unrelated_arrivals_during_run": unrelated})
+            extra = (f"; single: own RFQ copy at INBOX uid {rfq_uid}, hwm {hwm[0] if hwm else None} (passed over: {passed}), "
+                     f"rows for own RFQ={own_rows} (must be 0), rows at/below the seed uid {seed.get('last_uid')}="
+                     f"{old_rows} (must be 0), unrelated arrivals during the run={unrelated} (info); reply From as "
+                     f"received {hits[0]['from_addr'] if hits else None!r}")
         return ok, (f"reply seen {len(hits)}x then {len(hits2)}x on two full polls (must be 1 and 1; A holds {len(second)} "
-                    f"message(s)); new after cursor {len(third)} (must be 0); thread/in_reply_to correlate to the RFQ: "
-                    f"{bool(hits) and hits[0]['thread_id'] == st['thread_id']}"), {}
+                    f"message(s)); new after cursor {len(third)} (must be 0); on the RFQ thread "
+                    f"{[m['message_id'] for m in on_thread]} (must be just the reply); thread/in_reply_to correlate to the "
+                    f"RFQ: {bool(hits) and hits[0]['thread_id'] == st['thread_id']}{extra}"), {}
 
     run.check("C11", "inbound_exactly_once_when_polled_twice", "UID high-water mark + Message-ID dedupe: the reply is "
-              "stored once however often the mailbox is polled", c_inbound)
+              "stored once however often the mailbox is polled; it is recognised as the vendor's reply by In-Reply-To "
+              "(not by From) and is the only message on the RFQ thread; Amber's own outbound RFQ is never listed as "
+              "inbound (single mode: its copy in the shared INBOX is passed over by the poll)", c_inbound)
 
     def c_attach() -> tuple[bool, str, dict]:
         aid = st["reply"]["eml_artifact_id"]
@@ -484,9 +596,10 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
         blobs = [p for p in [*out.rglob("*.log"), *out.rglob("*.db"), *out.rglob("*.db-wal")] if p.is_file()]
         hay = [(p.name, p.read_bytes()) for p in blobs] + [("report", json.dumps(report_dict(run, mode, started)).encode())]
         leaks = [n for n, b in hay for s in run.secrets if s.encode() in b]
-        return not leaks, f"scanned {len(hay)} artifacts (server logs, journal db, report) for both passwords; leaks={leaks}", {}
+        return not leaks, (f"scanned {len(hay)} artifacts (server logs, journal db, report) for {len(run.secrets)} "
+                           f"password(s); leaks={leaks}"), {}
 
-    run.check("C15", "no_credentials_in_artifacts", "neither password appears in any log, journal or report", c_secrets)
+    run.check("C15", "no_credentials_in_artifacts", "no password appears in any log, journal or report", c_secrets)
 
     rep = report_dict(run, mode, started)
     (out / "live_mail_report.json").write_text(json.dumps(rep, indent=2))
@@ -524,10 +637,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--vendor-account-file", help="mailbox B (the 'vendor'): key=value file")
     p.add_argument("--account-file", action="append", default=[],
                    help="alternative to the two flags above: give it twice, agent first then vendor")
+    p.add_argument("--single-account-file", help="ONE mailbox plays both sides: Amber is this account, the vendor is its "
+                                                 "plus-address user+vendor-<runid>@domain")
+    p.add_argument("--single", action="store_true", help="with --dry-run: simulate the single-mailbox mode")
     p.add_argument("--out-dir", help="where the report and state go (default: a fresh temp dir)")
     p.add_argument("--timeout", type=float, default=120.0, help="seconds to wait for real delivery (live mode)")
     a = p.parse_args(argv)
-    if not a.dry_run:
+    if a.single_account_file:
+        if a.dry_run or a.agent_account_file or a.vendor_account_file or a.account_file:
+            p.error("--single-account-file excludes --dry-run and the two-mailbox flags (use --dry-run --single)")
+        a.single = True
+    elif a.single and not a.dry_run:
+        p.error("--single is for --dry-run; live single mode is --single-account-file F")
+    if not a.dry_run and not a.single:
         if len(a.account_file) == 2 and not (a.agent_account_file or a.vendor_account_file):
             a.agent_account_file, a.vendor_account_file = a.account_file
         if not (a.agent_account_file and a.vendor_account_file):

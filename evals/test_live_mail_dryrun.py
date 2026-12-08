@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import smtplib
 import sqlite3
 import subprocess
 import sys
@@ -280,3 +281,60 @@ def test_cli_refuses_chaos_file_with_account_file_unless_explicitly_allowed(tmp_
             "--chaos-file", str(tmp_path / "c.json"), "--port", "19999"]
     p = subprocess.run(base, capture_output=True, text=True, timeout=60)
     assert p.returncode != 0 and "refusing --chaos-file" in p.stderr and "never-used-pw" not in p.stderr + p.stdout
+
+
+# ======================================================================================= single mailbox (one account)
+def test_cli_dry_run_single_mailbox_end_to_end(tmp_path: Path):
+    """``--dry-run --single``: ONE account plays Amber and the vendor (plus-address). The sim rewrites the vendor reply's
+    From to the base address (the harder case), the INBOX already holds 3 unrelated messages, and Amber's own RFQ copy
+    lands in the same INBOX. Every check must still pass on its own evidence."""
+    out = tmp_path / "out"
+    p = subprocess.run([sys.executable, str(ROOT / "scripts" / "verify_live_mail.py"), "--dry-run", "--single",
+                        "--out-dir", str(out)], capture_output=True, text=True, timeout=240, cwd=ROOT)
+    assert p.returncode == 0, p.stdout + p.stderr
+    rep = json.loads((out / "live_mail_report.json").read_text())
+    by = {c["id"]: c for c in rep["checks"]}
+    assert rep["verdict"] == "PASS" and len(by) == 15 and all(c["ok"] for c in by.values())
+    assert by["C01"]["data"]["mode"] == "single" and rep["ids"]["mailbox_mode"] == "single"
+    vendor = rep["ids"]["vendor_address"]
+    assert vendor.startswith("agent+vendor-" + rep["ids"]["run_id"] + "@")
+    # guard: the exact registered plus-address only; base address and another tag of the same mailbox are refused
+    assert set(by["C04"]["data"]["refused"].values()) == {"INVALID_INPUT"} and len(by["C04"]["data"]["refused"]) == 3
+    assert rep["counts"]["b_inbox_copies"] == 1 and rep["counts"]["a_sent_copies"] == 1
+    # the reply arrived From the base address (rewritten) and was still recognised via In-Reply-To
+    assert rep["counts"]["reply_from_as_received"] == "agent@amber-agent.invalid"
+    assert rep["counts"]["inbound_reply_poll1"] == 1 and rep["counts"]["inbound_total_messages_in_A"] == 1
+    assert rep["counts"]["inbound_on_rfq_thread"] == 1 and rep["counts"]["inbound_rows_for_own_rfq"] == 0
+    assert rep["counts"]["inbound_rows_from_before_run"] == 0 and rep["counts"]["unrelated_arrivals_during_run"] == 0
+    # non-vacuous: the poll really passed over Amber's own RFQ copy (hwm beyond its UID), and pre-existing mail was skipped
+    assert rep["ids"]["inbox_hwm_seed"]["last_uid"] == 3 and by["C08"]["data"]["rfq_inbox_uid"] == 4
+    assert by["C05"]["data"]["returncode"] == HARD_KILL_RETURNCODE
+    pws = [ln.split("=", 1)[1] for ln in (out / "account_single.dryrun").read_text().splitlines() if ln.startswith("password=")]
+    assert len(pws) == 1
+    for blob in (p.stdout, p.stderr, json.dumps(rep), *(f.read_text(errors="replace") for f in (out / "state").glob("*.log"))):
+        assert pws[0] not in blob
+
+
+@pytest.mark.parametrize("rewrite_from", [False, True])
+def test_own_outbound_copy_in_inbox_is_never_listed_as_inbound(tmp_path: Path, rewrite_from: bool):
+    """Product guarantee (mcp_email.live): when Amber mails an address that lands in its own INBOX (a plus-address of the
+    same account), that copy is Amber's outbound mail, not a vendor message. It must not be stored or put on the RFQ
+    thread, while the vendor reply (From the plus-address, or rewritten to the base address) is."""
+    vendor = "agent+vendor-x@amber-agent.invalid"
+    with SimMailServer({A_USER: A_PW}, rewrite_from=rewrite_from) as s:
+        mb = mailbox(s, tmp_path)
+        r = run(mb.send_email(args(to=vendor)))
+        assert r["status"] == "SENT" and s.count(A_USER, INBOX, key=KEY) == 1  # the copy really is in the shared INBOX
+        reply = raw_message(frm=vendor, to=A_USER, subject="RE: RFQ", body="quote", message_id="<reply-x@vendor>",
+                            in_reply_to=r["message_id"])
+        acct = mb.acct  # the vendor side logs in with the SAME account and submits over real SMTP (through the From rewrite)
+        with smtplib.SMTP_SSL(acct.smtp_host, acct.smtp_port, context=acct.tls_context(), timeout=15) as smtp:
+            smtp.login(acct.user, acct.password)
+            smtp.sendmail(acct.user, [A_USER], reply)
+        stats = mb.poll_inbound()
+        assert stats["fetched"] == 2 and stats["stored"] == 1 and stats["own_outbound"] == 1
+        listed = run(mb.list_inbound(None, None, None))["messages"]
+        assert [m["message_id"] for m in listed] == ["<reply-x@vendor>"]
+        assert listed[0]["from_addr"] == (A_USER if rewrite_from else vendor)  # recognised either way, by In-Reply-To
+        assert run(mb.list_inbound(None, r["thread_id"], None))["messages"][0]["in_reply_to"] == r["message_id"]
+        assert mb.poll_inbound()["fetched"] == 0  # the high-water mark moved past the own copy too
