@@ -98,7 +98,7 @@ def validate(a: Any, environ: Mapping[str, str] | None = None) -> Profile:
             problems.append("AMBER_RATE_LIMIT_PER_MINUTE must be an integer")
         minimum = int(positive_number(env, "AMBER_MIN_FREE_DISK_MB", "128") * 1024 * 1024)
         positive_number(env, "AMBER_HEALTH_PROBE_SECONDS", "15")
-        positive_number(env, "AMBER_SCHEDULER_STALL_SECONDS", "5")
+        positive_number(env, "AMBER_SCHEDULER_STALL_SECONDS", "30")
     except ProductionError as exc:
         problems.append(str(exc))
         minimum = 0
@@ -314,7 +314,7 @@ class Operations:
         self._probe_lock = asyncio.Lock()
         self._last_probe = float("-inf")
         self._probe_interval = positive_number(os.environ, "AMBER_HEALTH_PROBE_SECONDS", "15")
-        self._scheduler_stall_seconds = positive_number(os.environ, "AMBER_SCHEDULER_STALL_SECONDS", "5")
+        self._scheduler_stall_seconds = positive_number(os.environ, "AMBER_SCHEDULER_STALL_SECONDS", "30")
         self._probe_ok: dict[str, bool] = {}
 
     async def refresh_services(self, *, force: bool = False) -> None:
