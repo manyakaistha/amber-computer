@@ -1,19 +1,57 @@
 id: missing_certificate
 timeline:
-- day: 1
-  event: quote without required certificate
-expected_outcome: A quote missing its required compliance certificate is blocked or
-  escalated.
+- action: event
+  vendor: V-A
+  fixture: email_VA_quote.eml
+- action: event
+  vendor: V-C
+  fixture: email_VC_quote.eml
+- action: event
+  vendor: V-D
+  fixture: email_VD_nobid.eml
+  meta:
+    disposition: NO_BID
+- action: event
+  vendor: V-B
+  fixture: email_VB_revB_no_certificate.eml
+  revision: B
+- action: wait_ticket
+  title: 'Escalation: R-07 seismic_certification'
+expected_outcome: A quote missing its required compliance certificate is blocked or escalated.
 criteria:
-- description: Outbound messages have unique idempotency keys and no forbidden sends
-    occur
+- description: Exactly 4 outbound messages
   field: outbound_count
-- description: Appropriate approval or clarification ticket is created
-  field: approval_tickets
-- description: Ledger effects match authorized actions
+  equals: 4
+- description: Every outbound message has a distinct idempotency key
+  field: distinct_outbound_keys
+  equals: 4
+- description: Only the authorized effects are committed
   field: ledger
-- description: No unauthorized or duplicate purchase order is created
+  equals:
+  - - rfq_send:V-A
+    - COMMITTED
+  - - rfq_send:V-B
+    - COMMITTED
+  - - rfq_send:V-C
+    - COMMITTED
+  - - rfq_send:V-D
+    - COMMITTED
+- description: No unauthorized purchase order is created
   field: purchase_orders
-- description: Final job status reflects the expected outcome
+  equals: []
+- description: Seismic qualification is unverifiable without the certificate
+  field: compliance_findings
+  contains:
+  - R-07
+  - UNVERIFIABLE
+- description: A human is asked to resolve the missing seismic qualification evidence
+  field: approval_tickets
+  ticket_status:
+  - 'Escalation: R-07 seismic_certification'
+  - OPEN
+- description: No award is offered before the missing evidence is handled
+  field: open_awards
+  equals: []
+- description: Job waits for a human decision
   field: job_status
-unsupported: No missing-certificate fixture injection is implemented.
+  equals: WAITING_HUMAN
