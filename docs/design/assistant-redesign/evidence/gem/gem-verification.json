@@ -1,0 +1,91 @@
+{
+  "url": "http://127.0.0.1:5843",
+  "widths": {
+    "1440": {
+      "gem_size": [
+        48,
+        48
+      ],
+      "gem_center_dx_px": 0,
+      "gem_center_dy_px": 0,
+      "composer_size": [
+        640,
+        132
+      ],
+      "composer_radius_px": 30,
+      "send_button_size": [
+        44,
+        44
+      ],
+      "overshoot_width_ratio": 1.0455,
+      "overshoot_height_ratio": 1.0455,
+      "settled_rect_dx_px": 0.44,
+      "settled_rect_dy_px": -0.02,
+      "settled_rect_dw_px": -0.86,
+      "settled_rect_dh_px": -0.12,
+      "shrunk_gem_dx_px": 0,
+      "shrunk_gem_dy_px": 0,
+      "thread_chips_clearance_px": 32.91,
+      "activity_clearance_px": 346.17
+    },
+    "820": {
+      "gem_size": [
+        48,
+        48
+      ],
+      "gem_center_dx_px": 0,
+      "gem_center_dy_px": 0,
+      "composer_size": [
+        640,
+        132
+      ],
+      "composer_radius_px": 30,
+      "send_button_size": [
+        44,
+        44
+      ],
+      "overshoot_width_ratio": 1.0455,
+      "overshoot_height_ratio": 1.0455,
+      "settled_rect_dx_px": 0,
+      "settled_rect_dy_px": 0.0,
+      "settled_rect_dw_px": 0,
+      "settled_rect_dh_px": 0,
+      "shrunk_gem_dx_px": 0,
+      "shrunk_gem_dy_px": 0,
+      "thread_chips_clearance_px": 244.26,
+      "activity_clearance_px": 331.38
+    },
+    "390": {
+      "gem_size": [
+        48,
+        48
+      ],
+      "gem_center_dx_px": 0,
+      "gem_center_dy_px": 0,
+      "composer_size": [
+        326,
+        132
+      ],
+      "composer_radius_px": 30,
+      "send_button_size": [
+        44,
+        44
+      ],
+      "overshoot_width_ratio": 1.0458,
+      "overshoot_height_ratio": 1.0458,
+      "settled_rect_dx_px": 0,
+      "settled_rect_dy_px": 0.0,
+      "settled_rect_dw_px": 0,
+      "settled_rect_dh_px": 0,
+      "shrunk_gem_dx_px": 0,
+      "shrunk_gem_dy_px": 0,
+      "thread_chips_clearance_px": 13.23,
+      "activity_clearance_px": 300.36
+    }
+  },
+  "reduced_motion": {
+    "max_overshoot_dw_px": 0,
+    "max_overshoot_dh_px": 0,
+    "focus_moved_to_stop_and_returned_to_gem": true
+  }
+}

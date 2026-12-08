@@ -1,0 +1,227 @@
+{
+  "step": 8,
+  "name": "routine-detection",
+  "transcript": "08-routine-detection.json",
+  "observed": {
+    "created_by_detect": 1,
+    "routine_id": "6e7db63d15a54980b96d9cfb5973d6cf",
+    "uses": 3
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T06:06:40.956964+00:00",
+      "method": "GET",
+      "path": "/api/assistant/routines",
+      "status": 200,
+      "response": []
+    },
+    {
+      "at": "2026-12-04T06:06:40.958008+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Check open procurement requests",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the current snapshot.",
+        "sections": [
+          {
+            "heading": "Dependencies",
+            "body": "V-C\u2019s $1,329,000 quote is within the $1,450,000 budget.",
+            "bullets": [
+              "The order-by date is not set.",
+              "The submittal follow-up records use a March 1, 2027 status date, which is later than the snapshot date; their current status is unknown."
+            ],
+            "title": "Dependencies"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review switchgear handoff",
+            "prompt": "What remains for the Alpha switchgear purchase order handoff?"
+          },
+          {
+            "label": "Check schedule dependency",
+            "prompt": "Explain the March 5 submittal deadline for V-C."
+          },
+          {
+            "label": "Review overdue submittals",
+            "prompt": "Which submittals were listed as overdue in the follow-up records?"
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests in the snapshot. The switchgear handoff and submittal deadline are the main items to review.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "guard": {
+          "removed": 2
+        },
+        "summary": "There are no open procurement requests in the current snapshot.",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "48e3ad338b354dd0bd22b36f364f20c7",
+        "message_id": "59729f03494948ca87894f2e6dd31b8b",
+        "actions": [],
+        "as_of": "2026-12-04T06:06:40.960032+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T06:06:51.565715+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Please check the open procurement requests",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the current snapshot.",
+        "sections": [
+          {
+            "heading": "Next steps",
+            "body": "",
+            "bullets": [
+              "The snapshot includes submittal follow-up details dated March 1, 2027, later than the snapshot date; their current status is unknown."
+            ],
+            "title": "Next steps"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review the handoff",
+            "prompt": "What remains for the Alpha switchgear purchase order handoff?"
+          },
+          {
+            "label": "Check schedule risk",
+            "prompt": "Explain the switchgear schedule dependencies and missing order-by date."
+          },
+          {
+            "label": "Review submittals",
+            "prompt": "Summarize the switchgear submittal follow-up details and their dates."
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests in the snapshot. The switchgear order handoff and its schedule dependencies are worth reviewing.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "guard": {
+          "removed": 2
+        },
+        "summary": "There are no open procurement requests in the current snapshot.",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "11fb931d13b34c1fb44470344975fff1",
+        "message_id": "58f0dd6502c44c4e8e4777259be84f03",
+        "actions": [],
+        "as_of": "2026-12-04T06:06:51.567405+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T06:07:01.950147+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Could you check open procurement requests?",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the current snapshot.",
+        "sections": [
+          {
+            "heading": "Dependencies to watch",
+            "body": "",
+            "bullets": [
+              "The order-by date is not set.",
+              "The submittal follow-up data is dated March 1, 2027, later than the snapshot date; its current status is unknown."
+            ],
+            "title": "Dependencies to watch"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review switchgear",
+            "prompt": "Show me the switchgear procurement details and remaining dependencies."
+          },
+          {
+            "label": "Review submittals",
+            "prompt": "Summarize the overdue submittals and who has the next action."
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests in the current snapshot.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "guard": {
+          "removed": 3
+        },
+        "summary": "There are no open procurement requests in the current snapshot.",
+        "outcome": {
+          "kind": "none",
+          "text": "",
+          "receipt_ids": []
+        },
+        "thread_id": "3624cae593f74cde9f3f4af1565e9d65",
+        "message_id": "0942673ca790419da6c116d77bef5844",
+        "actions": [],
+        "as_of": "2026-12-04T06:07:01.953159+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        }
+      }
+    },
+    {
+      "at": "2026-12-04T06:07:13.662606+00:00",
+      "method": "POST",
+      "path": "/api/assistant/routines/detect",
+      "request": {},
+      "status": 200,
+      "response": {
+        "created": 1
+      }
+    },
+    {
+      "at": "2026-12-04T06:07:13.665242+00:00",
+      "method": "GET",
+      "path": "/api/assistant/routines",
+      "status": 200,
+      "response": [
+        {
+          "id": "6e7db63d15a54980b96d9cfb5973d6cf",
+          "title": "Could you check open procurement requests?",
+          "prompt": "Could you check open procurement requests?",
+          "uses": 3,
+          "last_used": "2026-12-04T06:07:13.660904+00:00",
+          "source": "detected"
+        }
+      ]
+    }
+  ]
+}

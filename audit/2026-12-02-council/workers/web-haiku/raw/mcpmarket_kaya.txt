@@ -1,0 +1,142 @@
+Kaya: Real-time .NET API, SignalR & gRPC Debugger & Tester
+
+MCPMarket
+
+MCP Servers 
+
+Agent Skills 
+
+Sell SkillsPower Your AgentsConnectToggle Menu
+
+Home
+
+Servers
+
+Kaya
+
+Kaya
+
+byRazvanGolan
+•
+11
+•
+
+•Claim this listing
+
+Developer Tools
+
+API Development
+
+Security & Testing
+
+Provides interactive real-time debugging and testing for .NET APIs, SignalR hubs, and gRPC services, alongside an MCP server for AI-hosted invocation workflows.
+
+AboutREADMEFAQ
+
+Kaya is a comprehensive suite of lightweight developer tools designed to enhance the development and testing experience for .NET applications. It offers automatic discovery and interactive testing capabilities for HTTP APIs, SignalR hubs, and gRPC services, enabling real-time debugging directly from the browser. Additionally, Kaya includes an MCP server that exposes these invocation tools, facilitating their use within AI-hosted workflows from platforms like Copilot, Cursor, and Claude.
+
+Key Features
+
+01Exposes HTTP API, gRPC, and SignalR invocation as MCP tools for AI-hosted workflows.
+
+024 GitHub stars
+
+03Automatic discovery of .NET HTTP endpoints and gRPC services using reflection or server reflection.
+
+04Real-time SignalR hub debugging with method invocation and event monitoring.
+
+05Support for all gRPC RPC types (Unary, Server Streaming, Client Streaming, Bidirectional Streaming).
+
+06Interactive UI for real-time testing of REST APIs, SignalR hubs, and gRPC methods directly in the browser.
+
+Use Cases
+
+01Generating interactive documentation and code snippets for .NET application endpoints.
+
+02Debugging and testing .NET APIs, SignalR hubs, and gRPC services in real-time during development.
+
+03Integrating .NET application capabilities into AI-driven automation and conversational workflows via MCP.
+
+Sponsored
+
+Related MCPs
+View more
+
+Neon
+
+Enables natural language interaction with the Neon Management API and databases through the Model Context Protocol.
+
+Figma Context
+
+Provides AI coding agents with simplified Figma layout information via the Model Context Protocol.
+
+Magic
+
+Generate modern UI components instantly from natural language descriptions within your IDE.
+
+Related Skills
+View all
+
+1Password CLI
+
+Integrates 1Password CLI to securely authenticate, manage vaults, and inject environment secrets without leaking credentials into chat or logs.
+
+Meme Maker
+
+Searches curated meme templates, suggests ideal joke formats, and renders custom memes in SVG, PNG, or hosted formats.
+
+Agent Skill Creator
+
+Authors, repairs, and validates custom AgentSkills and SKILL.md configurations with standardized frontmatter and bundled resources.
+
+MCPMarket
+
+Discover MCP servers that connect MCP clients like Claude and Cursor to your favorite tools. Browse the MCP Market to get started.
+
+Browse
+
+MCP Search
+
+MCP Servers
+
+MCP Clients
+
+Agent Skills
+
+MCP Market Hub
+
+Categories
+
+What is an MCP server?
+
+What is WebMCP?
+
+Model Context Protocol
+
+Rankings
+
+Top MCPs Today
+
+Top Agent Skills Today
+
+Top 100 Agent Skills
+
+Top 100 MCP Servers
+
+About
+
+News
+
+Signup for our newsletter
+
+Submit
+
+Advertise with us
+
+Affiliates
+
+Contact
+
+Switch language
+
+© 2026 MCP Market. All rights reserved.·Privacy·Terms

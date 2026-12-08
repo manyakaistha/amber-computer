@@ -1,0 +1,217 @@
+OFCI Command Center for Data Centers by Kaya AI
+
+BuiltWorlds AI Top 50, 2026: Kaya recognized for AI-native procurement in construction.→ See whyBuiltWorlds AI Top 50, 2026: Kaya recognized for AI-native procurement in construction.→ See why
+
+ProductsIndustriesCase StudyAbout UsNewsResources
+LoginRequest a Demo
+
+Products
+
+AmberAI assistant for construction teamsAtlasKaya Data Center build guideOFCIManage owner-furnished workflowsSupply ChainTrack materials, risks, and progressLast Mile DeliveryCoordinate deliveries to siteVoice AgentAI-powered calling assistant
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Industries
+
+Data CenterMission critical facility buildsHealthcareHospital and clinical buildsAirportTerminal and airfield buildsCommercialCommercial build coordinationUtilitiesPower and grid infrastructure
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Case Study
+
+Suffolk ConstructionHow Suffolk scaled with KayaTurner ConstructionHow Turner improved visibility
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+About Us
+
+Who We AreLearn about Kaya
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Resources
+
+Press Coverage & AwardsIndustry insights and coverage
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Resources
+
+Privacy PolicyHow your data is protectedTerms of UseRules for using KayaDelete Your AccountRemove your account and dataSOC 2 ComplianceSecurity and trust standards
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Products
+
+Products
+Amber AI assistant for construction teamsAtlas Kaya Data Center build guideOFCI Manage owner-furnished workflowsSupply Chain Track materials, risks, and progressLast Mile Delivery Coordinate deliveries to siteVoice Agent AI-powered calling assistant
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Industries
+
+Industries
+Data Center Mission critical facility buildsHealthcare Hospital and clinical buildsAirport Terminal and airfield buildsCommercial Commercial build coordinationUtilities Power and grid infrastructure
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Case Study
+
+Case Study
+Suffolk Construction How Suffolk scaled with KayaTurner Construction How Turner improved visibility
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+About Us
+
+About Us
+Who We Are Learn about Kaya
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+News
+
+Resources
+Press Coverage & Awards Industry insights and coverage
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+Resources
+
+Resources
+Privacy Policy How your data is protectedTerms of Use Rules for using KayaDelete Your Account Remove your account and dataSOC 2 Compliance Security and trust standards
+
+From our news
+How AI Is Changing
+Construction
+Supply ChainsLearn More
+
+LoginRequest a Demo
+
+Kaya AI Control Tower
+
+Total command over Mission-Critical Supply Chains
+
+Kaya is the operating system that connects procurement, supplier performance, global logistics, and last-mile delivery into a single real-time system of action.
+
+Request a Demo
+
+Request a Demo
+
+See the Platform
+
+See the Platform
+
+Built by and for Industry Leaders
+
+The Kaya Control Tower connects six mission-critical functions that previously operated in isolation:
+
+The Kaya Control Tower connects six mission-critical functions that previously operated in isolation:
+
+Results
+
+0x
+
+faster proposal creation
+
+0x
+
+higher probability of winning
+
+~0+
+
+additional win per month
+
+>80%
+
+fewer manual comparisons
+
+Most importantly: reduced time to compute risk means millions per day protected on the project schedule. Owners who operate on Kaya gain compounding advantage, as supplier intelligence, lead time benchmarks, and risk prediction all improve with every project in the system.
+
+Kaya orchestrates the full OFCI lifecycle in six coordinated phases. Each phase is connected, no hand-offs, no gaps, no black boxes.
+
+Kaya orchestrates the full OFCI lifecycle in six coordinated phases. Each phase is connected, no hand-offs, no gaps, no black boxes.
+
+Platform Architecture
+
+Platform Architecture
+
+The Kaya Control Tower is a unified system of action not a collection of point tools. It operates across three layers:
+
+01
+
+Foundation
+
+Layer
+
+The base of the Kaya platform runs across the leading foundational models: OpenAI, Anthropic, Grok, Cohere, and others. It selects and routes between them as the technology evolves. No vendor lock-in. Always on the best available model for the task.
+
+02
+
+Embeddings & Integrations Layer
+
+This is where Kaya becomes construction-specific. The platform connects to the tools and data sources that mission-critical projects already run on: Procore, Autodesk ACC, Trimble, SAP, PeopleSoft, alongside structured and unstructured project data. Embeddings translate that domain knowledge into intelligence the foundation models can act on.
+
+03
+
+Experience
+Layer
+
+What owners, GCs, and supply chain partners actually see and use, across every surface: mobile, desktop, web app, and AI glasses. The same underlying intelligence, delivered in the right format for the right context.
+
+Kaya is operational today for mission-critical owners, general contractors, and their supply chain partners.
+
+Kaya is operational today for mission-critical owners, general contractors, and their supply chain partners.
+
+Kaya is operational today for mission-critical owners, general contractors, and their supply chain partners.
+
+Request a Briefing
+
+Request a Briefing
+
+Step into a future where human-level cognition drives every decision
+
+Contact Us
+
+Contact Us
+
+Privacy Policy
+
+Terms of Use
+
+ © 2026 Kaya AI. All rights reserved.
+
+"C_pDiDyyY7Hos": { "on": "visible", "vars": { "event_name": "conversion", "send_to": ["AW-16831319329/zyxOCPuNurwaEKGa5tk-"] } }

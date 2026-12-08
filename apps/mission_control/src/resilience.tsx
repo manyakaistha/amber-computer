@@ -1,4 +1,5 @@
 // Feature 55: every workspace panel renders explicit loading / empty / error / recovery states through these.
+import { PRODUCT_NAME } from "./brand";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -46,7 +47,7 @@ export function EmptyState({ title, hint, children }: { title: string; hint?: st
 export function ErrorBanner({ error, onRetry, stale }: { error: string; onRetry?: () => void; stale?: boolean }) {
   return (
     <div className="banner banner-err" role="alert">
-      <div>{stale ? "Showing the last data received. Amber is not responding; retrying automatically." : "This panel could not load. Retrying automatically."}
+      <div>{stale ? `Showing the last data received. ${PRODUCT_NAME} is not responding; retrying automatically.` : "This panel could not load. Retrying automatically."}
         <details><summary>Details</summary>{error}</details></div>
       {onRetry && <button className="btn ghost small" onClick={onRetry}>Retry now</button>}
     </div>

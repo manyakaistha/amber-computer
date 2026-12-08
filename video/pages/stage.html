@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Tern video · stage</title>
+<link rel="stylesheet" href="shared/tokens.css">
+<script src="shared/brand.js"></script>
+<style>
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--canvas); }
+#stage {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden;
+  font-family: var(--sans); color: var(--text);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.grain {
+  position: absolute; inset: 0; z-index: 90; pointer-events: none;
+  background-image: var(--grain); background-size: 256px 256px;
+  opacity: .075; mix-blend-mode: overlay;
+}
+.kicker {
+  font: 600 20px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase;
+}
+.serif { font-family: var(--display); }
+
+/* ---------- title ---------- */
+.sc-title {
+  background:
+    radial-gradient(780px 640px at 17% 60%, rgba(240,164,58,.30), rgba(240,164,58,0) 70%),
+    radial-gradient(520px 360px at 6% 8%, rgba(246,200,121,.10), transparent 70%),
+    radial-gradient(900px 720px at 86% 36%, rgba(255,255,255,.75), transparent 70%),
+    radial-gradient(700px 500px at 96% 96%, rgba(21,84,90,.10), transparent 70%),
+    linear-gradient(90deg, #110e0a 0%, #18130e 38%, #3a3026 46%, #9c9a8c 53.5%, #dde5df 60%, #f2f5f2 70%, #eef3ef 100%);
+}
+.sc-title .seam {
+  position: absolute; left: 860px; top: 0; width: 200px; height: 1080px;
+  background: radial-gradient(90px 520px at 50% 52%, rgba(246,200,121,.22), transparent 72%);
+  mix-blend-mode: screen;
+}
+.sc-title .tk { position: absolute; left: 140px; top: 112px; color: var(--amber-soft); display: flex; align-items: center; gap: 16px; }
+.sc-title .tk::before { content: ""; width: 44px; height: 1px; background: currentColor; opacity: .6; }
+.sc-title .half { position: absolute; top: 368px; width: 700px; }
+.sc-title .half .lab { display: flex; align-items: center; gap: 14px; margin-bottom: 30px; font: 600 20px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.sc-title .half .lab small { font: 400 20px/1 var(--sans); letter-spacing: .01em; text-transform: none; opacity: .75; }
+.sc-title .half h1 { margin: 0; font: 400 118px/1.0 var(--display); letter-spacing: -.022em; }
+.sc-title .left { left: 140px; color: var(--amber-text); }
+.sc-title .left .lab { color: var(--amber-soft); }
+.sc-title .left h1 b {
+  font-weight: 400;
+  background: linear-gradient(180deg, #ffe2a8 0%, #f0a43a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.sc-title .right { left: 1110px; color: var(--text); }
+.sc-title .right .lab { color: var(--teal); }
+.sc-title .right h1 b { font-weight: 400; color: var(--teal); }
+.sc-title .sub {
+  position: absolute; right: 140px; bottom: 112px; display: flex; align-items: center; gap: 18px;
+  font: 400 28px/1.2 var(--display); font-style: italic; color: var(--text-2);
+}
+.sc-title .sub::before { content: ""; width: 64px; height: 1px; background: var(--teal); opacity: .45; }
+.sc-title.single { background:
+    radial-gradient(900px 700px at 10% 60%, rgba(240,164,58,.22), transparent 70%),
+    linear-gradient(90deg, #f6eddd 0%, #f3f1ea 40%, #f2f5f2 75%); }
+.sc-title.single .tk { color: var(--amber-deep); }
+.sc-title.single h1.solo { position: absolute; left: 140px; right: 140px; top: 400px; margin: 0; font: 400 112px/1.04 var(--display); letter-spacing: -.02em; color: var(--text); }
+
+/* ---------- flow ---------- */
+.sc-flow {
+  background:
+    radial-gradient(820px 720px at -4% 58%, rgba(240,164,58,.17), transparent 68%),
+    radial-gradient(760px 640px at 104% 44%, rgba(21,84,90,.08), transparent 70%),
+    linear-gradient(90deg, #f7f0e5 0%, #f4f2ec 26%, #f2f5f2 56%, #eef4f1 100%);
+}
+.sc-flow .head { position: absolute; left: 80px; top: 76px; }
+.sc-flow .head .kicker { color: var(--text-3); display: flex; align-items: center; gap: 14px; }
+.sc-flow .head .kicker::before { content: ""; width: 36px; height: 1px; background: currentColor; opacity: .6; }
+.sc-flow .head h1 { margin: 18px 0 0; font: 400 68px/1.02 var(--display); letter-spacing: -.02em; color: var(--text); }
+.sc-flow svg.wires { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: visible; }
+.skel { fill: none; stroke: #9fb4ab; stroke-width: 1.5; stroke-dasharray: 2 7; stroke-linecap: round; opacity: .55; }
+.lit { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0;
+  transition: stroke-dashoffset 1s var(--ease), opacity .3s ease; }
+.lit.on { stroke-dashoffset: 0; opacity: 1; }
+.lit.fan { stroke: #3f8a87; stroke-width: 1.6; }
+.lit.conv { stroke: #8fb9ad; stroke-width: 1.4; }
+.lit.main { stroke: url(#gWire); stroke-width: 3; }
+.lit.ret { stroke: url(#gRet); stroke-width: 3; }
+
+.node { position: absolute; border-radius: 28px; opacity: .2; filter: saturate(.35);
+  transition: opacity .8s var(--ease), filter .8s var(--ease), transform .8s var(--ease); }
+.node.on { opacity: 1; filter: none; }
+.node::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+.node.newest::after { opacity: 1; animation: halo 2.6s ease-in-out infinite; }
+@keyframes halo { 0%, 100% { box-shadow: 0 0 0 1px var(--halo), 0 0 0 8px transparent, 0 0 40px var(--halo-soft); }
+  50% { box-shadow: 0 0 0 1px var(--halo), 0 0 0 8px var(--halo-ring), 0 0 64px var(--halo-soft); } }
+
+.n-amber { left: 80px; top: 470px; width: 300px; height: 180px; padding: 28px 28px;
+  background: linear-gradient(160deg, #2a2219 0%, #17130e 70%); color: var(--amber-text);
+  border: 1px solid rgba(246,200,121,.22);
+  box-shadow: inset 0 1px 0 rgba(255,236,200,.10), 0 24px 56px rgba(52,32,6,.28), 0 4px 12px rgba(52,32,6,.18);
+  --halo: rgba(240,164,58,.75); --halo-ring: rgba(240,164,58,.14); --halo-soft: rgba(240,164,58,.40);
+  display: flex; flex-direction: column; justify-content: center; }
+.wm { display: flex; align-items: center; gap: 16px; font: 400 46px/1 var(--display); letter-spacing: -.01em; }
+.n-amber .cap { margin-top: 14px; font: 400 21px/1.2 var(--sans); color: var(--amber-text-2); }
+
+.n-amberd { left: 800px; top: 412px; width: 320px; height: 296px; padding: 26px 26px;
+  background: linear-gradient(160deg, #1d6166 0%, #0f4a4f 55%, #0b3c40 100%); color: #eef6f2;
+  border: 1px solid rgba(219,236,230,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 26px 60px rgba(13,66,71,.30), 0 4px 12px rgba(13,66,71,.20);
+  --halo: rgba(80,170,164,.9); --halo-ring: rgba(21,84,90,.14); --halo-soft: rgba(21,84,90,.35); }
+.n-amberd .id { font: 500 20px/1 var(--mono); color: #a9d3c8; letter-spacing: .01em; }
+.n-amberd .tt { margin-top: 10px; font: 400 34px/1.05 var(--display); letter-spacing: -.01em; white-space: nowrap; }
+.n-amberd .chips { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+.n-amberd .chip { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 14px;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(219,236,230,.16); font: 500 21px/1 var(--sans);
+  opacity: 0; transform: translateY(10px); transition: opacity .6s var(--ease), transform .6s var(--ease), background .6s ease; }
+.n-amberd .chip i { width: 8px; height: 8px; border-radius: 50%; background: #9fd6c8; box-shadow: 0 0 10px #9fd6c8; flex: none; }
+.n-amberd .chip.on { opacity: 1; transform: none; }
+
+.n-tern { left: 1560px; top: 412px; width: 296px; height: 296px; padding: 26px 24px;
+  background: linear-gradient(160deg, #fdfefc 0%, #f0f6f2 100%); color: var(--text);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 #fff, 0 26px 56px rgba(37,71,59,.16), 0 4px 12px rgba(37,71,59,.10);
+  --halo: rgba(21,84,90,.55); --halo-ring: rgba(21,84,90,.08); --halo-soft: rgba(21,84,90,.22); }
+.n-tern .cap { margin-top: 10px; font: 400 20px/1.2 var(--sans); color: var(--text-2); }
+.n-tern .chips { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.n-tern .chip { height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 14px;
+  background: var(--teal-wash); color: var(--teal-strong); font: 600 21px/1 var(--sans); border: 1px solid #c3ddd4;
+  opacity: 0; transform: translateY(8px); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.n-tern .chip.on { opacity: 1; transform: none; }
+
+.spec { position: absolute; height: 48px; width: 226px; display: flex; align-items: center; gap: 12px; padding: 0 18px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); color: var(--text);
+  font: 500 21px/1 var(--sans); white-space: nowrap;
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px rgba(39,76,63,.10);
+  opacity: .3; filter: saturate(0); transform: translateX(-26px) scale(.94); transform-origin: left center;
+  transition: opacity .7s var(--ease), transform .8s var(--ease), filter .7s ease, box-shadow .7s ease; }
+.spec i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.spec.s i { background: var(--teal); }
+.spec.c i { border: 2px solid var(--teal); }
+.spec.on { opacity: 1; filter: none; transform: none; }
+.spec.on.newest { box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(21,84,90,.22), 0 8px 22px rgba(21,84,90,.16); }
+.grp { position: absolute; font: 600 17px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--text-3);
+  opacity: .35; transition: opacity .7s ease; }
+.grp.on { opacity: 1; }
+
+.fx { position: absolute; opacity: 0; transform: translateY(8px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.fx.on { opacity: 1; transform: none; }
+.fx.on:not(.newest) { opacity: .82; }
+.fx.bubble.on { opacity: 1; }
+
+.bubble { left: 80px; top: 262px; width: 420px; padding: 22px 26px 24px; border-radius: 24px 24px 24px 8px;
+  background: linear-gradient(160deg, #2a2219, #1a1510); color: var(--amber-text);
+  border: 1px solid rgba(246,200,121,.26); box-shadow: 0 18px 44px rgba(52,32,6,.22); }
+.bubble .k { font: 600 17px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--amber-soft); }
+.bubble p { margin: 12px 0 0; font: 400 29px/1.22 var(--display); }
+.bubble::after { content: ""; position: absolute; left: 36px; bottom: -13px; width: 24px; height: 24px; transform: rotate(45deg);
+  background: #1a1510; border-right: 1px solid rgba(246,200,121,.26); border-bottom: 1px solid rgba(246,200,121,.26); }
+
+.call { left: 404px; top: 456px; width: 380px; }
+.call .k { font: 600 17px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--amber-deep); }
+.call .t { margin-top: 10px; font: 600 24px/1 var(--mono); color: var(--teal-strong); letter-spacing: -.01em; }
+.hdrs { left: 404px; top: 584px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.hdr { font: 400 18px/1 var(--mono); padding: 10px 14px; border-radius: 10px; background: rgba(252,253,251,.9);
+  border: 1px solid var(--edge); color: var(--text); white-space: nowrap; box-shadow: 0 2px 6px rgba(39,76,63,.06); }
+.hdr b { font-weight: 500; color: var(--text-3); }
+.retlab { left: 340px; top: 830px; width: 520px; text-align: center; font: 400 28px/1 var(--display); font-style: italic; color: var(--text); }
+.retlab small { display: block; margin-bottom: 10px; font: 600 17px/1 var(--sans); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--amber-deep); }
+
+.packet { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; pointer-events: none;
+  offset-rotate: 0deg; }
+.packet.warm { background: radial-gradient(circle, #fff6e0 0 30%, #f0a43a 60%, rgba(240,164,58,0) 72%);
+  box-shadow: 0 0 18px 6px rgba(240,164,58,.55); width: 22px; height: 22px; }
+.packet.cool { background: radial-gradient(circle, #e9fbf5 0 30%, #2c8a86 62%, rgba(44,138,134,0) 74%);
+  box-shadow: 0 0 10px 3px rgba(44,138,134,.35); width: 12px; height: 12px; }
+.packet.mint { background: #9cc9bd; box-shadow: 0 0 8px 2px rgba(120,180,165,.4); width: 8px; height: 8px; }
+
+/* ---------- chapter ---------- */
+.sc-chapter {
+  background:
+    radial-gradient(900px 760px at 12% 70%, rgba(219,236,230,.95), transparent 70%),
+    radial-gradient(700px 600px at 92% 10%, rgba(255,255,255,.8), transparent 70%),
+    linear-gradient(180deg, #f3f6f3, #edf2ee);
+}
+.sc-chapter .idx { position: absolute; left: 120px; top: 250px; font: 400 420px/1 var(--display); letter-spacing: -.05em;
+  background: linear-gradient(180deg, rgba(21,84,90,.55) 0%, rgba(21,84,90,.06) 92%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sc-chapter .rule { position: absolute; left: 700px; top: 330px; width: 1px; height: 420px; background: linear-gradient(transparent, var(--edge) 20%, var(--edge) 80%, transparent); }
+.sc-chapter .body { position: absolute; left: 780px; top: 0; bottom: 0; right: 120px; display: flex; flex-direction: column; justify-content: center; }
+.sc-chapter .body .kicker { color: var(--teal); display: flex; align-items: center; gap: 14px; }
+.sc-chapter .body h1 { margin: 26px 0 0; font: 400 120px/1.0 var(--display); letter-spacing: -.025em; color: var(--text); }
+.sc-chapter .body p { margin: 30px 0 0; max-width: 940px; font: 400 36px/1.3 var(--sans); color: var(--text-2); letter-spacing: -.005em; }
+.sc-chapter.amber { background:
+    radial-gradient(900px 760px at 14% 70%, rgba(240,164,58,.26), transparent 70%),
+    linear-gradient(180deg, #19150f, #110e0a); }
+.sc-chapter.amber .idx { background: linear-gradient(180deg, rgba(246,200,121,.75) 0%, rgba(240,164,58,.06) 92%); -webkit-background-clip: text; background-clip: text; }
+.sc-chapter.amber .rule { background: linear-gradient(transparent, rgba(246,200,121,.3) 20%, rgba(246,200,121,.3) 80%, transparent); }
+.sc-chapter.amber .body .kicker { color: var(--amber-soft); }
+.sc-chapter.amber .body h1 { color: var(--amber-text); }
+.sc-chapter.amber .body p { color: var(--amber-text-2); }
+
+/* ---------- end ---------- */
+.sc-end {
+  background:
+    radial-gradient(760px 640px at 4% 96%, rgba(240,164,58,.16), transparent 70%),
+    radial-gradient(900px 760px at 90% 20%, rgba(219,236,230,.95), transparent 70%),
+    linear-gradient(90deg, #f6efe4 0%, #f3f3ed 30%, #f2f5f2 60%, #eef4f1 100%);
+}
+.sc-end .wrap { position: absolute; left: 160px; right: 160px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+.sc-end .lock { display: flex; align-items: center; gap: 22px; font: 400 40px/1 var(--display); color: var(--text); }
+.sc-end .lock .x { font: 300 30px/1 var(--sans); color: var(--text-3); margin: 0 6px; }
+.sc-end .lock .a { display: flex; align-items: center; gap: 14px; color: #6b4a1f; }
+.sc-end .lock .t { display: flex; align-items: center; gap: 14px; color: var(--teal-strong); }
+.sc-end h1 b { font-weight: 400; color: var(--teal); }
+.sc-end h1 b.am { color: #8a5a1c; }
+.sc-end h1 { margin: 56px 0 0; max-width: 1400px; font: 400 104px/1.02 var(--display); letter-spacing: -.024em; color: var(--text); }
+.sc-end ul { list-style: none; margin: 48px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 64px; max-width: 1500px; }
+.sc-end li { padding: 20px 0; border-top: 1px solid var(--edge); font: 400 28px/1.3 var(--sans); color: var(--text-2); display: flex; gap: 18px; align-items: baseline; }
+.sc-end li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--teal); flex: none; transform: translateY(-3px); }
+.sc-end .url { margin-top: 52px; align-self: flex-start; font: 500 26px/1 var(--mono); color: var(--teal-strong);
+  padding: 18px 26px; border-radius: 999px; background: rgba(252,253,251,.85); border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 28px rgba(39,76,63,.10); }
+
+/* ---------- blank / split ---------- */
+.sc-blank { background: var(--canvas); }
+.sc-split {
+  background:
+    radial-gradient(900px 800px at 6% 92%, rgba(240,164,58,.24), transparent 68%),
+    radial-gradient(600px 500px at 18% 6%, rgba(246,200,121,.08), transparent 70%),
+    radial-gradient(1000px 800px at 96% 12%, rgba(255,255,255,.7), transparent 68%),
+    linear-gradient(90deg, #120f0b 0%, #1b1611 30%, #4a3f33 44%, #a9aa9d 54%, #dbe3dd 63%, #f2f5f2 76%, #eaf1ed 100%);
+}
+</style>
+</head>
+<body>
+<div id="stage"><div class="grain"></div></div>
+<script>
+(function () {
+  "use strict";
+  const { ternMark, amberOrb, esc, wait, EASE } = window.Brand;
+  const stageEl = document.getElementById("stage");
+  const grainEl = stageEl.querySelector(".grain");
+  let current = null;
+  let flow = null;
+
+  const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+  /* ---------------- builders ---------------- */
+  function buildTitle(d) {
+    const kicker = d.kicker || "", title = d.title || "", subtitle = d.subtitle || "";
+    const parts = title.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const firstWordBold = (s) => { const m = s.match(/^(\S+)(\s[\s\S]*)?$/); return m ? `<b>${esc(m[1])}</b>${esc(m[2] || "")}` : esc(s); };
+    if (parts.length === 2) {
+      return h(`<section class="scene sc-title">
+        <div class="seam"></div>
+        ${kicker ? `<div class="tk kicker" data-in="0">${esc(kicker)}</div>` : ""}
+        <div class="half left">
+          <div class="lab" data-in="120">${amberOrb(26)}<span>Amber</span><small>Kaya's procurement agent</small></div>
+          <h1 data-in="180">${firstWordBold(parts[0])}</h1>
+        </div>
+        <div class="half right">
+          <div class="lab" data-in="300">${ternMark(28)}<span>Tern</span><small>on Amber Computer</small></div>
+          <h1 data-in="360">${firstWordBold(parts[1])}</h1>
+        </div>
+        ${subtitle ? `<div class="sub" data-in="460">${esc(subtitle)}</div>` : ""}
+      </section>`);
+    }
+    return h(`<section class="scene sc-title single">
+      ${kicker ? `<div class="tk kicker" data-in="0">${esc(kicker)}</div>` : ""}
+      <h1 class="solo" data-in="140">${esc(title)}</h1>
+      ${subtitle ? `<div class="sub" data-in="320">${esc(subtitle)}</div>` : ""}
+    </section>`);
+  }
+
+  function buildChapter(d) {
+    const tone = d.tone === "amber" ? " amber" : "";
+    return h(`<section class="scene sc-chapter${tone}">
+      <div class="idx" data-in="0">${esc(d.index ?? "")}</div>
+      <div class="rule" data-in="120"></div>
+      <div class="body">
+        <div class="kicker" data-in="160">Chapter ${esc(d.index ?? "")}</div>
+        <h1 data-in="220">${esc(d.title ?? "")}</h1>
+        ${d.subtitle ? `<p data-in="340">${esc(d.subtitle)}</p>` : ""}
+      </div>
+    </section>`);
+  }
+
+  // One sentence per line; the subject word of each sentence takes its world's colour.
+  function endTitle(t) {
+    const parts = String(t).split(/(?<=[.!?])\s+/).filter(Boolean);
+    if (parts.length !== 2) return esc(t);
+    const lead = (p, cls) => { const m = p.match(/^(\S+)(\s[\s\S]*)?$/); return m ? `<b${cls}>${esc(m[1])}</b>${esc(m[2] || "")}` : esc(p); };
+    return `${lead(parts[0], ' class="am"')}<br>${lead(parts[1], "")}`;
+  }
+  function buildEnd(d) {
+    const lines = Array.isArray(d.lines) ? d.lines : [];
+    return h(`<section class="scene sc-end"><div class="wrap">
+      <div class="lock" data-in="0"><span class="a">${amberOrb(30)}Amber</span><span class="x">×</span><span class="t">${ternMark(38)}Tern</span></div>
+      <h1 data-in="120">${endTitle(d.title ?? "")}</h1>
+      ${lines.length ? `<ul>${lines.map((l, i) => `<li data-in="${220 + i * 70}">${esc(l)}</li>`).join("")}</ul>` : ""}
+      ${d.url ? `<div class="url" data-in="${Math.min(260 + lines.length * 70, 520)}">${esc(d.url)}</div>` : ""}
+    </div></section>`);
+  }
+
+  const buildBlank = () => h(`<section class="scene sc-blank"></section>`);
+  const buildSplit = () => h(`<section class="scene sc-split"></section>`);
+
+  /* ---------------- flow ---------------- */
+  const SPECS = [
+    ["Doc parser + OCR", "s"], ["Bid leveler", "s"], ["Spec compliance", "s"], ["Schedule risk", "s"],
+    ["Email", "c"], ["ERP", "c"], ["Schedule", "c"], ["Vault", "c"], ["Vendor intel", "c"],
+  ];
+  const CY = 560, AMBERD_R = 1120, TERN_L = 1560, CHIP_W = 226, CHIP_H = 48;
+
+  function specLayout() {
+    const rows = [];
+    let y = 0;
+    const push = (kind, hgt, extra) => { rows.push({ kind, y, h: hgt, ...extra }); y += hgt; };
+    push("grp", 34, { text: "Specialists" });
+    SPECS.slice(0, 4).forEach((s, i) => { if (i) y += 10; push("chip", CHIP_H, { text: s[0], cls: s[1], i }); });
+    y += 22;
+    push("grp", 34, { text: "Connectors" });
+    SPECS.slice(4).forEach((s, i) => { if (i) y += 10; push("chip", CHIP_H, { text: s[0], cls: s[1], i: i + 4 }); });
+    const top = CY - y / 2;
+    rows.forEach((r) => {
+      r.top = top + r.y; r.cy = r.top + r.h / 2;
+      const k = (r.cy - CY) / 330;
+      r.x = 1196 + 46 * (1 - k * k);
+    });
+    return rows;
+  }
+
+  function buildFlow() {
+    const rows = specLayout();
+    const chips = rows.filter((r) => r.kind === "chip");
+    const fanD = chips.map((r) => `M${AMBERD_R} ${CY} C${AMBERD_R + 44} ${CY} ${r.x - 56} ${r.cy} ${r.x} ${r.cy}`);
+    const convD = chips.map((r) => `M${r.x + CHIP_W} ${r.cy} C${r.x + CHIP_W + 44} ${r.cy} ${TERN_L - 50} ${CY} ${TERN_L} ${CY}`);
+    const wireD = `M380 ${CY} L800 ${CY}`;
+    const retD = `M960 708 C960 862 230 862 230 652`;
+    const el = h(`<section class="scene sc-flow">
+      <svg class="wires" viewBox="0 0 1920 1080">
+        <defs>
+          <linearGradient id="gWire" gradientUnits="userSpaceOnUse" x1="380" y1="0" x2="800" y2="0"><stop offset="0" stop-color="#e59a33"/><stop offset="1" stop-color="#15545a"/></linearGradient>
+          <linearGradient id="gRet" gradientUnits="userSpaceOnUse" x1="960" y1="0" x2="230" y2="0"><stop offset="0" stop-color="#15545a"/><stop offset="1" stop-color="#e59a33"/></linearGradient>
+        </defs>
+        <path class="skel" d="${wireD}"/><path class="skel" d="${retD}"/>
+        ${fanD.map((d) => `<path class="skel" d="${d}"/>`).join("")}
+        ${convD.map((d) => `<path class="skel" d="${d}"/>`).join("")}
+        <path class="lit main" data-step="2" pathLength="1" d="${wireD}"/>
+        ${fanD.map((d, i) => `<path class="lit fan" data-step="4" pathLength="1" style="transition-delay:${i * 50}ms" d="${d}"/>`).join("")}
+        ${convD.map((d, i) => `<path class="lit conv" data-step="5" pathLength="1" style="transition-delay:${i * 40}ms" d="${d}"/>`).join("")}
+        <path class="lit ret" data-step="6" pathLength="1" d="${retD}"/>
+      </svg>
+      <div class="head"><div class="kicker" data-in="0">One order, end to end</div><h1 data-in="100">How an order travels</h1></div>
+
+      <div class="node n-amber" data-step="1" data-node="amber">
+        <div class="wm">${amberOrb(40)}Amber</div>
+        <div class="cap">Kaya's procurement agent</div>
+      </div>
+      <div class="fx bubble" data-step="1"><div class="k">The order</div><p>“Procure the Alpha 480V main switchgear package”</p></div>
+
+      <div class="fx call" data-step="2"><div class="k">MCP · tools/call →</div><div class="t">create_procurement_job</div></div>
+      <div class="fx hdrs" data-step="2">
+        <div class="hdr"><b>Authorization:</b> Bearer ••••••</div>
+        <div class="hdr"><b>amber-mcp-protocol:</b> amber.mcp.v1</div>
+        <div class="hdr"><b>x-amber-trace-id:</b> 7f3c…</div>
+      </div>
+
+      <div class="node n-amberd" data-step="3" data-node="amberd">
+        <div class="id">amberd</div>
+        <div class="tt">Amber Computer</div>
+        <div class="chips">
+          <div class="chip" data-step="3" style="transition-delay:200ms"><i></i>Durable job + plan</div>
+          <div class="chip" data-step="3" style="transition-delay:340ms"><i></i>Idempotency ledger</div>
+          <div class="chip" data-step="3" style="transition-delay:480ms"><i></i>Approval gates</div>
+        </div>
+      </div>
+
+      ${rows.map((r) => r.kind === "grp"
+        ? `<div class="grp" data-step="4" style="left:${r.x + 4}px;top:${r.top + 9}px">${esc(r.text)}</div>`
+        : `<div class="spec ${r.cls}" data-step="4" style="left:${r.x}px;top:${r.top}px;transition-delay:${r.i * 60}ms"><i></i>${esc(r.text)}</div>`).join("")}
+
+      <div class="node n-tern" data-step="5" data-node="tern">
+        <div class="wm" style="font-size:46px;gap:16px">${ternMark(46)}Tern</div>
+        <div class="cap">Where the team decides</div>
+        <div class="chips">
+          <div class="chip" data-step="5" style="transition-delay:200ms">Inbox</div>
+          <div class="chip" data-step="5" style="transition-delay:280ms">Jobs</div>
+          <div class="chip" data-step="5" style="transition-delay:360ms">Activity</div>
+          <div class="chip" data-step="5" style="transition-delay:440ms">Ask Tern</div>
+        </div>
+      </div>
+
+      <div class="fx retlab" data-step="6"><small>Back to Amber</small>status · evidence · PO draft</div>
+    </section>`);
+    flow = { el, step: 0, fanD, convD, wireD, retD, loops: [] };
+    return el;
+  }
+
+  function packet(cls, d, opts) {
+    const p = document.createElement("div");
+    p.className = "packet " + cls;
+    p.style.offsetPath = `path("${d}")`;
+    flow.el.appendChild(p);
+    const a = p.animate(
+      [{ offsetDistance: "0%", opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .86 }, { offsetDistance: "100%", opacity: 0 }],
+      { duration: 1000, easing: "cubic-bezier(.45,.05,.25,1)", fill: "both", ...opts });
+    return { p, a };
+  }
+
+  function startLoops(kind) {
+    const list = kind === "fan" ? flow.fanD : flow.convD;
+    list.forEach((d, i) => {
+      const { p, a } = packet(kind === "fan" ? "cool" : "mint", d,
+        { duration: kind === "fan" ? 1500 : 1700, delay: (kind === "fan" ? 300 : 500) + i * 140, iterations: Infinity, easing: "cubic-bezier(.4,0,.3,1)" });
+      flow.loops.push({ kind, p, a });
+    });
+  }
+  function stopLoops(kind) {
+    flow.loops = flow.loops.filter((l) => { if (l.kind === kind) { l.a.cancel(); l.p.remove(); return false; } return true; });
+  }
+
+  function applyFlow(n) {
+    const el = flow.el;
+    el.querySelectorAll("[data-step]").forEach((x) => {
+      const k = Number(x.dataset.step);
+      x.classList.toggle("on", k <= n);
+      x.classList.toggle("newest", k === n && n > 0);
+    });
+    // On the return, Amber receives: emphasise it again.
+    const amberNode = el.querySelector(".n-amber");
+    if (n === 6) amberNode.classList.add("newest");
+  }
+
+  async function flowStep(n) {
+    if (!flow || !flow.el.isConnected) throw new Error("flowStep: show('flow') first");
+    n = Math.max(0, Math.min(6, Math.round(Number(n) || 0)));
+    const prev = flow.step;
+    flow.step = n;
+    applyFlow(n);
+    if (n < 4) stopLoops("fan");
+    if (n < 5) stopLoops("conv");
+    if (n >= 4 && !flow.loops.some((l) => l.kind === "fan")) startLoops("fan");
+    if (n >= 5 && !flow.loops.some((l) => l.kind === "conv")) startLoops("conv");
+    const forward = n > prev;
+    if (forward && n === 2) packet("warm", flow.wireD, { duration: 1050, delay: 60 });
+    if (forward && n === 6) packet("warm", flow.retD, { duration: 1100, delay: 80, easing: "cubic-bezier(.4,0,.25,1)" });
+    await wait(n === 0 ? 400 : 1150);
+  }
+
+  /* ---------------- show ---------------- */
+  const BUILDERS = { title: buildTitle, flow: buildFlow, chapter: buildChapter, end: buildEnd, blank: buildBlank, split: buildSplit };
+
+  async function show(scene, data) {
+    const build = BUILDERS[scene];
+    if (!build) throw new Error(`stage.show: unknown scene '${scene}'`);
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    if (flow && scene !== "flow") { flow.loops.forEach((l) => l.a.cancel()); }
+    const el = build(data || {});
+    stageEl.insertBefore(el, grainEl);
+    const old = current;
+    current = el;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "cubic-bezier(.3,.6,.2,1)", fill: "both" });
+    if (old) {
+      old.style.zIndex = "0"; el.style.zIndex = "1";
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: "ease", fill: "forwards" })
+        .finished.then(() => old.remove());
+    }
+    const items = [...el.querySelectorAll("[data-in]")];
+    const anims = items.map((it) => it.animate(
+      [{ opacity: 0, transform: "translateY(26px)", filter: "blur(8px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }],
+      { duration: 820, delay: Math.min(Number(it.dataset.in) || 0, 380), easing: EASE, fill: "backwards" }));
+    if (scene === "flow") applyFlow(0);
+    await Promise.all([wait(720), ...anims.map((a) => a.finished)]);
+  }
+
+  window.stage = { show, flowStep };
+
+  /* ---------------- demo ---------------- */
+  if (new URLSearchParams(location.search).has("demo")) {
+    (async () => {
+      for (;;) {
+        await show("title", { kicker: "Kaya AI Grand Challenge · Track 01", title: "Amber gives the order. Tern does the work.", subtitle: "A live, end-to-end walkthrough" });
+        await wait(2200);
+        await show("chapter", { index: "01", title: "The order", subtitle: "Amber hands Tern a real job over MCP" });
+        await wait(1800);
+        await show("flow", {});
+        for (let i = 0; i <= 6; i++) { await flowStep(i); await wait(900); }
+        await wait(1500);
+        await show("end", { title: "Amber gives the order. Tern does the work.", lines: ["Real MCP calls, end to end", "Durable jobs with human approval gates", "Evidence behind every number", "All vendors, people, projects, prices and quotes in this demo are fictional. Any resemblance to real companies is coincidental."], url: "github.com/manyakaistha/amber-computer" });
+        await wait(2500);
+        await show("split", {}); await wait(1200);
+        await show("blank", {}); await wait(800);
+      }
+    })();
+  }
+})();
+</script>
+</body>
+</html>

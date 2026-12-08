@@ -18,11 +18,11 @@ from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.tools import ToolFailure, ToolOutcome, register_tool
 from amber_harness.actor_context import CURRENT_ACTOR, bind_from_request
 from amber_harness.budget_guard import BudgetExceeded, budget_ticket
+from amber_harness.brand import PRODUCT_NAME
 from amber_harness.core import EngineError
-from amber_harness.engine import Engine
+from amber_harness.engine import Engine, cancel_record
 from amber_harness.events import canonical, sha256_hex
 from amber_harness.ids import hitl_id_for
-from amber_harness.llm import structured_llm_from_env
 from amber_harness.mcp_pool import ContractMismatch, McpEndpoint
 from amber_harness.planner.adaptive import adaptive_planner_enabled, plan_adaptive
 from amber_harness.planner.catalog_planner import catalog_planner_enabled, compose_plan
@@ -32,7 +32,11 @@ from amber_harness.reports import verified_report
 from amber_harness.templates import Template, TemplateError, compile_template
 from amber_schemas.validate import contract_hash, registry
 from mcp.server import MCPServer
+from mcp.shared.subscriptions import ResourceUpdated
 from mcp_types import ToolAnnotations
+
+from amberd.autonomy import planner_router
+from amberd.kill import USER_KILL, kill_warnings
 
 SERVER = "amber-computer"
 VERSION = "0.1.0"
@@ -63,7 +67,8 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
                  router: Any = "env") -> MCPServer:
     s = MCPServer(name=SERVER, version=VERSION, instructions=INSTRUCTIONS)
     if isinstance(router, str) and router == "env":  # an explicit router (or None) is for tests / embedding; default = env
-        router = structured_llm_from_env() if os.environ.get("AMBER_LLM_PROVIDERS") else None
+        # per call: the larger model while Unrestricted mode is on for the caller's tenant (budget.wrap still guards it)
+        router = planner_router(engine.store) if os.environ.get("AMBER_LLM_PROVIDERS") else None
     goal_schema = goal_validator()
 
     async def goal_spec_of(job_id: str) -> dict[str, Any]:
@@ -115,7 +120,7 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         missing = [op for op in needed if op not in have] or ["a job template covering this goal"]
         types = sorted(x for x in templates if allow_eval_fixtures or x not in EVAL_ONLY_JOB_TYPES)
         ticket = {"field": "capability_gap", "title": f"Capability gap: no catalog plan for job type {jt!r}",
-                  "question": (f"Amber cannot plan \"{gs['objective'][:200]}\" safely: missing catalog operations "
+                  "question": (f"{PRODUCT_NAME} cannot plan \"{gs['objective'][:200]}\" safely: missing catalog operations "
                                f"{missing}. Supported job types: {types}. Nothing was sent, ordered or recorded. "
                                "To reroute, resolve with decision=edit and constraint_patch "
                                "{\"job_type\": \"<supported type>\"}; otherwise reject to cancel this job."),
@@ -206,7 +211,12 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
         await require_job(a["job_id"])
         st = await engine.job_state(a["job_id"], a.get("include"))
         trig = _hitl_trigger(st["open_hitl"])
-        return ToolOutcome(result=st, job_id=a["job_id"], hitl=trig, status="NEEDS_HUMAN" if trig else "OK")
+        # A user kill: get_job_state_out is frozen (no field for it), so it is said in the summary and the warnings
+        warnings = None
+        if st["status"] == "CANCELLED":
+            warnings = kill_warnings(await engine.store.read(lambda c: cancel_record(c, a["job_id"]))) or None
+        return ToolOutcome(result=st, job_id=a["job_id"], hitl=trig, status="NEEDS_HUMAN" if trig else "OK",
+                           warnings=warnings)
 
     # ------------------------------------------------------------------ submit_external_event
     async def submit_external_event(a: dict[str, Any]) -> ToolOutcome:
@@ -258,9 +268,13 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
 
     # ------------------------------------------------------------------ resolve_hitl_approval
     async def resolve_hitl_approval(a: dict[str, Any]) -> ToolOutcome:
-        r = await engine.resolve_hitl(hitl_id=a["hitl_id"], decision_nonce=a["decision_nonce"], decision=a["decision"],
-                                      resolved_by=a["resolved_by"], option_id=a.get("option_id"),
-                                      comment=a.get("comment"), constraint_patch=a.get("constraint_patch"))
+        from amberd.assistant_actions import resolve_hitl
+
+        r = await resolve_hitl(
+            engine, hitl_id=a["hitl_id"], decision_nonce=a["decision_nonce"], decision=a["decision"],
+            resolved_by=a["resolved_by"], option_id=a.get("option_id"),
+            comment=a.get("comment"), constraint_patch=a.get("constraint_patch"),
+        )
         job_id = r.pop("job_id")
         return ToolOutcome(result=r, job_id=job_id)
 
@@ -286,11 +300,14 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     # ------------------------------------------------------------------ cancel_job
     async def cancel_job(a: dict[str, Any]) -> ToolOutcome:
         await require_job(a["job_id"])
-        r = await engine.cancel_job(a["job_id"], reason=a["reason"], requested_by=a["requested_by"])
+        killed = USER_KILL.get()  # True only inside the REST kill route; never settable by an MCP caller
+        r = await engine.cancel_job(a["job_id"], reason=a["reason"], requested_by=a["requested_by"],
+                                    killed_by="user" if killed else None, refuse_terminal=killed)
+        rec = r.pop("cancel", None)
         left, local = r.pop("drafts_left_in_place"), r.pop("drafts_discarded_local")
         comp, standing = r.pop("compensation_status", None), r.pop("standing_effects", None)  # E7 #41, ledger-derived
         reversed_ = r.pop("reversed_effects", None)
-        warnings = []  # the frozen cancel_job_out has no field for this: say what really happened as warnings
+        warnings = kill_warnings(rec)  # the frozen cancel_job_out has no field for this: say what really happened as warnings
         if comp is not None and comp != "NO_EXTERNAL_EFFECTS":
             warnings.append({"code": comp, "message": f"Cancel made no provider call; standing effects: "
                              f"{standing or []}; reversed per ledger: {reversed_ or []}"})
@@ -340,6 +357,15 @@ def build_server(engine: Engine, *, templates: dict[str, Template], servers_cfg:
     async def job_resource(job_id: str) -> str:
         return json.dumps(await engine.job_state(job_id))
 
+    async def push_job_updated(job_id: str, _result: dict[str, Any]) -> None:
+        """Every committed cancel (a user kill included) publishes notifications/resources/updated for
+        ``amber://jobs/{job_id}`` to ``subscriptions/listen`` streams; the resource then reads CANCELLED with the kill
+        notice in its summary. Fire-and-forget (the SDK keeps no replay)."""
+        bus = getattr(s, "_subscriptions", None)  # MCPServer's bus (the SDK's own Context publishes to it the same way)
+        if bus is not None:
+            await bus.publish(ResourceUpdated(uri=f"amber://jobs/{job_id}"))
+
+    engine.cancel_listeners.append(push_job_updated)
     return s
 
 

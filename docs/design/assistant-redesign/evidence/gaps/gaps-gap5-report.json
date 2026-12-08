@@ -1,0 +1,31 @@
+{
+  "gap5_real_speech": {
+    "spoken_summary": "The Cobalt switchgear quote needs your review. The submittal record also has a future status date, so its current status is unclear.",
+    "states_seen": [
+      "speaking",
+      "listening"
+    ],
+    "tracks_ended_during_speaking": true,
+    "speech_synthesis_onend_fired": true,
+    "listening_resumed": true,
+    "voicesCount": 180,
+    "onendCount": 1,
+    "onerrorCount": 0,
+    "utterances": [
+      {
+        "text": "The Cobalt switchgear quote needs your review. The submittal record also has a future status date, so its current status is unclear.",
+        "lang": "en-US",
+        "voice": "Samantha",
+        "startedAt": 23601.40000000596,
+        "endedAt": 32708.20000000298,
+        "erroredAt": null,
+        "error": null,
+        "tracksEndedAtSpeakCall": true
+      }
+    ],
+    "totalStreams": 2,
+    "latestStreamLive": true,
+    "pillState": "listening",
+    "errors": []
+  }
+}

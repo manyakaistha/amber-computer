@@ -1,0 +1,20 @@
+data dir: /Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/demo-data
+mode: deterministic replay   token: 0661...XE
+  mcp-bid-leveler      http://127.0.0.1:58626/mcp
+  mcp-doc-parser       http://127.0.0.1:58634/mcp
+  mcp-email            http://127.0.0.1:58668/mcp
+  mcp-erp              http://127.0.0.1:58643/mcp
+  mcp-schedule         http://127.0.0.1:58649/mcp
+  mcp-schedule-risk    http://127.0.0.1:58655/mcp
+  mcp-spec-compliance  http://127.0.0.1:58662/mcp
+  mcp-vault            http://127.0.0.1:58674/mcp
+  mcp-vendor-intel     http://127.0.0.1:58680/mcp
+amberd up at http://127.0.0.1:58595 (pid 69373)
+job #1 job_01M8VWBM7804DWZ9EFY0CMR459: plan approved, RFQs sent, vendor responses in
+job #1: Rev B landed, recommendation flipped, award ticket approved
+job #2 job_01M8VWBTXG2QKMVDG93TX4HTZZ: late-submittal chase SUCCEEDED
+
+amberd:          http://127.0.0.1:58595   (REST http://127.0.0.1:58595/api/jobs)
+demo control:    http://127.0.0.1:58596/demo/status
+token:           0661...XE  (bearer; AMBER_TOKEN)
+teardown complete; ports free: {'amberd': True, 'demo-control': True}

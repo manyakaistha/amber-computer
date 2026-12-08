@@ -1,0 +1,112 @@
+{
+  "jobs": [
+    {
+      "job_id": "job_01M8VWBM7804DWZ9EFY0CMR459",
+      "status": "SUCCEEDED",
+      "goal_text": "Procure the Alpha 480V main switchgear package",
+      "completion": {
+        "outcome": "COMPLETED_WITH_HANDOFF",
+        "met": [
+          "email/send_email by rfq_send:V-A (<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>)",
+          "email/send_email by rfq_send:V-B (<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>)",
+          "email/send_email by rfq_send:V-C (<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>)",
+          "email/send_email by rfq_send:V-D (<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>)"
+        ],
+        "handed_off": [
+          "erp/create_po_draft by po_draft (PO-DC02-000123): draft, issue handed off"
+        ]
+      }
+    },
+    {
+      "job_id": "job_01M8VWBTXG2QKMVDG93TX4HTZZ",
+      "status": "SUCCEEDED",
+      "goal_text": "Chase every submittal more than a week late",
+      "completion": {
+        "outcome": "COMPLETED",
+        "met": [
+          "email/send_email by chase (<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>)",
+          "email/send_email by chase (<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>)",
+          "email/send_email by chase (<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>)",
+          "email/send_email by chase (<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>)",
+          "email/send_email by chase (<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>)"
+        ],
+        "handed_off": []
+      }
+    }
+  ],
+  "ledger": [
+    {
+      "connector": "email",
+      "action": "send_email",
+      "mode": "COMMIT",
+      "status": "COMMITTED",
+      "n": 9
+    },
+    {
+      "connector": "erp",
+      "action": "create_po_draft",
+      "mode": "DRAFT",
+      "status": "COMMITTED",
+      "n": 1
+    }
+  ],
+  "receipts": [
+    {
+      "status": "CONSUMED",
+      "n": 10
+    }
+  ],
+  "receipt_joins": 10,
+  "mail": [
+    {
+      "direction": "OUTBOUND",
+      "delivered": 1,
+      "n": 9,
+      "distinct_keys": 9
+    }
+  ],
+  "erp": [
+    {
+      "po_number": "PO-DC02-000123",
+      "vendor_id": "V-B",
+      "amount_usd": 1294350,
+      "status": "DRAFT",
+      "terms": "{\"lead_time\": {\"approval_deadline\": null, \"basis\": \"ARO_AFTER_APPROVED_SUBMITTALS\", \"hi_weeks\": 34, \"lo_weeks\": 30, \"raw\": \"30-34 weeks ARO approved submittals\", \"ship_date\": null}, \"price_basis\": \"vendor quoted price (line-item sum); owner leveling adders excluded\", \"printed_total_usd\": 1294350, \"quote_rev\": \"B\", \"scope_not_in_quote\": [\"rigging_offload_set\"]}",
+      "issued_at": null
+    }
+  ],
+  "proofs": [
+    {
+      "job_id": "job_01M8VWBM7804DWZ9EFY0CMR459",
+      "checks": {
+        "repeated_logical_sends": 0,
+        "committed_effects_without_consumed_receipt": 0,
+        "committed_effects_without_provider_row": 0,
+        "provider_rows_without_ledger_row": 5,
+        "receipts_minted": 5,
+        "receipts_consumed": 5,
+        "approvals_reopened_after_receipt_expiry": 0
+      },
+      "paths": [
+        "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/proof/proof_job_01M8VWBM7804DWZ9EFY0CMR459.json",
+        "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/proof/proof_job_01M8VWBM7804DWZ9EFY0CMR459.md"
+      ]
+    },
+    {
+      "job_id": "job_01M8VWBTXG2QKMVDG93TX4HTZZ",
+      "checks": {
+        "repeated_logical_sends": 1,
+        "committed_effects_without_consumed_receipt": 0,
+        "committed_effects_without_provider_row": 0,
+        "provider_rows_without_ledger_row": 5,
+        "receipts_minted": 5,
+        "receipts_consumed": 5,
+        "approvals_reopened_after_receipt_expiry": 0
+      },
+      "paths": [
+        "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/proof/proof_job_01M8VWBTXG2QKMVDG93TX4HTZZ.json",
+        "/Volumes/1700 APFS/PERSONAL_PROGRAMMING_PROJECTS/KayaAI-Amber Hackathon/audit/2026-12-02-resumed/proof/proof_job_01M8VWBTXG2QKMVDG93TX4HTZZ.md"
+      ]
+    }
+  ]
+}

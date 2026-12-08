@@ -1,0 +1,4217 @@
+{
+  "chains": [
+    {
+      "approval": {
+        "hitl_id": "hitl_95YHN8V68HWF7EMFXAERY5M5EP",
+        "resolved_at": "2026-12-02T17:20:40.760Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:40.782Z",
+        "connector": "email",
+        "external_ref": "<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>",
+        "idem_key": "d6d3681d301879e5d67c5e9765f64eb49beacc77ae9541fd7dba8d66ebb5be37",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-A",
+        "phase": "rfq",
+        "prepared_at": "2026-12-02T17:20:40.765Z",
+        "status": "COMMITTED",
+        "vendor": "V-A"
+      },
+      "evidence": {
+        "approval_node": "hitl_plan",
+        "evidence_revision": "3d1331c2205c2cbca203654bccf8e968462cf02e266c13d3356dc96d9c66409c",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Please submit your quotation for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "d6d3681d301879e5d67c5e9765f64eb49beacc77ae9541fd7dba8d66ebb5be37",
+        "in_reply_to": null,
+        "message_id": "<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>",
+        "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+        "thread_id": "<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>",
+        "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:40.765175Z",
+        "expires_at": "2026-12-03T17:20:40.760405Z",
+        "minted_at": "2026-12-02T17:20:40.760405Z",
+        "packet_hash": "0394b5dfb94d91b583dc792a573aa077c6b178fa37dbc43f0134b4d8252e80e9",
+        "receipt_id": "rcpt_cefd99d6f4bc9ae726ef5fea",
+        "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_95YHN8V68HWF7EMFXAERY5M5EP",
+        "resolved_at": "2026-12-02T17:20:40.760Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:40.784Z",
+        "connector": "email",
+        "external_ref": "<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>",
+        "idem_key": "9a8039e48bb165b3a9b4e35b7e74c1687aca026e4bf241f54950424e587ba4f4",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-B",
+        "phase": "rfq",
+        "prepared_at": "2026-12-02T17:20:40.765Z",
+        "status": "COMMITTED",
+        "vendor": "V-B"
+      },
+      "evidence": {
+        "approval_node": "hitl_plan",
+        "evidence_revision": "3d1331c2205c2cbca203654bccf8e968462cf02e266c13d3356dc96d9c66409c",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Please submit your quotation for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "9a8039e48bb165b3a9b4e35b7e74c1687aca026e4bf241f54950424e587ba4f4",
+        "in_reply_to": null,
+        "message_id": "<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>",
+        "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+        "thread_id": "<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>",
+        "to_addrs": "[\"rfq@meridian-power-systems.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:40.765583Z",
+        "expires_at": "2026-12-03T17:20:40.760405Z",
+        "minted_at": "2026-12-02T17:20:40.760405Z",
+        "packet_hash": "0394b5dfb94d91b583dc792a573aa077c6b178fa37dbc43f0134b4d8252e80e9",
+        "receipt_id": "rcpt_45b0f03606e34a73d74b55e4",
+        "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_95YHN8V68HWF7EMFXAERY5M5EP",
+        "resolved_at": "2026-12-02T17:20:40.760Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:40.796Z",
+        "connector": "email",
+        "external_ref": "<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>",
+        "idem_key": "20fb0d06ad8b2c6e751b22d14d342978d5f4e12e8be440810df6dba309785e50",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-C",
+        "phase": "rfq",
+        "prepared_at": "2026-12-02T17:20:40.791Z",
+        "status": "COMMITTED",
+        "vendor": "V-C"
+      },
+      "evidence": {
+        "approval_node": "hitl_plan",
+        "evidence_revision": "3d1331c2205c2cbca203654bccf8e968462cf02e266c13d3356dc96d9c66409c",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Please submit your quotation for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "20fb0d06ad8b2c6e751b22d14d342978d5f4e12e8be440810df6dba309785e50",
+        "in_reply_to": null,
+        "message_id": "<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>",
+        "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+        "thread_id": "<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>",
+        "to_addrs": "[\"rfq@cobalt-switchgear-co.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:40.791198Z",
+        "expires_at": "2026-12-03T17:20:40.760405Z",
+        "minted_at": "2026-12-02T17:20:40.760405Z",
+        "packet_hash": "0394b5dfb94d91b583dc792a573aa077c6b178fa37dbc43f0134b4d8252e80e9",
+        "receipt_id": "rcpt_64f3bc6aed5cea78a63a64fb",
+        "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_95YHN8V68HWF7EMFXAERY5M5EP",
+        "resolved_at": "2026-12-02T17:20:40.760Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-02T17:20:40.797Z",
+        "connector": "email",
+        "external_ref": "<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>",
+        "idem_key": "44686a26e1a27638f5a6a3d751cbf2a6f13b5224fb2b1461a479cb185bb3ce48",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-D",
+        "phase": "rfq",
+        "prepared_at": "2026-12-02T17:20:40.791Z",
+        "status": "COMMITTED",
+        "vendor": "V-D"
+      },
+      "evidence": {
+        "approval_node": "hitl_plan",
+        "evidence_revision": "3d1331c2205c2cbca203654bccf8e968462cf02e266c13d3356dc96d9c66409c",
+        "reads": [
+          {
+            "read_key": "directory",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          }
+        ]
+      },
+      "provider_row": {
+        "attachments": "[]",
+        "body_text": "Please submit your quotation for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear.",
+        "deliver_at_sim_day": null,
+        "delivered": 1,
+        "direction": "OUTBOUND",
+        "from_addr": "procurement@amber.local",
+        "idempotency_key": "44686a26e1a27638f5a6a3d751cbf2a6f13b5224fb2b1461a479cb185bb3ce48",
+        "in_reply_to": null,
+        "message_id": "<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>",
+        "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+        "thread_id": "<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>",
+        "to_addrs": "[\"rfq@ridgeway-electric-mfg.sandbox.invalid\"]",
+        "webhook_attempts": 0
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:40.791824Z",
+        "expires_at": "2026-12-03T17:20:40.760405Z",
+        "minted_at": "2026-12-02T17:20:40.760405Z",
+        "packet_hash": "0394b5dfb94d91b583dc792a573aa077c6b178fa37dbc43f0134b4d8252e80e9",
+        "receipt_id": "rcpt_80f9a8dfd3816466580bd46b",
+        "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+        "status": "CONSUMED"
+      }
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_CEN0RTRHA3NXBK4CRVXV2JJ3VZ",
+        "resolved_at": "2026-12-02T17:20:47.424Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve V-B Rev B"
+      },
+      "effect": {
+        "action": "create_po_draft",
+        "committed_at": "2026-12-02T17:20:47.451Z",
+        "connector": "erp",
+        "external_ref": "PO-DC02-000123",
+        "idem_key": "f981227ee491087af5f8bca0a5448b35237977412737a24db40c65c0e9232d89",
+        "mode": "DRAFT",
+        "node_id": "po_draft",
+        "phase": "po_draft",
+        "prepared_at": "2026-12-02T17:20:47.431Z",
+        "status": "COMMITTED",
+        "vendor": null
+      },
+      "evidence": {
+        "approval_node": "hitl_award",
+        "evidence_revision": "4fe4dce156f848086768f688103444cfcc63e8bdee7427ec4b42331b825255b4",
+        "reads": [
+          {
+            "read_key": "project_context",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_key": "recommend",
+            "read_kind": "NODE_OUTPUT",
+            "version_ref": "sha256:f3746f456265a902eaeb98eae258c4a8de411ab89b4f699b915684b445156007"
+          }
+        ]
+      },
+      "provider_row": {
+        "amount_usd": 1294350,
+        "budget_code": "26-2300-002",
+        "created_at": "2026-12-02T17:20:47Z",
+        "erp_item_id": "EQ-26-2300-002",
+        "idempotency_key": "f981227ee491087af5f8bca0a5448b35237977412737a24db40c65c0e9232d89",
+        "issued_at": null,
+        "po_number": "PO-DC02-000123",
+        "status": "DRAFT",
+        "terms": "{\"lead_time\": {\"approval_deadline\": null, \"basis\": \"ARO_AFTER_APPROVED_SUBMITTALS\", \"hi_weeks\": 34, \"lo_weeks\": 30, \"raw\": \"30-34 weeks ARO approved submittals\", \"ship_date\": null}, \"price_basis\": \"vendor quoted price (line-item sum); owner leveling adders excluded\", \"printed_total_usd\": 1294350, \"quote_rev\": \"B\", \"scope_not_in_quote\": [\"rigging_offload_set\"]}",
+        "vendor_id": "V-B"
+      },
+      "receipt": {
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-02T17:20:47.431743Z",
+        "expires_at": "2026-12-03T17:20:47.424105Z",
+        "minted_at": "2026-12-02T17:20:47.424105Z",
+        "packet_hash": "56bd7c04a75a5874e1030d4d1a83384f1d4df2bfbefd0f27dcc7fcc773eae3ae",
+        "receipt_id": "rcpt_456eca2810b6a3c4875e2bb9",
+        "request_hash": "419bf430944a458bd7e25ea621e0cadebddd88e2073d9eb05e41dfc0cd67a35d",
+        "status": "CONSUMED"
+      }
+    }
+  ],
+  "checks": {
+    "approvals_reopened_after_receipt_expiry": 0,
+    "committed_effects_without_consumed_receipt": 0,
+    "committed_effects_without_provider_row": 0,
+    "provider_rows_without_ledger_row": 5,
+    "receipts_consumed": 5,
+    "receipts_minted": 5,
+    "repeated_logical_sends": 0
+  },
+  "clock_note": "recorded_at is wall time; engine-clock (simulated) instants are in waits.wake_at, NODE_WOKEN.payload.at, receipts.minted_at/expires_at",
+  "created_at": "2026-12-02T17:20:40.680Z",
+  "goal_text": "Procure the Alpha 480V main switchgear package",
+  "job_id": "job_01M8VWBM7804DWZ9EFY0CMR459",
+  "logical_sends": [
+    {
+      "action": "send_email",
+      "connector": "email",
+      "count": 1,
+      "phase": "rfq",
+      "vendor": "V-A"
+    },
+    {
+      "action": "send_email",
+      "connector": "email",
+      "count": 1,
+      "phase": "rfq",
+      "vendor": "V-B"
+    },
+    {
+      "action": "send_email",
+      "connector": "email",
+      "count": 1,
+      "phase": "rfq",
+      "vendor": "V-C"
+    },
+    {
+      "action": "send_email",
+      "connector": "email",
+      "count": 1,
+      "phase": "rfq",
+      "vendor": "V-D"
+    },
+    {
+      "action": "create_po_draft",
+      "connector": "erp",
+      "count": 1,
+      "phase": "po_draft",
+      "vendor": null
+    }
+  ],
+  "outcome": "COMPLETED_WITH_HANDOFF",
+  "outcomes": {
+    "handed_off": [
+      "erp/create_po_draft by po_draft (PO-DC02-000123): draft, issue handed off"
+    ],
+    "met": [
+      "email/send_email by rfq_send:V-A (<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>)",
+      "email/send_email by rfq_send:V-B (<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>)",
+      "email/send_email by rfq_send:V-C (<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>)",
+      "email/send_email by rfq_send:V-D (<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>)"
+    ]
+  },
+  "provider_deltas": {
+    "mail_messages": {
+      "count": 9,
+      "outbound": 9,
+      "rows": [
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "d6d3681d301879e5d67c5e9765f64eb49beacc77ae9541fd7dba8d66ebb5be37",
+          "message_id": "<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "9a8039e48bb165b3a9b4e35b7e74c1687aca026e4bf241f54950424e587ba4f4",
+          "message_id": "<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@meridian-power-systems.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "20fb0d06ad8b2c6e751b22d14d342978d5f4e12e8be440810df6dba309785e50",
+          "message_id": "<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@cobalt-switchgear-co.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "44686a26e1a27638f5a6a3d751cbf2a6f13b5224fb2b1461a479cb185bb3ce48",
+          "message_id": "<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": "[\"rfq@ridgeway-electric-mfg.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "401789cb7b6089647b4d8680596f7148c9f466fee580a09ee2f201f7b0ce4564",
+          "message_id": "<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>",
+          "subject": "Overdue submittals (2) awaiting ARCHITECT as of 2027-03-01",
+          "to_addrs": "[\"architect@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "0546557077b827c6e22d72daf4d080eb4a9df1226adfe879126b510ed7abb5e8",
+          "message_id": "<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>",
+          "subject": "Overdue submittals (1) awaiting ENGINEER as of 2027-03-01",
+          "to_addrs": "[\"engineer@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "d7300c92fa25a0f5bdd4fda64bd5bbe8c23e1c574f7546a5eb5e579e76206f93",
+          "message_id": "<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>",
+          "subject": "Overdue submittals (2) awaiting GC as of 2027-03-01",
+          "to_addrs": "[\"gc@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "7775fa58566eaccc4239cb506d8c2220d359680768d8509e2bbf18b02077436a",
+          "message_id": "<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>",
+          "subject": "Overdue submittals (1) awaiting OWNER as of 2027-03-01",
+          "to_addrs": "[\"owner@project-alpha-data-center-phase-2.sandbox.invalid\"]"
+        },
+        {
+          "created_at": null,
+          "delivered": 1,
+          "direction": "OUTBOUND",
+          "idempotency_key": "c19ad747ddbc1f6b473282e51dae0ae052e3b6a8c98be1ee79546e925592d7a9",
+          "message_id": "<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>",
+          "subject": "Overdue submittals (3) awaiting V-A as of 2027-03-01",
+          "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]"
+        }
+      ]
+    },
+    "purchase_orders": {
+      "count": 1,
+      "rows": [
+        {
+          "amount_usd": 1294350,
+          "created_at": "2026-12-02T17:20:47Z",
+          "idempotency_key": "f981227ee491087af5f8bca0a5448b35237977412737a24db40c65c0e9232d89",
+          "po_number": "PO-DC02-000123",
+          "status": "DRAFT",
+          "vendor_id": "V-B"
+        }
+      ]
+    }
+  },
+  "status": "SUCCEEDED",
+  "tickets": [
+    {
+      "created_at": "2026-12-02T17:20:40.730Z",
+      "effects": [
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "rfq_send:V-A",
+          "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": [
+            "rfq@northline-electrical-supply.sandbox.invalid"
+          ],
+          "vendor_id": "V-A"
+        },
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "rfq_send:V-B",
+          "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": [
+            "rfq@meridian-power-systems.sandbox.invalid"
+          ],
+          "vendor_id": "V-B"
+        },
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "rfq_send:V-C",
+          "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": [
+            "rfq@cobalt-switchgear-co.sandbox.invalid"
+          ],
+          "vendor_id": "V-C"
+        },
+        {
+          "action": "send_email",
+          "connector": "email",
+          "mode": "COMMIT",
+          "node_id": "rfq_send:V-D",
+          "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+          "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "to_addrs": [
+            "rfq@ridgeway-electric-mfg.sandbox.invalid"
+          ],
+          "vendor_id": "V-D"
+        }
+      ],
+      "hitl_id": "hitl_95YHN8V68HWF7EMFXAERY5M5EP",
+      "node_id": "hitl_plan",
+      "resolved_at": "2026-12-02T17:20:40.760Z",
+      "resolved_by": "script:alpha-reviewer",
+      "severity": "HIGH",
+      "status": "APPROVED",
+      "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+      "trigger_type": "IRREVERSIBLE_ACTION"
+    },
+    {
+      "created_at": "2026-12-02T17:20:46.645Z",
+      "effects": [],
+      "hitl_id": "hitl_KAYDZ7YVFG0A3165YXGKSFZDR2",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-02T17:20:46.733Z",
+      "resolved_by": "script:alpha-reviewer",
+      "severity": "MEDIUM",
+      "status": "APPROVED",
+      "title": "Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+      "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY"
+    },
+    {
+      "created_at": "2026-12-02T17:20:46.738Z",
+      "effects": [],
+      "hitl_id": "hitl_253C4ETDPXH3KNPDGYNZX5PJ1X",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-02T17:20:46.848Z",
+      "resolved_by": "script:alpha-reviewer",
+      "severity": "CRITICAL",
+      "status": "APPROVED",
+      "title": "Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100",
+      "trigger_type": "CRITICAL_NON_COMPLIANCE"
+    },
+    {
+      "created_at": "2026-12-02T17:20:46.855Z",
+      "effects": [],
+      "hitl_id": "hitl_VZZXQGD7F9DJAEKPRJNZ3J328S",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-02T17:20:46.966Z",
+      "resolved_by": "script:alpha-reviewer",
+      "severity": "HIGH",
+      "status": "APPROVED",
+      "title": "Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited valu",
+      "trigger_type": "EVIDENCE_CONFLICT"
+    },
+    {
+      "created_at": "2026-12-02T17:20:46.983Z",
+      "effects": [
+        {
+          "action": "create_po_draft",
+          "connector": "erp",
+          "mode": "DRAFT",
+          "node_id": "po_draft",
+          "request_hash": "4f7c12238efe46a5e35423f37d9e95c0939cfdd5d5c0020843bc6f43daea9178",
+          "subject": null,
+          "to_addrs": null,
+          "vendor_id": "V-C"
+        }
+      ],
+      "hitl_id": "hitl_TJX9EY5JC1WFH940RQFF6S47G6",
+      "node_id": "hitl_award",
+      "resolved_at": null,
+      "resolved_by": "system:invalidator",
+      "severity": "HIGH",
+      "status": "SUPERSEDED",
+      "title": "Approve V-C Rev A",
+      "trigger_type": "IRREVERSIBLE_ACTION"
+    },
+    {
+      "created_at": "2026-12-02T17:20:47.276Z",
+      "effects": [],
+      "hitl_id": "hitl_M5J1E71W2MCHMJ4YECRGA3WVQH",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-02T17:20:47.313Z",
+      "resolved_by": "script:alpha-reviewer",
+      "severity": "MEDIUM",
+      "status": "APPROVED",
+      "title": "Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+      "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY"
+    },
+    {
+      "created_at": "2026-12-02T17:20:47.319Z",
+      "effects": [
+        {
+          "action": "create_po_draft",
+          "connector": "erp",
+          "mode": "DRAFT",
+          "node_id": "po_draft",
+          "request_hash": "419bf430944a458bd7e25ea621e0cadebddd88e2073d9eb05e41dfc0cd67a35d",
+          "subject": null,
+          "to_addrs": null,
+          "vendor_id": "V-B"
+        }
+      ],
+      "hitl_id": "hitl_CEN0RTRHA3NXBK4CRVXV2JJ3VZ",
+      "node_id": "hitl_award",
+      "resolved_at": "2026-12-02T17:20:47.424Z",
+      "resolved_by": "script:alpha-reviewer",
+      "severity": "HIGH",
+      "status": "APPROVED",
+      "title": "Approve V-B Rev B",
+      "trigger_type": "IRREVERSIBLE_ACTION"
+    }
+  ],
+  "timeline": [
+    {
+      "actor": "caller",
+      "causation_seq": null,
+      "event_type": "JOB_CREATED",
+      "node_id": null,
+      "payload": {
+        "goal_spec": {
+          "budget_cap_usd": 1450000,
+          "job_type": "procure_package",
+          "objective": "480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "package_id": "SWG-480V-DC02",
+          "spec_section": "26 23 00",
+          "vendor_pool": [
+            "V-A",
+            "V-B",
+            "V-C",
+            "V-D"
+          ]
+        },
+        "goal_text": "Procure the Alpha 480V main switchgear package"
+      },
+      "recorded_at": "2026-12-02T17:20:40.680Z",
+      "seq": 1
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "PLAN_COMPILED",
+      "node_id": null,
+      "payload": {
+        "edge_count": 76,
+        "node_count": 43
+      },
+      "recorded_at": "2026-12-02T17:20:40.681Z",
+      "seq": 2
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_context",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.684Z",
+      "seq": 3
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "directory",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.684Z",
+      "seq": 4
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "need_date",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.684Z",
+      "seq": 5
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_context",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.685Z",
+      "seq": 6
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "directory",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.685Z",
+      "seq": 7
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "need_date",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.685Z",
+      "seq": 8
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "directory",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBM7ERX4WXD4ES1D86JRT",
+        "server": "mcp-erp",
+        "span_id": "span_01M8VWBM7ES5SKB4C1CZBR1SRJ",
+        "tool": "list_vendors"
+      },
+      "recorded_at": "2026-12-02T17:20:40.686Z",
+      "seq": 9
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "need_date",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBM7EMCNXS1VPVSPVQRSP",
+        "server": "mcp-schedule",
+        "span_id": "span_01M8VWBM7EV6WVZ59D1E9AWMCC",
+        "tool": "need_date"
+      },
+      "recorded_at": "2026-12-02T17:20:40.686Z",
+      "seq": 10
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_context",
+      "payload": {
+        "wait_id": "wait_452XJGNFFY7A6ME40GZ8S5Z9F5",
+        "wait_kind": "EVENT",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.690Z",
+      "seq": 11
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "directory",
+      "payload": {
+        "output_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.723Z",
+      "seq": 12
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_plan",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.723Z",
+      "seq": 13
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "need_date",
+      "payload": {
+        "output_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.724Z",
+      "seq": 14
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_plan",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.725Z",
+      "seq": 15
+    },
+    {
+      "actor": "external:document_uploaded",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:f3bab6238d9413ffc033935d4df878084535f2e8556420937970f039d57a7aec",
+          "sha256:871505d7a49b720d88f2f23d3baea4dcc1aea85bca6bea2f0209b888dd2a2189",
+          "sha256:ffb3e45be11559fc0ed4be4a89ea8ee9e549dffe0017d1d47414205fb007395b"
+        ],
+        "dedupe_key": "alpha-context",
+        "event_kind": "document_uploaded",
+        "payload": {
+          "kind": "procurement_context"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:40.725Z",
+      "seq": 16
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:f3bab6238d9413ffc033935d4df878084535f2e8556420937970f039d57a7aec",
+        "logical_name": "procurement_context",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.725Z",
+      "seq": 17
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:871505d7a49b720d88f2f23d3baea4dcc1aea85bca6bea2f0209b888dd2a2189",
+        "logical_name": "specification",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.725Z",
+      "seq": 18
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:ffb3e45be11559fc0ed4be4a89ea8ee9e549dffe0017d1d47414205fb007395b",
+        "logical_name": "allowances",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.725Z",
+      "seq": 19
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_context",
+      "payload": {
+        "by_seq": 16,
+        "wait_id": "wait_452XJGNFFY7A6ME40GZ8S5Z9F5"
+      },
+      "recorded_at": "2026-12-02T17:20:40.725Z",
+      "seq": 20
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_context",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.727Z",
+      "seq": 21
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_context",
+      "payload": {
+        "output_ref": "sha256:d946c41d446f23b0c77f785ab78e71d31526e08a16e2d16de7f61c20a42c10b5",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.729Z",
+      "seq": 22
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "allowances",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.729Z",
+      "seq": 23
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "project_context",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.729Z",
+      "seq": 24
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "spec",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.729Z",
+      "seq": 25
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "hitl_plan",
+      "payload": {
+        "hitl_id": "hitl_95YHN8V68HWF7EMFXAERY5M5EP",
+        "severity": "HIGH",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+        "trigger_type": "IRREVERSIBLE_ACTION"
+      },
+      "recorded_at": "2026-12-02T17:20:40.730Z",
+      "seq": 26
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "hitl_plan",
+      "payload": {
+        "wait_id": "wait_5BN6365VXPW5FM9ZK4Q4VFVMPK",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.730Z",
+      "seq": 27
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "allowances",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.731Z",
+      "seq": 28
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "project_context",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.731Z",
+      "seq": 29
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "spec",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.731Z",
+      "seq": 30
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "allowances",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBM8VWFTMJ6Z144BEBVCQ",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBM8VTP2EN30CW1GTHHKM",
+        "tool": "parse_xlsx"
+      },
+      "recorded_at": "2026-12-02T17:20:40.731Z",
+      "seq": 31
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "project_context",
+      "payload": {
+        "output_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.732Z",
+      "seq": 32
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "spec",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBM8V7FJVYA316S8WACHX",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBM8W0BJJXDZ43YKCPCK2",
+        "tool": "parse_document"
+      },
+      "recorded_at": "2026-12-02T17:20:40.733Z",
+      "seq": 33
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "hitl_plan",
+      "payload": {
+        "hitl_id": "hitl_95YHN8V68HWF7EMFXAERY5M5EP",
+        "resolution": {
+          "comment": null,
+          "constraint_patch": null,
+          "decision": "approve",
+          "option_id": null,
+          "resolved_by": "script:alpha-reviewer"
+        },
+        "status": "APPROVED"
+      },
+      "recorded_at": "2026-12-02T17:20:40.760Z",
+      "seq": 34
+    },
+    {
+      "actor": "system",
+      "causation_seq": 34,
+      "event_type": "NODE_WOKEN",
+      "node_id": "hitl_plan",
+      "payload": {
+        "by_seq": 34,
+        "wait_id": "wait_5BN6365VXPW5FM9ZK4Q4VFVMPK"
+      },
+      "recorded_at": "2026-12-02T17:20:40.760Z",
+      "seq": 35
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_plan",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.762Z",
+      "seq": 36
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "hitl_plan",
+      "payload": {
+        "output_ref": "sha256:6acd6cecdffbcec1c80acdfb12fc2fd8c867f8e4f8d68bd38eb6d07f1afde716",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.763Z",
+      "seq": 37
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.763Z",
+      "seq": 38
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.763Z",
+      "seq": 39
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.763Z",
+      "seq": 40
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.764Z",
+      "seq": 41
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.764Z",
+      "seq": 42
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.764Z",
+      "seq": 43
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-A",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "d6d3681d301879e5d67c5e9765f64eb49beacc77ae9541fd7dba8d66ebb5be37",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:40.765Z",
+      "seq": 44
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-B",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "9a8039e48bb165b3a9b4e35b7e74c1687aca026e4bf241f54950424e587ba4f4",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:40.765Z",
+      "seq": 45
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-A",
+      "payload": {
+        "external_ref": "<89f8421e0733fc61e626998e115129808279e2a046ec07b4fdd59716210bbe90@amber.local>",
+        "key": "d6d3681d301879e5d67c5e9765f64eb49beacc77ae9541fd7dba8d66ebb5be37",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:40.783Z",
+      "seq": 46
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-B",
+      "payload": {
+        "external_ref": "<630524c08a7e6f237a5caa61e3dee24d6c76702b4965c8fb9c7418c34da020d9@amber.local>",
+        "key": "9a8039e48bb165b3a9b4e35b7e74c1687aca026e4bf241f54950424e587ba4f4",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:40.784Z",
+      "seq": 47
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:a78de49cbcdf72fcf11c36798db43c7307caa4c7b5b8bb7d707544f2d1cd73cc"
+        ],
+        "dedupe_key": "email:<va-quote-a-0001@northline-electrical-supply.invalid>",
+        "event_kind": "vendor_email",
+        "payload": {
+          "kind": "vendor_response",
+          "message_id": "<va-quote-a-0001@northline-electrical-supply.invalid>",
+          "vendor_id": "V-A"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:40.784Z",
+      "seq": 48
+    },
+    {
+      "actor": "system",
+      "causation_seq": 48,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:a78de49cbcdf72fcf11c36798db43c7307caa4c7b5b8bb7d707544f2d1cd73cc",
+        "logical_name": "quote:V-A",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.784Z",
+      "seq": 49
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-A",
+      "payload": {
+        "output_ref": "sha256:51a3c2a53cd22508efb8184a9787df9145dee28d76b985cb53f2aeb6855d356a",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.785Z",
+      "seq": 50
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.786Z",
+      "seq": 51
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-B",
+      "payload": {
+        "output_ref": "sha256:30a9c313fb8a63b33d88e23f2cfc443c0bb8927b1c228745ee979b4b53eed294",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.787Z",
+      "seq": 52
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.787Z",
+      "seq": 53
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:d7cdd81e88d74f21fc84f40f2a9ebeb05002683edb22dbb86e742eb2fcad66c3"
+        ],
+        "dedupe_key": "email:<vb-quote-a-0001@meridian-power-systems.invalid>",
+        "event_kind": "vendor_email",
+        "payload": {
+          "kind": "vendor_response",
+          "message_id": "<vb-quote-a-0001@meridian-power-systems.invalid>",
+          "vendor_id": "V-B"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:40.789Z",
+      "seq": 54
+    },
+    {
+      "actor": "system",
+      "causation_seq": 54,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:d7cdd81e88d74f21fc84f40f2a9ebeb05002683edb22dbb86e742eb2fcad66c3",
+        "logical_name": "quote:V-B",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.789Z",
+      "seq": 55
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.790Z",
+      "seq": 56
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.790Z",
+      "seq": 57
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-C",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "20fb0d06ad8b2c6e751b22d14d342978d5f4e12e8be440810df6dba309785e50",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:40.791Z",
+      "seq": 58
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-D",
+      "payload": {
+        "action": "send_email",
+        "connector": "email",
+        "key": "44686a26e1a27638f5a6a3d751cbf2a6f13b5224fb2b1461a479cb185bb3ce48",
+        "mode": "COMMIT"
+      },
+      "recorded_at": "2026-12-02T17:20:40.791Z",
+      "seq": 59
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-C",
+      "payload": {
+        "external_ref": "<0d24691612f203c6f9e65a84615ca279de41a8656302f3115ced9fe3857e2bd8@amber.local>",
+        "key": "20fb0d06ad8b2c6e751b22d14d342978d5f4e12e8be440810df6dba309785e50",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:40.796Z",
+      "seq": 60
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-D",
+      "payload": {
+        "external_ref": "<e6f02625e2d2ebe95c4518715337e0e4dfa2a9209dcc19a2f60d91e272d973eb@amber.local>",
+        "key": "44686a26e1a27638f5a6a3d751cbf2a6f13b5224fb2b1461a479cb185bb3ce48",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:40.797Z",
+      "seq": 61
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-C",
+      "payload": {
+        "output_ref": "sha256:381f46950399d0688a5a501186fa64a384f7ca41ad56076dfc664645332ca975",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.798Z",
+      "seq": 62
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.798Z",
+      "seq": 63
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-D",
+      "payload": {
+        "output_ref": "sha256:5521f2621d99d4ce7b394366f55a9fb72054e34ab238f3d5b7a9c41590e107e6",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.798Z",
+      "seq": 64
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.799Z",
+      "seq": 65
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.799Z",
+      "seq": 66
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.800Z",
+      "seq": 67
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-A",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_RP8HGYYC1XD3SJKHTDMM3VCY7X"
+      },
+      "recorded_at": "2026-12-02T17:20:40.800Z",
+      "seq": 68
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.801Z",
+      "seq": 69
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-B",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_NJPPNSG30T81F4M8806WRJW806"
+      },
+      "recorded_at": "2026-12-02T17:20:40.801Z",
+      "seq": 70
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.802Z",
+      "seq": 71
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote:V-C",
+      "payload": {
+        "wait_id": "wait_9C8ST9N23FHJ15DTEVX1HR8W4J",
+        "wait_kind": "EVENT",
+        "wake_at": "2026-12-05T17:20:40.802499Z"
+      },
+      "recorded_at": "2026-12-02T17:20:40.803Z",
+      "seq": 72
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote:V-D",
+      "payload": {
+        "wait_id": "wait_PNT1ZNDC1NTDM1HN94BJ9Z80GH",
+        "wait_kind": "EVENT",
+        "wake_at": "2026-12-05T17:20:40.804130Z"
+      },
+      "recorded_at": "2026-12-02T17:20:40.804Z",
+      "seq": 73
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-A",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.805Z",
+      "seq": 74
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-B",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.807Z",
+      "seq": 75
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-A",
+      "payload": {
+        "output_ref": "sha256:aba132ddde03d6719412a6e1d9b97b5de819a646be73ddc0244f1affeab215fa",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.812Z",
+      "seq": 76
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.812Z",
+      "seq": 77
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:9d55c4acbe6e5bd1b69ecf351921235eced6e6ff35cc7cdc277beceb8c9b2b1d"
+        ],
+        "dedupe_key": "email:<vc-quote-a-0001@cobalt-switchgear-co.invalid>",
+        "event_kind": "vendor_email",
+        "payload": {
+          "kind": "vendor_response",
+          "message_id": "<vc-quote-a-0001@cobalt-switchgear-co.invalid>",
+          "vendor_id": "V-C"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:40.813Z",
+      "seq": 78
+    },
+    {
+      "actor": "system",
+      "causation_seq": 78,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:9d55c4acbe6e5bd1b69ecf351921235eced6e6ff35cc7cdc277beceb8c9b2b1d",
+        "logical_name": "quote:V-C",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.814Z",
+      "seq": 79
+    },
+    {
+      "actor": "system",
+      "causation_seq": 78,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-C",
+      "payload": {
+        "by_seq": 78,
+        "wait_id": "wait_9C8ST9N23FHJ15DTEVX1HR8W4J"
+      },
+      "recorded_at": "2026-12-02T17:20:40.814Z",
+      "seq": 80
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.819Z",
+      "seq": 81
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-B",
+      "payload": {
+        "output_ref": "sha256:d904de26697a59fef8ef3d9d319bf7f7481fae4c19d810b30a9bc977cbbee95b",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.820Z",
+      "seq": 82
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.820Z",
+      "seq": 83
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-A",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.821Z",
+      "seq": 84
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.822Z",
+      "seq": 85
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:76113d3ad759e1110f8a37922322e23e2f4062c0dc6f98c389343311190ba636"
+        ],
+        "dedupe_key": "email:<vx-unsolicited-0001@apex-gear-partners.invalid>",
+        "event_kind": "vendor_email",
+        "payload": {
+          "kind": "vendor_response",
+          "message_id": "<vx-unsolicited-0001@apex-gear-partners.invalid>",
+          "vendor_id": "V-X"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:40.822Z",
+      "seq": 86
+    },
+    {
+      "actor": "system",
+      "causation_seq": 86,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:76113d3ad759e1110f8a37922322e23e2f4062c0dc6f98c389343311190ba636",
+        "logical_name": "quote:V-X",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.822Z",
+      "seq": 87
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-C",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.824Z",
+      "seq": 88
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.824Z",
+      "seq": 89
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-B",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.825Z",
+      "seq": 90
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.825Z",
+      "seq": 91
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-C",
+      "payload": {
+        "output_ref": "sha256:183f38f4f946b218ec7b40d14a36624aeb801b8bc4730d3f503d514b3ef07970",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.826Z",
+      "seq": 92
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.827Z",
+      "seq": 93
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:745f8bee32d50b94b4b30e8907f692361959e0b2cc04d2a482a5b49b0bcd48b6"
+        ],
+        "dedupe_key": "email:<vd-nobid-0001@ridgeway-electric-mfg.invalid>",
+        "event_kind": "vendor_email",
+        "payload": {
+          "kind": "vendor_response",
+          "message_id": "<vd-nobid-0001@ridgeway-electric-mfg.invalid>",
+          "vendor_id": "V-D"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:40.827Z",
+      "seq": 94
+    },
+    {
+      "actor": "system",
+      "causation_seq": 94,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:745f8bee32d50b94b4b30e8907f692361959e0b2cc04d2a482a5b49b0bcd48b6",
+        "logical_name": "quote:V-D",
+        "revision": "A",
+        "supersedes": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.827Z",
+      "seq": 95
+    },
+    {
+      "actor": "system",
+      "causation_seq": 94,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-D",
+      "payload": {
+        "by_seq": 94,
+        "wait_id": "wait_PNT1ZNDC1NTDM1HN94BJ9Z80GH"
+      },
+      "recorded_at": "2026-12-02T17:20:40.827Z",
+      "seq": 96
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.828Z",
+      "seq": 97
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-A",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.829Z",
+      "seq": 98
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.829Z",
+      "seq": 99
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.830Z",
+      "seq": 100
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-B",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.831Z",
+      "seq": 101
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.831Z",
+      "seq": 102
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-D",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.832Z",
+      "seq": 103
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.832Z",
+      "seq": 104
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-D",
+      "payload": {
+        "output_ref": "sha256:6ed558ae85a1c4175a077f31304711545a10d6b62aed6d876a30458e3577600c",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.833Z",
+      "seq": 105
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.833Z",
+      "seq": 106
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-C",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.834Z",
+      "seq": 107
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.834Z",
+      "seq": 108
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.835Z",
+      "seq": 109
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.835Z",
+      "seq": 110
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-A",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_MHE3FHDYZRVP21M1HV0ME9XG2F"
+      },
+      "recorded_at": "2026-12-02T17:20:40.836Z",
+      "seq": 111
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.836Z",
+      "seq": 112
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-B",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_5VR0V9KJB9JWC2KV3JVTQ4GA3X"
+      },
+      "recorded_at": "2026-12-02T17:20:40.837Z",
+      "seq": 113
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-D",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.837Z",
+      "seq": 114
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.837Z",
+      "seq": 115
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.838Z",
+      "seq": 116
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-C",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.839Z",
+      "seq": 117
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.839Z",
+      "seq": 118
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-A",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.840Z",
+      "seq": 119
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-B",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.840Z",
+      "seq": 120
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-A",
+      "payload": {
+        "output_ref": "sha256:aba132ddde03d6719412a6e1d9b97b5de819a646be73ddc0244f1affeab215fa",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.842Z",
+      "seq": 121
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.842Z",
+      "seq": 122
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.842Z",
+      "seq": 123
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-B",
+      "payload": {
+        "output_ref": "sha256:d904de26697a59fef8ef3d9d319bf7f7481fae4c19d810b30a9bc977cbbee95b",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.843Z",
+      "seq": 124
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.843Z",
+      "seq": 125
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-D",
+      "payload": {
+        "output_ref": "sha256:638de7a176504baf38ea074c0e11e46a6f8ae041ebbf19ca62d089c3cfba2643",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.844Z",
+      "seq": 126
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.844Z",
+      "seq": 127
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.844Z",
+      "seq": 128
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.845Z",
+      "seq": 129
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-C",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_DMBJ1S5RPAAWC1DYR2E2RWHT4H"
+      },
+      "recorded_at": "2026-12-02T17:20:40.845Z",
+      "seq": 130
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-A",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_65KSNMYAYCEGGMB095XQSPWAR7"
+      },
+      "recorded_at": "2026-12-02T17:20:40.846Z",
+      "seq": 131
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.846Z",
+      "seq": 132
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.847Z",
+      "seq": 133
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-B",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_MSE81YWBZ550M1MSK8DXHTKWRN"
+      },
+      "recorded_at": "2026-12-02T17:20:40.847Z",
+      "seq": 134
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-C",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.848Z",
+      "seq": 135
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-D",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_MR79N0PCBH1KYKRRTQDN4ZKT86"
+      },
+      "recorded_at": "2026-12-02T17:20:40.848Z",
+      "seq": 136
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-C",
+      "payload": {
+        "output_ref": "sha256:183f38f4f946b218ec7b40d14a36624aeb801b8bc4730d3f503d514b3ef07970",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.849Z",
+      "seq": 137
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.849Z",
+      "seq": 138
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-A",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.849Z",
+      "seq": 139
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-B",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.850Z",
+      "seq": 140
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-A",
+      "payload": {
+        "output_ref": "sha256:23a934a48c5f23cebb743bdf45b6b3f06cfa9cde37592a4c416974414ee63c55",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.850Z",
+      "seq": 141
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-D",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.851Z",
+      "seq": 142
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-B",
+      "payload": {
+        "output_ref": "sha256:bc591501864e64d1e75b013438ed5366cbbcf28c7f4f0e21bb1501d6b681e2d7",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.852Z",
+      "seq": 143
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.852Z",
+      "seq": 144
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-D",
+      "payload": {
+        "output_ref": "sha256:6ed558ae85a1c4175a077f31304711545a10d6b62aed6d876a30458e3577600c",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.853Z",
+      "seq": 145
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:40.853Z",
+      "seq": 146
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-C",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_1WHY2F27DSD7PVKPYRNEH09H7N"
+      },
+      "recorded_at": "2026-12-02T17:20:40.854Z",
+      "seq": 147
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:40.854Z",
+      "seq": 148
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-C",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.855Z",
+      "seq": 149
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-D",
+      "payload": {
+        "reason": "already_satisfied",
+        "wait_id": "wait_72NF9N2K592JKCRMJRRB0BY74K"
+      },
+      "recorded_at": "2026-12-02T17:20:40.855Z",
+      "seq": 150
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-D",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:40.856Z",
+      "seq": 151
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-C",
+      "payload": {
+        "output_ref": "sha256:2939c1a8ff17950c42087113301e24972185daf21344dabf460eebfff83a68c8",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.856Z",
+      "seq": 152
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-D",
+      "payload": {
+        "output_ref": "sha256:773a14ebd347ba2b7a158ca4f935dec43c97a95e2c63980bca8e3d8b6f90fdd8",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.857Z",
+      "seq": 153
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "allowances",
+      "payload": {
+        "output_ref": "sha256:61ad47428c930e2ac4840d4cbf78cef1fd6bfb0f529fb615d391274eb7505139",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:40.981Z",
+      "seq": 154
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "spec",
+      "payload": {
+        "output_ref": "sha256:280d76209565a08ff0f337b697f6727105a051c4670826f85730dfa852c592a6",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:42.547Z",
+      "seq": 155
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:42.548Z",
+      "seq": 156
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:42.548Z",
+      "seq": 157
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:42.548Z",
+      "seq": 158
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:42.548Z",
+      "seq": 159
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:42.548Z",
+      "seq": 160
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:42.549Z",
+      "seq": 161
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:42.549Z",
+      "seq": 162
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:42.549Z",
+      "seq": 163
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N77TJR2ECJNV5YTZH",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBP1NR93V7KJPYAFBQC4A",
+        "tool": "parse_email"
+      },
+      "recorded_at": "2026-12-02T17:20:42.549Z",
+      "seq": 164
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1NJR4SCYW2WYE9X0VF",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBP1N8GTQEZEW78R4QZPH",
+        "tool": "parse_email"
+      },
+      "recorded_at": "2026-12-02T17:20:42.549Z",
+      "seq": 165
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N88T85Y4YGQGCNHP9",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBP1PR58B972ZA7N1X7VT",
+        "tool": "parse_email"
+      },
+      "recorded_at": "2026-12-02T17:20:42.550Z",
+      "seq": 166
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-D",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N4G86VSSA68WDPCXT",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBP1P13QZJVG062V9NQRS",
+        "tool": "parse_email"
+      },
+      "recorded_at": "2026-12-02T17:20:42.550Z",
+      "seq": 167
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N77TJR2ECJNV5YTZH",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBP29PQ1Z61J7QGKD7KCS",
+        "tool": "parse_document"
+      },
+      "recorded_at": "2026-12-02T17:20:42.569Z",
+      "seq": 168
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1NJR4SCYW2WYE9X0VF",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBP2BTPF6NRCEQQM5XHJA",
+        "tool": "parse_xlsx"
+      },
+      "recorded_at": "2026-12-02T17:20:42.571Z",
+      "seq": 169
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N88T85Y4YGQGCNHP9",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBP2GGSNYHYVZG5F006TD",
+        "tool": "parse_document"
+      },
+      "recorded_at": "2026-12-02T17:20:42.576Z",
+      "seq": 170
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-D",
+      "payload": {
+        "output_ref": "sha256:4d53dae0bb0bca208f8ec5bb8d27bdada8243cb516b00714c0a6760311139646",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:42.579Z",
+      "seq": 171
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-D",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:42.579Z",
+      "seq": 172
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-D",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:42.580Z",
+      "seq": 173
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-D",
+      "payload": {
+        "output_ref": "sha256:ac17788c2d7a38f82a219a740d670b2331c6699360aa6dad6ebd7c774b40cc91",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:42.580Z",
+      "seq": 174
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1NJR4SCYW2WYE9X0VF",
+        "server": "mcp-bid-leveler",
+        "span_id": "span_01M8VWBPDXZMZA0PQ8166J4VJN",
+        "tool": "extract_quote"
+      },
+      "recorded_at": "2026-12-02T17:20:42.941Z",
+      "seq": 175
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1NJR4SCYW2WYE9X0VF",
+        "server": "mcp-spec-compliance",
+        "span_id": "span_01M8VWBPEYMETQNWK9Q6578QCS",
+        "tool": "check_compliance"
+      },
+      "recorded_at": "2026-12-02T17:20:42.974Z",
+      "seq": 176
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "output_ref": "sha256:06fc9eaa74844bc0cf99a60d00f4128252f2d86701640323a4900aedb7823a2e",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:43.022Z",
+      "seq": 177
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:43.023Z",
+      "seq": 178
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:43.024Z",
+      "seq": 179
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBPGGX3BGPTBZNRJMANH4",
+        "server": "mcp-schedule-risk",
+        "span_id": "span_01M8VWBPGHWTZ3DR39SPQ3ZHCA",
+        "tool": "forecast_delivery"
+      },
+      "recorded_at": "2026-12-02T17:20:43.025Z",
+      "seq": 180
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "output_ref": "sha256:7f3bfddf0e042f524791b0f45e16ceabe58bd8b3875e7037b24d45a242e0ba2f",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:43.181Z",
+      "seq": 181
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N77TJR2ECJNV5YTZH",
+        "server": "mcp-bid-leveler",
+        "span_id": "span_01M8VWBQ495CYVKJCCYZEHSTB7",
+        "tool": "extract_quote"
+      },
+      "recorded_at": "2026-12-02T17:20:43.657Z",
+      "seq": 182
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N77TJR2ECJNV5YTZH",
+        "server": "mcp-spec-compliance",
+        "span_id": "span_01M8VWBQ5M1BRHQ0CK48KG9AA5",
+        "tool": "check_compliance"
+      },
+      "recorded_at": "2026-12-02T17:20:43.700Z",
+      "seq": 183
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-A",
+      "payload": {
+        "output_ref": "sha256:e7195f9114af2c757f097529eff0d5ad3ae22988ff79546d0db859c5afee53db",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:43.730Z",
+      "seq": 184
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-A",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:43.731Z",
+      "seq": 185
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-A",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:43.732Z",
+      "seq": 186
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-A",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBQ6M34A5JQMVAGFGY8S9",
+        "server": "mcp-schedule-risk",
+        "span_id": "span_01M8VWBQ6N76T0PB98Z86QSJY4",
+        "tool": "forecast_delivery"
+      },
+      "recorded_at": "2026-12-02T17:20:43.733Z",
+      "seq": 187
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-A",
+      "payload": {
+        "output_ref": "sha256:365654db87e7acd8dafdbdf051e059a49fec69b307ef5246d3867a699292ef97",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:43.802Z",
+      "seq": 188
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N88T85Y4YGQGCNHP9",
+        "server": "mcp-bid-leveler",
+        "span_id": "span_01M8VWBSXY61QZFP7AG850TN7H",
+        "tool": "extract_quote"
+      },
+      "recorded_at": "2026-12-02T17:20:46.526Z",
+      "seq": 189
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBP1N88T85Y4YGQGCNHP9",
+        "server": "mcp-spec-compliance",
+        "span_id": "span_01M8VWBSY9AHBZQ7H36RGXZQ8A",
+        "tool": "check_compliance"
+      },
+      "recorded_at": "2026-12-02T17:20:46.537Z",
+      "seq": 190
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-C",
+      "payload": {
+        "output_ref": "sha256:a972ad152e28072c57298558a334784bfb5d16231436bf8e6e66e5a388ff1a56",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.564Z",
+      "seq": 191
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "level_bids",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:46.564Z",
+      "seq": 192
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-C",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:46.564Z",
+      "seq": 193
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "level_bids",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:46.565Z",
+      "seq": 194
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-C",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:46.565Z",
+      "seq": 195
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-C",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBSZ5V4TDCJEF1AM00SH7",
+        "server": "mcp-schedule-risk",
+        "span_id": "span_01M8VWBSZ6AHNXZPTBEX9TSNVV",
+        "tool": "forecast_delivery"
+      },
+      "recorded_at": "2026-12-02T17:20:46.566Z",
+      "seq": 196
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "level_bids",
+      "payload": {
+        "attempt": 1,
+        "parent_span_id": "span_01M8VWBSZ52ZPMWZMF37SMA89X",
+        "server": "mcp-bid-leveler",
+        "span_id": "span_01M8VWBSZ71GFD46RFPDJMR7EG",
+        "tool": "level_bids"
+      },
+      "recorded_at": "2026-12-02T17:20:46.567Z",
+      "seq": 197
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "level_bids",
+      "payload": {
+        "output_ref": "sha256:d158c8ce105a4cf0b785129c4b4cae2d2ad407dbaded66c663b91e015911dc65",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.594Z",
+      "seq": 198
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-C",
+      "payload": {
+        "output_ref": "sha256:f96aa393b6a876c2dfead2db49117e95a57d019246bd6398c3f54d8bd4a23c45",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.643Z",
+      "seq": 199
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "recommend",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:46.643Z",
+      "seq": 200
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:46.643Z",
+      "seq": 201
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_KAYDZ7YVFG0A3165YXGKSFZDR2",
+        "severity": "MEDIUM",
+        "title": "Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+        "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY"
+      },
+      "recorded_at": "2026-12-02T17:20:46.645Z",
+      "seq": 202
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "payload": {
+        "wait_id": "wait_YDT7GR5WZF0P6JGDSSVB4SKNA3",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.645Z",
+      "seq": 203
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_KAYDZ7YVFG0A3165YXGKSFZDR2",
+        "resolution": {
+          "comment": null,
+          "constraint_patch": null,
+          "decision": "approve",
+          "option_id": null,
+          "resolved_by": "script:alpha-reviewer"
+        },
+        "status": "APPROVED"
+      },
+      "recorded_at": "2026-12-02T17:20:46.733Z",
+      "seq": 204
+    },
+    {
+      "actor": "system",
+      "causation_seq": 204,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "payload": {
+        "by_seq": 204,
+        "wait_id": "wait_YDT7GR5WZF0P6JGDSSVB4SKNA3"
+      },
+      "recorded_at": "2026-12-02T17:20:46.733Z",
+      "seq": 205
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:46.735Z",
+      "seq": 206
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_253C4ETDPXH3KNPDGYNZX5PJ1X",
+        "severity": "CRITICAL",
+        "title": "Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100",
+        "trigger_type": "CRITICAL_NON_COMPLIANCE"
+      },
+      "recorded_at": "2026-12-02T17:20:46.738Z",
+      "seq": 207
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "payload": {
+        "wait_id": "wait_CPTMKZYCQN4740R0HZFT3SXCB6",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.738Z",
+      "seq": 208
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_253C4ETDPXH3KNPDGYNZX5PJ1X",
+        "resolution": {
+          "comment": null,
+          "constraint_patch": null,
+          "decision": "approve",
+          "option_id": null,
+          "resolved_by": "script:alpha-reviewer"
+        },
+        "status": "APPROVED"
+      },
+      "recorded_at": "2026-12-02T17:20:46.848Z",
+      "seq": 209
+    },
+    {
+      "actor": "system",
+      "causation_seq": 209,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "payload": {
+        "by_seq": 209,
+        "wait_id": "wait_CPTMKZYCQN4740R0HZFT3SXCB6"
+      },
+      "recorded_at": "2026-12-02T17:20:46.848Z",
+      "seq": 210
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "payload": {
+        "attempt": 3
+      },
+      "recorded_at": "2026-12-02T17:20:46.850Z",
+      "seq": 211
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_VZZXQGD7F9DJAEKPRJNZ3J328S",
+        "severity": "HIGH",
+        "title": "Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited valu",
+        "trigger_type": "EVIDENCE_CONFLICT"
+      },
+      "recorded_at": "2026-12-02T17:20:46.855Z",
+      "seq": 212
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "payload": {
+        "wait_id": "wait_M8FNCKTZ6W9FJTV22C6ASEF0BE",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.855Z",
+      "seq": 213
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_VZZXQGD7F9DJAEKPRJNZ3J328S",
+        "resolution": {
+          "comment": null,
+          "constraint_patch": null,
+          "decision": "approve",
+          "option_id": null,
+          "resolved_by": "script:alpha-reviewer"
+        },
+        "status": "APPROVED"
+      },
+      "recorded_at": "2026-12-02T17:20:46.966Z",
+      "seq": 214
+    },
+    {
+      "actor": "system",
+      "causation_seq": 214,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "payload": {
+        "by_seq": 214,
+        "wait_id": "wait_M8FNCKTZ6W9FJTV22C6ASEF0BE"
+      },
+      "recorded_at": "2026-12-02T17:20:46.966Z",
+      "seq": 215
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "payload": {
+        "attempt": 4
+      },
+      "recorded_at": "2026-12-02T17:20:46.970Z",
+      "seq": 216
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "recommend",
+      "payload": {
+        "output_ref": "sha256:c1de2482cb1a467359a9beaa046f744018b5f3a40a6807c1d80653f752bfa148",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.979Z",
+      "seq": 217
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_award",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:46.980Z",
+      "seq": 218
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_award",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:46.980Z",
+      "seq": 219
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "hitl_award",
+      "payload": {
+        "hitl_id": "hitl_TJX9EY5JC1WFH940RQFF6S47G6",
+        "severity": "HIGH",
+        "title": "Approve V-C Rev A",
+        "trigger_type": "IRREVERSIBLE_ACTION"
+      },
+      "recorded_at": "2026-12-02T17:20:46.983Z",
+      "seq": 220
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "hitl_award",
+      "payload": {
+        "wait_id": "wait_GRVPJY1BV1T0JXKHT25SGBD928",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:46.983Z",
+      "seq": 221
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "payload": {
+        "artifact_ids": [
+          "sha256:c81d33d5f2612db02de5d8808779f17f4ce1ad14e736fa0e12ebcf1f91a39ea7"
+        ],
+        "dedupe_key": "email:<vb-quote-b-0001@meridian-power-systems.invalid>",
+        "event_kind": "vendor_email",
+        "payload": {
+          "kind": "vendor_response",
+          "message_id": "<vb-quote-b-0001@meridian-power-systems.invalid>",
+          "vendor_id": "V-B"
+        }
+      },
+      "recorded_at": "2026-12-02T17:20:47.092Z",
+      "seq": 222
+    },
+    {
+      "actor": "system",
+      "causation_seq": 222,
+      "event_type": "ARTIFACT_SUPERSEDED",
+      "node_id": null,
+      "payload": {
+        "artifact_id": "sha256:c81d33d5f2612db02de5d8808779f17f4ce1ad14e736fa0e12ebcf1f91a39ea7",
+        "logical_name": "quote:V-B",
+        "revision": "B",
+        "supersedes": "sha256:d7cdd81e88d74f21fc84f40f2a9ebeb05002683edb22dbb86e742eb2fcad66c3"
+      },
+      "recorded_at": "2026-12-02T17:20:47.092Z",
+      "seq": 223
+    },
+    {
+      "actor": "system",
+      "causation_seq": 222,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "cause": [
+          [
+            "ARTIFACT",
+            "quote:V-B"
+          ]
+        ],
+        "cause_seq": 222,
+        "node_status": "STALE",
+        "prev_status": "SUCCEEDED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.093Z",
+      "seq": 224
+    },
+    {
+      "actor": "system",
+      "causation_seq": 222,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "level_bids",
+      "payload": {
+        "cause": [
+          [
+            "ARTIFACT",
+            "quote:V-B"
+          ]
+        ],
+        "cause_seq": 222,
+        "node_status": "STALE",
+        "prev_status": "SUCCEEDED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.093Z",
+      "seq": 225
+    },
+    {
+      "actor": "system",
+      "causation_seq": 222,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "cause": [
+          [
+            "ARTIFACT",
+            "quote:V-B"
+          ]
+        ],
+        "cause_seq": 222,
+        "node_status": "STALE",
+        "prev_status": "SUCCEEDED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.093Z",
+      "seq": 226
+    },
+    {
+      "actor": "system",
+      "causation_seq": 222,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "recommend",
+      "payload": {
+        "cause": [
+          [
+            "ARTIFACT",
+            "quote:V-B"
+          ]
+        ],
+        "cause_seq": 222,
+        "node_status": "STALE",
+        "prev_status": "SUCCEEDED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.093Z",
+      "seq": 227
+    },
+    {
+      "actor": "system",
+      "causation_seq": 222,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "hitl_award",
+      "payload": {
+        "cause_seq": 222,
+        "hitl_id": "hitl_TJX9EY5JC1WFH940RQFF6S47G6",
+        "status": "SUPERSEDED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.093Z",
+      "seq": 228
+    },
+    {
+      "actor": "system",
+      "causation_seq": 222,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "hitl_award",
+      "payload": {
+        "cause": [
+          [
+            "ARTIFACT",
+            "quote:V-B"
+          ]
+        ],
+        "cause_seq": 222,
+        "node_status": "STALE",
+        "prev_status": "WAITING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.093Z",
+      "seq": 229
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-B",
+      "payload": {
+        "from": "STALE"
+      },
+      "recorded_at": "2026-12-02T17:20:47.094Z",
+      "seq": 230
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:47.097Z",
+      "seq": 231
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTFTJZCR7520TVXKPG4E",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBTFT84PBAHYVQAQCK8D9",
+        "tool": "parse_email"
+      },
+      "recorded_at": "2026-12-02T17:20:47.099Z",
+      "seq": 232
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTFTJZCR7520TVXKPG4E",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBTG4VC4DSXE919YVS204",
+        "tool": "parse_document"
+      },
+      "recorded_at": "2026-12-02T17:20:47.108Z",
+      "seq": 233
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTFTJZCR7520TVXKPG4E",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBTHEBZT9XRDBSHYEPVRK",
+        "tool": "parse_email"
+      },
+      "recorded_at": "2026-12-02T17:20:47.150Z",
+      "seq": 234
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTFTJZCR7520TVXKPG4E",
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M8VWBTHGRFP8AZ7SRWP4W82F",
+        "tool": "parse_xlsx"
+      },
+      "recorded_at": "2026-12-02T17:20:47.152Z",
+      "seq": 235
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTFTJZCR7520TVXKPG4E",
+        "server": "mcp-bid-leveler",
+        "span_id": "span_01M8VWBTHWZZ6FD328G7GXMH0S",
+        "tool": "extract_quote"
+      },
+      "recorded_at": "2026-12-02T17:20:47.164Z",
+      "seq": 236
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTFTJZCR7520TVXKPG4E",
+        "server": "mcp-spec-compliance",
+        "span_id": "span_01M8VWBTJBJ90H8XGKWN7VDSN1",
+        "tool": "check_compliance"
+      },
+      "recorded_at": "2026-12-02T17:20:47.179Z",
+      "seq": 237
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-B",
+      "payload": {
+        "output_ref": "sha256:010f9b87b2b298625705a2a4a65499e6674326c3003684bffe644a654a03dc92",
+        "output_unchanged": false,
+        "prev_output_ref": "sha256:06fc9eaa74844bc0cf99a60d00f4128252f2d86701640323a4900aedb7823a2e"
+      },
+      "recorded_at": "2026-12-02T17:20:47.205Z",
+      "seq": 238
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "level_bids",
+      "payload": {
+        "from": "STALE"
+      },
+      "recorded_at": "2026-12-02T17:20:47.205Z",
+      "seq": 239
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "from": "STALE"
+      },
+      "recorded_at": "2026-12-02T17:20:47.206Z",
+      "seq": 240
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "level_bids",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:47.207Z",
+      "seq": 241
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:47.207Z",
+      "seq": 242
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTK7CPHA6QNB3NNPVSP0",
+        "server": "mcp-schedule-risk",
+        "span_id": "span_01M8VWBTK8FNZJRT508KN3H85R",
+        "tool": "forecast_delivery"
+      },
+      "recorded_at": "2026-12-02T17:20:47.208Z",
+      "seq": 243
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "level_bids",
+      "payload": {
+        "attempt": 2,
+        "parent_span_id": "span_01M8VWBTK760AFDJB3QV7SN6PK",
+        "server": "mcp-bid-leveler",
+        "span_id": "span_01M8VWBTK9MGMCM70H5NHXDVS2",
+        "tool": "level_bids"
+      },
+      "recorded_at": "2026-12-02T17:20:47.209Z",
+      "seq": 244
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "level_bids",
+      "payload": {
+        "output_ref": "sha256:fffb56d61868a95eb9b4652434c0b4953c8f5fa2b64f58d40ed92c903e281c41",
+        "output_unchanged": false,
+        "prev_output_ref": "sha256:d158c8ce105a4cf0b785129c4b4cae2d2ad407dbaded66c663b91e015911dc65"
+      },
+      "recorded_at": "2026-12-02T17:20:47.221Z",
+      "seq": 245
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-B",
+      "payload": {
+        "output_ref": "sha256:8a918c407c023edabcbe62f98990ba791cda8fcc98860d7c05a2f53e405a22e4",
+        "output_unchanged": false,
+        "prev_output_ref": "sha256:7f3bfddf0e042f524791b0f45e16ceabe58bd8b3875e7037b24d45a242e0ba2f"
+      },
+      "recorded_at": "2026-12-02T17:20:47.273Z",
+      "seq": 246
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "recommend",
+      "payload": {
+        "from": "STALE"
+      },
+      "recorded_at": "2026-12-02T17:20:47.273Z",
+      "seq": 247
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "payload": {
+        "attempt": 5
+      },
+      "recorded_at": "2026-12-02T17:20:47.274Z",
+      "seq": 248
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_M5J1E71W2MCHMJ4YECRGA3WVQH",
+        "severity": "MEDIUM",
+        "title": "Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+        "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY"
+      },
+      "recorded_at": "2026-12-02T17:20:47.276Z",
+      "seq": 249
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "payload": {
+        "wait_id": "wait_WZ8G2VA0ACKC7ZXXQGT93SMVK3",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.276Z",
+      "seq": 250
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "payload": {
+        "hitl_id": "hitl_M5J1E71W2MCHMJ4YECRGA3WVQH",
+        "resolution": {
+          "comment": null,
+          "constraint_patch": null,
+          "decision": "approve",
+          "option_id": null,
+          "resolved_by": "script:alpha-reviewer"
+        },
+        "status": "APPROVED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.313Z",
+      "seq": 251
+    },
+    {
+      "actor": "system",
+      "causation_seq": 251,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "payload": {
+        "by_seq": 251,
+        "wait_id": "wait_WZ8G2VA0ACKC7ZXXQGT93SMVK3"
+      },
+      "recorded_at": "2026-12-02T17:20:47.313Z",
+      "seq": 252
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "payload": {
+        "attempt": 6
+      },
+      "recorded_at": "2026-12-02T17:20:47.314Z",
+      "seq": 253
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "recommend",
+      "payload": {
+        "output_ref": "sha256:f3746f456265a902eaeb98eae258c4a8de411ab89b4f699b915684b445156007",
+        "output_unchanged": false,
+        "prev_output_ref": "sha256:c1de2482cb1a467359a9beaa046f744018b5f3a40a6807c1d80653f752bfa148"
+      },
+      "recorded_at": "2026-12-02T17:20:47.318Z",
+      "seq": 254
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_award",
+      "payload": {
+        "from": "STALE"
+      },
+      "recorded_at": "2026-12-02T17:20:47.318Z",
+      "seq": 255
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_award",
+      "payload": {
+        "attempt": 2
+      },
+      "recorded_at": "2026-12-02T17:20:47.318Z",
+      "seq": 256
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "hitl_award",
+      "payload": {
+        "hitl_id": "hitl_CEN0RTRHA3NXBK4CRVXV2JJ3VZ",
+        "severity": "HIGH",
+        "title": "Approve V-B Rev B",
+        "trigger_type": "IRREVERSIBLE_ACTION"
+      },
+      "recorded_at": "2026-12-02T17:20:47.319Z",
+      "seq": 257
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "hitl_award",
+      "payload": {
+        "wait_id": "wait_EGHAANDVDCW5C7ZCMN1RB4PR1F",
+        "wait_kind": "HITL",
+        "wake_at": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.320Z",
+      "seq": 258
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "hitl_award",
+      "payload": {
+        "hitl_id": "hitl_CEN0RTRHA3NXBK4CRVXV2JJ3VZ",
+        "resolution": {
+          "comment": null,
+          "constraint_patch": null,
+          "decision": "approve",
+          "option_id": null,
+          "resolved_by": "script:alpha-reviewer"
+        },
+        "status": "APPROVED"
+      },
+      "recorded_at": "2026-12-02T17:20:47.424Z",
+      "seq": 259
+    },
+    {
+      "actor": "system",
+      "causation_seq": 259,
+      "event_type": "NODE_WOKEN",
+      "node_id": "hitl_award",
+      "payload": {
+        "by_seq": 259,
+        "wait_id": "wait_EGHAANDVDCW5C7ZCMN1RB4PR1F"
+      },
+      "recorded_at": "2026-12-02T17:20:47.424Z",
+      "seq": 260
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_award",
+      "payload": {
+        "attempt": 3
+      },
+      "recorded_at": "2026-12-02T17:20:47.426Z",
+      "seq": 261
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "hitl_award",
+      "payload": {
+        "output_ref": "sha256:916b48bffac84e5501bacdf2ba6375355e22bf785071b269568ebcc3078bd645",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.429Z",
+      "seq": 262
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "po_draft",
+      "payload": {
+        "from": "PENDING"
+      },
+      "recorded_at": "2026-12-02T17:20:47.430Z",
+      "seq": 263
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "po_draft",
+      "payload": {
+        "attempt": 1
+      },
+      "recorded_at": "2026-12-02T17:20:47.430Z",
+      "seq": 264
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "po_draft",
+      "payload": {
+        "action": "create_po_draft",
+        "connector": "erp",
+        "key": "f981227ee491087af5f8bca0a5448b35237977412737a24db40c65c0e9232d89",
+        "mode": "DRAFT"
+      },
+      "recorded_at": "2026-12-02T17:20:47.431Z",
+      "seq": 265
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "po_draft",
+      "payload": {
+        "external_ref": "PO-DC02-000123",
+        "key": "f981227ee491087af5f8bca0a5448b35237977412737a24db40c65c0e9232d89",
+        "via": "act"
+      },
+      "recorded_at": "2026-12-02T17:20:47.451Z",
+      "seq": 266
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "po_draft",
+      "payload": {
+        "output_ref": "sha256:52b4031e243685e4ff22f76a284fcf066d991de8428d65a3ff8be8a84639a763",
+        "output_unchanged": false,
+        "prev_output_ref": null
+      },
+      "recorded_at": "2026-12-02T17:20:47.452Z",
+      "seq": 267
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "JOB_SUCCEEDED",
+      "node_id": null,
+      "payload": {},
+      "recorded_at": "2026-12-02T17:20:47.452Z",
+      "seq": 268
+    }
+  ],
+  "waits": [
+    {
+      "node_id": "await_context",
+      "satisfied_by": 16,
+      "status": "SATISFIED",
+      "wait_id": "wait_452XJGNFFY7A6ME40GZ8S5Z9F5",
+      "wait_kind": "EVENT",
+      "wake_at": null
+    },
+    {
+      "node_id": "await_quote:V-A",
+      "satisfied_by": 48,
+      "status": "SATISFIED",
+      "wait_id": "wait_RP8HGYYC1XD3SJKHTDMM3VCY7X",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-05T17:20:40.800388Z"
+    },
+    {
+      "node_id": "await_quote:V-B",
+      "satisfied_by": 54,
+      "status": "SATISFIED",
+      "wait_id": "wait_NJPPNSG30T81F4M8806WRJW806",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-05T17:20:40.801286Z"
+    },
+    {
+      "node_id": "await_quote:V-C",
+      "satisfied_by": 78,
+      "status": "SATISFIED",
+      "wait_id": "wait_9C8ST9N23FHJ15DTEVX1HR8W4J",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-05T17:20:40.802499Z"
+    },
+    {
+      "node_id": "await_quote:V-D",
+      "satisfied_by": 94,
+      "status": "SATISFIED",
+      "wait_id": "wait_PNT1ZNDC1NTDM1HN94BJ9Z80GH",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-05T17:20:40.804130Z"
+    },
+    {
+      "node_id": "await_quote_2:V-A",
+      "satisfied_by": 48,
+      "status": "SATISFIED",
+      "wait_id": "wait_MHE3FHDYZRVP21M1HV0ME9XG2F",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-04T17:20:40.835644Z"
+    },
+    {
+      "node_id": "await_quote_2:V-B",
+      "satisfied_by": 54,
+      "status": "SATISFIED",
+      "wait_id": "wait_5VR0V9KJB9JWC2KV3JVTQ4GA3X",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-04T17:20:40.836523Z"
+    },
+    {
+      "node_id": "await_quote_2:V-C",
+      "satisfied_by": 78,
+      "status": "SATISFIED",
+      "wait_id": "wait_DMBJ1S5RPAAWC1DYR2E2RWHT4H",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-04T17:20:40.845375Z"
+    },
+    {
+      "node_id": "await_quote_2:V-D",
+      "satisfied_by": 94,
+      "status": "SATISFIED",
+      "wait_id": "wait_MR79N0PCBH1KYKRRTQDN4ZKT86",
+      "wait_kind": "EVENT",
+      "wake_at": "2026-12-04T17:20:40.848025Z"
+    },
+    {
+      "node_id": "await_quote_final:V-A",
+      "satisfied_by": 48,
+      "status": "SATISFIED",
+      "wait_id": "wait_65KSNMYAYCEGGMB095XQSPWAR7",
+      "wait_kind": "EVENT",
+      "wake_at": null
+    },
+    {
+      "node_id": "await_quote_final:V-B",
+      "satisfied_by": 54,
+      "status": "SATISFIED",
+      "wait_id": "wait_MSE81YWBZ550M1MSK8DXHTKWRN",
+      "wait_kind": "EVENT",
+      "wake_at": null
+    },
+    {
+      "node_id": "await_quote_final:V-C",
+      "satisfied_by": 78,
+      "status": "SATISFIED",
+      "wait_id": "wait_1WHY2F27DSD7PVKPYRNEH09H7N",
+      "wait_kind": "EVENT",
+      "wake_at": null
+    },
+    {
+      "node_id": "await_quote_final:V-D",
+      "satisfied_by": 94,
+      "status": "SATISFIED",
+      "wait_id": "wait_72NF9N2K592JKCRMJRRB0BY74K",
+      "wait_kind": "EVENT",
+      "wake_at": null
+    },
+    {
+      "node_id": "hitl_award",
+      "satisfied_by": 259,
+      "status": "SATISFIED",
+      "wait_id": "wait_EGHAANDVDCW5C7ZCMN1RB4PR1F",
+      "wait_kind": "HITL",
+      "wake_at": null
+    },
+    {
+      "node_id": "hitl_award",
+      "satisfied_by": null,
+      "status": "CANCELLED",
+      "wait_id": "wait_GRVPJY1BV1T0JXKHT25SGBD928",
+      "wait_kind": "HITL",
+      "wake_at": null
+    },
+    {
+      "node_id": "hitl_plan",
+      "satisfied_by": 34,
+      "status": "SATISFIED",
+      "wait_id": "wait_5BN6365VXPW5FM9ZK4Q4VFVMPK",
+      "wait_kind": "HITL",
+      "wake_at": null
+    },
+    {
+      "node_id": "recommend",
+      "satisfied_by": 209,
+      "status": "SATISFIED",
+      "wait_id": "wait_CPTMKZYCQN4740R0HZFT3SXCB6",
+      "wait_kind": "HITL",
+      "wake_at": null
+    },
+    {
+      "node_id": "recommend",
+      "satisfied_by": 214,
+      "status": "SATISFIED",
+      "wait_id": "wait_M8FNCKTZ6W9FJTV22C6ASEF0BE",
+      "wait_kind": "HITL",
+      "wake_at": null
+    },
+    {
+      "node_id": "recommend",
+      "satisfied_by": 251,
+      "status": "SATISFIED",
+      "wait_id": "wait_WZ8G2VA0ACKC7ZXXQGT93SMVK3",
+      "wait_kind": "HITL",
+      "wake_at": null
+    },
+    {
+      "node_id": "recommend",
+      "satisfied_by": 204,
+      "status": "SATISFIED",
+      "wait_id": "wait_YDT7GR5WZF0P6JGDSSVB4SKNA3",
+      "wait_kind": "HITL",
+      "wake_at": null
+    }
+  ]
+}

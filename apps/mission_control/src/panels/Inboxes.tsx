@@ -1,63 +1,98 @@
 import { useState } from "react";
+import { PRODUCT_NAME } from "../brand";
 import { ws } from "../api";
-// (quarantine assign/dismiss go through amberd -> mcp_gmail tools; the reviewer is the verified actor server-side)
 import { QUARANTINE_FIXTURE } from "../fixtures";
-import { EmptyState, Resource, SourceBadge, useAsync } from "../resilience";
-import { Json, Panel, shortTime } from "../ui";
+import { EmptyState, Resource, useAsync } from "../resilience";
+import { humanize, Json, Panel, workspaceCopy, workspaceTime } from "../ui";
+
+const mailReasons: Record<string, string> = {
+  UNMATCHED_THREAD: "No matching job",
+  PARSE_FAILED: "Message could not be read",
+};
+
+function serviceReason(reason: string) {
+  const cleaned = workspaceCopy(reason).replace(/\bamberd\b/gi, `${PRODUCT_NAME} service`);
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
 
 export function ConnectionsPanel() {
   const health = useAsync(() => ws.health(), []);
   const recon = useAsync(() => ws.reconciliation(), []);
   const quarantine = useAsync(() => ws.quarantine(), []);
-  const [dismissed] = useState<number[]>([]);
   const [jobFor, setJobFor] = useState<Record<number, string>>({});
   const [actionErr, setActionErr] = useState<string | null>(null);
-  const act = async (id: number, action: "assign" | "dismiss") => {
+
+  async function act(id: number, action: "assign" | "dismiss") {
     setActionErr(null);
-    try { await ws.resolveQuarantine(id, action, { job_id: jobFor[id]?.trim() || undefined }); quarantine.reload(); }
-    catch (e) { setActionErr(e instanceof Error ? e.message : String(e)); }
-  };
+    try {
+      await ws.resolveQuarantine(id, action, { job_id: jobFor[id]?.trim() || undefined });
+      quarantine.reload();
+    } catch (error) {
+      setActionErr(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   return (
-    <div className="stack">
-      <Panel title="Connection health" aside={health.data && <SourceBadge kind={health.data.source === "registry" ? "live" : "unavailable"} note={health.data.reason} />}>
-        <Resource res={health} rows={2}>{(h) => (
-          Object.keys(h.specialists).length === 0
-            ? <EmptyState title="No adapters reporting" hint={h.reason ?? "Specialist and mailbox adapters appear here with token and breaker status."} />
-            : <table className="grid"><thead><tr><th>Adapter</th><th>Live</th><th>Ready</th><th>Breaker</th><th>Failures</th><th>Last error</th></tr></thead>
-              <tbody>{Object.entries(h.specialists).map(([n, s]) => <tr key={n}><td>{n}</td><td>{s.live ? "yes" : "NO"}</td><td>{s.ready ? "yes" : "NO"}</td><td>{s.breaker}</td><td className="num">{s.consecutive_failures}</td><td>{s.last_error ?? ""}</td></tr>)}</tbody></table>
+    <div className="stack connection-panels">
+      <Panel title="Connection health">
+        <Resource res={health} rows={2}>{(value) => (
+          !Object.keys(value.specialists).length ? (
+            <>
+              <EmptyState title="No connected services yet" hint="Connection status will appear here when services connect." />
+              {value.reason && <details className="inspect"><summary>Details</summary><p>{serviceReason(value.reason)}</p></details>}
+            </>
+          ) : (
+            <ul className="tickets">{Object.entries(value.specialists).map(([name, service]) => (
+              <li key={name} className="ticket">
+                <header><h3>{humanize(name.replace(/^mcp_/, ""))}</h3><span className="pill">{service.live && service.ready ? "Ready" : service.live ? "Connected, waiting" : "Unavailable"}</span></header>
+                <details className="inspect"><summary>Details</summary><Json value={service} collapsed /></details>
+              </li>
+            ))}</ul>
+          )
         )}</Resource>
       </Panel>
-
-      <Panel title="Send reconciliation" aside={<SourceBadge kind="live" note="unresolved ledger rows" />}>
-        <Resource res={recon} rows={2}>{(r) => (
-          r.items.length === 0
-            ? <EmptyState title="Every outside action has a known outcome" hint="Sends whose result is unknown would be listed here for reconciliation." />
-            : <>
-              <p className="muted">{r.note}</p>
-              <ul className="tickets">{r.items.map((i) => <li key={i.idem_key} className="ticket"><header><h3>{i.connector}/{i.action}</h3><span className="pill st-STALE">{i.status}</span></header>
-                <p className="mono">{i.idem_key} · job {i.job_id}</p><p className="muted">Provider evidence: {i.provider_evidence ? "attached" : "not available yet"}</p><Json value={i} collapsed /></li>)}</ul></>
+      <Panel title="Outgoing messages">
+        <Resource res={recon} rows={2}>{(value) => (
+          value.items.length === 0 ? (
+            <EmptyState title="No sends to reconcile" hint="Sends with an uncertain outcome appear here." />
+          ) : (
+            <ul className="tickets">{value.items.map((item) => (
+              <li key={item.idem_key} className="ticket">
+                <header><h3>{humanize(item.action)}</h3><span className="pill st-STALE">Outcome unknown</span></header>
+                <p>Provider evidence {item.provider_evidence ? "attached" : "pending"}</p>
+                <details className="inspect"><summary>Details</summary><Json value={item} collapsed /></details>
+              </li>
+            ))}</ul>
+          )
         )}</Resource>
       </Panel>
-
-      <Panel title="Quarantined inbound messages" aside={<SourceBadge kind={quarantine.data?.source === "live" ? "live" : "fixture"} note="Live when a Gmail store is configured on this amberd; otherwise sample fixtures" />}>
-        <Resource res={quarantine} rows={2}>{(q) => {
-          const live = q.source === "live";
-          const rows = live ? q.items : QUARANTINE_FIXTURE;
-          const shown = rows.filter((r) => !dismissed.includes(r.quarantine_id));
+      <Panel title="Messages awaiting assignment">
+        <Resource res={quarantine} rows={2}>{(value) => {
+          const live = value.source === "live";
+          const rows = live ? value.items : QUARANTINE_FIXTURE;
           return (
             <>
-              {!live && <div className="banner banner-stale" role="note"><div>Sample fixtures, not live mail. {q.reason}</div></div>}
+              {!live && <p className="banner banner-stale" role="note">Sample messages. Work mail is not connected yet.</p>}
               {actionErr && <p className="error" role="alert">{actionErr}</p>}
-              {shown.length === 0 ? <EmptyState title="Quarantine is empty" hint="Messages that cannot be matched to exactly one job wait here for a person." /> : (
-                <ul className="tickets">{shown.map((m) => (
-                  <li key={m.quarantine_id} className="ticket"><header><h3>{m.subject}</h3><span className="pill st-STALE">{m.reason}</span></header>
-                    <p className="mono">{m.from} · {shortTime(m.received_at)}{m.project_id ? ` · ${m.project_id}` : ""}</p>
+              {rows.length === 0 ? (
+                <EmptyState title="No messages awaiting assignment" hint="Unmatched messages appear here for review." />
+              ) : (
+                <ul className="tickets">{rows.map((message) => (
+                  <li key={message.quarantine_id} className="ticket">
+                    <header><h3>{message.subject}</h3><span className="pill st-STALE">{mailReasons[message.reason] ?? "Needs review"}</span></header>
+                    <p className="connection-mail-meta">{live && <span>{message.from}</span>}<time dateTime={message.received_at}>{workspaceTime(message.received_at)}</time></p>
                     {live && <div className="row wrap">
-                      <input className="glass-field" placeholder="Job id to assign" aria-label={`Job for message ${m.quarantine_id}`} value={jobFor[m.quarantine_id] ?? ""}
-                        onChange={(e) => setJobFor((j) => ({ ...j, [m.quarantine_id]: e.target.value }))} />
-                      <button className="btn small" disabled={!jobFor[m.quarantine_id]?.trim()} onClick={() => void act(m.quarantine_id, "assign")}>Assign to job</button>
-                      <button className="btn small" onClick={() => void act(m.quarantine_id, "dismiss")}>Dismiss</button></div>}</li>))}</ul>)}
-            </>);
+                      <input className="glass-field" placeholder="Job ID" aria-label="Job ID" value={jobFor[message.quarantine_id] ?? ""}
+                        onChange={(event) => setJobFor((old) => ({ ...old, [message.quarantine_id]: event.target.value }))} />
+                      <button className="btn small" disabled={!jobFor[message.quarantine_id]?.trim()} onClick={() => void act(message.quarantine_id, "assign")}>Assign to job</button>
+                      <button className="btn ghost small" onClick={() => void act(message.quarantine_id, "dismiss")}>Dismiss</button>
+                    </div>}
+                    <details className="inspect"><summary>Details</summary>{!live && <p>From {message.from}</p>}<Json value={message} collapsed /></details>
+                  </li>
+                ))}</ul>
+              )}
+            </>
+          );
         }}</Resource>
       </Panel>
     </div>

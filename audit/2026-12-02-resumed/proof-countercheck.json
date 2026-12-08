@@ -1,0 +1,36 @@
+{
+  "global_provider_rows_without_any_committed_ledger": [],
+  "chase_messages": [
+    {
+      "message_id": "<7ebf6127bfaa43ebc388c871608171e980fa58c05ba6897201b4645658d2a8c3@amber.local>",
+      "idempotency_key": "401789cb7b6089647b4d8680596f7148c9f466fee580a09ee2f201f7b0ce4564",
+      "to_addrs": "[\"architect@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+      "subject": "Overdue submittals (2) awaiting ARCHITECT as of 2027-03-01"
+    },
+    {
+      "message_id": "<0cdbfff31c447117ab1074eed0400c80d5fe35e2e0785d7e4650e902f123f06e@amber.local>",
+      "idempotency_key": "0546557077b827c6e22d72daf4d080eb4a9df1226adfe879126b510ed7abb5e8",
+      "to_addrs": "[\"engineer@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+      "subject": "Overdue submittals (1) awaiting ENGINEER as of 2027-03-01"
+    },
+    {
+      "message_id": "<618ca5634356808602a46bb5872480e670173e8e5de8a78a465ff1a184c53589@amber.local>",
+      "idempotency_key": "d7300c92fa25a0f5bdd4fda64bd5bbe8c23e1c574f7546a5eb5e579e76206f93",
+      "to_addrs": "[\"gc@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+      "subject": "Overdue submittals (2) awaiting GC as of 2027-03-01"
+    },
+    {
+      "message_id": "<f582d2bf43b26fabf3588dca99247b7ff534d5f4b474979510a5111e6c0b335a@amber.local>",
+      "idempotency_key": "7775fa58566eaccc4239cb506d8c2220d359680768d8509e2bbf18b02077436a",
+      "to_addrs": "[\"owner@project-alpha-data-center-phase-2.sandbox.invalid\"]",
+      "subject": "Overdue submittals (1) awaiting OWNER as of 2027-03-01"
+    },
+    {
+      "message_id": "<48de1b4f8d0779e4ed5de9ff5a90a9ffb7e4b4ef83894d81c3af371a1ddc930d@amber.local>",
+      "idempotency_key": "c19ad747ddbc1f6b473282e51dae0ae052e3b6a8c98be1ee79546e925592d7a9",
+      "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]",
+      "subject": "Overdue submittals (3) awaiting V-A as of 2027-03-01"
+    }
+  ],
+  "source_issue": "proof_export compares all provider rows with one-job ledger refs; phase_of(chase) omits recipient identity, grouping five distinct chasers together"
+}

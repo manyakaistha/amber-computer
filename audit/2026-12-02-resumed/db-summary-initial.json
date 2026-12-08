@@ -1,0 +1,85 @@
+{
+  "harness": {
+    "jobs": {
+      "error": "no such column: job_type"
+    },
+    "ledger": [
+      [
+        "email",
+        "send_email",
+        "COMMIT",
+        "COMMITTED",
+        9
+      ],
+      [
+        "erp",
+        "create_po_draft",
+        "DRAFT",
+        "COMMITTED",
+        1
+      ]
+    ],
+    "receipts": {
+      "error": "no such table: approval_receipts"
+    }
+  },
+  "mail": {
+    "tables": [
+      [
+        "mail_messages"
+      ],
+      [
+        "mail_inbound"
+      ],
+      [
+        "sqlite_sequence"
+      ]
+    ]
+  },
+  "erp": {
+    "tables": [
+      [
+        "vendors"
+      ],
+      [
+        "budget_lines"
+      ],
+      [
+        "equipment_items"
+      ],
+      [
+        "rfq_packages"
+      ],
+      [
+        "rfq_invitations"
+      ],
+      [
+        "quotes"
+      ],
+      [
+        "purchase_orders"
+      ],
+      [
+        "submittals"
+      ],
+      [
+        "erp_idempotency"
+      ],
+      [
+        "po_approvals"
+      ],
+      [
+        "po_voids"
+      ],
+      [
+        "submittal_drafts"
+      ],
+      [
+        "project_parties"
+      ],
+      [
+        "erp_meta"
+      ]
+    ]
+  }
+}

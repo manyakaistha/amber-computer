@@ -1,0 +1,113 @@
+{
+  "status": "FAIL",
+  "data": "scripts/demo.py, local mock providers; navigation is read-only",
+  "desktop": [
+    1440,
+    1000
+  ],
+  "responsive_widths": [
+    1024,
+    820,
+    390
+  ],
+  "full_width_workspace": true,
+  "hover_open_leave_close": true,
+  "click_pin_outside_dismiss": true,
+  "keyboard_tab_escape_focus": true,
+  "request_and_finished_job_links": true,
+  "top_search_and_navigation": true,
+  "touch_open_close": true,
+  "overlay_does_not_reflow_review": true,
+  "reduced_motion": true,
+  "page_errors": [],
+  "layout_failures": [
+    {
+      "width": 1024,
+      "button": "Ask Amber",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 123.578125,
+        "y": 11,
+        "width": 95.15625,
+        "height": 40
+      }
+    },
+    {
+      "width": 1024,
+      "button": "Inbox\n1",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 222.734375,
+        "y": 11,
+        "width": 84.6875,
+        "height": 40
+      }
+    },
+    {
+      "width": 1024,
+      "button": "Jobs",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 311.421875,
+        "y": 11,
+        "width": 56.5625,
+        "height": 40
+      }
+    },
+    {
+      "width": 1024,
+      "button": "Connections",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 371.984375,
+        "y": 11,
+        "width": 105.625,
+        "height": 40
+      }
+    },
+    {
+      "width": 820,
+      "button": "Ask Amber",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 123.578125,
+        "y": 11,
+        "width": 87.15625,
+        "height": 40
+      }
+    },
+    {
+      "width": 820,
+      "button": "Inbox\n1",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 214.734375,
+        "y": 11,
+        "width": 76.6875,
+        "height": 40
+      }
+    },
+    {
+      "width": 820,
+      "button": "Jobs",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 295.421875,
+        "y": 11,
+        "width": 48.5625,
+        "height": 40
+      }
+    },
+    {
+      "width": 820,
+      "button": "Connections",
+      "required_height_css_px": 44,
+      "bounds": {
+        "x": 347.984375,
+        "y": 11,
+        "width": 97.625,
+        "height": 40
+      }
+    }
+  ]
+}

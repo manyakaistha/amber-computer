@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ApiError, usage, type UsageBucket, type UsageModelRow, type UsagePrices, type UsageReport, type UsageTotals } from "../api";
@@ -34,7 +35,7 @@ export function UsageIcon() {
 const onlyUnpriced = (t: UsageTotals) => t.cost_usd === 0 && t.unpriced_calls > 0 && t.unpriced_calls + t.replay_calls >= t.calls;
 const costText = (t: UsageTotals) => (onlyUnpriced(t) ? "Unpriced" : money(t.cost_usd));
 
-export function UsagePage({ headingRef }: { headingRef?: Ref<HTMLHeadingElement> }) {
+export function UsagePage({ headingRef, embedded = false }: { headingRef?: Ref<HTMLHeadingElement>; embedded?: boolean }) {
   const [bucket, setBucket] = useState<UsageBucket>("day");
   const [metric, setMetric] = useState<UsageMetric>("cost");
   const [report, setReport] = useState<UsageReport | null>(null);
@@ -73,9 +74,11 @@ export function UsagePage({ headingRef }: { headingRef?: Ref<HTMLHeadingElement>
   return <div className="usage-page" aria-busy={loading}>
     <div className="page-heading usage-heading">
       <div>
-        <div className="overline">Workspace</div>
-        <h1 ref={headingRef} tabIndex={-1}>Usage</h1>
-        <p>Model spend and tokens across Amber's jobs, with the basis of every figure.</p>
+        {!embedded && <div className="overline">Workspace</div>}
+        {embedded
+          ? <h2 id="settings-usage" className="settings-title" ref={headingRef} tabIndex={-1}>Usage &amp; spend</h2>
+          : <h1 ref={headingRef} tabIndex={-1}>Usage</h1>}
+        <p>Model spend and tokens across {PRODUCT_NAME}'s jobs, with the basis of every figure.</p>
       </div>
       <div className="usage-controls">
         <div className="usage-seg" role="radiogroup" aria-label="Usage period">
@@ -145,7 +148,7 @@ function ChartPanel({ report, metric, providers, hidden, empty, onToggle }: {
       <b className="num" data-testid="usage-total">{metric === "cost" ? costText(report.totals) : fmt(report.totals.total_tokens)}</b>
       <BasisLine totals={report.totals} metric={metric} />
     </div>
-    {empty ? <div className="usage-empty" role="status"><strong>No activity in this window.</strong><span>Model calls made by Amber's jobs will appear here.</span></div>
+    {empty ? <div className="usage-empty" role="status"><strong>No activity in this window.</strong><span>Model calls made by {PRODUCT_NAME}'s jobs will appear here.</span></div>
       : metric === "cost" && onlyUnpriced(report.totals) ? <div className="usage-empty" role="status"><strong>No priced usage in this window.</strong>
         <span>{tokens(report.totals.total_tokens)} tokens were used by models without a price. Switch to Tokens to see them, or set a price below.</span></div> : <>
       <figure className="usage-chart" aria-label={title}>

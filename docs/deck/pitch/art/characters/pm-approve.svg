@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="pmCoat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#362F32"/>
+      <stop offset="100%" stop-color="#171315"/>
+    </linearGradient>
+    <linearGradient id="pmDoc" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FAF7F2"/>
+      <stop offset="100%" stop-color="#E4D7C5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Architectural frame -->
+  <circle cx="176" cy="202" r="144" fill="none" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1.25"/>
+  <ellipse cx="192" cy="364" rx="92" ry="8" fill="#0A0708" fill-opacity="0.45"/>
+
+  <!-- Refined Nordic Architectural Project Manager (crisp sculptural silhouette, zero cartoon features) -->
+  <!-- Jacket shoulders & drafting harness -->
+  <path d="M74 352 C74 268 110 236 168 236 C226 236 256 268 256 352 Z" fill="url(#pmCoat)" stroke="#F6F1E9" stroke-opacity="0.22" stroke-width="1.6"/>
+  <!-- Architectural reflective vest straps in warm champagne -->
+  <rect x="130" y="242" width="12" height="110" fill="#ECC078"/>
+  <rect x="194" y="242" width="12" height="110" fill="#ECC078"/>
+  <rect x="108" y="294" width="120" height="12" fill="#ECC078"/>
+  <!-- Collar V -->
+  <path d="M144 238 L168 268 L192 238 Z" fill="#F6F1E9"/>
+
+  <!-- Sculpted geometric head (clean planar portrait, zero dot eyes) -->
+  <circle cx="168" cy="166" r="46" fill="#E4D7C5"/>
+  <path d="M168 120 A46 46 0 0 1 214 166 A46 46 0 0 1 168 212 Z" fill="#C9B7A1" fill-opacity="0.58"/>
+  <!-- Crisp minimalist Nordic eyewear bar -->
+  <rect x="136" y="164" width="26" height="14" rx="3" fill="#181416"/>
+  <rect x="174" y="164" width="26" height="14" rx="3" fill="#181416"/>
+  <line x1="162" y1="170" x2="174" y2="170" stroke="#181416" stroke-width="3"/>
+  <!-- Architectural site helmet in Bone Ivory + Champagne ridge -->
+  <path d="M114 156 C114 112 138 92 168 92 C198 92 222 112 222 156 Z" fill="#F6F1E9"/>
+  <path d="M162 92 L174 92 L178 148 L158 148 Z" fill="#ECC078"/>
+  <rect x="106" y="150" width="124" height="10" rx="5" fill="#E4D7C5" stroke="#181416" stroke-width="1.6"/>
+
+  <!-- Right forearm extending to stamp DRAFT PO -->
+  <path d="M238 286 L290 250" stroke="#362F32" stroke-width="24" stroke-linecap="round"/>
+  <circle cx="294" cy="246" r="12" fill="#E4D7C5"/>
+
+  <!-- Machined Brass Approval Seal / Stamp -->
+  <g transform="translate(294 218)">
+    <rect x="-8" y="-34" width="16" height="40" rx="6" fill="#ECC078" stroke="#181416" stroke-width="2"/>
+    <circle cx="0" cy="-34" r="12" fill="#F6F1E9" stroke="#181416" stroke-width="2"/>
+    <rect x="-26" y="4" width="52" height="14" rx="3" fill="#181416"/>
+    <rect x="-24" y="16" width="48" height="5" rx="1.5" fill="#E64833"/>
+  </g>
+
+  <!-- Crisp DRAFT PO Sheet on desk plinth -->
+  <g transform="translate(226 264)">
+    <rect x="0" y="0" width="136" height="90" rx="6" fill="url(#pmDoc)" stroke="#181416" stroke-width="2.2"/>
+    <rect x="16" y="16" width="54" height="6" rx="1.5" fill="#181416"/>
+    <line x1="16" y1="34" x2="118" y2="34" stroke="#8C7B6B" stroke-width="2"/>
+    <line x1="16" y1="48" x2="96" y2="48" stroke="#8C7B6B" stroke-width="2"/>
+    <!-- Approved check badge -->
+    <rect x="16" y="60" width="56" height="18" rx="3" fill="#181416"/>
+    <path d="M26 69 L31 74 L41 64" fill="none" stroke="#ECC078" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="48" y1="69" x2="64" y2="69" stroke="#F6F1E9" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

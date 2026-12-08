@@ -1,0 +1,11 @@
+WebSearch log, fetched 2026-12-02 (standard mode)
+
+Query: "Kaya AI Amber API"
+  Result: no Kaya AI Amber API docs. Hits were unrelated "Amber" products (AmberSearch developers.ambersearch.de, Amber Group, Amber Bio).
+  Note: AmberSearch is a different company; not linked to Kaya AI.
+
+Query: "usekaya MCP server"
+  Result: no official usekaya MCP server page. Hits were unrelated Kaya/Kayako/Kaiya/Khaya MCP packages (NuGet Kaya.McpServer, mcpmarket, mcpbundles, pypi kayako-mcp-server). None verified as usekaya.
+
+Query: "Kaya AI Amber developer documentation"
+  Result: no developer docs for Kaya AI's Amber. Same unrelated hits (AmberSearch, Kaya Chat personal-assistant API).

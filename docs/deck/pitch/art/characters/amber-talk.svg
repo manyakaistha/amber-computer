@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="ambTBody" x1="0.15" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0%" stop-color="#F6CE88"/>
+      <stop offset="55%" stop-color="#E2933E"/>
+      <stop offset="100%" stop-color="#B55B1E"/>
+    </linearGradient>
+    <linearGradient id="ambTShade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C86D24"/>
+      <stop offset="100%" stop-color="#783511"/>
+    </linearGradient>
+    <radialGradient id="beaconT" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FCE4B3" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#E2933E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Architectural baseline & framing ring -->
+  <circle cx="164" cy="210" r="140" fill="none" stroke="#F6F1E9" stroke-opacity="0.14" stroke-width="1.25" stroke-dasharray="3 6"/>
+  <ellipse cx="164" cy="364" rx="76" ry="8" fill="#0A0708" fill-opacity="0.45"/>
+
+  <!-- Beacon -->
+  <circle cx="164" cy="72" r="28" fill="url(#beaconT)"/>
+  <line x1="164" y1="118" x2="164" y2="76" stroke="#ECC078" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="164" cy="72" r="7" fill="#F6F1E9"/>
+  <circle cx="164" cy="72" r="13" fill="none" stroke="#ECC078" stroke-width="1.5" stroke-opacity="0.75"/>
+
+  <!-- Sculpted Amber bust / torso -->
+  <path d="M84 356 C84 276 112 246 164 246 C216 246 244 276 244 356 Z" fill="url(#ambTBody)"/>
+  <path d="M164 246 C216 246 244 276 244 356 L164 356 Z" fill="url(#ambTShade)" fill-opacity="0.38"/>
+  <path d="M122 254 Q164 270 206 254" fill="none" stroke="#181416" stroke-width="4" stroke-linecap="round"/>
+  <rect x="138" y="288" width="52" height="6" rx="3" fill="#181416" fill-opacity="0.3"/>
+
+  <!-- Delegating gesture arm pointing right toward MCP card -->
+  <path d="M234 282 C268 272 292 248 312 218" fill="none" stroke="#E2933E" stroke-width="15" stroke-linecap="round"/>
+  <path d="M234 282 C268 272 292 248 312 218" fill="none" stroke="#F6CE88" stroke-width="4" stroke-linecap="round" stroke-opacity="0.5"/>
+  <circle cx="314" cy="215" r="8.5" fill="#F6F1E9"/>
+
+  <!-- Head capsule -->
+  <rect x="110" y="118" width="108" height="114" rx="54" fill="url(#ambTBody)"/>
+  <path d="M164 118 A54 54 0 0 1 218 172 L218 178 A54 54 0 0 1 164 232 Z" fill="url(#ambTShade)" fill-opacity="0.3"/>
+
+  <!-- Acoustic headset -->
+  <path d="M104 174 A60 60 0 0 1 224 174" fill="none" stroke="#181416" stroke-width="6" stroke-linecap="round"/>
+  <rect x="96" y="156" width="16" height="38" rx="8" fill="#181416"/>
+  <rect x="100" y="162" width="4" height="26" rx="2" fill="#ECC078"/>
+  <rect x="216" y="156" width="16" height="38" rx="8" fill="#181416"/>
+  <rect x="224" y="162" width="4" height="26" rx="2" fill="#ECC078"/>
+
+  <!-- Obsidian visor shifted slightly right (looking toward MCP card) -->
+  <rect x="132" y="156" width="74" height="32" rx="16" fill="#181416"/>
+  <circle cx="156" cy="172" r="4.5" fill="#F6CE88"/>
+  <circle cx="186" cy="172" r="4.5" fill="#F6CE88"/>
+
+  <!-- Mic boom extending right -->
+  <path d="M222 192 Q212 212 184 210" fill="none" stroke="#181416" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="182" cy="210" r="3.8" fill="#F6F1E9"/>
+
+  <!-- Precision MCP transmission signal waves radiating toward the glass card -->
+  <path d="M276 156 A46 46 0 0 1 276 210" fill="none" stroke="#F6F1E9" stroke-width="2.4" stroke-linecap="round" stroke-opacity="0.88"/>
+  <path d="M302 138 A72 72 0 0 1 302 228" fill="none" stroke="#ECC078" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.72"/>
+  <path d="M328 122 A98 98 0 0 1 328 244" fill="none" stroke="#ECC078" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="6 6" stroke-opacity="0.48"/>
+  <circle cx="358" cy="183" r="4" fill="#ECC078"/>
+</svg>

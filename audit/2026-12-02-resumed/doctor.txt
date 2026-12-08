@@ -1,0 +1,13 @@
+[OK  ] load      load1=1.71 load5=1.68 on 10 CPUs (17% of capacity)
+[OK  ] tesseract /opt/homebrew/bin/tesseract: tesseract 5.5.3
+[OK  ] uv        uv 0.8.2 (21fadbcc1 2025-07-22)
+[OK  ] node      v25.2.1
+[OK  ] strays    no other pytest/amberd/mcp-server/report_economics processes
+[WARN] git       main@fb81d84: working tree DIRTY (5 paths); a green gate would not describe a commit
+         ?? Week7_Neural_Decoding_and_Encoding_Report.pdf
+         ?? audit/2026-12-02-council/BRIEF_COMMON.md
+         ?? audit/2026-12-02-council/COUNCIL_BRIEF.md
+         ?? audit/2026-12-02-council/workers/
+         ?? audit/2026-12-02-resumed/
+[OK  ] eol       working-tree line endings match the index
+DOCTOR: OK, host is worth driving

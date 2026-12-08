@@ -37,7 +37,9 @@ class OpenAICompatibleStructuredLLM:
                        "name": "amber_response", "strict": True, "schema": schema}}}
         request = urllib.request.Request(
             self.base_url + "/chat/completions", data=json.dumps(payload).encode(),
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"})
+            # Explicit User-Agent: some OpenAI-compatible hosts (Groq behind Cloudflare) answer 403 to "Python-urllib/x".
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
+                     "User-Agent": "amber-computer/1.0"})
 
         def call() -> dict[str, Any]:
             try:

@@ -1,13 +1,17 @@
+import { PRODUCT_NAME } from "../brand";
+import type { ReactNode } from "react";
 import type { Citation, Job, Ticket } from "../types";
 import type { ApprovalPacket } from "../workspaceTypes";
-import { money } from "../ui";
+import { decisionNeeded, money, WorkspaceText } from "../ui";
 import { Icon } from "../shell/Icon";
 import { EffectPackets } from "./JobExtras";
 import {
   awardFacts,
+  compareQuotes,
   dateLabel,
   decisionLabels,
   isDraftRequest,
+  quoteReason,
   reasonLabel,
 } from "./decisionModel";
 import type { useDecisionContext } from "./useDecisionContext";
@@ -22,6 +26,8 @@ export function ReviewBrief({
   compact = false,
   context,
   job,
+  controls,
+  onCompareQuotes,
 }: {
   ticket: Ticket;
   packet?: ApprovalPacket;
@@ -30,6 +36,8 @@ export function ReviewBrief({
   compact?: boolean;
   context?: ReturnType<typeof useDecisionContext>;
   job?: Job;
+  controls?: ReactNode;
+  onCompareQuotes?: () => void;
 }) {
   const draft = isDraftRequest(packet);
   const facts = awardFacts(ticket, packet);
@@ -49,7 +57,12 @@ export function ReviewBrief({
     forecast.award === facts?.dates?.planned_award_date &&
     forecast.need === facts?.dates?.need_date;
   const terms = facts?.recommended_terms?.lead_time;
-  const supplier = (id: string) => context?.names[id] ?? `Supplier ${id}`;
+  const supplier = (id: string, showSampleTag = true) => (
+    <WorkspaceText
+      text={context?.names[id] ?? "Supplier name unavailable"}
+      showSampleTag={showSampleTag}
+    />
+  );
   const missingField = ticket.node_id.startsWith("intake:")
     ? ticket.node_id.slice(7).replaceAll("_", " ")
     : null;
@@ -72,21 +85,23 @@ export function ReviewBrief({
         ? "Acknowledge a difference in the supplier’s quote"
         : ticket.title;
 
+
   return (
     <div
       className={`review-brief decision-brief ${compact ? "compact-brief" : ""}`}
     >
       <div className="decision-kicker">
         <span className="review-dot" />
-        {draft
-          ? "Awaiting approval · Draft only"
-          : missingField
-            ? "Information required"
-            : "Decision pending"}
+        {missingField ? "Information needed" : decisionNeeded}
       </div>
-      <h3>{title}</h3>
+      <h3><WorkspaceText text={title ?? ""} suppliers={context?.names} /></h3>
       {!draft && !missingField && (
-        <p className="review-summary">{ticket.question}</p>
+        <p className="review-summary">
+          <WorkspaceText
+            text={ticket.question}
+            suppliers={context?.names}
+          />
+        </p>
       )}
       <div className="decision-columns">
         <div className="decision-main">
@@ -98,10 +113,7 @@ export function ReviewBrief({
                   <dd>
                     {supplier(vendor)}
                     <small>
-                      {vendor}
-                      {facts?.recommended_rev
-                        ? ` · Quote revision ${facts.recommended_rev}`
-                        : ""}
+                      {facts?.recommended_rev ? `Revision ${facts.recommended_rev}` : "Supplier quote"}
                     </small>
                   </dd>
                 </div>
@@ -117,13 +129,23 @@ export function ReviewBrief({
               )}
             </dl>
           )}
+          {draft && facts && !compact && !!facts.verdicts?.length && (
+            <QuoteComparison
+              facts={facts}
+              vendor={typeof vendor === "string" ? vendor : undefined}
+              budgetCap={job?.goal_spec?.budget_cap_usd}
+              supplier={supplier}
+              onCompareQuotes={onCompareQuotes}
+            />
+          )}
+          {controls}
           {facts && (
             <section
               className="decision-section"
               aria-labelledby={`why-${ticket.hitl_id}`}
             >
               <h4 id={`why-${ticket.hitl_id}`}>
-                Why Amber recommends this supplier
+                Why {PRODUCT_NAME} recommends this supplier
               </h4>
               <p className="recommendation-reason">
                 {selected?.eligible
@@ -152,7 +174,7 @@ export function ReviewBrief({
                 </div>
                 <div className="cost-total">
                   <dt>
-                    Total used to compare suppliers
+                    Quote plus extra project costs
                     <small>
                       Extra project costs are not added to this purchase order.
                     </small>
@@ -175,10 +197,7 @@ export function ReviewBrief({
                 <dl className="delivery-facts">
                   <div>
                     <dt>
-                      Planning delivery date{" "}
-                      <abbr title="Delivery date at the 80th percentile of the schedule model. This is a forecast, not a supplier commitment.">
-                        (P80)
-                      </abbr>
+                      Planned delivery date
                     </dt>
                     <dd>{dateLabel(forecast.date)}</dd>
                   </div>
@@ -218,7 +237,7 @@ export function ReviewBrief({
               )}
             </section>
           )}
-          {packet && (
+          {packet && !controls && (
             <section className="review-impact decision-section">
               <h4>Approval scope</h4>
               <p>
@@ -236,58 +255,6 @@ export function ReviewBrief({
             (packet.effects.length > 0 || packet.source === "elicitation") && (
               <EffectPackets packet={packet} />
             )}
-          {facts && !compact && !!facts.verdicts?.length && (
-            <details className="supplier-comparison" open>
-              <summary>
-                Supplier comparison{" "}
-                <span>{facts.verdicts.length} reviewed</span>
-              </summary>
-              <div className="comparison-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Supplier</th>
-                      <th>Comparison cost</th>
-                      <th>Assessment</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {facts.verdicts.map((v) => (
-                      <tr
-                        key={v.vendor_id}
-                        className={
-                          v.vendor_id === vendor ? "recommended-row" : ""
-                        }
-                      >
-                        <td>
-                          <strong>{supplier(v.vendor_id)}</strong>
-                          <small>
-                            {v.vendor_id}
-                            {v.rev ? ` · Rev ${v.rev}` : ""}
-                          </small>
-                        </td>
-                        <td className="num">{money(v.leveled_total)}</td>
-                        <td>
-                          <span
-                            className={`assessment ${v.eligible ? "eligible" : "ineligible"}`}
-                          >
-                            {v.vendor_id === vendor
-                              ? "Recommended"
-                              : v.eligible
-                                ? "Eligible"
-                                : "Not eligible"}
-                          </span>
-                          {[...v.reasons, ...v.flags].map((reason) => (
-                            <small key={reason}>{reasonLabel(reason)}</small>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          )}
         </div>
         {!compact && (
           <aside
@@ -303,25 +270,25 @@ export function ReviewBrief({
                   <span className="source-file">
                     <Icon name="file" />
                     <span>
-                      {(
+                      <WorkspaceText text={(
                         c.artifact?.logical_name ??
                         c.source_label ??
                         "Source document"
                       )
                         .replace(/^output of /i, "")
-                        .replace(/^quote:(.+)$/, "Supplier quote · $1")}
+                        .replace(/^quote:(.+)$/, (_, id: string) => `Supplier quote · ${context?.names[id] ?? "Quote"}`)} suppliers={context?.names} />
                       <small>
                         {c.page == null
                           ? c.anchor_type.replaceAll("_", " ").toLowerCase()
                           : `Page ${c.page}`}
                         {c.artifact?.revision
-                          ? ` · Rev ${c.artifact.revision}`
+                          ? ` · Revision ${c.artifact.revision}`
                           : ""}
                       </small>
                     </span>
                     <Icon name="arrow" />
                   </span>
-                  {c.quoted_text && <q>{c.quoted_text}</q>}
+                  {c.quoted_text && <q><WorkspaceText text={c.quoted_text} suppliers={context?.names} /></q>}
                   <small className="source-check">
                     {c.verified
                       ? "Verified source excerpt"
@@ -338,11 +305,127 @@ export function ReviewBrief({
       </div>
       {draft && !compact && (
         <details className="review-original">
-          <summary>Exact order terms and action record</summary>
+          <summary>Details</summary>
           <p>{ticket.question}</p>
           <EffectPackets packet={packet} />
         </details>
       )}
     </div>
+  );
+}
+
+function QuoteComparison({
+  facts,
+  vendor,
+  budgetCap,
+  supplier,
+  onCompareQuotes,
+}: {
+  facts: NonNullable<ReturnType<typeof awardFacts>>;
+  vendor: string | undefined;
+  budgetCap?: number;
+  supplier: (id: string, showSampleTag?: boolean) => ReactNode;
+  onCompareQuotes?: () => void;
+}) {
+  const { rows, runnerUp, excluded } = compareQuotes(facts, vendor);
+  const chosen = rows.find((r) => r.recommended);
+  const total = chosen?.leveled_total ?? facts.recommended_total_usd;
+  const lowest =
+    facts.cheapest_leveled_vendor && facts.cheapest_leveled_vendor !== vendor
+      ? rows.find((r) => r.vendor_id === facts.cheapest_leveled_vendor)
+      : null;
+  const verdict: ReactNode[] = [];
+  if (chosen?.eligible && typeof total === "number") {
+    if (runnerUp?.leveled_total != null) {
+      const gap = runnerUp.leveled_total - total;
+      verdict.push(
+        <span key="next">
+          {gap > 0 ? (
+            <><b>{money(gap)} lower</b> than the next-best eligible quote from </>
+          ) : (
+            <><b>Same comparison cost</b> as the next-best eligible quote from </>
+          )}
+          {supplier(runnerUp.vendor_id)} ({money(runnerUp.leveled_total)}).
+        </span>,
+      );
+    } else if (excluded.length) {
+      verdict.push(
+        <span key="only"><b>This is the only eligible quote.</b> The other {excluded.length === 1 ? "quote was" : `${excluded.length} quotes were`} excluded.</span>,
+      );
+    } else {
+      verdict.push(<span key="only"><b>This is the only quote on record for this job.</b></span>);
+    }
+    if (typeof budgetCap === "number")
+      verdict.push(
+        <span key="cap">
+          {total <= budgetCap
+            ? <><b>{money(budgetCap - total)} under</b> the {money(budgetCap)} budget cap.</>
+            : <><b>{money(total - budgetCap)} over</b> the {money(budgetCap)} budget cap.</>}
+        </span>,
+      );
+    if (lowest && typeof facts.premium_vs_cheapest_usd === "number" && facts.premium_vs_cheapest_usd > 0)
+      verdict.push(
+        <span key="premium">
+          Costs {money(facts.premium_vs_cheapest_usd)} more than the lowest-priced quote
+          from {supplier(lowest.vendor_id)}, which was not eligible.
+        </span>,
+      );
+  } else {
+    verdict.push(<span key="unsupported">No eligibility result is attached to this recommendation.</span>);
+  }
+  return (
+    <section className="quote-compare" aria-labelledby="quote-compare-title">
+      <header>
+        <h4 id="quote-compare-title">Compared with other quotes</h4>
+        <span className="quote-compare-count">
+          {rows.length} {rows.length === 1 ? "quote" : "quotes"} reviewed
+        </span>
+      </header>
+      <ul className="quote-compare-verdict">
+        {verdict.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ul>
+      <div className="quote-compare-cols" aria-hidden="true">
+        <span>Supplier</span>
+        <span>Total for comparison</span>
+        <span>Assessment</span>
+      </div>
+      <ul className="quote-compare-list">
+        {rows.map((row) => {
+          const notes = [...row.reasons, ...row.flags];
+          const state = row.recommended ? "Recommended" : row.eligible ? "Eligible" : "Not eligible";
+          return (
+            <li key={row.vendor_id} className={`quote-row${row.recommended ? " is-recommended" : ""}`}>
+              <div className="quote-row-name">
+                <strong>{supplier(row.vendor_id)}</strong>
+                {row.rev && <small>Revision {row.rev}</small>}
+              </div>
+              <div className="quote-row-total">
+                <span className="num">{row.leveled_total == null ? "No total" : money(row.leveled_total)}</span>
+                <small className="quote-row-label">Total for comparison</small>
+              </div>
+              <div className="quote-row-state">
+                <span className={`assessment ${row.eligible ? "eligible" : "ineligible"}`}>{state}</span>
+                {notes.map((reason) => (
+                  <small key={reason}>
+                    <WorkspaceText text={quoteReason(reason)} />
+                  </small>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <footer>
+        <small>Totals are the quote plus extra project costs, on the same basis for every supplier.</small>
+        {onCompareQuotes && (
+          <button type="button" className="btn small" onClick={onCompareQuotes}>
+            Compare all quotes
+            <Icon name="arrow" />
+          </button>
+        )}
+      </footer>
+    </section>
   );
 }

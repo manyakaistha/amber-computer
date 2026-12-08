@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "history_read_only": true,
+  "code": "STALE_NONCE",
+  "before": 1,
+  "after": 1,
+  "page_errors": []
+}

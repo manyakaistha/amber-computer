@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+<defs>
+<radialGradient id="prop-voice-orb-halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7C5CFF" stop-opacity=".95"/><stop offset=".5" stop-color="#2FD0F5" stop-opacity=".5"/><stop offset="1" stop-color="#2FD0F5" stop-opacity="0"/></radialGradient>
+<radialGradient id="prop-voice-orb-base" cx="46%" cy="44%" r="62%"><stop offset="0" stop-color="#A6DDD0"/><stop offset=".3" stop-color="#2FD0F5"/><stop offset=".7" stop-color="#7C5CFF"/><stop offset="1" stop-color="#4A2FC8"/></radialGradient>
+<radialGradient id="prop-voice-orb-swirl-c" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2FD0F5" stop-opacity=".95"/><stop offset="1" stop-color="#2FD0F5" stop-opacity="0"/></radialGradient>
+<radialGradient id="prop-voice-orb-swirl-v" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7C5CFF" stop-opacity=".95"/><stop offset="1" stop-color="#7C5CFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="prop-voice-orb-rim" cx="62%" cy="96%" r="55%"><stop offset="0" stop-color="#A6DDD0" stop-opacity=".85"/><stop offset="1" stop-color="#2FD0F5" stop-opacity="0"/></radialGradient>
+<radialGradient id="prop-voice-orb-core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FBFCFA" stop-opacity="1"/><stop offset=".35" stop-color="#FBFCFA" stop-opacity=".7"/><stop offset="1" stop-color="#A6DDD0" stop-opacity="0"/></radialGradient>
+<radialGradient id="prop-voice-orb-edge" cx="50%" cy="50%" r="50%"><stop offset=".78" stop-color="#2A1A8A" stop-opacity="0"/><stop offset="1" stop-color="#2A1A8A" stop-opacity=".55"/></radialGradient>
+<filter id="prop-voice-orb-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="22"/></filter>
+<filter id="prop-voice-orb-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="prop-voice-orb-ring" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.3"/></filter>
+<clipPath id="prop-voice-orb-clip"><circle cx="200" cy="200" r="86"/></clipPath></defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+<circle cx="200" cy="200" r="150" fill="url(#prop-voice-orb-halo)" opacity=".6"/><circle cx="200" cy="200" r="112" fill="#7C5CFF" opacity=".65" filter="url(#prop-voice-orb-glow)"/><circle cx="214" cy="212" r="96" fill="#2FD0F5" opacity=".45" filter="url(#prop-voice-orb-glow)"/><g fill="none" stroke="#2FD0F5" filter="url(#prop-voice-orb-ring)">
+<circle cx="200" cy="200" r="112" stroke-width="3.5" opacity=".6" stroke-dasharray="330 24 190 30 60 69"/>
+<circle cx="200" cy="200" r="138" stroke-width="3" opacity=".36" stroke-dasharray="250 30 300 40 90 154" transform="rotate(40 200 200)"/>
+<circle cx="200" cy="200" r="164" stroke-width="2.5" opacity=".18" stroke-dasharray="180 40 260 40 120 391" transform="rotate(-30 200 200)"/></g><circle cx="200" cy="200" r="86" fill="url(#prop-voice-orb-base)"/>
+<g clip-path="url(#prop-voice-orb-clip)">
+<g filter="url(#prop-voice-orb-soft)"><ellipse cx="236" cy="226" rx="52" ry="34" transform="rotate(-28 236 226)" fill="url(#prop-voice-orb-swirl-v)"/><ellipse cx="164" cy="212" rx="44" ry="26" transform="rotate(30 164 212)" fill="url(#prop-voice-orb-swirl-c)"/><ellipse cx="210" cy="160" rx="40" ry="22" transform="rotate(-12 210 160)" fill="url(#prop-voice-orb-swirl-c)" opacity=".7"/></g>
+<circle cx="200" cy="200" r="86" fill="url(#prop-voice-orb-rim)"/>
+<circle cx="200" cy="200" r="86" fill="url(#prop-voice-orb-edge)"/>
+<ellipse cx="182" cy="176" rx="52" ry="42" transform="rotate(-30 182 176)" fill="url(#prop-voice-orb-core)" opacity=".85"/>
+<ellipse cx="190" cy="182" rx="18" ry="18" fill="url(#prop-voice-orb-core)"/>
+</g><circle cx="200" cy="200" r="84" fill="none" stroke="#A6DDD0" stroke-width="3" opacity=".55" filter="url(#prop-voice-orb-ring)"/>
+<g fill="#A6DDD0"><circle cx="318" cy="120" r="2.4" opacity=".8"/><circle cx="82" cy="262" r="2" opacity=".6"/><circle cx="104" cy="104" r="1.6" opacity=".5"/><circle cx="300" cy="300" r="1.8" opacity=".5"/><circle cx="348" cy="214" r="1.4" opacity=".45"/></g>
+</g>
+</svg>

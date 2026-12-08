@@ -2,11 +2,20 @@
 
 import asyncio
 import json
+import signal
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from amberd import assistant_providers as p
+
+
+SUGGESTIONS = [
+    {"label": "Review", "prompt": "What needs review?"},
+    {"label": "Evidence", "prompt": "What evidence is available?"},
+]
 
 
 def test_unconfigured_and_bounded(monkeypatch):
@@ -29,7 +38,9 @@ def test_structured_actions_are_only_server_issued():
         "text": "Review it",
         "sections": [],
         "action_ids": ["real", "fake", "real"],
-        "follow_ups": [],
+        "suggestions": SUGGESTIONS,
+        "spoken_summary": "Ready.",
+        "intents": [],
     }
     assert p._validate_reply(data, {"actions": [{"id": "real"}]})["action_ids"] == [
         "real"
@@ -59,7 +70,9 @@ def test_codex_protocol_and_schema(monkeypatch):
                             "text": "Ready",
                             "sections": [],
                             "action_ids": ["fake"],
-                            "follow_ups": [],
+                            "suggestions": SUGGESTIONS,
+                            "spoken_summary": "Ready.",
+                            "intents": [],
                         },
                         f,
                     )
@@ -84,6 +97,42 @@ def test_codex_protocol_and_schema(monkeypatch):
     )
     assert "SHOULD_NOT_LEAK" not in captured["kwargs"]["env"]
     assert "Example" in captured["prompt"]
+
+
+def test_codex_retries_a_reaped_timeout(monkeypatch, tmp_path):
+    monkeypatch.setenv("AMBER_ASSISTANT_PROVIDER", "codex")
+    monkeypatch.setenv("AMBER_ASSISTANT_DIAGNOSTICS_DIR", str(tmp_path))
+    monkeypatch.setattr(p.shutil, "which", lambda _: sys.executable)
+    monkeypatch.setattr(p, "_CODEX_ATTEMPT_TIMEOUTS", (1, 5))
+    processes = []
+    spawn = asyncio.create_subprocess_exec
+    reply = json.dumps({
+        "text": "Ready",
+        "sections": [],
+        "action_ids": [],
+        "suggestions": SUGGESTIONS,
+        "spoken_summary": "Ready.",
+        "intents": [],
+    })
+
+    async def create(*argv, **kwargs):
+        output = Path(argv[argv.index("-o") + 1])
+        if not processes:
+            command = "import sys, time; print('stalled', file=sys.stderr, flush=True); time.sleep(30)"
+        else:
+            assert len(processes) == 1
+            assert processes[0].returncode == -signal.SIGKILL
+            command = "from pathlib import Path; import sys; Path(sys.argv[1]).write_text(sys.argv[2])"
+        process = await spawn(sys.executable, "-c", command, str(output), reply, **kwargs)
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr(p.asyncio, "create_subprocess_exec", create)
+    answer = asyncio.run(p.generate_reply("Explain the review", [], {}))
+    assert answer["text"] == "Ready"
+    assert [process.returncode for process in processes] == [-signal.SIGKILL, 0]
+    (stderr,) = tmp_path.glob("codex-*.stderr")
+    assert stderr.read_text() == "stalled\n"
 
 
 def test_multipart_file_last_and_no_error_leak(monkeypatch):
@@ -126,3 +175,16 @@ def test_remote_success(monkeypatch):
         "text": "Hello.",
         "provider": "groq",
     }
+
+
+def test_system_prompt_requires_display_names_full_dates_and_revision_naming():
+    for phrase in (
+        "display names",
+        "supplier_names",
+        "month, day, and year",
+        "Revision A",
+        "need date",
+        "budget cap",
+        "grounded in the snapshot",
+    ):
+        assert phrase in p.SYSTEM

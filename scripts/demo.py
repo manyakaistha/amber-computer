@@ -4,9 +4,10 @@
     uv run --all-packages python scripts/demo.py [--fresh] [--finish] [--manual-rev-b] [--live] [--ui dev|preview|none]
     make demo
 
-Starts the nine MCP servers that exist for config/servers.yaml (doc-parser, bid-leveler, spec-compliance, schedule-risk,
-email, erp, schedule, vault, vendor-intel; no mcp-notify server exists yet) and amberd against one blob directory, the
-Mission Control UI (Vite), and a demo-control service (default 127.0.0.1:8710):
+Starts nine MCP servers (doc-parser, bid-leveler, spec-compliance, schedule-risk, email, erp, schedule, vault,
+vendor-intel) and amberd against one blob directory. It does not start mcp-notify or mcp-gmail (the notifier and Outlook
+connectors are libraries; Slack, Jira and Linear are opt-in and run against mocks in tests), the
+Tern web app (Vite, apps/mission_control), and a demo-control service (default 127.0.0.1:8710):
 
     GET  /demo/status          POST /demo/inject-rev-b      POST /demo/crash      POST /demo/resume
     POST /demo/advance {"days": N}   advance the simulated engine clock (quote-wait deadlines, reminders, escalations)
@@ -220,12 +221,12 @@ def make_handler(demo: Demo):
 def start_ui(args, token: str, amberd_url: str, data: Path, cleanup: ExitStack) -> None:
     node = shutil.which("node")
     if node is None:
-        raise SystemExit("node is required for the Mission Control UI (or pass --ui none)")
+        raise SystemExit("node is required for the Tern web app (or pass --ui none)")
     if not (UI_DIR / "node_modules").exists():
         npm = shutil.which("npm")
         if npm is None:
-            raise SystemExit("npm is required to install Mission Control dependencies")
-        say("installing Mission Control dependencies (npm ci)...")
+            raise SystemExit("npm is required to install Tern web app dependencies")
+        say("installing Tern web app dependencies (npm ci)...")
         subprocess.run([npm, "ci"], cwd=UI_DIR, check=True)
     vite = str(UI_DIR / "node_modules/vite/bin/vite.js")
     env = {**os.environ, "VITE_AMBERD_URL": amberd_url, "VITE_DEMO_URL": f"http://127.0.0.1:{args.demo_port}",
@@ -233,7 +234,7 @@ def start_ui(args, token: str, amberd_url: str, data: Path, cleanup: ExitStack) 
     log = open(data / "ui.log", "ab")
     cleanup.callback(log.close)
     if args.ui == "preview":
-        say("building Mission Control (vite build)...")
+        say("building the Tern web app (vite build)...")
         subprocess.run([node, vite, "build"], cwd=UI_DIR, env=env, check=True, stdout=log, stderr=log)
     cmd = [node, vite, "preview" if args.ui == "preview" else "dev", "--host", "127.0.0.1",
            "--port", str(args.ui_port), "--strictPort"]
@@ -328,7 +329,7 @@ def main() -> int:
 
             say("")
             if args.ui != "none":
-                say(f"Mission Control: http://127.0.0.1:{args.ui_port}")
+                say(f"Tern web app:    http://127.0.0.1:{args.ui_port}")
             say(f"amberd:          {amberd_url}   (REST {amberd_url}/api/jobs)")
             say(f"demo control:    http://127.0.0.1:{args.demo_port}/demo/status")
             say(f"token:           {mask(token)}  (bearer; AMBER_TOKEN)")

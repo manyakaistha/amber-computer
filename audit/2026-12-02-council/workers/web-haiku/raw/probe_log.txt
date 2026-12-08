@@ -1,0 +1,23 @@
+HTTP probes, fetched 2026-12-02 with curl -sL -A "Mozilla/5.0"
+
+200  https://usekaya.ai/sitemap.xml            (lists 60+ URLs; no /docs, /api, /developers, /mcp pages)
+200  https://usekaya.ai/robots.txt             ("User-agent: *  Allow: /"; Sitemap: https://usekaya.ai/sitemap.xml)
+404  https://usekaya.ai/docs
+404  https://usekaya.ai/api
+404  https://usekaya.ai/developers
+404  https://usekaya.ai/mcp
+404  https://usekaya.ai/api-docs
+404  https://usekaya.ai/developer
+000  https://docs.usekaya.ai        (no DNS / no response)
+000  https://api.usekaya.ai        (no DNS / no response)
+000  https://developers.usekaya.ai (no DNS / no response)
+404  https://kaya-ai-grand-challenge.devpost.com/discussions  (wrong path; real path is /forum_topics)
+200  https://kaya-ai-grand-challenge.devpost.com/forum_topics
+200  https://kaya-ai-grand-challenge.devpost.com/forum_topics/45856-addition-of-team-mates
+200  https://kaya-ai-grand-challenge.devpost.com/forum_topics/46029-request-for-resending-discord-invite
+200  https://usekaya.ai/drafts/amber-computer  (linked from sitemap; "Introducing Amber Computer")
+200  https://usekaya.ai/funnel/ambercomputer-book-a-demo-2
+200  https://usekaya.ai/products/procurement
+200  https://www.nuget.org/packages/kaya.mcpserver   (different product: .NET HTTP/gRPC/SignalR debugger)
+200  https://mcpmarket.com/server/kaya                (different product: .NET API/SignalR/gRPC debugger)
+200  https://www.mcpbundles.com/skills/kaya-mcp-313b21f5fe  (MCP connect URL https://kaya.app/api/mcp; NOT usekaya.ai)

@@ -145,7 +145,8 @@ async def serve(a: argparse.Namespace) -> None:
             await server.run_stdio_async()
         else:
             await _serve_http(server, a.host, a.port, engine=engine, economics_dir=a.economics_dir,
-                              scheduler=runner, endpoints=endpoints, profile=profile)
+                              scheduler=runner, endpoints=endpoints, profile=profile,
+                              connectors_dir=str(Path(a.db).resolve().parent))
     finally:
         stop.set()
         await asyncio.wait([runner], timeout=5)
@@ -163,7 +164,8 @@ async def serve(a: argparse.Namespace) -> None:
 
 async def _serve_http(server, host: str, port: int, *, engine: Engine | None = None,
                       economics_dir: str | None = None, scheduler: asyncio.Task | None = None,
-                      endpoints: dict[str, McpEndpoint] | None = None, profile: Profile | None = None) -> None:
+                      endpoints: dict[str, McpEndpoint] | None = None, profile: Profile | None = None,
+                      connectors_dir: str | None = None) -> None:
     """Serve Streamable HTTP (+ the Mission Control ``/api`` read API), behind static bearer auth when AMBER_TOKEN is set."""
     import uvicorn
 
@@ -187,7 +189,8 @@ async def _serve_http(server, host: str, port: int, *, engine: Engine | None = N
     if engine is not None:
         operations = Operations(engine, scheduler, endpoints or {}, profile or Profile(False))
         engine.operations = operations
-        api_app = build_api(engine, server, economics_dir=economics_dir, identity_store=id_store, vault=vault)
+        api_app = build_api(engine, server, economics_dir=economics_dir, identity_store=id_store, vault=vault,
+                            connectors_dir=connectors_dir)
         app = mount_api(app, api_app)
 
     identity_app = identity_auth_from_env(app, os.environ, engine, store=id_store)

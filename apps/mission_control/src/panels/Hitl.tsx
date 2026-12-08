@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "../brand";
 import { useEffect, useRef, useState } from "react";
 import { api, ws } from "../api";
 import { useAsync } from "../resilience";
@@ -11,7 +12,7 @@ import { decisionLabels } from "./decisionModel";
 import { WorkResult } from "./WorkStory";
 import { EffectPackets } from "./JobExtras";
 import { DecisionActions, type PendingDecision } from "./DecisionActions";
-import { humanize, Json, shortTime } from "../ui";
+import { decisionNeeded, humanize, Json, WorkspaceText, workspaceTime } from "../ui";
 
 type Outcome = {
   ticket: string;
@@ -50,7 +51,8 @@ function Banner({ o, onClose }: { o: Outcome; onClose: () => void }) {
         )}
         {stale && <p>Superseded by updated evidence.</p>}
         <details>
-          <summary>Technical proof{code ? ` · ${code}` : ""}</summary>
+          <summary>Details</summary>
+          {code && <p className="mono">{code}</p>}
           <Json value={o.env} />
         </details>
       </div>
@@ -72,6 +74,7 @@ export function HitlPanel({
   job,
   data,
   embedded = false,
+  onCompareQuotes,
 }: {
   jobId: string;
   tickets: Ticket[];
@@ -83,6 +86,7 @@ export function HitlPanel({
   job?: Job;
   data?: JobData;
   embedded?: boolean;
+  onCompareQuotes?: (jobId: string) => void;
 }) {
   const context = useDecisionContext(jobId, data?.dag);
   const packets = useAsync(
@@ -108,13 +112,41 @@ export function HitlPanel({
     evidenceDialog.current?.showModal();
   };
   const confirmation = useRef<HTMLDialogElement>(null);
+  const confirmBody = useRef<HTMLDivElement>(null);
   const [proposed, setProposed] = useState<PendingDecision | null>(null);
   const [comment, setComment] = useState("");
+  const [confirmScroll, setConfirmScroll] = useState({
+    hasMoreBelow: false,
+    hasScrolled: false,
+  });
   useEffect(() => {
-    if (proposed) {
-      setComment("");
-      confirmation.current?.showModal();
+    if (!proposed) {
+      setConfirmScroll({ hasMoreBelow: false, hasScrolled: false });
+      return;
     }
+    setComment("");
+    confirmation.current?.showModal();
+    const body = confirmBody.current;
+    if (!body) return;
+    body.scrollTop = 0;
+    const syncScroll = () => {
+      setConfirmScroll({
+        hasMoreBelow: body.scrollHeight - body.scrollTop - body.clientHeight > 4,
+        hasScrolled: body.scrollTop > 4,
+      });
+    };
+    const frame = requestAnimationFrame(syncScroll);
+    body.addEventListener("scroll", syncScroll, { passive: true });
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(syncScroll)
+        : null;
+    ro?.observe(body);
+    return () => {
+      cancelAnimationFrame(frame);
+      body.removeEventListener("scroll", syncScroll);
+      ro?.disconnect();
+    };
   }, [proposed]);
   const [who, setWho] = useState("mission-control");
   const [busy, setBusy] = useState<string | null>(null);
@@ -195,22 +227,21 @@ export function HitlPanel({
         onOpenCitation={openSource}
         context={context}
         job={job}
+        onCompareQuotes={onCompareQuotes ? () => onCompareQuotes(jobId) : undefined}
+        controls={t.actionable && t.status === "OPEN" ? (
+          <DecisionActions
+            ticket={t}
+            packet={packetFor(t)}
+            disabled={offline || busy !== null || !packetFor(t) || context.loading}
+            onPropose={setProposed}
+          />
+        ) : undefined}
       />
-      {t.actionable && t.status === "OPEN" && (
-        <DecisionActions
-          ticket={t}
-          packet={packetFor(t)}
-          disabled={
-            offline || busy !== null || !packetFor(t) || context.loading
-          }
-          onPropose={setProposed}
-        />
-      )}
       <details className="inspect">
-        <summary>Request record</summary>
+        <summary>Details</summary>
         <p className="mono">
           {t.trigger_type} · {t.severity} · {t.node_id} ·{" "}
-          {shortTime(t.created_at)}
+          {workspaceTime(t.created_at)}
         </p>
         <Json value={t} collapsed />
       </details>
@@ -228,7 +259,7 @@ export function HitlPanel({
               Review requests
             </h2>
           </div>
-          {open.length > 0 && <span>{open.length} waiting</span>}
+          {open.length > 0 && <span>{decisionNeeded} · {open.length}</span>}
         </div>
       )}
       {selected && open.length > 1 && (
@@ -263,119 +294,133 @@ export function HitlPanel({
         aria-labelledby="confirm-title"
         onClose={() => setProposed(null)}
       >
-        <h2 id="confirm-title">
-          {proposed?.decision === "approve"
-            ? "Confirm approval"
-            : proposed?.decision === "edit"
-              ? "Confirm updated information"
-              : "Confirm rejection"}
-        </h2>
-        {proposed?.decision === "approve" && !proposed.option_id && (
-          <ReviewBrief
-            ticket={proposed.ticket}
-            packet={packetFor(proposed.ticket)}
-            citations={citations}
-            compact
-            onOpenCitation={openSource}
-            context={context}
-            job={job}
-          />
-        )}
-        {proposed?.label && (
-          <section className="confirmation-choice">
-            <h3>{proposed.label}</h3>
-            <p>{proposed.consequence}</p>
-            {proposed.constraint_patch && (
-              <dl>
-                {Object.entries(proposed.constraint_patch).map(
-                  ([field, value]) => (
-                    <div key={field}>
-                      <dt>{humanize(field)}</dt>
-                      <dd>
-                        {Array.isArray(value)
-                          ? value.join(", ")
-                          : String(value)}
-                      </dd>
-                    </div>
-                  ),
-                )}
-              </dl>
-            )}
-          </section>
-        )}
-        {proposed?.option_id && packetFor(proposed.ticket)?.effects.length ? (
-          <EffectPackets packet={packetFor(proposed.ticket)} />
-        ) : null}
-        {proposed?.decision === "reject" && (
-          <p>
-            {decisionLabels(proposed.ticket, packetFor(proposed.ticket)).reject}
-          </p>
-        )}
-        {proposed && (
-          <label className="field review-note">
-            <span>Note for the job record (optional)</span>
-            <textarea
-              className="glass-field"
-              rows={2}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Explain your decision or what needs to change…"
-            />
-          </label>
-        )}
-        {proposed &&
-          !tickets.some(
-            (t) =>
-              t.hitl_id === proposed.ticket.hitl_id &&
-              t.decision_nonce === proposed.ticket.decision_nonce &&
-              t.actionable,
-          ) && (
-            <p className="banner banner-stale" role="alert">
-              This request changed or is no longer actionable. Close this review
-              and open the current request.
-            </p>
-          )}
-        <div className="row wrap">
-          <button
-            autoFocus
-            className="btn"
-            onClick={() => confirmation.current?.close()}
-          >
-            Cancel
-          </button>
-          <button
-            className="btn primary"
-            disabled={
-              offline ||
-              busy !== null ||
-              !proposed ||
-              !packetFor(proposed.ticket) ||
-              !tickets.some(
-                (t) =>
-                  t.hitl_id === proposed.ticket.hitl_id &&
-                  t.decision_nonce === proposed.ticket.decision_nonce &&
-                  t.actionable,
-              )
-            }
-            onClick={() => {
-              if (proposed) {
-                const p = proposed;
-                confirmation.current?.close();
-                void decide(p);
-              }
-            }}
-          >
+        <header className="approval-confirm-head">
+          <h2 id="confirm-title">
             {proposed?.decision === "approve"
               ? "Confirm approval"
               : proposed?.decision === "edit"
                 ? "Confirm updated information"
                 : "Confirm rejection"}
-          </button>
+          </h2>
+        </header>
+        <div
+          ref={confirmBody}
+          className={`approval-confirm-body${confirmScroll.hasScrolled ? " has-scrolled" : ""}${confirmScroll.hasMoreBelow ? " has-more-below" : ""}`}
+        >
+          {proposed?.decision === "approve" && !proposed.option_id && (
+            <ReviewBrief
+              ticket={proposed.ticket}
+              packet={packetFor(proposed.ticket)}
+              citations={citations}
+              compact
+              onOpenCitation={openSource}
+              context={context}
+              job={job}
+            />
+          )}
+          {proposed?.label && (
+            <section className="confirmation-choice">
+              <h3>{proposed.label}</h3>
+              <p>{proposed.consequence}</p>
+              {proposed.constraint_patch && (
+                <dl>
+                  {Object.entries(proposed.constraint_patch).map(
+                    ([field, value]) => (
+                      <div key={field}>
+                        <dt>{humanize(field)}</dt>
+                        <dd>
+                          {Array.isArray(value)
+                            ? value.join(", ")
+                            : String(value)}
+                        </dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              )}
+            </section>
+          )}
+          {proposed?.option_id && packetFor(proposed.ticket)?.effects.length ? (
+            <EffectPackets packet={packetFor(proposed.ticket)} />
+          ) : null}
+          {proposed?.decision === "reject" && (
+            <p>
+              {decisionLabels(proposed.ticket, packetFor(proposed.ticket)).reject}
+            </p>
+          )}
+          {proposed && (
+            <label className="field review-note">
+              <span>Note for the job record (optional)</span>
+              <textarea
+                className="glass-field"
+                rows={2}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Explain your decision or what needs to change…"
+              />
+            </label>
+          )}
+          {confirmScroll.hasMoreBelow && (
+            <div className="confirm-scroll-cue" aria-hidden="true">
+              <span>Scroll for note and details ↓</span>
+            </div>
+          )}
         </div>
+        <footer className="approval-confirm-foot">
+          {proposed &&
+            !tickets.some(
+              (t) =>
+                t.hitl_id === proposed.ticket.hitl_id &&
+                t.decision_nonce === proposed.ticket.decision_nonce &&
+                t.actionable,
+            ) && (
+              <p className="banner banner-stale" role="alert">
+                This request changed or is no longer actionable. Close this review
+                and open the current request.
+              </p>
+            )}
+          <div className="row wrap">
+            <button
+              autoFocus
+              className="btn"
+              onClick={() => confirmation.current?.close()}
+            >
+              Cancel
+            </button>
+            <button
+              className="btn primary"
+              disabled={
+                offline ||
+                busy !== null ||
+                !proposed ||
+                !packetFor(proposed.ticket) ||
+                !tickets.some(
+                  (t) =>
+                    t.hitl_id === proposed.ticket.hitl_id &&
+                    t.decision_nonce === proposed.ticket.decision_nonce &&
+                    t.actionable,
+                )
+              }
+              onClick={() => {
+                if (proposed) {
+                  const p = proposed;
+                  confirmation.current?.close();
+                  void decide(p);
+                }
+              }}
+            >
+              {proposed?.decision === "approve"
+                ? "Confirm approval"
+                : proposed?.decision === "edit"
+                  ? "Confirm updated information"
+                  : "Confirm rejection"}
+            </button>
+          </div>
+        </footer>
       </dialog>
       {offline && (
         <p className="banner banner-stale" role="status">
-          Reconnect to Amber before making a decision.
+          Reconnect to {PRODUCT_NAME} before making a decision.
         </p>
       )}
       {packets.loading && open.length > 0 && (
@@ -399,7 +444,7 @@ export function HitlPanel({
                 : "Recording your decision"}
             </strong>
             <p>
-              Waiting for Amber to confirm. No completion has been reported yet.
+              Waiting for {PRODUCT_NAME} to confirm. No completion has been reported yet.
             </p>
           </div>
         </div>
@@ -419,17 +464,22 @@ export function HitlPanel({
               <li key={t.hitl_id}>
                 <details>
                   <summary>
-                    {t.title}{" "}
+                    <WorkspaceText text={t.title} suppliers={context.names} />{" "}
                     <span className="muted">
                       {t.superseded
                         ? "Replaced by a newer request"
                         : humanize(t.status)}
                     </span>
                   </summary>
-                  <p>{t.question}</p>
+                  <p>
+                    <WorkspaceText
+                      text={t.question}
+                      suppliers={context.names}
+                    />
+                  </p>
                   <p className="review-history-meta">
                     {t.resolved_at
-                      ? new Date(t.resolved_at).toLocaleString()
+                      ? workspaceTime(t.resolved_at)
                       : "Resolution time not recorded"}
                     {t.resolved_by ? ` · ${t.resolved_by}` : ""}
                   </p>
@@ -466,7 +516,7 @@ export function HitlPanel({
       <details className="steer">
         <summary>Change job instructions</summary>
         <p className="muted">
-          Preview how Amber would apply a change before submitting it.
+          Preview how {PRODUCT_NAME} would apply a change before submitting it.
         </p>
         <textarea
           className="glass-field"

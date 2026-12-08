@@ -12,7 +12,7 @@ Behaviour is proven by `evals/test_e4_ops_backup_restore.py` (real SQLite, real 
 
 The databases are a *pluggable list*: `--db name=relpath[:role][?]` (role `harness|connector|identity`; trailing `?` = optional,
 skipped and recorded when absent). Defaults: `harness=harness.db:harness`, `mail=mail.db`, `identity=identity.db:identity?`
-(the identity DB from #35 does not exist yet; list it when it does, no code change needed).
+(the identity DB from #35 is opt-in: amberd uses it only when `AMBER_IDENTITY_DB` is set; list it with `--db` when you run it).
 
 Manifests, audit bundles and tombstones are signed with HMAC-SHA256. Generate a key once and keep it outside the data dir and
 outside git (`python -c "import os;print(os.urandom(32).hex())" > ops.key`); pass `--key-file ops.key` or export `AMBER_OPS_KEY`.
@@ -80,7 +80,7 @@ recoverable) but no tombstone for that job.
 
 A migrations file exposes `MIGRATIONS = [Migration(version, name, up, down)]`, contiguous from 1 (`up`/`down` = list of SQL
 statements or a callable using `conn.execute` only). The applied version is `PRAGMA user_version`; no table is added.
-The shipped registry is **empty**: there is no schema change to ship yet, and the frozen `harness.sql` must never be altered.
+One migration ships, in `scripts/ops/migrations/harness.py`: v1 `ledger_status_unknown_outcome` adds `UNKNOWN_OUTCOME` to the `idempotency_ledger` status check (E5, #39). Pass that file as `--migrations` for a harness DB made before it. The current `harness.sql` already has the new status. Do not alter `harness.sql` outside a migration.
 
 ```
 python scripts/ops/migrate.py --db var/harness.db --role harness --migrations m.py                    # DRY RUN on a temp copy
@@ -104,9 +104,30 @@ verifies the snapshot checksum, saves the current DB as `*.prerollback.db`, atom
 snapshot) and re-verifies. Both default to dry runs. Irreversible migrations (`down=None`) can only be rolled back by snapshot.
 Rollback of data written after the migration is lost by design; the `.prerollback.db` safety copy keeps it.
 
+## 7. Talkback (spoken replies)
+
+After a voice question the assistant speaks its `spoken_summary`. `POST /api/assistant/speak` (JSON `{text, engine?}`,
+`engine` = `auto` | `elevenlabs` | `local`) streams mp3 and reports the engine in the `X-Tern-TTS-Engine` response header;
+`GET /api/assistant/speak/status` returns `{engine, voice, available, engines}` without spending credits.
+
+* Set `ELEVENLABS_API_KEY` in `.env` (optionally `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`; defaults are a premade voice
+  and `eleven_flash_v2_5`). The key stays in the amberd process and is never logged or returned. Input is stripped of
+  markdown and capped at 1200 characters; a request body over 16 KB is refused.
+* With no key, or if ElevenLabs errors or times out (8 s to first audio), amberd tries a local neural voice (`kokoro-onnx`,
+  optional `tts-local` extra plus model files, see `.env.example`), then macOS `say` rendered by `ffmpeg`. After an
+  ElevenLabs failure it is skipped for 30 s so each turn does not pay the failure latency.
+* If no server engine works the endpoint returns 503 with `{"fallback": "browser"}` and the UI uses `speechSynthesis`.
+* Users can mute talkback or force the local or browser voice in Settings, Voice (stored in the browser).
+* No microphone? With `AMBER_VOICE_SIMULATE=1` (dev/test only; the route is 404 otherwise), `POST /api/assistant/voice/simulate`
+  `{text, thread_id?, engine?, speak?}` runs a real voice-mode assistant turn and returns the reply plus the rendered audio
+  (`tts.audio_b64`, engine, timings). `python scripts/voice_sim.py --url ... --out DIR "utterance" ...` talks in one thread and
+  saves each spoken reply; `?voiceSim=1` adds a text box to the chat UI that injects text as if spoken, and
+  `scripts/verify_talkback.py` drives that in a browser (speak, tap, Esc, typing barge-in, fallback, mute).
+* Cost: ElevenLabs bills per character; each spoken reply is one request. Choose "This computer" to avoid spend.
+
 ## Known gaps
 
-* `UNKNOWN_OUTCOME` is not a status in the frozen `harness.sql`; the tools preserve whatever unresolved ledger statuses exist
-  (today `PREPARED`) and would capture a new one automatically.
+* The backup tools preserve whatever unresolved ledger statuses exist (`PREPARED`, and `UNKNOWN_OUTCOME` after migration v1) and would
+  capture a new one automatically.
 * Backups are not encrypted; protect the backup directory with storage-level encryption and ACLs.
 * No Postgres path (`harness.sql` notes a Postgres port is untested).

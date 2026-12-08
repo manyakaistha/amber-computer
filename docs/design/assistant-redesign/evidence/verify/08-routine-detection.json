@@ -1,0 +1,219 @@
+{
+  "step": 8,
+  "name": "routine-detection",
+  "transcript": "08-routine-detection.json",
+  "observed": {
+    "created_by_detect": 1,
+    "routine_id": "f687e228799e42119a315c9c2ffd3fe3",
+    "uses": 3
+  },
+  "status": "PASS",
+  "exchanges": [
+    {
+      "at": "2026-12-04T05:59:20.378074+00:00",
+      "method": "GET",
+      "path": "/api/assistant/routines",
+      "status": 200,
+      "response": []
+    },
+    {
+      "at": "2026-12-04T05:59:20.378924+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Check open procurement requests",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the supplied snapshot. The switchgear purchase order is drafted and its issuance was handed off; issuance is not confirmed.",
+        "sections": [
+          {
+            "heading": "Procurement status",
+            "body": "The approved draft PO-DC02-000123 is for Cobalt Switchgear Co. (V-C) at $1,329,000. The procurement job completed with a handoff.",
+            "bullets": [
+              "The planned ship date is October 15, 2027, provided approved submittals are returned by March 5, 2027; delays after that are day-for-day.",
+              "No order-by date is set."
+            ],
+            "title": "Procurement status"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review the draft",
+            "prompt": "Summarize the draft switchgear purchase order and its terms."
+          },
+          {
+            "label": "Compare bids",
+            "prompt": "Why was V-C recommended over the other switchgear vendors?"
+          },
+          {
+            "label": "Check dependencies",
+            "prompt": "What schedule dependencies affect the switchgear package?"
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests. The switchgear purchase order is drafted, but its issuance is not confirmed.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "thread_id": "448361b8055c4e74947ff750c8f821cc",
+        "message_id": "47eb2ba637b248f5b2b1bd2c18b1c777",
+        "actions": [
+          {
+            "id": "1ee91bc9d9594e56bce844cf1996c4b9",
+            "kind": "open_review",
+            "label": "Open job",
+            "title": "Procure the Alpha 480V main switchgear package",
+            "job_id": "job_01M8ZT0P1TZ25HRC87HFS3V4RA",
+            "money": false,
+            "consequence": "Open the current review or job details.",
+            "state": "available"
+          }
+        ],
+        "as_of": "2026-12-04T05:59:20.381833+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There are no open procurement requests in the supplied snapshot. The switchgear purchase order is drafted and its issuance was handed off; issuance is not confirmed."
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:32.394419+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Please check the open procurement requests",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the supplied snapshot. The switchgear purchase order is still a draft, with issuance handed off.",
+        "sections": [
+          {
+            "heading": "Procurement status",
+            "body": "The approved draft, PO-DC02-000123, is for V-C at $1,329,000. No issued purchase order is shown.",
+            "bullets": [
+              "V-C\u2019s October 15, 2027 ship date depends on approved submittals being returned by March 5, 2027.",
+              "The procurement job has no open requests."
+            ],
+            "title": "Procurement status"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review the draft",
+            "prompt": "Summarize the switchgear purchase order draft and its handoff."
+          },
+          {
+            "label": "Review schedule risks",
+            "prompt": "Explain the switchgear delivery and submittal deadlines."
+          },
+          {
+            "label": "Compare bids",
+            "prompt": "Why was V-C selected over the other switchgear bidders?"
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests. The switchgear purchase order is drafted, and issuance has been handed off.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "thread_id": "f07f3d2d940a40da897d6158ce311a8b",
+        "message_id": "ee629649e8cf4c489c707a44b1b9a47b",
+        "actions": [],
+        "as_of": "2026-12-04T05:59:32.396307+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There are no open procurement requests in the supplied snapshot. The switchgear purchase order is still a draft, with issuance handed off."
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:42.416309+00:00",
+      "method": "POST",
+      "path": "/api/assistant/chat",
+      "request": {
+        "message": "Could you check open procurement requests?",
+        "input_mode": "text",
+        "page_context": {
+          "view": "chat"
+        }
+      },
+      "status": 200,
+      "response": {
+        "text": "There are no open procurement requests in the supplied snapshot.",
+        "sections": [
+          {
+            "heading": "Procurement status",
+            "body": "The Alpha switchgear job has no open requests. Purchase order PO-DC02-000123 for V-C is a draft; issuing it was handed off.",
+            "bullets": [
+              "The V-C draft is for $1,329,000 against a $1,450,000 budget cap.",
+              "The record does not establish that the purchase order was issued."
+            ],
+            "title": "Procurement status"
+          }
+        ],
+        "suggestions": [
+          {
+            "label": "Review the draft PO",
+            "prompt": "Summarize the draft purchase order for the Alpha switchgear package."
+          },
+          {
+            "label": "Compare the bids",
+            "prompt": "Why was V-C selected for the Alpha switchgear package?"
+          },
+          {
+            "label": "Check schedule dependencies",
+            "prompt": "What are the key schedule dependencies for the Alpha switchgear package?"
+          }
+        ],
+        "spoken_summary": "There are no open procurement requests. The Alpha switchgear purchase order is still a draft, and its issuance was handed off.",
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "thread_id": "bc897ebad67a42e391549b57a805ac49",
+        "message_id": "26f0a2d198224faebbe7bd0539439ebf",
+        "actions": [],
+        "as_of": "2026-12-04T05:59:42.417963+00:00",
+        "page_context": {
+          "job_id": null,
+          "view": "chat",
+          "request_id": ""
+        },
+        "summary": "There are no open procurement requests in the supplied snapshot."
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:54.351586+00:00",
+      "method": "POST",
+      "path": "/api/assistant/routines/detect",
+      "request": {},
+      "status": 200,
+      "response": {
+        "created": 1
+      }
+    },
+    {
+      "at": "2026-12-04T05:59:54.352863+00:00",
+      "method": "GET",
+      "path": "/api/assistant/routines",
+      "status": 200,
+      "response": [
+        {
+          "id": "f687e228799e42119a315c9c2ffd3fe3",
+          "title": "Could you check open procurement requests?",
+          "prompt": "Could you check open procurement requests?",
+          "uses": 3,
+          "last_used": "2026-12-04T05:59:54.350625+00:00",
+          "source": "detected"
+        }
+      ]
+    }
+  ]
+}

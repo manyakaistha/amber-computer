@@ -1,0 +1,242 @@
+MCP BundlesHosted MCP for all your tools
+
+DesktopPricingBusinessResources
+
+PublishLoginRegister
+
+MCP BundlesHosted MCP for all your tools
+
+MCP Servers
+
+Developer ToolsMarketing & SalesAnalytics & InsightsCollaborationCloud ServicesSocial MediaBrowse all MCP servers →
+
+Browse
+
+MCP DirectoryMCP AppsWebMCPMCPBundles managedPublisher MCP serverLive toolsNo sign in
+
+Business
+
+Business overviewCompany pageDirectory bannerRequest custom MCP serverManaged MCP AppsShelf GEOCitation GEODirectory coverageWebMCP hosting
+
+Resources
+
+DocumentationBlogHelp & SupportWebMCPMCP HubCLIPublish your MCP serverCopilot Studio SetupRequest Custom MCP Server
+
+Guides
+
+Getting Started →What is MCP?Supported PlatformsWhat is an MCP Server?How MCP Servers WorkHow it WorksAI Code ExecutionWhat is a Skill?MCP Security Methodology
+
+Company
+
+About UsPricingContactSponsor MCPBundlesSecurityPrivacy PolicyTerms of Service
+
+support@mcpbundles.com
+
+© 2026 ThinkChain Inc. All rights reserved.
+
+Listed on
+Vercel MarketplaceDocker HubDEV CommunityGitHubMCP RegistryPulseMCPMCP ServersMCP.soCursor DirectoryAsanaChatGPT — Charge AtlasVS Code Marketplace
+
+MCPBundles is an independent platform built on the open Model Context Protocol standard. MCPBundles is not affiliated with, sponsored by, or endorsed by Anthropic PBC.
+
+Kaya | MCP Directory
+
+MCP BundlesHosted MCP for all your tools
+
+DesktopPricingBusinessResources
+
+PublishLoginRegister
+
+Directory
+
+Developer Tools
+
+Kaya
+
+K
+
+Developer Tools
+
+Publisher MCP server
+
+One-click sign-in
+
+Kaya
+
+Kaya
+
+Work, Documents, Chat and Sales for Juicefast — one company model, several module views.
+
+This listing identifies a third-party MCP server. MCPBundles is not affiliated with, sponsored by, or endorsed by the service or its operator unless stated on this page.
+https://kaya.app/signin
+
+MCP
+
+Connect
+
+Learn more
+
+MCPBundles
+
+Add to workspace
+
+Learn more
+
+Remote MCP URL
+https://kaya.app/api/mcpCopy URL
+
+This server may ask you to sign in when your AI client connects.
+
+Last probed Nov 27, 2026 · kaya.app
+
+For AI agents — MCPBundles Directory API
+For MCP client apps (human connect):
+MCP connect URL: https://kaya.app/api/mcp
+Skill page: https://www.mcpbundles.com/skills/kaya-mcp-313b21f5fe
+
+Explore capabilities
+
+Kaya requires sign-in before tools can be listed. Connect the MCP server to inspect the live tool list in your client.
+
+Get your MCP into directories
+
+A working endpoint is step one. Directory coverage is the coordinated launch across ChatGPT, Claude, Cursor, the MCP Registry, and community indexes.
+Directory coverage for brands
+
+Frequently Asked Questions
+
+What is the Kaya MCP server?
+Work, Documents, Chat and Sales for Juicefast — one company model, several module views.
+How do I connect Kaya to my AI agent?
+Use the remote MCP URL on this page in your MCP client (Claude, Cursor, VS Code, and more). Copy the endpoint if your client needs a manual entry, then complete provider sign-in when your client connects — tools appear after authentication.
+How many tools does Kaya provide?
+This endpoint requires provider sign-in, so MCPBundles could not list tools anonymously during the last probe. After you connect and authenticate in your MCP client, your session should receive the live tool list from the provider.
+What authentication does Kaya require?
+Kaya may require signing in to the provider before tools can run. Connect through MCPBundles or your MCP client and complete any provider login when prompted.
+
+Operate this server?
+
+Request removal if you do not want Kaya listed here, or claim the listing if you want to manage it on MCPBundles.
+
+Operate Kaya?
+
+This server appears in the MCPBundles directory. Verify you operate it to take over the listing — name, description, logo, contact email, and skill content. We email a 6-digit code to a maintainer address your server publishes in /.well-known/security.txt or /.well-known/mcpbundles.json. Free, takes about a minute.
+Claim this listing
+
+MCPBundles publishes this directory for MCP discovery. Except where we host or operate an offering, third-party services run under their own terms. Product and company names on this page are used in a descriptive, identifying way (including under nominative fair use where applicable); they remain the property of their owners. Nothing here grants you rights in those marks, and nothing here is an offer to sell a third party's services. Terms · Request removal
+
+MCP BundlesHosted MCP for all your tools
+
+MCP Servers
+
+Developer ToolsMarketing & SalesAnalytics & InsightsCollaborationCloud ServicesSocial MediaBrowse all MCP servers →
+
+Browse
+
+MCP DirectoryMCP AppsWebMCPMCPBundles managedPublisher MCP serverLive toolsNo sign in
+
+Business
+
+Business overviewCompany pageDirectory bannerRequest custom MCP serverManaged MCP AppsShelf GEOCitation GEODirectory coverageWebMCP hosting
+
+Resources
+
+DocumentationBlogHelp & SupportWebMCPMCP HubCLIPublish your MCP serverCopilot Studio SetupRequest Custom MCP Server
+
+Guides
+
+Getting Started →What is MCP?Supported PlatformsWhat is an MCP Server?How MCP Servers WorkHow it WorksAI Code ExecutionWhat is a Skill?MCP Security Methodology
+
+Company
+
+About UsPricingContactSponsor MCPBundlesSecurityPrivacy PolicyTerms of Service
+
+support@mcpbundles.com
+
+© 2026 ThinkChain Inc. All rights reserved.
+
+Listed on
+Vercel MarketplaceDocker HubDEV CommunityGitHubMCP RegistryPulseMCPMCP ServersMCP.soCursor DirectoryAsanaChatGPT — Charge Atlas
+
+More in developer tools
+
+Other MCP servers in this category from the directory index
+
+G
+
+Geo-Parity
+
+Compare cost of living and pay across countries in your own currency, on World Bank, IMF and OECD da...
+
+WebMCP
+
+Tools: 62
+
+Don't want this listed?
+
+Request removal from the MCPBundles directory. We stop publishing this listing on mcpbundles.com.
+Request removal
+
+VS Code Marketplace
+
+MCPBundles is an independent platform built on the open Model Context Protocol standard. MCPBundles is not affiliated with, sponsored by, or endorsed by Anthropic PBC.
+
+C
+
+CometChat Docs
+
+CometChat docs and recipes, plus your account after sign-in: apps, users, settings, keys, webhooks.
+
+Publisher MCP server
+
+No sign in
+
+Tools: 54
+
+H
+
+Helious
+
+Helious is live US market news: Treasury auction results in seconds, economic releases scored agains...
+
+WebMCP
+
+Tools: 30
+
+T
+
+Talala
+
+Talala shapes your longevity workouts around every muscle it measures, from the sets you log. Your w...
+
+WebMCP
+
+Tools: 29
+
+ا
+
+الموقع القانوني اليمني
+
+تصفح القوانين اليمنية وأحكام المحكمة العليا والسوابق القضائية، وشروحات الدعاوى وإجراءات التقاضي، وصي...
+
+WebMCP
+
+Tools: 29
+
+N
+
+Nutricity
+
+Free nutrition and metabolism calculators for dietitians and health professionals: BMI, basal metabo...
+
+WebMCP
+
+Tools: 28
+
+Browse all developer tools servers
+
+MCPBundlesWant your ad here?
+
+Need an MCP your AI tools do not have yet? We build and host custom integrations for your stack — often at no build fee, with many requests live within 48 hours.
+
+Request a custom MCP

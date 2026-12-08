@@ -56,6 +56,29 @@ def _deferred_plan(c: Any, hitl_id: str) -> dict[str, Any] | None:
     return detail if isinstance(detail, dict) and detail.get("kind") == "MISSING_INFO" else None
 
 
+def cancel_record(c: Any, job_id: str) -> dict[str, Any] | None:
+    """The job's committed ``JOB_CANCELLED`` record (receipt-backed facts for every "this job was stopped" report)."""
+    r = c.execute("SELECT seq, payload, created_at, actor FROM event_log WHERE job_id=? AND event_type='JOB_CANCELLED'"
+                  " ORDER BY seq DESC LIMIT 1", (job_id,)).fetchone()
+    if r is None:
+        return None
+    p = json.loads(r[1])
+    return {"seq": r[0], "cancelled_at": r[2], "actor": r[3], "killed_by": p.get("killed_by"), "reason": p.get("reason"),
+            "requested_by": p.get("requested_by"), "interrupted": list(p.get("interrupted") or []),
+            "interrupted_mcp_calls": list(p.get("interrupted_mcp_calls") or []),
+            "draft_disposition": dict(p.get("draft_disposition") or {}),
+            "compensation_status": p.get("compensation_status"), "standing_effects": list(p.get("standing_effects") or [])}
+
+
+def kill_notice(rec: dict[str, Any] | None) -> str | None:
+    """One plain sentence for a user kill (None for any other cancel)."""
+    if not rec or rec.get("killed_by") != "user":
+        return None
+    reason = (rec.get("reason") or "").strip()
+    return ("Killed by the user" + (f": {reason}" if reason else "") + f" (at {rec['cancelled_at']}). "
+            "Work in progress was stopped; nothing further will run or be sent for this job.")
+
+
 class Engine:
     def __init__(self, store: HarnessStore, *, handlers: dict[str, NodeHandler], connectors: dict[str, Any] | None = None,
                  clock: Clock | None = None, pricing: Pricing | None = None, fanout: int = 4, lease_seconds: int = 300,
@@ -75,7 +98,9 @@ class Engine:
         self._wake = asyncio.Event()
         self._running: dict[tuple[str, str], asyncio.Task[None]] = {}
         self._inflight: dict[str, int] = {}  # job_id -> effects between the final receipt look and COMMITTED/FAILED
+        self._dispatch_tasks: dict[asyncio.Task[Any], int] = {}  # node tasks currently inside ``dispatching``
         self._cancelling: set[str] = set()
+        self.cancel_listeners: list[Any] = []  # async fn(job_id, cancel_result): amberd pushes "job cancelled" signals
         self._inflight_changed = asyncio.Condition()
         self.started = False
         self._scheduler_tick_started: float | None = None
@@ -254,36 +279,153 @@ class Engine:
         if job_id in self._cancelling:
             raise ledger.DispatchRefused(connector, action, "job is being CANCELLED")
         self._inflight[job_id] = self._inflight.get(job_id, 0) + 1
+        task = asyncio.current_task()
+        if task is not None:  # a cancel never interrupts this task while it is past the last receipt check
+            self._dispatch_tasks[task] = self._dispatch_tasks.get(task, 0) + 1
         try:
             yield
         finally:
+            if task is not None:
+                left = self._dispatch_tasks.get(task, 1) - 1
+                if left > 0:
+                    self._dispatch_tasks[task] = left
+                else:
+                    self._dispatch_tasks.pop(task, None)
             async with self._inflight_changed:
                 self._inflight[job_id] -= 1
                 self._inflight_changed.notify_all()
 
-    async def cancel_job(self, job_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:
-        """Cancel waits for (never races) a dispatch already past its last receipt check: it blocks until that effect's
-        ledger row is final, then commits the cancel. If the wait exceeds ``cancel_inflight_wait_seconds`` the cancel is
-        refused with CONFLICT (nothing changed) and can be retried."""
+    cancel_stop_wait_seconds = 10.0
+    TERMINAL_STATUSES = frozenset({"SUCCEEDED", "FAILED", "CANCELLED"})
+
+    def _job_tasks(self, job_id: str) -> dict[str, asyncio.Task[None]]:
+        me = asyncio.current_task()
+        return {n: t for (j, n), t in self._running.items() if j == job_id and t is not me and not t.done()}
+
+    async def cancel_job(self, job_id: str, *, reason: str, requested_by: str, killed_by: str | None = None,
+                         refuse_terminal: bool = False) -> dict[str, Any]:
+        """Stop a job for real, then commit the cancel.
+
+        1. New dispatches are refused (``dispatching`` raises DispatchRefused) from this point on.
+        2. Every running node task of the job that is NOT inside an effect dispatch is cancelled at once: an in-flight
+           LLM or specialist (MCP) call is abandoned (CLI providers kill their subprocess on cancel).
+        3. A dispatch already past its last receipt check is waited for, never raced: the cancel blocks until that
+           effect's ledger row is final (COMMITTED/FAILED), then cancels that task too. If the wait exceeds
+           ``cancel_inflight_wait_seconds`` the cancel is refused with CONFLICT, the stopped nodes go back to READY and
+           nothing else changed.
+        4. One transaction cancels the job, its open nodes, waits and HITL tickets and records ``JOB_CANCELLED`` (with
+           ``killed_by``, ``reason`` and the ``interrupted`` nodes) plus one ``MCP_CALL_INTERRUPTED`` per abandoned
+           specialist call. After it commits the receipt gate refuses every effect of the job (``job is CANCELLED``).
+
+        ``refuse_terminal``: raise ``CONFLICT`` ("already_terminal: <status>") instead of cancelling a SUCCEEDED/FAILED
+        job (a user kill); the default keeps the frozen ``cancel_job`` tool's behaviour."""
         self._cancelling.add(job_id)
+        stopped: dict[str, asyncio.Task[None]] = {}
         try:
+            status = await self.store.read(lambda c: core.job_row(c, job_id)["status"])
+            if refuse_terminal and status in self.TERMINAL_STATUSES:
+                raise EngineError("CONFLICT", f"already_terminal: {status}")
+            for node_id, t in self._job_tasks(job_id).items():
+                if t not in self._dispatch_tasks:
+                    t.cancel()
+                    stopped[node_id] = t
+            timed_out = False
             async with self._inflight_changed:
                 try:
                     await asyncio.wait_for(self._inflight_changed.wait_for(lambda: self._inflight.get(job_id, 0) == 0),
                                            self.cancel_inflight_wait_seconds)
-                except asyncio.TimeoutError as e:
-                    raise EngineError("CONFLICT", f"job {job_id} has an external effect in flight; retry the cancel") from e
-            return await self._cancel_job(job_id, reason=reason, requested_by=requested_by)
+                except asyncio.TimeoutError:
+                    timed_out = True
+            if timed_out:
+                await self._settle(stopped)
+                await self._release_stopped(job_id, list(stopped))
+                raise EngineError("CONFLICT", f"job {job_id} has an external effect in flight; retry the cancel")
+            for node_id, t in self._job_tasks(job_id).items():  # tasks whose effect just finished: stop them now
+                t.cancel()
+                stopped[node_id] = t
+            await self._settle(stopped)
+            out = await self._cancel_job(job_id, reason=reason, requested_by=requested_by, killed_by=killed_by,
+                                         refuse_terminal=refuse_terminal)
+            for t in self._job_tasks(job_id).values():  # defensive: nothing of a cancelled job keeps running
+                t.cancel()
         finally:
             self._cancelling.discard(job_id)
+        for listener in list(self.cancel_listeners):
+            try:
+                await listener(job_id, out)
+            except Exception as e:  # a notification channel must never undo or fail a committed cancel
+                log.warning("cancel listener for %s failed: %r", job_id, e)
+        return out
 
-    async def _cancel_job(self, job_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:
+    async def _settle(self, tasks: dict[str, asyncio.Task[None]]) -> None:
+        """Wait (bounded) for cancelled node tasks to unwind (spans written, leases still held, rows still RUNNING)."""
+        pending = [t for t in tasks.values() if not t.done()]
+        if pending:
+            _, still = await asyncio.wait(pending, timeout=self.cancel_stop_wait_seconds)
+            for t in still:
+                log.warning("node task %s did not stop within %.0fs of a cancel", t.get_name(), self.cancel_stop_wait_seconds)
+
+    async def _release_stopped(self, job_id: str, node_ids: list[str]) -> None:
+        """A refused cancel must leave the job runnable: nodes whose task was stopped go back to READY (as on boot)."""
+        def _tx(c: Any) -> None:
+            for node_id in node_ids:
+                r = c.execute("SELECT status, lease_owner FROM dag_nodes WHERE job_id=? AND node_id=?",
+                              (job_id, node_id)).fetchone()
+                if r is None or r[0] != "RUNNING":
+                    continue
+                c.execute("UPDATE dag_nodes SET lease_owner=NULL, lease_expires_at=NULL WHERE job_id=? AND node_id=?",
+                          (job_id, node_id))
+                core.emit(c, job_id, "NODE_READY", node_id=node_id, payload={"released_after_refused_cancel": r[1]},
+                          proj=[{"t": "node", "id": node_id, "status": "READY"}])
+                core.refresh_job_status(c, job_id)
+        if node_ids:
+            await self._tx(_tx)
+
+    @staticmethod
+    def _node_label(node_type: str, node_id: str, params: str | None) -> str:
+        try:
+            p = json.loads(params or "{}")
+        except ValueError:
+            p = {}
+        named = next((p[k] for k in ("label", "title", "name") if isinstance(p.get(k), str) and p[k].strip()), None)
+        return (named or f"{node_type.replace('.', ' ').replace('_', ' ')} ({node_id})")[:200]
+
+    async def _cancel_job(self, job_id: str, *, reason: str, requested_by: str, killed_by: str | None = None,
+                          refuse_terminal: bool = False) -> dict[str, Any]:
         def _tx(c: Any) -> dict[str, Any]:
-            core.job_row(c, job_id)
+            j = core.job_row(c, job_id)
+            if refuse_terminal and j["status"] in self.TERMINAL_STATUSES:  # re-checked atomically with the write
+                raise EngineError("CONFLICT", f"already_terminal: {j['status']}")
             proj: list[dict[str, Any]] = [{"t": "job", "cancelled": True}]
-            for r in c.execute("SELECT node_id, status FROM dag_nodes WHERE job_id=?", (job_id,)):
-                if r[1] not in DONE and r[1] not in ("FAILED", "CANCELLED"):
+            interrupted: list[dict[str, Any]] = []
+            for r in c.execute("SELECT node_id, node_type, status, params FROM dag_nodes WHERE job_id=? ORDER BY node_id",
+                               (job_id,)):
+                if r[2] not in DONE and r[2] not in ("FAILED", "CANCELLED"):
                     proj.append({"t": "node", "id": r[0], "status": "CANCELLED"})
+                    if r[2] in ("RUNNING", "WAITING"):  # work in progress (a running step or one parked on a wait)
+                        interrupted.append({"node_id": r[0], "label": self._node_label(r[1], r[0], r[3]),
+                                            "status": r[2]})
+            # every specialist call of a RUNNING node's current attempt that never returned an envelope: its span is
+            # missing (the task is still unwinding) or CANCELLED (this cancel abandoned it). Same dedupe key as the boot
+            # path (R-35), so a later boot never records it twice.
+            calls = []
+            for seq, node_id, payload in c.execute(
+                    "SELECT e.seq, e.node_id, e.payload FROM event_log e JOIN dag_nodes n ON n.job_id=e.job_id"
+                    " AND n.node_id=e.node_id WHERE e.job_id=? AND e.event_type='MCP_CALL_STARTED' AND n.status='RUNNING'"
+                    " AND json_extract(e.payload,'$.attempt')=n.attempt"
+                    " AND NOT EXISTS (SELECT 1 FROM telemetry_spans s WHERE s.span_id=json_extract(e.payload,'$.span_id')"
+                    "   AND s.status<>'CANCELLED')"
+                    " ORDER BY e.seq", (job_id,)).fetchall():
+                p = json.loads(payload)
+                try:
+                    core.emit(c, job_id, "MCP_CALL_INTERRUPTED", node_id=node_id, causation_seq=seq,
+                              payload={"span_id": p["span_id"], "server": p["server"], "tool": p["tool"],
+                                       "started_seq": seq, "reason": "job cancelled"
+                                       + (f" (killed by the {killed_by})" if killed_by else "")},
+                              dedupe_key=f"mcp_call_interrupted:{p['span_id']}")
+                except core.DuplicateEvent:
+                    continue
+                calls.append({"node_id": node_id, "server": p["server"], "tool": p["tool"], "span_id": p["span_id"]})
             for r in c.execute("SELECT wait_id FROM waits WHERE job_id=? AND status='OPEN'", (job_id,)):
                 proj.append({"t": "wait", "id": r[0], "status": "CANCELLED"})
             for r in c.execute("SELECT hitl_id FROM hitl_requests WHERE job_id=? AND status='OPEN'", (job_id,)):
@@ -294,23 +436,26 @@ class Engine:
             # (external_ref) is left in place there, untouched; one with none was only ever local state.
             disposition = {d["idem_key"]: "drafts_left_in_place" if d["external_ref"] else "discarded_local" for d in drafts}
             comp = compensation_summary(c, job_id)
-            core.emit(c, job_id, "JOB_CANCELLED", payload={"reason": reason, "requested_by": requested_by,
-                                                            "draft_keys": [d["idem_key"] for d in drafts],
-                                                            "draft_disposition": disposition,
-                                                            "compensation_status": comp["compensation_status"],
-                                                            "standing_effects": comp["standing_effects"]},
-                      proj=proj, actor=f"human:{requested_by}", dedupe_key=f"cancel:{job_id}")
-            return {"drafts": drafts}
+            payload = {"reason": reason, "requested_by": requested_by, "draft_keys": [d["idem_key"] for d in drafts],
+                       "draft_disposition": disposition, "compensation_status": comp["compensation_status"],
+                       "standing_effects": comp["standing_effects"], "interrupted": interrupted,
+                       "interrupted_mcp_calls": calls}
+            if killed_by:
+                payload["killed_by"] = killed_by
+            seq = core.emit(c, job_id, "JOB_CANCELLED", payload=payload, proj=proj, actor=f"human:{requested_by}",
+                            dedupe_key=f"cancel:{job_id}")
+            return {"drafts": drafts, "seq": seq}
         try:
             out = await self._tx(_tx)
-        except core.DuplicateEvent:
-            out = {"drafts": []}
+        except core.DuplicateEvent as dup:
+            out = {"drafts": [], "seq": dup.seq}
         left = [d["external_ref"] for d in out["drafts"] if d["external_ref"]]
         local = [d["idem_key"] for d in out["drafts"] if not d["external_ref"]]
         # drafts_voided / compensations_run are the frozen contract's fields: nothing was voided or compensated.
         comp = await self.store.read(lambda c: compensation_summary(c, job_id))  # truthful: from the ledger, after the cancel
         return {"job_id": job_id, "status": "CANCELLED", "drafts_voided": [], "compensations_run": [],
-                "drafts_left_in_place": left, "drafts_discarded_local": local, **comp}
+                "drafts_left_in_place": left, "drafts_discarded_local": local, **comp,
+                "cancel": await self.store.read(lambda c: cancel_record(c, job_id))}
 
     async def job_state(self, job_id: str, include: list[str] | None = None) -> dict[str, Any]:
         """Shape of tools.schema.json#/$defs/get_job_state_out (SATISFIED is reported as SUCCEEDED there)."""
@@ -349,7 +494,9 @@ class Engine:
                 out["outcome"] = done["outcome"]
                 out["outcomes"] = {"met": done["met"], "handed_off": done["handed_off"]}
             total = sum(counts.values())
-            out["summary"] = (f"{j['status']}: {total} nodes; " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
+            killed = kill_notice(cancel_record(c, job_id)) if j["status"] == "CANCELLED" else None
+            out["summary"] = ((f"{killed} " if killed else "")
+                              + f"{j['status']}: {total} nodes; " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))
                               + (f" ({satisfied} SATISFIED by a causal reply, counted as SUCCEEDED)" if satisfied else "")
                               + f"; {len(open_hitl)} open HITL; waiting on {len(waiting)}")[:1200]
             return out
@@ -393,8 +540,10 @@ class Engine:
             return 0
         lease_until = iso(self.clock.now() + timedelta(seconds=self.lease_seconds))
         busy = set(self._running)
+        halted = set(self._cancelling)  # a job being cancelled starts no new step while its cancel is in progress
         claims = await self.store.tx(lambda c: core.claim_ready(c, now=now, limit=free, owner=self.owner,
-                                                                lease_until=lease_until, exclude=busy))
+                                                                lease_until=lease_until, exclude=busy,
+                                                                exclude_jobs=halted))
         for cl in claims:
             k = (cl["job_id"], cl["node_id"])
             task = asyncio.create_task(self._run_node(cl), name=f"node:{cl['node_id']}")
@@ -418,7 +567,8 @@ class Engine:
             if self._running:
                 done, _ = await asyncio.wait(list(self._running.values()), return_when=asyncio.FIRST_COMPLETED)
                 for t in done:
-                    t.result()
+                    if not t.cancelled():  # a node task stopped by cancel_job is a normal outcome, not a crash
+                        t.result()
                 continue
             nxt = await self.store.read(core.next_wake_at)
             if nxt is None:

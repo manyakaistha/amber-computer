@@ -1,0 +1,37 @@
+[
+  {
+    "request": {
+      "id": 2,
+      "page": "workspace",
+      "thread_id": null,
+      "input_mode": "text",
+      "started_s": 14.922949875006452,
+      "started_unix_s": 1796383981.914281,
+      "state": "finished",
+      "simulated": true,
+      "status": 503,
+      "response_s": 14.98059623001609,
+      "ended_s": 14.981160263996571
+    },
+    "elapsed_s": 0.05764635500963777,
+    "preceding_10s": [
+      {
+        "id": 1,
+        "page": "workspace",
+        "thread_id": null,
+        "input_mode": "text",
+        "started_s": 12.331610738998279,
+        "started_unix_s": 1796383979.3229432,
+        "state": "failed",
+        "simulated": false,
+        "failure": "net::ERR_ABORTED",
+        "ended_s": 12.499962443020195
+      }
+    ],
+    "body": {
+      "error": {
+        "message": "Assistant provider unavailable"
+      }
+    }
+  }
+]

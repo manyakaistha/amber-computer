@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Json } from "../ui";
+import { DEMO_DISCLAIMER, Json } from "../ui";
 import { demo } from "../api";
 import type { DemoStatus } from "../api";
 
@@ -40,10 +40,13 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
   return (
     <div className="demo">
       <button
-        className="btn"
+        type="button"
+        className="demo-source"
         aria-haspopup="dialog"
+        title="Sandbox demo controls"
         onClick={() => dialog.current?.showModal()}
       >
+        <span className="demo-source-dot" aria-hidden="true" />
         Sandbox demo
       </button>
       <dialog
@@ -61,6 +64,7 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
             Close
           </button>
         </header>
+        <p className="muted">{DEMO_DISCLAIMER}</p>
         <div className="row wrap">
           <button
             className="btn primary"
@@ -70,7 +74,7 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
               dialog.current?.close();
             }}
           >
-            Add Rev B
+            Add Revision B
           </button>
           <button
             className="btn danger"
@@ -93,7 +97,7 @@ export function DemoControls({ onActed }: { onActed: () => void }) {
           </p>
         )}
         <details className="inspect">
-          <summary>Technical proof</summary>
+          <summary>Details</summary>
           <Json value={{ status, last }} collapsed />
         </details>
       </dialog>

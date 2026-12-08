@@ -1,8 +1,10 @@
+import { PRODUCT_NAME } from "../brand";
 import { ws } from "../api";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
 import { Resource, useAsync } from "../resilience";
-import { humanize, shortTime, stepLabel } from "../ui";
+import { decisionNeeded, humanize, workspaceTime, stepLabel, WorkspaceText } from "../ui";
+import { useDecisionContext } from "./useDecisionContext";
 import { Icon } from "../shell/Icon";
 
 export function WorkMilestones({ data }: { data: JobData }) {
@@ -64,20 +66,34 @@ export function WorkMilestones({ data }: { data: JobData }) {
 
 export function WorkActivity({
   data,
+  jobId,
   onAll,
 }: {
   data: JobData;
+  jobId: string;
   onAll: () => void;
 }) {
+  const { names } = useDecisionContext(jobId, data.dag);
   const decisions = data.tickets.map((t) => ({
     key: t.hitl_id,
     at: t.resolved_at ?? t.created_at,
     title: t.superseded
       ? "A newer request replaced this decision"
-      : t.status === "OPEN"
-        ? "Amber requested a decision"
-        : `Request ${humanize(t.status).toLowerCase()}`,
-    detail: t.title,
+      : !t.actionable
+        ? `${PRODUCT_NAME} flagged an issue for review`
+        : t.status === "OPEN"
+          ? decisionNeeded
+          : t.status === "APPROVED" && t.options.some((option) => (option.option_id ?? option.id) === "ack")
+            ? "Issue acknowledged"
+            : `Request ${humanize(t.status).toLowerCase()}`,
+    detail: t.trigger_type === "EVIDENCE_CONFLICT"
+      ? "Sources disagree on a fact this job needs."
+      : t.trigger_type === "VENDOR_ARITHMETIC_DISCREPANCY"
+        ? "Supplier quote figures differ from the stated total."
+        : t.title,
+    technical: t.trigger_type === "EVIDENCE_CONFLICT" || t.trigger_type === "VENDOR_ARITHMETIC_DISCREPANCY"
+      ? t.title
+      : undefined,
   }));
   const effects = data.ledger.map((e) => ({
     key: e.idem_key,
@@ -87,11 +103,12 @@ export function WorkActivity({
         ? e.status === "COMMITTED"
           ? "Purchase order draft prepared"
           : "Purchase order draft pending"
-        : `${stepLabel(e.node_id)} · ${humanize(e.status).toLowerCase()}`,
+        : `${stepLabel(e.node_id, names)} · ${humanize(e.status).toLowerCase()}`,
     detail:
       e.status === "UNKNOWN_OUTCOME"
         ? "Outcome is uncertain. Reconcile before trying again."
-        : (e.external_ref ?? "No provider receipt recorded yet"),
+        : e.external_ref ? "Provider receipt recorded." : "Provider receipt pending.",
+    technical: e.external_ref,
   }));
   const revisions = data.events
     .filter((e) => e.event_type === "ARTIFACT_SUPERSEDED")
@@ -99,7 +116,8 @@ export function WorkActivity({
       key: `revision-${e.seq}`,
       at: e.created_at,
       title: "Updated evidence received",
-      detail: "Amber rechecks the affected recommendation and approval.",
+      detail: `${PRODUCT_NAME} rechecks the affected recommendation and approval.`,
+      technical: undefined,
     }));
   const rows = [...decisions, ...effects, ...revisions]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -107,9 +125,9 @@ export function WorkActivity({
   return (
     <section className="work-activity">
       <div className="section-heading">
-        <h2>Work history</h2>
-        <button className="text-button" onClick={onAll}>
-          Execution details
+        <h2>What {PRODUCT_NAME} did</h2>
+        <button className="btn ghost small" onClick={onAll}>
+          Details
           <Icon name="arrow" />
         </button>
       </div>
@@ -120,16 +138,17 @@ export function WorkActivity({
               <Icon name="check" />
             </span>
             <div>
-              <strong>{row.title}</strong>
-              <p>{row.detail}</p>
+              <strong><WorkspaceText text={row.title} /></strong>
+              <p><WorkspaceText text={row.detail} suppliers={names} /></p>
+              {row.technical && <details className="work-record"><summary>Details</summary><p>{row.technical}</p></details>}
             </div>
-            <time dateTime={row.at}>{shortTime(row.at)}</time>
+            <time dateTime={row.at}>{workspaceTime(row.at)}</time>
           </li>
         ))}
       </ol>
       {!rows.length && (
         <p className="muted">
-          Milestones will appear as Amber records work on this job.
+          Milestones will appear as {PRODUCT_NAME} records work on this job.
         </p>
       )}
     </section>
@@ -163,7 +182,7 @@ export function WorkResult({
                     : "What has been completed"}
                 </h2>
                 {onHistory && (
-                  <button className="text-button" onClick={onHistory}>
+                  <button className="btn ghost small" onClick={onHistory}>
                     Full record
                     <Icon name="arrow" />
                   </button>
@@ -197,7 +216,7 @@ export function WorkResult({
                   {job.job_type === "procure_package"
                     ? "No purchase order has been recorded for this job yet."
                     : job.status === "SUCCEEDED"
-                      ? "Workflow complete."
+                      ? "Recorded actions and full audit details are listed below."
                       : "Work in progress."}
                 </p>
               )}

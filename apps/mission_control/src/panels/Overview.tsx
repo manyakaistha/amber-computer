@@ -1,8 +1,9 @@
+import { PRODUCT_NAME } from "../brand";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { Job } from "../types";
 import type { JobData } from "../useJob";
-import { humanize, money, StatusPill } from "../ui";
+import { humanize, money, StatusPill, workspaceDate, WorkspaceText, workspaceTime } from "../ui";
 import { Icon } from "../shell/Icon";
 import { useDecisionContext } from "./useDecisionContext";
 
@@ -108,13 +109,6 @@ export function Overview({
       : null) ??
     (forecastValue?.key === forecastKey ? forecastValue?.p80 : null);
   const need = current?.dates?.need_date;
-  const dateText = (value: string) =>
-    new Date(value + "T00:00:00Z").toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    });
   const validDate = (value: string | null | undefined): value is string =>
     Boolean(
       value &&
@@ -130,16 +124,23 @@ export function Overview({
     .filter((ev) => ev.event_type === "ARTIFACT_SUPERSEDED")
     .at(-1);
   const procurement = job.job_type === "procure_package";
+  const showOverviewStatus =
+    offline ||
+    !["SUCCEEDED", "WAITING_HUMAN", "RUNNING", "WAITING_EXTERNAL"].includes(
+      job.status,
+    );
   return (
     <section className="job-overview" aria-label="Job summary">
       <dl className="property-list">
-        <div>
-          <dt>Status</dt>
-          <dd>
-            <StatusPill status={job.status} />
-            {offline && <span className="muted">Live updates unavailable</span>}
-          </dd>
-        </div>
+        {showOverviewStatus && (
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <StatusPill status={job.status} />
+              {offline && <span className="muted">Live updates unavailable</span>}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Workflow</dt>
           <dd>{humanize(job.job_type ?? "general")}</dd>
@@ -149,7 +150,7 @@ export function Overview({
             <div>
               <dt>Recommended vendor</dt>
               <dd>
-                {(vendor ? context.names[vendor] ? `${context.names[vendor]} · ${vendor}` : vendor : null) ??
+                {(vendor ? <WorkspaceText text={context.names[vendor] ?? "Selected supplier"} /> : null) ??
                   (current
                     ? "No eligible vendor"
                     : stale
@@ -180,18 +181,18 @@ export function Overview({
               </dd>
             </div>
             <div>
-              <dt>Estimated delivery</dt>
+              <dt>Planned delivery date</dt>
               <dd>
                 {hasForecast ? (
                   <>
                     <span className={p80! <= need! ? "ok" : "error"}>
-                      {dateText(p80!)}
+                      {workspaceDate(p80!)}
                       {p80! <= need!
                         ? " · Within need date"
                         : " · After need date"}
                     </span>
                     <span className="muted">
-                      Needed {dateText(need!)} · Basis:{" "}
+                      Needed {workspaceDate(need!)} · Basis:{" "}
                       {humanize(
                         current?.dates?.forecast_basis ?? "planned award date",
                       )}
@@ -210,7 +211,7 @@ export function Overview({
         )}
         <div>
           <dt>Last updated</dt>
-          <dd>{new Date(job.updated_at).toLocaleString()}</dd>
+          <dd>{workspaceTime(job.updated_at)}</dd>
         </div>
       </dl>
       {revision && (
@@ -219,7 +220,7 @@ export function Overview({
           <span>
             Updated evidence received.{" "}
             {stale
-              ? "Amber is rechecking affected steps."
+              ? `${PRODUCT_NAME} is rechecking affected steps.`
               : "The current recommendation reflects the latest processed evidence."}{" "}
             Superseded approvals cannot be reused.
           </span>
@@ -227,8 +228,8 @@ export function Overview({
       )}
       {active.length > 0 && (
         <details className="overview-request">
-          <summary>Current request</summary>
-          <p>{active[0].question}</p>
+          <summary>Needs your decision</summary>
+          <details><summary>Details</summary><p>{active[0].question}</p></details>
         </details>
       )}
     </section>

@@ -1,0 +1,15 @@
+{
+  "status": "FAIL",
+  "tests": 3,
+  "errors": 0,
+  "failures": 1,
+  "skipped": 0,
+  "passed": 2,
+  "problems": [
+    {
+      "test": "evals.test_inbound_mcp_e2e.test_inbound_mcp_end_to_end",
+      "status": "FAILURE",
+      "message": "AssertionError(\"assert (['amend_po', ..., 'rfq_round'] == ['chase_late_..., 'rfq_round']\\n  \\n  At index 0 diff: 'amend_po' != 'chase_late_submittals'\\n  Left contains one more item: 'rfq_round'\\n  Use -v to get more diff)\") [single exception in ExceptionGroup]"
+    }
+  ]
+}

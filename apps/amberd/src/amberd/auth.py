@@ -21,6 +21,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from amber_harness.actor_context import STATE_KEY, STATE_KEY_MCP, ActorScope
+from amber_harness.core import EngineError
 from amberd.identity.budgets import Budgets, RateLimited
 from amberd.identity.mandates import Authorizer
 from amberd.identity.models import (
@@ -46,6 +47,14 @@ def _usage_path(path: str) -> str | None:
     path = path.removeprefix("/api").rstrip("/")
     return path if path in ("/v1/usage", "/v1/usage/prices") else None
 
+OAUTH_CALLBACK_PATH = "/api/workspace/connectors/oauth/callback"
+
+
+def _is_oauth_callback(scope: Scope) -> bool:
+    """The provider's browser redirect carries no bearer token; its single-use ``state`` (issued by an authenticated
+    ``oauth/start``, 10 minute TTL) is the credential."""
+    return scope["method"] == "GET" and scope["path"] == OAUTH_CALLBACK_PATH
+
 
 class BearerAuth:
     def __init__(self, app: ASGIApp, token: str) -> None:
@@ -61,6 +70,9 @@ class BearerAuth:
             return
         if scope["type"] != "http":  # amberd serves no websockets; refuse rather than pass through
             await send({"type": "websocket.close", "code": 1008})
+            return
+        if _is_oauth_callback(scope):
+            await self.app(scope, receive, send)
             return
         authorizations = [
             value for name, value in scope["headers"] if name.lower() == b"authorization"
@@ -123,14 +135,31 @@ class _Deny(Exception):
 def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, str | None]:
     """(permission, kind, id) for a /api path; kind 'LIST' = scoped listing, 'GLOBAL' = cross-tenant data (legacy only)."""
     parts = [p for p in path.split("/") if p][1:]  # drop "api"
-    if (method, parts) in (("GET", ["assistant", "brief"]), ("POST", ["assistant", "chat"]), ("POST", ["assistant", "transcribe"])):
-        return Permission.READ, "MEMBER", None  # assistant scopes facts before generation
+    if parts[:1] == ["assistant"]:
+        rest = parts[1:]
+        if method == "PUT" and rest == ["autonomy"]:  # switches off human approvals for the tenant: approvers/admins only
+            return Permission.APPROVE_ACTION, "ADMIN_ANY", None  # held in at least one visible project
+        if (
+            (method == "GET" and rest in (["autonomy"], ["brief"], ["threads"], ["routines"], ["speak", "status"]))
+            or (method in ("GET", "DELETE") and len(rest) == 2 and rest[0] == "threads")
+            or (method == "POST" and (
+                rest in (["chat"], ["transcribe"], ["speak"], ["voice", "simulate"], ["routines", "detect"])
+                or (len(rest) == 3 and (
+                    (rest[0] == "actions" and rest[2] in {"stage", "execute"})
+                    or (rest[0] == "routines" and rest[2] == "run")
+                ))
+            ))
+        ):
+            return Permission.READ, "MEMBER", None
+        raise _Deny(403, "ROUTE_NOT_ALLOWED", "assistant route is not available")
     if parts == ["health"]:
         return None, None, None
     if parts == ["session"] and method == "GET":
         return Permission.READ, "MEMBER", None
     if parts == ["operations"] and method == "GET":
         return Permission.ADMIN_CONNECTIONS, "ADMIN_ANY", None
+    if method == "GET" and parts in (["activity"], ["activity", "stream"]):
+        return Permission.READ, "ACTIVITY", None  # the handler filters to the jobs this principal may read (streams cannot be post-filtered)
     if parts == ["jobs"] and method == "GET":
         return Permission.READ, "LIST", None
     if parts == ["jobs"] and method == "POST":  # composer: create in the project named by X-Amber-Project
@@ -144,24 +173,33 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
                 return Permission.READ, "LIST_ITEMS_JOB", None
             if rest == ["quarantine"]:
                 return Permission.READ, "LIST_ITEMS_PROJECT", None
-            if rest == ["mcp", "connections"]:
+            if rest in (["mcp", "connections"], ["connectors"]):
                 return Permission.READ, "LIST_CONNECTIONS", None
+            if rest == ["mcp", "tools"]:
+                return Permission.READ, "PROJECT_HDR", None  # tools of the connections in the X-Amber-Project project
             if rest == ["projects"]:
                 return Permission.READ, "LIST_PROJECTS", None
             if rest == ["connections", "health"]:
                 return Permission.ADMIN_CONNECTIONS, "ADMIN_ANY", None  # registry health is global: admins only
+        elif method == "DELETE":
+            if len(rest) == 3 and rest[:2] == ["mcp", "connections"]:
+                return Permission.ADMIN_CONNECTIONS, "mcpconn", rest[2]
         elif method == "POST":
             if rest == ["mcp", "connections"]:
                 return Permission.ADMIN_CONNECTIONS, "PROJECT_HDR", None
             if len(rest) == 4 and rest[:2] == ["mcp", "connections"] and rest[3] == "check":
                 return Permission.ADMIN_CONNECTIONS, "mcpconn", rest[2]
+            if len(rest) == 4 and rest[:2] == ["mcp", "connections"] and rest[3] == "call":
+                return Permission.UPDATE_RECORD, "mcpconn", rest[2]  # write tools are further gated by Unrestricted mode
+            if len(rest) == 4 and rest[0] == "connectors" and rest[2:] == ["oauth", "start"]:
+                return Permission.ADMIN_CONNECTIONS, "PROJECT_HDR", None
             if len(rest) == 3 and rest[0] == "quarantine" and rest[2] in ("assign", "dismiss"):
                 return Permission.UPDATE_RECORD, "quarantine", rest[1]
         raise _Deny(403, "ROUTE_NOT_ALLOWED", "route is not available to tenant-scoped principals")
     if len(parts) >= 2 and parts[0] == "jobs":
         if method == "GET":
             return Permission.READ, "job", parts[1]
-        if method == "POST" and parts[2:] in (["steer"], ["external-events"], ["attachments"]):
+        if method == "POST" and parts[2:] in (["steer"], ["external-events"], ["attachments"], ["kill"]):
             return Permission.UPDATE_RECORD, "job", parts[1]
         if method == "POST" and len(parts) == 5 and parts[2] == "incidents" and parts[4] == "ack":
             return Permission.UPDATE_RECORD, "job", parts[1]
@@ -234,6 +272,9 @@ class IdentityAuth:
         if scope["type"] != "http":
             await send({"type": "websocket.close", "code": 1008})
             return
+        if _is_oauth_callback(scope):
+            await self.app(scope, receive, send)
+            return
         try:
             p = self._authenticate(scope)
         except AuthError:
@@ -266,6 +307,7 @@ class IdentityAuth:
             body = await self._read_body(receive, ATTACHMENT_BODY if upload else VOICE_BODY if path == "/api/assistant/transcribe" else MAX_BODY)
         wrap_send, new_body, register_project, list_filter = send, body, None, None
         actor_project: str | None = None
+        activity_jobs: set[str] | None = None
         if usage_path := _usage_path(path):
             access = self._usage_access(p, scope, usage_path)
             scope["state"] = {**(scope.get("state") or {}), USAGE_STATE: access}
@@ -281,6 +323,10 @@ class IdentityAuth:
                 list_filter = (key, field, allowed)
                 if kind in ("LIST", "LIST_ITEMS_JOB"):
                     self._authorize_project_param(p, scope)
+            elif kind == "ACTIVITY":
+                assert p.user_id
+                self._authorize_project_param(p, scope)
+                activity_jobs = set(self.store.list_resources("job", p.tenant_id, self.store.visible_projects(p.tenant_id, p.user_id)))
             elif kind == "LIST_PROJECTS":
                 assert p.user_id
                 list_filter = ("projects", "project_id", set(self.store.visible_projects(p.tenant_id, p.user_id)))
@@ -298,14 +344,38 @@ class IdentityAuth:
             # #54: who this REST request is, in its own ASGI state (project: X-Amber-Project for creates, else the
             # resource's project); rest.py binds it around its in-process tool call, and only there
             scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, actor_project)}
+            if activity_jobs is not None:
+                scope["state"]["amber_activity_jobs"] = activity_jobs
             if path.startswith("/api/assistant/"):
                 assert p.user_id
                 with self.store.lock:
                     projects = self.store.visible_projects(p.tenant_id, p.user_id)
                     scope["state"]["amber_assistant_jobs"] = set(self.store.list_resources("job", p.tenant_id, projects))
-            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR") and body and not _ATTACHMENT_PATH.fullmatch(path):
+
+                async def authorize_assistant_write(kind: str, resource_id: str | None = None) -> ActorScope:
+                    try:
+                        if kind == "create":
+                            project = self._header_project(p, scope)
+                            self._authorize(p, project, Permission.UPDATE_RECORD)
+                        else:
+                            project = await self._scope_of(p, kind, resource_id or "")
+                            self._authorize(p, project, Permission.APPROVE_ACTION)
+                    except _Deny as exc:
+                        self.store.audit(p.actor, "http.denied", str(exc.status), tenant_id=p.tenant_id,
+                                         detail={"path": path, "method": method, "code": exc.code})
+                        code = "NOT_FOUND" if exc.status == 404 else "PERMISSION_DENIED"
+                        raise EngineError(code, exc.message) from None
+                    return ActorScope(p.actor, p.tenant_id, project)
+
+                def register_assistant_job(job_id: str, project: str) -> None:
+                    self.store.register_resource("job", job_id, p.tenant_id, project)
+
+                scope["state"]["amber_assistant_authorize"] = authorize_assistant_write
+                scope["state"]["amber_assistant_register_job"] = register_assistant_job
+            if kind in ("hitl", "job", "quarantine", "PROJECT_HDR", "mcpconn") and body and not _ATTACHMENT_PATH.fullmatch(path):
                 force = (("resolved_by",) if kind == "hitl" or path.endswith("/reconcile") else ("reviewer",) if kind == "quarantine"
                          else ("connected_by",) if path.endswith("/mcp/connections") else
+                         ("actor",) if path.endswith("/call") else
                          ("assigned_by",) if path.endswith("/owner") else
                          ("requested_by",) if path.endswith("/steer") else ())
                 new_body = self._stamp(p, body, force)

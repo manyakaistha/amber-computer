@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "./brand";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { authHeaders, clearSessionToken, setRuntimeMode, setSessionToken } from "./api";
 import "./session.css";
@@ -21,7 +22,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       setState("signin");
       return false;
     }
-    if (!response.ok) throw new Error("Amber could not verify this session. Check the service and retry.");
+    if (!response.ok) throw new Error(`${PRODUCT_NAME} could not verify this session. Check the service and retry.`);
     const current = await response.json() as Session;
     if (currentRevision !== revision.current) return false;
     if (current.mode !== "identity" && current.mode !== "development") throw new Error("The server returned an invalid session.");
@@ -53,10 +54,10 @@ export function SessionGate({ children }: { children: ReactNode }) {
     } finally { setBusy(false); }
   }
 
-  if (state === "checking") return <main className="session-page" aria-busy="true"><p role="status">Connecting to Amber…</p></main>;
+  if (state === "checking") return <main className="session-page" aria-busy="true"><p role="status">Connecting to {PRODUCT_NAME}…</p></main>;
   if (state === "signin") return <main className="session-page">
     <form className="session-form" onSubmit={signIn}>
-      <p className="session-brand">Amber Computer</p>
+      <p className="session-brand">{PRODUCT_NAME}</p>
       <h1>Sign in to your workspace</h1>
       <p>Use the access credential issued by your administrator. Your project permissions apply to every action.</p>
       <label htmlFor="session-credential">Access credential</label>

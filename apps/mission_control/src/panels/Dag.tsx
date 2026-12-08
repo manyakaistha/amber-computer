@@ -1,12 +1,15 @@
+import { PRODUCT_NAME } from "../brand";
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from "@xyflow/react";
 import type { Edge, Node, NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { Citation, Dag, DagNode, NodeDetail, NodeStatus } from "../types";
-import { Json, STEP_STATUS, stepLabel } from "../ui";
+import { Json, STEP_STATUS, stepLabel, WorkspaceText } from "../ui";
 
-type FlowData = { node: DagNode; selected: boolean };
+import { useDecisionContext } from "./useDecisionContext";
+
+type FlowData = { node: DagNode; selected: boolean; title: string };
 type StatusFlowNode = Node<FlowData, "status">;
 
 const W = 196;
@@ -51,9 +54,8 @@ function StatusNodeView({ data }: NodeProps<StatusFlowNode>) {
   return (
     <div className={`dag-node st-${node.status}${selected ? " is-selected" : ""}`} style={{ width: W, height: H }}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      <div className="dag-node-id" title={node.node_id}>{stepLabel(node.node_id)}</div>
+      <div className="dag-node-id"><WorkspaceText text={data.title} /></div>
       <div className="dag-node-meta">
-        <span className="mono">{node.node_id}</span>
         <span className="dag-node-status">{STEP_STATUS[node.status]}</span>
       </div>
       <Handle type="source" position={Position.Right} isConnectable={false} />
@@ -66,6 +68,7 @@ const nodeTypes = { status: StatusNodeView };
 export const STATUS_ORDER: NodeStatus[] = ["RUNNING", "READY", "WAITING", "PENDING", "STALE", "FAILED", "SUCCEEDED", "SATISFIED", "SKIPPED", "CANCELLED"];
 
 export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: Dag | null; onOpenCitation: (c: Citation) => void }) {
+  const { names } = useDecisionContext(jobId, dag);
   const [graphOpen, setGraphOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => setSelected(null), [jobId]);
@@ -77,7 +80,7 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
     return {
       nodes: dag.nodes.map<StatusFlowNode>((n) => ({
         id: n.node_id, type: "status", position: pos.get(n.node_id) ?? { x: 0, y: 0 },
-        data: { node: n, selected: n.node_id === selected }, draggable: false,
+        data: { node: n, selected: n.node_id === selected, title: stepLabel(n.node_id, names) }, draggable: false,
       })),
       edges: dag.edges.map<Edge>((e) => ({
         id: `${e.from}->${e.to}`, source: e.from, target: e.to, type: "smoothstep",
@@ -85,7 +88,7 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
         className: status.get(e.to) === "STALE" || status.get(e.from) === "STALE" ? "edge-stale" : "",
       })),
     };
-  }, [dag, selected]);
+  }, [dag, names, selected]);
 
   const counts = useMemo(() => {
     const c = new Map<string, number>();
@@ -111,7 +114,7 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
           <div><h2>Live workflow</h2><p className="muted">Expand a phase to see its steps and inspect their evidence.</p></div>
           <span className="pill st-SUCCEEDED">{(dag?.nodes ?? []).filter((n) => ["SUCCEEDED", "SATISFIED"].includes(n.status)).length} of {dag?.nodes.length ?? 0} done</span>
         </header>
-        {!groups.length && <p className="muted">{dag ? "Amber has not created a plan yet." : "Loading workflow…"}</p>}
+        {!groups.length && <p className="muted">{dag ? `${PRODUCT_NAME} has not created a plan yet.` : "Loading workflow…"}</p>}
         <div className="phase-grid">
           {groups.map(({ title, steps }) => (
             <details className="phase" key={title}>
@@ -126,7 +129,7 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
               </summary>
               <ul className="plain">
                 {steps.map((n) => <li key={n.node_id}><button className={`step-btn st-${n.status}`} aria-pressed={selected === n.node_id} onClick={() => setSelected(n.node_id)}>
-                  {stepLabel(n.node_id)} <span>{STEP_STATUS[n.status]}</span>
+                  <WorkspaceText text={stepLabel(n.node_id, names)} /> <span>{STEP_STATUS[n.status]}</span>
                 </button></li>)}
               </ul>
             </details>
@@ -150,13 +153,13 @@ export function DagPanel({ jobId, dag, onOpenCitation }: { jobId: string; dag: D
           </div>}
         </details>
       </section>
-      {selected && <NodeDrawer jobId={jobId} nodeId={selected} status={dag?.nodes.find((n) => n.node_id === selected)?.status} onClose={() => setSelected(null)} onOpenCitation={onOpenCitation} />}
+      {selected && <NodeDrawer jobId={jobId} nodeId={selected} title={stepLabel(selected, names)} status={dag?.nodes.find((n) => n.node_id === selected)?.status} onClose={() => setSelected(null)} onOpenCitation={onOpenCitation} />}
     </div>
   );
 }
 
-function NodeDrawer({ jobId, nodeId, status, onClose, onOpenCitation }: {
-  jobId: string; nodeId: string; status?: NodeStatus; onClose: () => void; onOpenCitation: (c: Citation) => void;
+function NodeDrawer({ jobId, nodeId, title, status, onClose, onOpenCitation }: {
+  jobId: string; nodeId: string; title: string; status?: NodeStatus; onClose: () => void; onOpenCitation: (c: Citation) => void;
 }) {
   const [detail, setDetail] = useState<NodeDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -169,11 +172,10 @@ function NodeDrawer({ jobId, nodeId, status, onClose, onOpenCitation }: {
   }, [jobId, nodeId, status]);
 
   return (
-    <aside className="drawer" aria-label={`Node ${nodeId}`}>
+    <aside className="drawer" aria-label="Workflow step">
       <header className="drawer-head">
         <div>
-          <h3>{stepLabel(nodeId)}</h3>
-          <div className="muted mono">{nodeId}</div>
+          <h3><WorkspaceText text={title} /></h3>
         </div>
         <div className="row">{status && <span className={`pill st-${status}`}>{STEP_STATUS[status]}</span>}<button className="btn ghost" onClick={onClose} aria-label="Close node drawer">Close</button></div>
       </header>
@@ -196,7 +198,8 @@ function NodeDrawer({ jobId, nodeId, status, onClose, onOpenCitation }: {
                 </li>
               ))}
             </ul>
-            <details className="inspect"><summary>Technical proof</summary>
+            <details className="inspect"><summary>Details</summary>
+            <p className="mono">{nodeId}</p>
             <dl className="kv">
               <dt>attempt</dt><dd className="num">{detail.node.attempt} / {detail.node.max_attempts}</dd>
               <dt>fingerprint</dt><dd className="mono">{detail.node.input_fingerprint?.slice(0, 16) ?? "-"}</dd>

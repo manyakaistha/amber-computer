@@ -4,6 +4,26 @@ import { Resource, useAsync } from "../resilience";
 import { Icon } from "../shell/Icon";
 import type { JobFile } from "../types";
 
+const NAMED: Record<string, string> = {
+  recommend: "Recommendation",
+  level_bids: "Bid comparison",
+  schedule_risk: "Schedule risk",
+  quote: "Quote",
+};
+
+/** Plain-language document name; the system name stays available as a tooltip. */
+export function documentName(logical: string): string {
+  if (!logical.startsWith("node:")) return logical;
+  const [kind, ...rest] = logical.slice(5).split(":");
+  const base =
+    NAMED[kind] ??
+    kind.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+  const subject = rest
+    .map((part) => part.replace(/^V-([A-Z])$/, "Supplier $1"))
+    .join(" · ");
+  return subject ? `${base} · ${subject}` : base;
+}
+
 export function JobFiles({
   jobId,
   version,
@@ -61,7 +81,7 @@ export function JobFiles({
           );
           const filtered = rows
             .filter((file) =>
-              file.logical_name.toLowerCase().includes(query.toLowerCase()),
+              `${file.logical_name} ${documentName(file.logical_name)}`.toLowerCase().includes(query.toLowerCase()),
             )
             .sort((a, b) => b.created_at.localeCompare(a.created_at));
           return (
@@ -71,7 +91,7 @@ export function JobFiles({
                   <li key={file.artifact_id}>
                     <Icon name="file" />
                     <div>
-                      <strong>{file.logical_name}</strong>
+                      <strong title={file.logical_name}>{documentName(file.logical_name)}</strong>
                       <small>
                         Revision {file.revision} ·{" "}
                         {Math.ceil(file.byte_size / 1024)} KB
