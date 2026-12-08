@@ -69,7 +69,8 @@ def main() -> int:
         run("compose", uvr + ["--with", "opencv-python-headless", "--with", "numpy", "--with", "pyyaml", "python",
                               "-I", "video/compose.py", "--run", str(rd)])
     if "verify" in todo:
-        run("verify", uvr + ["--with", "faster-whisper", "--with", "opencv-python-headless", "--with", "numpy",
+        # faster-whisper 1.2.1 passes metadata_errors to av.open, which PyAV 19 removed.
+        run("verify", uvr + ["--with", "faster-whisper", "--with", "av==15.1.0", "--with", "opencv-python-headless", "--with", "numpy",
                              "python", "-I", "video/verify.py", "--run", str(rd)])
     latest = ROOT / "var/video/latest"
     if latest.is_symlink():
