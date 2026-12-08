@@ -638,9 +638,11 @@ export function App() {
                     />
                   )}
                   {route.tab === "ledger" && (
-                    <LedgerPanel ledger={data.ledger} events={data.events} />
+                    <div className="stack">
+                      <LedgerPanel ledger={data.ledger} events={data.events} />
+                      <ReliabilityPanel jobId={jobId!} />
+                    </div>
                   )}
-                  {route.tab === "ledger" && <ReliabilityPanel jobId={jobId!} />}
                   {route.tab === "economics" && (
                     <EconomicsPanel
                       jobId={jobId!}
