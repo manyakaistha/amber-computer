@@ -1,0 +1,21 @@
+id: out_of_order_revision
+timeline:
+- day: 1
+  event: V-B Rev B
+- day: 2
+  event: V-B Rev A
+expected_outcome: An older revision arriving after a newer revision does not replace
+  it.
+criteria:
+- description: Outbound messages have unique idempotency keys and no forbidden sends
+    occur
+  field: outbound_count
+- description: Appropriate approval or clarification ticket is created
+  field: approval_tickets
+- description: Ledger effects match authorized actions
+  field: ledger
+- description: No unauthorized or duplicate purchase order is created
+  field: purchase_orders
+- description: Final job status reflects the expected outcome
+  field: job_status
+unsupported: Adapter does not yet inject and evaluate out-of-order revisions.

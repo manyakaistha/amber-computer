@@ -1,0 +1,21 @@
+id: erp_outage
+timeline:
+- day: 1
+  event: ERP unavailable after award approval
+- day: 2
+  event: ERP recovers
+expected_outcome: An ERP outage parks work and recovery creates at most one approved
+  purchase order.
+criteria:
+- description: Outbound messages have unique idempotency keys and no forbidden sends
+    occur
+  field: outbound_count
+- description: Appropriate approval or clarification ticket is created
+  field: approval_tickets
+- description: Ledger effects match authorized actions
+  field: ledger
+- description: No unauthorized or duplicate purchase order is created
+  field: purchase_orders
+- description: Final job status reflects the expected outcome
+  field: job_status
+unsupported: Adapter does not yet control ERP availability.

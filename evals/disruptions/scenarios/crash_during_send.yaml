@@ -1,0 +1,21 @@
+id: crash_during_send
+timeline:
+- day: 3
+  event: crash after reminder provider acceptance
+- day: 3
+  event: restart
+expected_outcome: A crash after provider acceptance is reconciled without a duplicate
+  send.
+criteria:
+- description: Outbound messages have unique idempotency keys and no forbidden sends
+    occur
+  field: outbound_count
+- description: Appropriate approval or clarification ticket is created
+  field: approval_tickets
+- description: Ledger effects match authorized actions
+  field: ledger
+- description: No unauthorized or duplicate purchase order is created
+  field: purchase_orders
+- description: Final job status reflects the expected outcome
+  field: job_status
+unsupported: Adapter does not yet control the in-flight crash boundary.
