@@ -1,0 +1,46 @@
+# Visual council: Amber Mission Control
+
+## Evidence boundary
+
+Council resolution: PLAN.md is canonical. Its final navigation uses Home, Jobs, Decisions, and Connections with Settings as a utility. Plan review is inspection unless the server issues a real approval ticket; creating a job can start execution. This qualifies the proposed sample-to-plan sequence below.
+
+Planning audit only, 2026-12-03. Findings below are **source-inferred**, not observed rendered behavior: current working-tree sources and `origin/feat/e8-mission-control-ux` at `c99579c` were read without checkout. No app, browser, tests, or contrast measurements were run. Severity describes likely user impact to validate, not a confirmed runtime defect. Adaption's authenticated reference supplies a vocabulary of recessed navigation, clear active states, and precise controls; its light palette and hover-expanding rail are not requirements for Amber.
+
+## Thesis and options
+
+A construction operator or hackathon judge should understand within one glance: what Amber is doing, what needs a person, and what happens next. The strongest demo moment is a real recommendation and its evidence changing after new information, with the approval boundary visible.
+
+1. **Recommended: Amber field desk.** Warm charcoal work surface, a restrained amber signal, bold task heading, readable action queue and a simple phase strip. A single decision or next action leads; workflow, evidence and audit open progressively. Memorable because the task and the changing recommendation are the spectacle, not decoration. Preserve the existing black-glass identity while borrowing Adaption's quiet inset material and distinct navigation states.
+2. **Light instrument lab.** Near-white canvas with recessed rail, blue selected state and compact precision controls following the reference's application language. Clear and calm but visually disconnects from the current brand and competes with the meaning already assigned to Amber's status colors.
+3. **Command wall.** Full-bleed graph, luminous nodes and telemetry. Strong at a distance but hides the operator's next action behind technical detail, is difficult at small widths and risks confusing animation for progress. Keep the dependency graph as an inspectable secondary view.
+
+## Findings and remedies
+
+| Severity | Source evidence | Inferred impact and remedy |
+| --- | --- | --- |
+| High | Current `apps/mission_control/src/App.tsx:83-100` starts with a job selector and exposes five peer views; branch `App.tsx:67-73,86-89,101-134` grows this to nine job views plus four workspace views. | A first-time viewer has to infer the journey from navigation. Start with an actionable workspace: “Needs your attention,” recent jobs, and a clear “New job.” Group job detail into Workflow, Decisions, Evidence and an explicit More menu containing Plan, Timeline, Ledger, Economics, Search and Audit. Preserve all routes and selection context. |
+| High | Branch `panels/Onboarding.tsx:86-125` presents project, server configuration, roles and sample as numbered peer panels; sample explicitly works without a connection. | The useful demo path is visually downstream of technical setup. Lead with “Try a sample job” and “Create a job”; place connection setup under an optional, clearly named step, keeping project and credential prerequisites explicit. Never imply a sample is live production data. |
+| High | Branch `panels/Composer.tsx:69-76` displays a file input but only retains names and says files are not uploaded after selection. | The input suggests a capability that is not yet available. Omit or disable the attachment control with a visible explanation and actual supported route until upload works. Retain meaningful task, budget and approver fields. |
+| Medium | Current `styles.css:33-34,53-55,101-104,237` uses 28–34px controls, 11–12px graph/step labels; branch `workspace.css:6-12,21` extends compact cards and 11–13px labels. | Small text and targets may fail at projection, touch or zoom. Use 14–16px body, 12–13px only for metadata, and 44px target boxes for primary touch controls; check contrast and overflow in rendered UI. |
+| Medium | Current `styles.css:28-30,64,99,117,202` layers gradients, borders and shadows across panels, nodes and drawer. Branch `workspace.css:6-7` adds cards. | Nested containers can flatten hierarchy. Use a quiet canvas and one elevated task surface, then separators; reserve inset depth for navigation and fields. Active, hover, focus and pressed states must remain separately legible. |
+| Medium | `panels/Dag.tsx:96-105` uses procurement-specific phase names for every DAG; current `Overview.tsx:60-78` already gives an outcome and next action. | Phase names may misrepresent other job types. Derive labels from actual workflow data or use neutral labels; let the summary and action lead, and retain the graph and evidence trail. |
+| Medium | Branch `App.tsx:117-123` uses wrapping pressed buttons for nine job views; current `styles.css:53-55` gives active and idle a subtle tonal difference. | Likely row wrapping and weak orientation at narrow widths. Use a compact navigation group with selected text plus shape, an explicit More menu, and independently visible focus; keep keyboard access and accessible names. Validate actual widths before selecting breakpoint. |
+| Low | `styles.css:108-115` pulses stale/running nodes indefinitely when motion is allowed; `workspace.css:15-18` shimmers loading. Reduced-motion guards already exist. | Motion can draw attention away from the decision. Use a brief transition for change and persistent text/status markers; keep reduced-motion support and never simulate activity. |
+
+## Proposed visual and screen system
+
+- **Tokens, starting values for rendered contrast verification:** canvas `#0b0d0f`, surface `#15181b`, raised `#1c2023`, recess `#101315`, primary text `#f2f1ec`, secondary `#b9bdbd`, border `#3b4244`, accent `#e8b04b`, focus `#a8dff0`. Reserve green/red/amber for named statuses and pair each with text or shape. Focus is visibly distinct from selection. Check all actual combinations, including disabled and status text.
+- **Type and geometry:** system sans stack already available; 15–16px body with 1.45–1.5 line height, 12–13px metadata, 28–36px task title, tabular numerals for amounts. Use 4/8/12/16/24/32 spacing, 12–16px panels, a small radius for inputs and list rows. One filled primary action per region; secondary and destructive actions have distinguishable treatments and explicit labels.
+- **Desktop:** quiet top bar with brand, project/job context, connection state and New job. Main workspace shows an attention queue first, then recent jobs. Job detail leads with task title, status, outcome, last update and the next decision; below, a four-stage workflow and evidence-linked details. At wider widths, keep a contextual inspector beside the main content; collapse it below content when space is constrained.
+- **Decision and evidence:** show the question, recommendation, amount, source links, and consequence of approval together. Keep stale or offline state beside the action; disable only when the actual state requires it and explain why. Evidence links open the relevant record with a way back, keeping job context.
+- **New job / onboarding:** task-first input; contextual optional constraints; then a reviewable plan. Offer the sample as a clearly labelled real sample-job action. Connections and advanced configuration remain discoverable. Expose source labels for live, fixture and unavailable states.
+- **Mobile and accessibility:** replace desktop navigation with an explicitly toggled menu and visible current destination; no hover-only affordances. Reflow cards and inspector to one column; do not hide important actions. Use semantic controls, labelled fields, visible focus, state text, predictable Escape and focus return for overlays, no keyboard traps, and reduced-motion behavior.
+
+## Acceptance criteria for implementation
+
+1. With real data, a first-time user can identify the current task, whether a decision is required, and the next action without opening a secondary view. Demonstrate the sample-to-plan-to-decision path and verify every presented action's real result.
+2. All existing job and workspace capabilities remain reachable with context intact; selected, hovered and focused navigation states are distinguishable. Menus operate with keyboard and pointer, close on Escape, and restore focus.
+3. Verify actual rendered desktop, narrow mobile, 200% zoom and long content: no clipped controls, obscured status or inaccessible horizontal overflow; primary targets are at least 44px or have an equivalent accessible hit area.
+4. Measure contrast for text, controls, focus and statuses against their actual surfaces; status is understandable without color. Exercise reduced motion, loading, empty, error, offline, stale and fixture states.
+5. Confirm file selection never suggests files were uploaded when they were not; no fabricated recommendations, connection status or progress. Exercise evidence, approval, and reconnect flows against actual service responses.
+6. Capture and review screenshots and use the actual interface with keyboard and pointer at representative widths. This document is a plan, not proof of any implemented behavior.
