@@ -17,6 +17,7 @@ from amber_harness.events import (
     DONE, DuplicateEvent, canonical, emit, fold, projection_snapshot, refresh_job_status, sha256_hex, state_hash,
 )
 from amber_harness import receipts
+from amber_harness.clock import parse_iso
 from amber_harness.graph import Dag, load_dag, validate_plan
 from amber_harness.ids import hitl_id_for, wait_id_for
 
@@ -370,9 +371,17 @@ def suspend_on_wait(c: sqlite3.Connection, job_id: str, node_id: str, *, wait_id
               (job_id, node_id))
     proj: list[dict[str, Any]] = []
     if hitl is not None and not c.execute("SELECT 1 FROM hitl_requests WHERE hitl_id=?", (hitl["id"],)).fetchone():
+        if (d := hitl.get("delegates")) is not None and not _expire_for_delegation(c, job_id, node_id, d):
+            # The primary ticket was decided before its deadline closed: no delegate. Re-run to read that decision.
+            emit(c, job_id, "NODE_WOKEN", node_id=node_id, payload={"wait_id": wait_id, "reason": "primary_decided"},
+                 proj=[{"t": "node", "id": node_id, "status": "READY"}])
+            refresh_job_status(c, job_id)
+            return "READY"
         emit(c, job_id, "HITL_OPENED", node_id=node_id,
              payload={"hitl_id": hitl["id"], "trigger_type": hitl["trigger_type"], "severity": hitl["severity"],
-                      "title": hitl["title"]},
+                      "title": hitl["title"], **({"expires_at": hitl["expires_at"]} if hitl.get("expires_at") else {}),
+                      **({"delegated_from": hitl["delegates"]["hitl_id"], "assigned_to": hitl["delegates"]["to"]}
+                         if hitl.get("delegates") else {})},
              proj=[{"t": "hitl", "status": "OPEN", **hitl}])
     existing = c.execute("SELECT status FROM waits WHERE wait_id=?", (wait_id,)).fetchone()
     evs = _matching_events(c, job_id, spec)
@@ -392,6 +401,24 @@ def suspend_on_wait(c: sqlite3.Connection, job_id: str, node_id: str, *, wait_id
     refresh_job_status(c, job_id)
     maybe_checkpoint(c, job_id, force=True)
     return "WAITING"
+
+
+DELEGATION_ACTOR = "system:approval-delegation"
+
+
+def _expire_for_delegation(c: sqlite3.Connection, job_id: str, node_id: str, d: dict[str, Any]) -> bool:
+    """Absent approver (approval_policy): mark the primary ticket EXPIRED, naming the delegate and the delegated ticket.
+    Runs in the transaction that opens the delegated ticket. False when the primary is no longer OPEN."""
+    t = c.execute("SELECT status, expires_at FROM hitl_requests WHERE hitl_id=?", (d["hitl_id"],)).fetchone()
+    if t is None or t["status"] != "OPEN":
+        return False
+    resolution = {"decision": None, "expired": True, "deadline": t["expires_at"], "delegated_to": d["to"],
+                  "delegated_ticket": d["ticket"], "resolved_by": DELEGATION_ACTOR}
+    emit(c, job_id, "HITL_RESOLVED", node_id=node_id,
+         payload={"hitl_id": d["hitl_id"], "status": "EXPIRED", "resolution": resolution},
+         proj=[{"t": "hitl", "id": d["hitl_id"], "status": "EXPIRED", "resolution": resolution,
+                "resolved_by": DELEGATION_ACTOR}], actor=DELEGATION_ACTOR)
+    return True
 
 
 def wake_matching_waits(c: sqlite3.Connection, job_id: str, seq: int) -> list[str]:
@@ -489,6 +516,24 @@ def actor_label(resolved_by: str) -> str:
     return resolved_by if resolved_by.startswith("script:") else f"human:{resolved_by}"
 
 
+def _check_delegation(t: sqlite3.Row, resolved_by: str, now: str | None) -> None:
+    """Absent-approver rules (approval_policy): a primary ticket whose decision deadline has passed, or that was
+    already delegated (EXPIRED), refuses every decision; a delegated ticket accepts only its assignee."""
+    if t["status"] == "EXPIRED":
+        r = json.loads(t["resolution"]) if t["resolution"] else {}
+        raise EngineError("CONFLICT", f"ticket {t['hitl_id']} EXPIRED: no decision by {r.get('deadline') or t['expires_at']}; "
+                                      f"it was delegated to {r.get('delegated_to')} as {r.get('delegated_ticket')}, "
+                                      "so this late decision is refused")
+    if t["status"] == "OPEN" and t["expires_at"] and now and parse_iso(now) >= parse_iso(t["expires_at"]):
+        raise EngineError("CONFLICT", f"ticket {t['hitl_id']}: the decision window closed at {t['expires_at']}; it is being "
+                                      "delegated to the backup approver, so this late decision is refused")
+    diff = json.loads(t["proposed_diff"]) if t["proposed_diff"] else None
+    assigned = (diff.get("approval_delegation") or {}).get("assigned_to") if isinstance(diff, dict) else None
+    if t["status"] == "OPEN" and assigned and resolved_by != assigned:
+        raise EngineError("CONFLICT", f"ticket {t['hitl_id']} was delegated to {assigned}; a decision by {resolved_by} "
+                                      "is refused")
+
+
 def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, decision: str, resolved_by: str,
                  option_id: str | None = None, comment: str | None = None,
                  constraint_patch: dict[str, Any] | None = None, now: str | None = None,
@@ -499,6 +544,7 @@ def resolve_hitl(c: sqlite3.Connection, *, hitl_id: str, decision_nonce: str, de
         raise EngineError("NOT_FOUND", f"ticket {hitl_id} not found")
     if t["status"] == "SUPERSEDED" or not secrets.compare_digest(t["decision_nonce"], decision_nonce):
         raise EngineError("STALE_NONCE", f"ticket {hitl_id} is {t['status']}; the decision nonce is no longer valid")
+    _check_delegation(t, resolved_by, now)
     if t["status"] != "OPEN":
         raise EngineError("CONFLICT", f"ticket {hitl_id} already {t['status']}")
     if decision not in HITL_DECISIONS:

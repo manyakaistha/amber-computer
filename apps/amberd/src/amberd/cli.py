@@ -23,6 +23,7 @@ from typing import Any
 from amber_connectors_sdk.protocols import ConnectorUnavailable
 from amber_connectors_sdk.sandbox_mail import SandboxMail
 from amber_connectors_sdk.tools import ToolFailure
+from amber_harness import approval_policy
 from amber_harness.clock import FileClock
 from amber_harness.engine import Engine
 from amber_harness.nodes import BUILTIN_HANDLERS
@@ -117,6 +118,7 @@ async def serve(a: argparse.Namespace) -> None:
     clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
                     clock=clock, pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
+    engine.approval_delegation = approval_policy.load(cfg / "policy.yaml")  # absent file/section = off
     identity_gate = install_identity(engine)
     if identity_gate is not None:
         log.warning("amberd identity wired: per-actor plan authority, mandate gate at dispatch, project model budgets")
