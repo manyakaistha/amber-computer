@@ -33,6 +33,22 @@ Dry-run of exactly this mode (no network): `uv run --all-packages python scripts
 This proves Amber's email server works against **real** mailboxes: send, crash, reconcile without resending, receive a reply
 exactly once. The same flow runs offline against a local TLS SMTP/IMAP server with `--dry-run` (see "Dry run").
 
+## Live result (2026-12-08, single-mailbox mode)
+
+One live run of `scripts/verify_live_mail.py --single-account-file <one Gmail account with an app password>` against
+real Gmail (imap.gmail.com:993 / smtp.gmail.com:465) at commit e5ace9d: **PASS 14/14** (C01-C13 and C15; C14 is the
+dry-run send count and does not apply live). What it showed on real Gmail:
+
+- The daemon was SIGKILLed after Gmail accepted the RFQ. On restart the journal said SUBMITTING, and reconciliation found
+  the message in `[Gmail]/Sent Mail` by Message-ID and marked it SENT with no second send (C05-C07).
+- Exactly one RFQ reached the vendor plus-address, with its Message-ID preserved (C08, C09).
+- The vendor reply (with a PDF quote) was stored once across two polls and a restart, threaded to the RFQ by
+  In-Reply-To; Amber's own RFQ copy in the shared inbox was skipped (C11-C13). The attachment matched byte for byte.
+- Gmail rewrote the reply's From to the base address; matching by In-Reply-To still worked.
+- The password appears in no log, journal or report (C15).
+
+One run only. The two-mailbox mode has not been run live.
+
 ## Which mail path to use
 
 | path | what it is | credential | used for the first live test? |
