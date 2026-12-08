@@ -8,11 +8,12 @@ import { ConnectorLogo } from "../settings/ConnectorLogo";
 import { decisionNeeded, workspaceCopy, WorkspaceText, workspaceTime } from "../ui";
 import { ActionCard, ReceiptView } from "./ActionCard";
 import {
-  AssistantError, call, isReview, post, summaryOf, supplierNamesFor, transcribe,
+  AssistantError, call, isReview, UNAVAILABLE, post, summaryOf, supplierNamesFor, transcribe,
   type Brief, type ChatAction, type Context, type InputMode, type Reply,
   type Routine, type StoredMessage, type Suggestion, type Thread,
 } from "./assistant";
 import { ArrowDownGlyph, CircleButton, StopGlyph } from "./CircleButton";
+import { ConnectModelLink } from "./ConnectModelLink";
 import { useVoiceSession } from "./useVoiceSession";
 import { VoicePill } from "./VoicePill";
 import { VoiceSim } from "./VoiceSim";
@@ -465,7 +466,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
       const errorMessage = abort.signal.aborted
         ? "Response stopped."
         : error instanceof AssistantError && error.status === 503
-          ? `${PRODUCT_NAME} can’t answer right now.`
+          ? UNAVAILABLE
           : (error as Error).message;
       patch((s) => ({ ...s, turns: s.turns.map((t) => t.id === turn.id ? { ...t, error: errorMessage } : t) }));
       if (!abort.signal.aborted && error instanceof AssistantError && error.code === "STALE") {
@@ -723,7 +724,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
                   </div>
                 ) : turn.error ? (
                   <div className="chat-error" role="alert">
-                    <p>{turn.error}</p>
+                    <p>{turn.error}{turn.error === UNAVAILABLE && <> <ConnectModelLink /></>}</p>
                     <button type="button" className="btn small" disabled={pending} onClick={() => void send(turn.question, turn.inputMode, turn, turn.routine)}>Retry</button>
                   </div>
                 ) : <p className="assistant-working" role="status"><span className="working-dot" />Reading your workspace…</p>}
@@ -810,7 +811,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
             : <CircleButton size="send" tone="primary" type="submit" className="chat-send" disabled={!session.draft.trim() || !available} aria-label="Send message"><Icon name="send" /></CircleButton>}
         </div>
         {(!available || voice.error || brief?.status?.voice.available === false) && <p className="composer-note chat-error" role="status">
-          {!available ? `${PRODUCT_NAME} can’t answer right now` : voice.error || "Voice is unavailable"}
+          {!available ? <ConnectModelLink /> : voice.error || "Voice is unavailable"}
         </p>}
       </form>
       <VoiceSim disabled={busy || !available} onSay={(said) => { voiceCleanup.current.stopSpeaking(); sendVoice.current(said); }} />

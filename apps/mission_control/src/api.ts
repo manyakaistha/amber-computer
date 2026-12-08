@@ -210,6 +210,35 @@ export const usage = {
   }),
 };
 
+// ---- Model connections (amberd: /api/settings/model-connection). The API key is write-only: GET returns last4 only.
+export type ModelConnectionId = "claude_cli" | "anthropic_key" | "codex";
+export type ModelConnectionOption = {
+  id: ModelConnectionId; label: string; needs: string; models: string[]; default_model: string;
+  installed?: boolean; key?: { configured: boolean; last4: string | null };
+};
+export type ModelConnectionState = {
+  active: { provider: ModelConnectionId | null; model: string | null; source: "settings" | "environment" | null;
+    updated_by: string | null; updated_at: number | null };
+  available: boolean;
+  connections: ModelConnectionOption[];
+};
+export type ModelConnectionTest = {
+  ok: boolean; provider: string; model: string; latency_ms: number; error: string | null;
+  usage: { input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number } | null;
+  login: { checked: boolean; logged_in: boolean | null; detail: string };
+};
+export type ModelConnectionUpdate = { provider?: ModelConnectionId | null; model?: string; api_key?: string; remove_key?: true };
+const MODEL_CONNECTION = "/api/settings/model-connection";
+export const modelConnection = {
+  get: () => request<ModelConnectionState>(MODEL_CONNECTION),
+  save: (body: ModelConnectionUpdate) => request<ModelConnectionState>(MODEL_CONNECTION, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }),
+  test: (provider: ModelConnectionId, model: string) => request<ModelConnectionTest>(`${MODEL_CONNECTION}/test`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider, model }),
+  }),
+};
+
 // GET /api/jobs/{id}/story (amber_harness.story): typed timeline grouped by simulated day.
 export type StoryEntry = {
   id: string; kind: string; seq: number | null; title: string; detail: string; badges: string[]; badge_labels: string[];

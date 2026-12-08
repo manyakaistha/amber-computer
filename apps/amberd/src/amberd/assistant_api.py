@@ -98,6 +98,20 @@ class AssistantApi:
         self.initialized = False
         self.job_creates = asyncio.Lock()
         self._turns: dict[str, dict] = {}
+        from amberd.model_connection import ModelConnectionApi
+
+        self.connections = ModelConnectionApi(self)
+
+    async def record_usage(self, name: str, usage: Any, duration_ms: int) -> None:
+        """Chat and connection-test token usage as an LLM span, so it shows on Settings -> Usage & spend (CLI
+        subscription calls are priced as imputed, API-key calls as billed, by ``SpanRecorder.observe_llm``)."""
+        spans = getattr(self.api.engine, "spans", None)
+        if spans is None or usage is None:
+            return
+        try:
+            await spans.observe_llm("assistant", name, usage, duration_ms)
+        except Exception as exc:  # usage accounting must never break a reply
+            log.warning("Could not record assistant usage: %s", type(exc).__name__)
 
     def abort_turns(self, job_id) -> list[dict]:
         """Abort every in-flight chat generation about ``job_id`` (the job is dead for everyone)."""
@@ -220,7 +234,7 @@ class AssistantApi:
                 self.api.identity_store.audit(by, "assistant.unrestricted_mode", "ON" if on else "OFF", tenant_id=tenant,
                                               detail={"previous": before["unrestricted"], "acknowledged": acknowledged})
             row = await self.store.read(lambda c: db.setting(c, tenant, autonomy.KEY))
-        status = assistant_status()["chat"]
+        status = assistant_status(False, await self.connections.current(request))["chat"]
         return JSONResponse(autonomy.view(row) | {"models": status["models"], "provider": status["provider"]})
 
     def auto_actor(self, actor):
@@ -310,7 +324,14 @@ class AssistantApi:
         results go back to the model for at most two more passes; other write calls become proposals."""
         context, seen = snap, set()
         for extra in range(3):
-            reply = await asyncio.wait_for(generate_reply(message, history, context), 95)
+            connection = await self.connections.current(request)  # read per turn: a Settings switch applies at once
+            started = asyncio.get_running_loop().time()
+            chosen = {"connection": connection} if connection else {}  # nothing saved: the environment decides
+            reply = await asyncio.wait_for(generate_reply(message, history, context, **chosen), 95)
+            usage = reply.pop("_usage", None)
+            if usage is not None:
+                await self.record_usage(f"assistant.chat.{reply.get('provider')}", usage,
+                                        int((asyncio.get_running_loop().time() - started) * 1000))
             final, ran = extra == 2, []
             for intent in reply.get("intents", []):
                 call = connector_call(intent, snap)
@@ -776,7 +797,7 @@ class AssistantApi:
                 )
                 if k in snap
             }
-            | {"status": assistant_status(on) | {"unrestricted": on}}
+            | {"status": assistant_status(on, await self.connections.current(request)) | {"unrestricted": on}}
         )
 
     async def threads(self, request):

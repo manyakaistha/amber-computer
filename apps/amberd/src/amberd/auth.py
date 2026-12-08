@@ -152,6 +152,13 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
         ):
             return Permission.READ, "MEMBER", None
         raise _Deny(403, "ROUTE_NOT_ALLOWED", "assistant route is not available")
+    if parts[:2] == ["settings", "model-connection"]:  # Settings -> Model connections: changing or testing is admin-only
+        if method == "GET" and parts == ["settings", "model-connection"]:
+            return Permission.READ, "MEMBER", None
+        if (method == "PUT" and parts == ["settings", "model-connection"]) or (
+                method == "POST" and parts == ["settings", "model-connection", "test"]):
+            return Permission.ADMIN_CONNECTIONS, "ADMIN_ANY", None
+        raise _Deny(403, "ROUTE_NOT_ALLOWED", "settings route is not available")
     if parts == ["health"]:
         return None, None, None
     if parts == ["session"] and method == "GET":
@@ -284,7 +291,7 @@ class IdentityAuth:
             if p.legacy:
                 if _usage_path(scope["path"]):
                     scope["state"] = {**(scope.get("state") or {}), USAGE_STATE: UsageAccess(p.actor, "default", None, True)}
-                if scope["path"].startswith("/api/assistant/"):
+                if scope["path"].startswith(("/api/assistant/", "/api/settings/")):
                     scope["state"] = {**(scope.get("state") or {}), STATE_KEY: ActorScope(p.actor, p.tenant_id, None)}
                 await self.app(scope, receive, send)
                 return

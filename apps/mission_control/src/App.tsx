@@ -57,7 +57,7 @@ type Area =
   | "new";
 const AREAS: Area[] = ["chat", "jobs", "detail", "actions", "activity", "settings", "new"];
 // Old deep links: ?view=connections and ?view=setup now open the matching Settings section.
-const LEGACY_SETTINGS: Record<string, SettingsSection> = { connections: "connections", setup: "setup", connectors: "connectors", autonomy: "autonomy", usage: "usage" };
+const LEGACY_SETTINGS: Record<string, SettingsSection> = { connections: "connections", setup: "setup", connectors: "connectors", autonomy: "autonomy", usage: "usage", models: "models" };
 const TABS: Tab[] = [
   "summary",
   "dag",
@@ -125,7 +125,7 @@ export function App() {
   visited.current.add(route.area);
   const go = useCallback(
     (
-      target: Area | "connections" | "setup" | "connectors" | "autonomy" | "usage",
+      target: Area | "connections" | "setup" | "connectors" | "autonomy" | "usage" | "models",
       job = route.job,
       tab: Tab = "summary",
       request: string | null = null,
@@ -855,8 +855,9 @@ export function App() {
                 ["autonomy", "Unrestricted mode", "bolt", "Settings"],
                 ["connections", "Service health", "connect", "Settings"],
                 ["usage", "Usage & spend", "chart", "Settings"],
+                ["models", "Model connections", "model", "Settings"],
                 ["setup", "Workspace setup", "settings", "Settings"],
-              ] as [Area | "connections" | "setup" | "connectors" | "autonomy" | "usage", string, string, string][]
+              ] as [Area | "connections" | "setup" | "connectors" | "autonomy" | "usage" | "models", string, string, string][]
             ).filter(([, name]) => name.toLowerCase().includes(needle));
             const matches = jobs.filter((j) => jobTitle(j).toLowerCase().includes(needle));
             return (

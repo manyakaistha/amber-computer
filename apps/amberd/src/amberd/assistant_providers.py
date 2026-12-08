@@ -145,7 +145,24 @@ def chat_models(provider: str | None) -> dict[str, str | None]:
     return {"standard": None, "unrestricted": None}
 
 
-def assistant_status(unrestricted: bool = False) -> dict[str, Any]:
+# Chat connections chosen in Settings -> Model connections (stored by amberd.model_connection).
+CONNECTION_PROVIDERS = ("claude_cli", "anthropic_key", "codex")
+
+
+def connection_status(connection: dict | None) -> dict[str, Any] | None:
+    """Chat status for a saved connection; None when nothing is saved (the environment then decides)."""
+    if not connection or connection.get("provider") not in CONNECTION_PROVIDERS:
+        return None
+    provider, model = connection["provider"], connection.get("model")
+    available = (bool(shutil.which("claude")) if provider == "claude_cli"
+                 else bool(shutil.which("codex")) if provider == "codex"
+                 else bool(connection.get("api_key")))
+    return {"available": bool(available and model), "provider": provider, "model": model,
+            "models": {"standard": model, "unrestricted": model}, "source": "settings"}
+
+
+def assistant_status(unrestricted: bool = False, connection: dict | None = None) -> dict[str, Any]:
+    saved = connection_status(connection)
     selected = os.getenv("AMBER_ASSISTANT_PROVIDER", "").strip().lower()
     provider = selected or (
         "router" if os.getenv("AMBER_LLM_PROVIDERS", "").strip() else None
@@ -165,13 +182,10 @@ def assistant_status(unrestricted: bool = False) -> dict[str, Any]:
         or (voice == "groq" and bool(os.getenv("GROQ_API_KEY")))
         or (voice == "local" and importlib.util.find_spec("faster_whisper") is not None)
     )
+    chat = saved or {"available": bool(chat_available), "provider": provider, "model": model, "models": models,
+                     "source": "environment" if provider else None}
     return {
-        "chat": {
-            "available": bool(chat_available),
-            "provider": provider,
-            "model": model,
-            "models": models,
-        },
+        "chat": chat,
         "voice": {"available": bool(voice_available), "provider": voice or None},
     }
 
@@ -288,7 +302,8 @@ def _record_codex_exit(returncode: int, stderr, diagnostics: str | None) -> None
             log.warning("Could not save Codex stderr")
 
 
-async def _codex_attempt(prompt: str, model: str, timeout: float, system: str = SYSTEM) -> dict:
+async def _codex_attempt(prompt: str, model: str, timeout: float, system: str = SYSTEM,
+                         schema_obj: dict | None = None, meta: dict | None = None) -> dict:
     diagnostics = os.getenv("AMBER_ASSISTANT_DIAGNOSTICS_DIR")
     with (
         tempfile.TemporaryDirectory(prefix="amber-assistant-") as directory,
@@ -299,7 +314,8 @@ async def _codex_attempt(prompt: str, model: str, timeout: float, system: str = 
     ):
         schema = Path(directory) / "schema.json"
         output = Path(directory) / "response.json"
-        schema.write_text(json.dumps(RESPONSE_SCHEMA), encoding="utf-8")
+        schema.write_text(json.dumps(schema_obj or RESPONSE_SCHEMA), encoding="utf-8")
+        events = Path(directory) / "events.jsonl"
         env = {
             k: v
             for k, v in os.environ.items()
@@ -347,15 +363,16 @@ async def _codex_attempt(prompt: str, model: str, timeout: float, system: str = 
             "-",
         ]
         try:
-            process = await asyncio.create_subprocess_exec(
-                *argv,
-                cwd=directory,
-                env=env,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=stderr,
-                start_new_session=True,
-            )
+            with events.open("wb") as stdout:  # the --json event stream: only turn.completed usage is read back
+                process = await asyncio.create_subprocess_exec(
+                    *argv,
+                    cwd=directory,
+                    env=env,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=stdout,
+                    stderr=stderr,
+                    start_new_session=True,
+                )
             try:
                 await asyncio.wait_for(
                     process.communicate(
@@ -379,6 +396,8 @@ async def _codex_attempt(prompt: str, model: str, timeout: float, system: str = 
             if not output.is_file() or output.stat().st_size > 100_000:
                 log.warning("Codex output missing or too large")
                 raise AssistantUnavailable("Assistant provider failed")
+            if meta is not None:
+                meta["usage"] = _codex_events_usage(events, model)
             return json.loads(output.read_text(encoding="utf-8"))
         except asyncio.TimeoutError:
             raise
@@ -387,33 +406,83 @@ async def _codex_attempt(prompt: str, model: str, timeout: float, system: str = 
             raise AssistantUnavailable("Assistant provider unavailable") from exc
 
 
-async def _codex(prompt: str, model: str, system: str = SYSTEM) -> dict:
+def _codex_events_usage(events: Path, model: str):
+    """Token usage of the ``turn.completed`` event (codex reports no cost: priced as imputed subscription use)."""
+    from amber_specialist_common.cli_providers import codex_usage
+
+    try:
+        if events.stat().st_size > 5_000_000:
+            return None
+        for line in reversed(events.read_text(encoding="utf-8", errors="replace").splitlines()):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict) and event.get("type") == "turn.completed" and isinstance(event.get("usage"), dict):
+                return codex_usage(event["usage"], model)
+    except OSError:
+        return None
+    return None
+
+
+async def _codex(prompt: str, model: str, system: str = SYSTEM, meta: dict | None = None) -> dict:
     first_timeout, retry_timeout = _CODEX_ATTEMPT_TIMEOUTS
     async with _LOCK:
         try:
-            return await _codex_attempt(prompt, model, first_timeout, system)
+            return await _codex_attempt(prompt, model, first_timeout, system, meta=meta)
         except asyncio.TimeoutError:
             # Retry only generation. The API still validates and applies the reply once.
             log.warning("Codex assistant timed out after %ss. Retrying generation once", first_timeout)
         try:
-            return await _codex_attempt(prompt, model, retry_timeout, system)
+            return await _codex_attempt(prompt, model, retry_timeout, system, meta=meta)
         except asyncio.TimeoutError as exc:
             raise AssistantUnavailable("Tern took too long to respond. Try again.") from exc
 
 
-async def generate_reply(message: str, history: list[dict], context: dict) -> dict:
+async def _structured(llm, system: str, prompt: str, schema: dict, timeout: float = 90):
+    """One structured call through a harness LLM client (Claude CLI or Anthropic API): (data, usage)."""
+    async with _LOCK:
+        result = await asyncio.wait_for(
+            llm.complete(system=system, messages=[{"role": "user", "content": prompt}], schema=schema), timeout)
+    return result.data, result.usage
+
+
+def connection_llm(connection: dict, model: str):
+    """The harness client for a saved Claude connection. The CLI keeps its hardened, tool-less invocation
+    (``ClaudeCodeStructuredLLM``: no tools, empty MCP config, no setting sources, empty cwd, API keys stripped); the
+    API key is passed explicitly and never placed in ``os.environ``."""
+    if connection["provider"] == "claude_cli":
+        from amber_specialist_common.cli_providers import ClaudeCodeStructuredLLM
+
+        return ClaudeCodeStructuredLLM(model=model, record=False)
+    from amber_harness.llm import AnthropicStructuredLLM
+
+    return AnthropicStructuredLLM(model=model, api_key=connection["api_key"], record=False)
+
+
+async def generate_reply(message: str, history: list[dict], context: dict, connection: dict | None = None) -> dict:
     # The server sets ``unrestricted`` in the snapshot only while the workspace flag is on: larger model, and the
     # model is told that what it selects runs without a confirmation.
     unrestricted = context.get("unrestricted") is True
     system = SYSTEM + UNRESTRICTED if unrestricted else SYSTEM
     prompt = _bounded_prompt(message, history, context)
-    status = assistant_status(unrestricted)["chat"]
+    status = assistant_status(unrestricted, connection)["chat"]
     if not status["available"]:
         raise AssistantUnavailable("Assistant provider is not configured")
     provider = status["provider"]
+    usage = None
     if provider == "codex":
-        data = await _codex(prompt, status["model"], system)
+        meta: dict = {}
+        data = await _codex(prompt, status["model"], system, meta)
+        model, usage = status["model"], meta.get("usage")
+    elif provider in ("claude_cli", "anthropic_key"):
         model = status["model"]
+        try:
+            data, usage = await _structured(connection_llm(connection, model), system, prompt, RESPONSE_SCHEMA)
+        except Exception as exc:
+            # Type only: a client error message can echo request details.
+            log.warning("%s assistant provider failed: %s", provider, type(exc).__name__)
+            raise AssistantUnavailable("Assistant provider unavailable") from exc
     else:
         try:
             from amber_harness.llm import (
@@ -450,7 +519,7 @@ async def generate_reply(message: str, history: list[dict], context: dict) -> di
                     ),
                     90,
                 )
-            data = result.data
+            data, usage = result.data, result.usage
             model = result.usage.models[0] if result.usage.models else None
         except Exception as exc:
             raise AssistantUnavailable("Assistant provider unavailable") from exc
@@ -458,6 +527,8 @@ async def generate_reply(message: str, history: list[dict], context: dict) -> di
     result["provider"] = provider
     if model:
         result["model"] = model
+    if usage is not None:
+        result["_usage"] = usage  # popped by the API, which records it as a telemetry span; never sent to clients
     return result
 
 

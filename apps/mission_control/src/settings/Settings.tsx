@@ -6,15 +6,17 @@ import { UnrestrictedMode } from "./UnrestrictedMode";
 import { VoiceSettings } from "./VoiceSettings";
 import { Icon } from "../shell/Icon";
 import { UsagePage } from "../panels/Usage";
+import { ModelConnections } from "./ModelConnections";
 import "./settings.css";
 
-export type SettingsSection = "connectors" | "connections" | "usage" | "autonomy" | "voice" | "setup";
-export const SETTINGS_SECTIONS: SettingsSection[] = ["connectors", "connections", "usage", "autonomy", "voice", "setup"];
+export type SettingsSection = "connectors" | "connections" | "usage" | "models" | "autonomy" | "voice" | "setup";
+export const SETTINGS_SECTIONS: SettingsSection[] = ["connectors", "connections", "usage", "models", "autonomy", "voice", "setup"];
 
 const SECTIONS: { id: SettingsSection; label: string; icon: string; hint: string }[] = [
   { id: "connectors", label: "Connectors", icon: "plug", hint: "Gmail, Slack and more" },
   { id: "connections", label: "Service health", icon: "connect", hint: "Services Tern uses" },
   { id: "usage", label: "Usage & spend", icon: "chart", hint: "Model tokens and cost" },
+  { id: "models", label: "Model connections", icon: "model", hint: "The model chat uses" },
   { id: "autonomy", label: "Unrestricted mode", icon: "bolt", hint: "Act without approvals" },
   { id: "voice", label: "Voice", icon: "speaker", hint: "How Tern talks back" },
   { id: "setup", label: "Workspace setup", icon: "settings", hint: "Project and synthetic demo data" },
@@ -88,6 +90,16 @@ export function Settings({
           {section === "usage" && (
             <section aria-labelledby="settings-usage">
               <UsagePage embedded />
+            </section>
+          )}
+          {section === "models" && (
+            <section aria-labelledby="settings-models">
+              <h2 id="settings-models" className="settings-title">Model connections</h2>
+              <p className="settings-intro">
+                Choose the model {PRODUCT_NAME} uses to answer in chat. Test a connection first, then choose Use for chat.
+                The change applies to the next message; no restart needed.
+              </p>
+              <ModelConnections />
             </section>
           )}
           {section === "voice" && (

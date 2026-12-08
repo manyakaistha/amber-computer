@@ -22,6 +22,7 @@ const paths: Record<string, string> = {
   speaker: "M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 0 1 0 6 M18.5 6.5a7.5 7.5 0 0 1 0 11",
   plug: "M9 3v5 M15 3v5 M6 8h12v4a6 6 0 0 1-12 0z M12 18v3",
   bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
+  model: "M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4",
   warning: "M12 3l10 18H2z M12 10v5 M12 18v.5",
   mail: "M3 5h18v14H3z M3 6l9 7 9-7",
   chart: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2",

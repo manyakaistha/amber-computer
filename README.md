@@ -174,11 +174,11 @@ Amber can do everything over MCP.
 
 | Page | What it is for |
 |---|---|
-| **Ask Tern** | Chat and voice about your jobs ("Brief me", "Why did the recommendation change?"). Grounded in the current job state. Needs a chat provider; see [Talk to Tern](#optional-talk-to-tern). |
+| **Ask Tern** | Chat and voice about your jobs ("Brief me", "Why did the recommendation change?"). Grounded in the current job state. Needs a chat model: connect one in **Settings → Model connections** (see [Talk to Tern](#optional-talk-to-tern)). |
 | **Inbox** | Everything waiting on a person: plan, RFQ, reminder and award approvals, and escalations. Each shows the exact packet you approve. |
 | **Jobs** | Each job with tabs **Overview**, **Workflow**, **Evidence**, **Decisions**, and **Story**. The **Story** tab shows the simulated-day timeline and exports a self-contained offline HTML page (`scripts/export_story.py`). The `···` menu adds the execution plan, activity timeline, action history (the ledger), costs and usage, evidence search, and completion and export. |
 | **Activity** | What Tern is doing right now, and the history. Stop any job; the chat confirms "Okay, this was killed by the user." |
-| **Settings** | Connections, **Usage & spend** (tokens and cost by provider and model, cache savings, 1-hour cache writes, and editable prices with automatic LiteLLM list prices; `/v1/usage` also breaks down by job), connectors, autonomy, voice and talkback (engine, mute), workspace setup. |
+| **Settings** | Connections, **Usage & spend** (tokens and cost by provider and model, cache savings, 1-hour cache writes, and editable prices with automatic LiteLLM list prices; `/v1/usage` also breaks down by job), **Model connections** (the model chat uses), connectors, autonomy, voice and talkback (engine, mute), workspace setup. |
 | **Demo panel** | In the demo only, from the **Sandbox demo** button (bottom right): Add Revision B, Simulate crash (a real `kill -9`), Resume. |
 
 ---
@@ -285,6 +285,21 @@ and auth rules are in [`docs/mcp_interoperability.md`](docs/mcp_interoperability
 ### Optional: Talk to Tern
 
 Ask Tern (chat), voice input and talkback are off unless you configure them. Everything else works without them.
+
+**Model connections (no restart, no environment variables).** Open **Settings → Model connections**
+(`?view=settings&section=models`). Each card has a model choice, **Test connection** (one tiny call: ok or the error,
+latency, token usage, and the CLI login status, never the token itself) and **Use for chat**. The choice is stored in
+the workspace database, audited, and applies to the next chat message. A saved choice wins over the environment
+variables below; with nothing saved, the environment still works. Only an administrator can change it. Chat replies
+record their tokens, so they appear on **Settings → Usage & spend**.
+
+| Connection | Needs | Models | Usage basis |
+|---|---|---|---|
+| Claude CLI (subscription) | The `claude` CLI installed on the server and logged in (`claude auth status`). Runs isolated: no tools, no MCP servers, no user settings, empty working directory, API-key variables removed. | `claude-sonnet-5-5` (default), `claude-opus-5-5`, `claude-haiku-5-5` | imputed (subscription, priced at list rates) |
+| Claude API key | An Anthropic API key pasted on the card. It is stored in a `0600` file next to the database, never in the database, logs or API responses (the page shows only `••••last4`); replace or remove it there. | `claude-sonnet-5-5` (default), `claude-opus-5-5`, `claude-haiku-5-5` | billed |
+| Codex CLI (subscription) | The `codex` CLI installed on the server and logged in (`codex login status`). | The configured Codex chat models (default `gpt-6.1-terra`; Sol is `gpt-6.1-sol`) | imputed (subscription, priced at list rates) |
+
+The same can be set with environment variables when the daemon starts:
 
 | Feature | Setting | Needs |
 |---|---|---|

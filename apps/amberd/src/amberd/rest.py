@@ -1470,6 +1470,8 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/activity/stream", activity.stream),
         Route("/assistant/brief", assistant.brief),
         Route("/assistant/autonomy", assistant.autonomy, methods=["GET", "PUT"]),
+        Route("/settings/model-connection", assistant.connections.settings, methods=["GET", "PUT"]),
+        Route("/settings/model-connection/test", assistant.connections.test, methods=["POST"]),
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
         Route("/assistant/threads", assistant.threads),
         Route("/assistant/threads/{thread_id}", assistant.thread_detail, methods=["GET", "DELETE"]),

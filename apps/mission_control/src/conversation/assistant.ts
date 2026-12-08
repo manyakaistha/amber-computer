@@ -95,6 +95,9 @@ export class AssistantError extends Error {
   }
 }
 
+/** The 503 text: shown with a link to Settings → Model connections. */
+export const UNAVAILABLE = `${PRODUCT_NAME} can’t answer right now.`;
+
 export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/assistant/${path}`, {
     ...init,
@@ -103,7 +106,7 @@ export async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await response.json().catch(() => null);
   if (!response.ok || body === null) {
     const message = response.status === 503
-      ? `${PRODUCT_NAME} can’t answer right now.`
+      ? UNAVAILABLE
       : body?.error?.message || `${PRODUCT_NAME} couldn’t connect. Try again.`;
     throw new AssistantError(message, response.status, body?.error?.code);
   }
