@@ -251,3 +251,20 @@ def test_cache_write_mixed_lifetimes_and_fallback():
             cache_write_tokens=1000, cache_write_1h_tokens=400) == pytest.approx(expected)
         assert SpecialistPricing({"pricing_version": "test", "cache_write_multiplier": 1.25,
                                  "models": {"model": prices}}).cost_usd(usage) == pytest.approx(expected)
+
+
+def test_claude_tokens_come_from_model_usage_which_covers_every_turn():
+    """Numbers (no content) from a live `claude -p` Haiku call on 2026-12-08: the top-level usage block held only the
+    last turn; modelUsage covered every turn and prices exactly to the CLI's own total_cost_usd at list price."""
+    result = {"total_cost_usd": 0.00316103,
+              "usage": {"input_tokens": 2, "cache_creation_input_tokens": 3700, "cache_read_input_tokens": 0,
+                        "output_tokens": 3925, "cache_creation": {"ephemeral_1h_input_tokens": 3700}},
+              "modelUsage": {"claude-haiku-5-5": {
+                  "inputTokens": 4218, "cacheReadInputTokens": 1973, "cacheCreationInputTokens": 3700,
+                  "cacheCreationEphemeral1hInputTokens": 3700, "cacheCreationEphemeral5mInputTokens": 0,
+                  "outputTokens": 3959, "thinkingTokens": 2000, "costUSD": 0.00316103}}}
+    u = cp.claude_usage(result, "claude-haiku-5-5")
+    assert (u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.cache_write_1h_tokens, u.output_tokens,
+            u.reasoning_tokens) == (4218, 1973, 3700, 3700, 3959, 2000)
+    list_usd = (4218 * 0.10 + 1973 * 0.01 + 3700 * 0.20 + 3959 * 0.50) / 1e6  # haiku list, 1h cache write
+    assert list_usd == pytest.approx(u.reported_cost_usd, abs=1e-9)

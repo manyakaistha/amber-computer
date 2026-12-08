@@ -164,6 +164,15 @@ def impute_usd(tokens: dict[str, int], price: dict[str, float | None]) -> float:
 def stdout_usage(call: dict[str, Any]) -> dict[str, int]:
     """Tokens of one logged CLI call, in Amber's convention (uncached input; reasoning inside output)."""
     u = call.get("usage") or {}
+    if call.get("provider") == "claude_code" and call.get("model_usage"):
+        # every turn of the call (the top-level usage block is only the last turn); see cli_providers.claude_usage
+        per = call["model_usage"].values()
+        tot = {k: sum(int(m.get(src) or 0) for m in per) for k, src in (
+            ("input_tokens", "inputTokens"), ("cache_read_tokens", "cacheReadInputTokens"),
+            ("cache_write_tokens", "cacheCreationInputTokens"),
+            ("cache_write_1h_tokens", "cacheCreationEphemeral1hInputTokens"), ("output_tokens", "outputTokens"),
+            ("reasoning_tokens", "thinkingTokens"))}
+        return tot
     if call.get("provider") == "claude_code":
         cc = u.get("cache_creation") or {}
         return {"input_tokens": int(u.get("input_tokens", 0)), "cache_read_tokens": int(u.get("cache_read_input_tokens", 0)),

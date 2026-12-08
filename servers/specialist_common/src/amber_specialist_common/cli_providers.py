@@ -272,12 +272,13 @@ class _CliStructuredLLM:
 def claude_usage(result: dict[str, Any], model: str) -> LlmUsage:
     """Usage of one ``claude -p --output-format json`` result object.
 
-    With one model, tokens come from the top-level ``usage`` block. ``modelUsage`` is keyed by model; when it lists more
-    than one (the CLI used extra models internally) the tokens are summed over it instead, so they cover the same calls
-    as ``total_cost_usd``. Every model is recorded, the requested one first (``Pricing`` prices by ``models[0]``).
+    Tokens come from ``modelUsage`` (keyed by model, summed) whenever it is present: the top-level ``usage`` block
+    covers only the LAST turn of the call, while ``modelUsage`` covers every turn the CLI made and prices exactly to
+    ``total_cost_usd`` (seen live on 2026-12-08: top-level input 2 vs modelUsage input 4,218 on one call). The
+    top-level block is the fallback for results without ``modelUsage``. Every model is recorded, the requested one first (``Pricing`` prices by ``models[0]``).
     ``thinking_tokens`` is part of ``output_tokens``. ``total_cost_usd`` is kept as ``reported_cost_usd``."""
     per_model = result.get("modelUsage") or {}
-    if len(per_model) > 1:
+    if per_model:
         tokens = {name: sum(int(m.get(key) or 0) for m in per_model.values()) for name, key in (
             ("input_tokens", "inputTokens"), ("output_tokens", "outputTokens"),
             ("cache_read_tokens", "cacheReadInputTokens"), ("cache_write_tokens", "cacheCreationInputTokens"),
