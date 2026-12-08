@@ -233,12 +233,17 @@ class NodeContext:
             return self.engine.store.read(lambda c: c.execute(
                 "SELECT status, resolution, expires_at FROM hitl_requests WHERE hitl_id=?", (h,)).fetchone())
 
-        for n in range(20):
-            tkey = key if n == 0 else f"{key}#edit{n}"
-            hid = hitl_id_for(self.job_id, self.node_id, gen, tkey)
-            row = await read(hid)
-            if row is None or row["status"] != "EDITED":
-                break
+        async def latest(base: str) -> tuple[str, str, Any]:
+            """The first ticket in ``base``'s EDITED chain that is not EDITED (an edit re-opens a fresh ticket)."""
+            for n in range(20):
+                k = base if n == 0 else f"{base}#edit{n}"
+                h = hitl_id_for(self.job_id, self.node_id, gen, k)
+                r = await read(h)
+                if r is None or r["status"] != "EDITED":
+                    break
+            return k, h, r
+
+        tkey, hid, row = await latest(key)
         delegation = getattr(self.engine, "approval_delegation", None)
         if delegation is not None and not delegation.applies(trigger_type):
             delegation = None
@@ -248,10 +253,8 @@ class NodeContext:
             timed_out = row["status"] == "EXPIRED" or await self.engine.store.read(lambda c: (c.execute(
                 "SELECT status FROM waits WHERE wait_id=?", (wid,)).fetchone() or [None])[0]) == "TIMED_OUT"
             if timed_out:
-                primary = {"hitl_id": hid, "expires_at": row["expires_at"]}
-                tkey = f"{tkey}#delegated"
-                hid = hitl_id_for(self.job_id, self.node_id, gen, tkey)
-                row = await read(hid)
+                primary = {"hitl_id": hid, "expires_at": row["expires_at"], "open": row["status"] == "OPEN"}
+                tkey, hid, row = await latest(f"{tkey}#delegated")
         diff = await proposed_diff(hid) if callable(proposed_diff) else proposed_diff
         if row is not None and row["status"] in ("APPROVED", "REJECTED"):
             return {"hitl_id": hid, "status": row["status"], **json.loads(row["resolution"])}
@@ -268,7 +271,7 @@ class NodeContext:
             ticket = core.new_ticket(
                 self.job_id, self.node_id, gen, trigger_type=trigger_type, severity=severity, title=title,
                 question=question, options=options, citation_ids=citation_ids, proposed_diff=diff, key=tkey)
-            if primary is not None:
+            if primary is not None and primary["open"]:  # expire the primary in the same transaction
                 ticket["delegates"] = {"hitl_id": primary["hitl_id"], "to": delegation.backup_approver, "ticket": hid}
             elif delegation is not None:
                 wake_at = iso(self.engine.clock.now() + timedelta(hours=delegation.timeout_hours))

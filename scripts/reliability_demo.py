@@ -19,13 +19,14 @@ import secrets
 import sqlite3
 import sys
 import tempfile
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from pathlib import Path
 from urllib.parse import urlparse
 
 import yaml
 from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE, hard_kill
 from amber_harness.clock import advance_clock_file
+from amber_harness.events import fold, projection_snapshot, state_hash
 from amber_harness.proof_export import build_proof, write_proof
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -287,6 +288,7 @@ async def delegated_award(client, world, job, current, steps):
           "a refused decision changed a ticket")
     check(receipts_of(world, current["hitl_id"]) == [] and receipts_of(world, delegated["hitl_id"]) == [],
           "a refused decision minted a receipt")
+    check(outbound(world) == 5, "delegation sent mail")
     record(steps, f"Day 9: the primary approver did not act within {APPROVAL_TIMEOUT_HOURS} h; the award ticket became "
                             f"EXPIRED and was delegated to {BACKUP}. The primary's late approval and its attempt on the "
                             "delegated ticket were refused (CONFLICT); no receipt was minted.")
@@ -297,6 +299,7 @@ async def delegated_award(client, world, job, current, steps):
     check((r_status, r_approver, r_key) == ("ACTIVE", BACKUP, None), f"backup receipt: {(r_status, r_approver, r_key)}")
     check(po_ledger(world, job) == [], "a PO ledger row was prepared during the ERP outage")
     check(rows(world.erp, "SELECT count(*) FROM purchase_orders") == [(0,)], "PO created during the ERP outage")
+    check(outbound(world) == 5, "the parked PO draft sent mail")
     record(steps, "Only the backup's approval was accepted (receipt approver script:backup-approver). The ERP was "
                             "down, so the PO draft parked before preparing: no ledger row, receipt unconsumed, zero POs.")
     # -- 3. the vendor re-prices after the approval and before the irreversible ERP write
@@ -315,6 +318,7 @@ async def delegated_award(client, world, job, current, steps):
     check(receipts_of(world, delegated["hitl_id"])[0][0] == "ACTIVE", "the stale approval receipt was consumed")
     check(po_ledger(world, job) == [] and rows(world.erp, "SELECT count(*) FROM purchase_orders") == [(0,)],
           "the stale approval released a PO")
+    check(outbound(world) == 5, "the re-priced quote caused outbound mail")
     record(steps, f"Day 9: V-B sent Rev C (USD {total:,}, +{REV_C_SURCHARGE:,}) after the approval and before the PO "
                             "draft. The approval bound to USD 1,294,350 released nothing; a fresh award ticket shows the "
                             f"price diff USD 1,294,350 -> USD {total:,}.")
@@ -326,6 +330,11 @@ async def delegated_award(client, world, job, current, steps):
     check((status, n_status, n_key, n_approver) == ("COMMITTED", "CONSUMED", key, PRIMARY) and committed_hash == new_hash != old_hash,
           f"PO was not released by the fresh approval: {(status, n_status, n_key, n_approver)}")
     check(receipts_of(world, delegated["hitl_id"])[0][0] == "ACTIVE", "the stale approval receipt was consumed")
+    check(outbound(world) == 5, "the PO draft sent mail")
+    with closing(sqlite3.connect(world.harness, timeout=15)) as conn:  # EXPIRED/delegated events replay to the stored projection
+        conn.row_factory = sqlite3.Row
+        events = [(r[0], r[1]) for r in conn.execute("SELECT seq, payload FROM event_log WHERE job_id=? ORDER BY seq", (job,))]
+        check(state_hash(fold(events)) == state_hash(projection_snapshot(conn, job)), "event replay != stored projection")
 
 
 def main():

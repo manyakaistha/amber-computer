@@ -36,6 +36,7 @@ def test_reliability_demo_end_to_end(tmp_path):
     assert receipts == {delegated[0]: "ACTIVE", fresh[0]: "CONSUMED"}  # the stale approval never released anything
     assert rows(output / "harness.db", "SELECT status FROM idempotency_ledger WHERE action='create_po_draft'") == [("COMMITTED",)]
     assert rows(output / "erp.db", "SELECT vendor_id, amount_usd, status FROM purchase_orders") == [("V-B", 1300850, "DRAFT")]
+    assert rows(output / "mail.db", "SELECT count(*) FROM mail_messages WHERE direction='OUTBOUND'") == [(5,)]
 
 
 def rows(db, sql, *args):

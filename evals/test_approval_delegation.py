@@ -119,3 +119,21 @@ def test_policy_section_is_off_by_default_and_fails_closed_when_malformed(tmp_pa
                 {"enabled": True, "timeout_hours": 1, "backup_approver": BACKUP, "trigger_types": ["NOPE"]}):
         with pytest.raises(ValueError):
             approval_policy.parse(bad)
+
+
+async def test_an_edit_on_the_delegated_ticket_reopens_a_delegated_ticket(world):
+    eng, clock, tmp = world
+    job_id = await open_job(eng, "deleg-0003")
+    clock.advance(hours=49)
+    await eng.run_until_quiescent()
+    [_, d] = tickets(tmp, job_id)
+    await eng.resolve_hitl(hitl_id=d[0], decision_nonce=d[2], decision="edit", resolved_by=BACKUP,
+                           constraint_patch={"unused_note": "x"})
+    await eng.run_until_quiescent(timeout=5)
+    [_, edited, again] = tickets(tmp, job_id)
+    assert edited[1] == "EDITED" and again[1] == "OPEN"
+    t = q(tmp, "SELECT title, proposed_diff FROM hitl_requests WHERE hitl_id=?", again[0])[0]
+    assert "delegated" in t[0] and json.loads(t[1])["approval_delegation"]["assigned_to"] == BACKUP
+    await decide(eng, again[0], again[2], BACKUP)
+    await eng.run_until_quiescent()
+    assert (await eng.job_state(job_id))["status"] == "SUCCEEDED"
