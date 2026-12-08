@@ -71,9 +71,25 @@ class LlmUsage:
     cache_write_tokens: int = 0
     models: list[str] = field(default_factory=list)
     subscription: bool = False  # tokens measured on a logged-in CLI subscription; cost is imputed at list API price
+    provider: str | None = None  # who reported the counts; "mixed" once parts from different providers are summed
+    reasoning_tokens: int = 0  # the reasoning SHARE of output_tokens, as reported: never add or price it on top
+    reported_cost_usd: float | None = None  # the CLI's own cost figure (not a billed amount on a subscription)
+    replay: bool = False  # served from the replay cache: no model call, zero tokens
 
     def add(self, other: LlmUsage) -> None:
+        """Sum ``other`` into this one. An untouched ``LlmUsage()`` is neutral on either side. ``replay`` stays true
+        only while no live call is in the sum. ``reported_cost_usd`` is None only if every part is None, so after
+        summing with parts that report no cost it covers the reporting parts alone (a lower bound)."""
+        if other.calls or other.replay or other.provider:
+            if not (self.calls or self.replay or self.provider):
+                self.provider = other.provider
+            elif self.provider != other.provider:
+                self.provider = "mixed"
         self.calls += other.calls
+        self.replay = (self.replay or other.replay) and not self.calls
+        self.reasoning_tokens += other.reasoning_tokens
+        if other.reported_cost_usd is not None:
+            self.reported_cost_usd = (self.reported_cost_usd or 0.0) + other.reported_cost_usd
         self.input_tokens += other.input_tokens
         self.output_tokens += other.output_tokens
         self.cache_read_tokens += other.cache_read_tokens
