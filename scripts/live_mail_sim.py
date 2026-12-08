@@ -20,8 +20,6 @@ import datetime as dt
 import email
 import ipaddress
 import re
-import secrets
-import socket
 import ssl
 import tempfile
 import threading
@@ -30,38 +28,15 @@ from email.utils import formatdate
 from pathlib import Path
 from typing import Any
 
+from _mail_ports import free_port  # noqa: F401  (re-exported)
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
-PORT_LO, PORT_HI = 19900, 19999
 SENT = "[Gmail]/Sent Mail"
 INBOX = "INBOX"
 _TOK = re.compile(r'"(?:[^"\\]|\\.)*"|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|\S+')
-
-
-def free_port(exclude: set[int] | None = None) -> int:
-    """First bindable port in 19900-19999 (never port 0)."""
-    for p in range(PORT_LO + secrets.randbelow(PORT_HI - PORT_LO), PORT_HI + 1):
-        if exclude and p in exclude:
-            continue
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", p))
-                return p
-            except OSError:
-                continue
-    for p in range(PORT_LO, PORT_HI + 1):
-        if exclude and p in exclude:
-            continue
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", p))
-                return p
-            except OSError:
-                continue
-    raise RuntimeError("no free port in 19900-19999")
 
 
 def make_tls_material(out: Path) -> tuple[Path, Path, Path]:

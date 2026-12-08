@@ -130,6 +130,9 @@ class LiveAccount:
                 raise AccountFileError(f"{p.name}:{n}: expected key=value")
             k, _, v = line.partition("=")
             k = k.strip().lower()
+            if k == "port":
+                raise AccountFileError(f"{p.name}:{n}: 'port' is ambiguous (IMAP and SMTP use different ports); use "
+                                       "imap_port= (default 993) and smtp_port= (default 465)")
             if k not in _KNOWN_KEYS:
                 raise AccountFileError(f"{p.name}:{n}: unknown key {k!r} (allowed: {sorted(_KNOWN_KEYS)})")
             kv[k] = v.strip()

@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from amber_connectors_sdk.blobs import BlobStore  # noqa: E402
+from amber_connectors_sdk.proc import HARD_KILL_RETURNCODE  # noqa: E402
 from amber_connectors_sdk.tools import ToolFailure  # noqa: E402
 from live_mail_sim import INBOX, SENT, SimMailServer, raw_message  # noqa: E402
 from mcp_email.live import AccountFileError, LiveAccount, LiveMailbox, MailAuthError, message_id_for  # noqa: E402
@@ -83,7 +84,7 @@ def test_cli_dry_run_end_to_end(tmp_path: Path):
     assert rep["counts"]["inbound_reply_poll1"] == 1 and rep["counts"]["inbound_reply_poll2"] == 1
     assert rep["counts"]["inbound_reply_after_restart"] == 1
     # non-vacuous crash: the server really died by SIGKILL and the journal really did not say SENT when it restarted
-    assert by["C05"]["data"]["returncode"] == -9 and "SUBMITTING" in by["C06"]["detail"]
+    assert by["C05"]["data"]["returncode"] == HARD_KILL_RETURNCODE and "SUBMITTING" in by["C06"]["detail"]
     assert by["C07"]["data"]["evidence"].startswith("imap_sent_search:") and by["C07"]["data"]["replay_status"] == "ALREADY_SENT"
     md = (out / "live_mail_report.md").read_text()
     assert "PASS" in md and "| C07 |" in md
@@ -262,7 +263,20 @@ def test_account_file_errors_never_contain_values(tmp_path: Path):
     f.write_text("host=h\nuser=u\npassword=SuperSecretValue\n")
     acct = LiveAccount.from_file(f)
     assert "SuperSecretValue" not in repr(acct) and (acct.imap_port, acct.smtp_port) == (993, 465)
+    f.write_text("host=h\nport=993\nuser=u\npassword=SuperSecretValue\n")
+    with pytest.raises(AccountFileError) as e3:
+        LiveAccount.from_file(f)
+    assert "imap_port" in str(e3.value) and "SuperSecretValue" not in str(e3.value)
     f.write_text("user=u\npassword=SuperSecretValue\n")
     with pytest.raises(AccountFileError) as e2:
         LiveAccount.from_file(f)
     assert "SuperSecretValue" not in str(e2.value)
+
+
+def test_cli_refuses_chaos_file_with_account_file_unless_explicitly_allowed(tmp_path: Path):
+    acct = tmp_path / "a.acct"
+    acct.write_text("host=127.0.0.1\nuser=u@x.invalid\npassword=never-used-pw\n")
+    base = [sys.executable, "-m", "mcp_email", "serve", "--db", str(tmp_path / "m.db"), "--account-file", str(acct),
+            "--chaos-file", str(tmp_path / "c.json"), "--port", "19999"]
+    p = subprocess.run(base, capture_output=True, text=True, timeout=60)
+    assert p.returncode != 0 and "refusing --chaos-file" in p.stderr and "never-used-pw" not in p.stderr + p.stdout

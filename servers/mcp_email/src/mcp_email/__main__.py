@@ -18,6 +18,9 @@ from mcp_email.store import EmailStore
 
 
 async def _serve(a: argparse.Namespace) -> None:
+    if a.account_file and a.chaos_file and not a.allow_chaos_with_live:
+        raise SystemExit("refusing --chaos-file together with --account-file (a chaos file can SIGKILL a server holding real "
+                         "credentials); pass --allow-chaos-with-live only in verification runs")
     account = LiveAccount.from_file(a.account_file) if a.account_file else None
     store = EmailStore(a.db, blob_dir=a.blob_dir, erp_db=a.erp_db, chaos_file=a.chaos_file, account=account)
     try:
@@ -37,6 +40,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--chaos-file", default=os.environ.get("AMBER_EMAIL_CHAOS_FILE"))
     s.add_argument("--account-file", default=None, help="key=value file (host, user, password, ...): use a REAL IMAP/SMTP "
                    "mailbox over TLS instead of the sandbox mail.db; credentials are read from this file only")
+    s.add_argument("--allow-chaos-with-live", action="store_true",
+                   help="TESTS ONLY: permit --chaos-file together with --account-file (the chaos file can SIGKILL a server "
+                        "that holds real credentials; verify_live_mail.py is the only intended user)")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8721)
     asyncio.run(_serve(p.parse_args(argv)))

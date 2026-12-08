@@ -51,6 +51,7 @@ from mcp_email.live import LiveAccount, LiveMailbox
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "fixtures" / "rendered" / "quote_VB_revB.pdf"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _mail_ports import free_port  # noqa: E402
 
 
 @dataclass
@@ -152,7 +153,7 @@ class Server:
         self.run, self.port, self.tag = run, port, tag
         self.log_path = work / f"mcp_email_{tag}.stderr.log"
         self.cmd = [sys.executable, "-m", "mcp_email", "serve", "--db", str(work / "mail.db"), "--erp-db", str(erp),
-                    "--blob-dir", str(work / "blobs"), "--chaos-file", str(chaos), "--account-file", str(account_file),
+                    "--blob-dir", str(work / "blobs"), "--chaos-file", str(chaos), "--account-file", str(account_file), "--allow-chaos-with-live",
                     "--port", str(port)]
         self.proc: subprocess.Popen[bytes] | None = None
 
@@ -188,6 +189,19 @@ class Server:
 
     def rpc(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
         return asyncio.run(self.call(tool, args))
+
+
+def drain(s: Server, since: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
+    """Every inbound message after ``since``, following next_cursor page by page (a page is at most 200 messages)."""
+    out: list[dict[str, Any]] = []
+    cur = since
+    while True:
+        r = s.rpc("list_inbound", {"limit": 200, **({"since_cursor": cur} if cur else {})}).get("result", {})
+        msgs = r.get("messages", [])
+        if not msgs:
+            return out, cur
+        out += msgs
+        cur = r["next_cursor"]
 
 
 def journal(work: Path) -> sqlite3.Connection:
@@ -237,7 +251,6 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
         c.commit()
     chaos = work / "chaos.json"
     chaos.write_text(json.dumps({"kill_after_smtp_accept": 1}))
-    from live_mail_sim import free_port
     port = free_port()
     ports = {"mcp_email": port}
     run.ids["ports"] = ports
@@ -328,25 +341,35 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
 
     def c_reconcile() -> tuple[bool, str, dict]:
         s2.start()
-        t0 = time.monotonic()
         n_before = len(sim.data_transactions) if sim else None
-        lk = s2.rpc("lookup_send", {"idempotency_key": key})
-        res = lk.get("result", {})
+        t0, attempts, rr = time.monotonic(), 0, {}
+        # Replay the SAME key first (the worst case for a resend bug), polling while the provider's Sent folder catches up.
+        while True:
+            attempts += 1
+            replay = s2.rpc("send_email", args)
+            if replay.get("status") == "OK":  # ALREADY_SENT (expected) or SENT (a resend bug): stop either way
+                rr = replay["result"]
+                break
+            if time.monotonic() - t0 > a.timeout:  # still SEND_OUTCOME_UNKNOWN: no evidence appeared in time
+                break
+            time.sleep(0 if a.dry_run else 2)
+        to_evidence_ms = int((time.monotonic() - t0) * 1000)
+        lk = s2.rpc("lookup_send", {"idempotency_key": key}).get("result", {})
         with closing(journal(work)) as j:
             row = j.execute("SELECT state, evidence FROM sends WHERE idem_key=?", (key,)).fetchone()
-        replay = s2.rpc("send_email", args)
-        rr = replay.get("result", {})
         n_after = len(sim.data_transactions) if sim else None
-        ok = (res.get("found") is True and res.get("message_id") == st["message_id"] and row["state"] == "SENT"
-              and str(row["evidence"]).startswith("imap_sent_search:") and rr.get("status") == "ALREADY_SENT"
-              and rr.get("message_id") == st["message_id"] and n_before == n_after)
-        d = {"lookup": res, "journal_state": row["state"], "evidence": row["evidence"], "replay_status": rr.get("status"),
-             "reconcile_ms": int((time.monotonic() - t0) * 1000)}
-        return ok, (f"lookup_send found={res.get('found')}; journal {row['state']} via {row['evidence']}; replay "
-                    f"{rr.get('status')}; SMTP DATA count {n_before}->{n_after}"), d
+        ok = (rr.get("status") == "ALREADY_SENT" and rr.get("message_id") == st["message_id"]
+              and lk.get("found") is True and lk.get("message_id") == st["message_id"] and row["state"] == "SENT"
+              and str(row["evidence"]).startswith("imap_sent_search:") and n_before == n_after)
+        d = {"replay_status": rr.get("status"), "lookup": lk, "journal_state": row["state"], "evidence": row["evidence"],
+             "probe_attempts": attempts, "ms_to_evidence": to_evidence_ms}
+        return ok, (f"replay of the same key -> {rr.get('status')} after {attempts} attempt(s)/{to_evidence_ms} ms; "
+                    f"lookup_send found={lk.get('found')}; journal {row['state']} via {row['evidence']}; "
+                    f"SMTP DATA count {n_before}->{n_after}"), d
 
     run.check("C07", "reconcile_finds_sent_message_without_resend", "after the crash the Sent-folder probe records the message "
-              "(IMAP UID SEARCH by Message-ID / X-Amber-Key) and a replay of the same key does not send again", c_reconcile)
+              "(IMAP UID SEARCH by Message-ID / X-Amber-Key) and a replay of the same key (issued FIRST) is answered ALREADY_SENT, "
+              "not sent again", c_reconcile)
 
     def c_one_copy() -> tuple[bool, str, dict]:
         b = wait_for(lambda: count_key(obs_b, "INBOX", key), lambda n: n >= 1, a.timeout)
@@ -363,6 +386,7 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
 
     def c_mid() -> tuple[bool, str, dict]:
         got = header_in(obs_b, "INBOX", key, "Message-ID")
+        st["b_seen_mid"] = got
         return got == st["message_id"], f"Message-ID in B's copy {got!r} vs journal {st['message_id']!r}", {"seen": got}
 
     run.check("C09", "message_id_preserved_by_provider", "the provider kept Amber's Message-ID, so Message-ID is a valid "
@@ -377,7 +401,7 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
         m["From"], m["To"] = B.from_addr, A.from_addr
         m["Subject"] = f"RE: RFQ SWG-480V-DC02 live-mail check {run_id}"
         m["Message-ID"], m["Date"] = reply_id, format_datetime(datetime.now(UTC))
-        m["In-Reply-To"] = m["References"] = st["message_id"]
+        m["In-Reply-To"] = m["References"] = st.get("b_seen_mid") or st["message_id"]  # what B actually received
         m.set_content(f"SYNTHETIC quote reply for run {run_id}. Lump sum per attached quote.")
         m.add_attachment(quote, maintype="application", subtype="pdf", filename="quote_VB_revB.pdf")
         try:
@@ -391,21 +415,21 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
     run.check("C10", "vendor_reply_sent", "the 'vendor' mailbox answers the RFQ with a quote attachment", c_reply)
 
     def c_inbound() -> tuple[bool, str, dict]:
-        def poll() -> dict[str, Any]:
-            return s2.rpc("list_inbound", {}).get("result", {"messages": []})
-        first = wait_for(poll, lambda r: any(m["message_id"] == reply_id for m in r["messages"]), a.timeout)
-        hits = [m for m in first["messages"] if m["message_id"] == reply_id]
-        second = poll()  # polled twice
-        cur = first.get("next_cursor")
-        third = s2.rpc("list_inbound", {"since_cursor": cur}).get("result", {})
-        hits2 = [m for m in second["messages"] if m["message_id"] == reply_id]
+        def poll() -> tuple[list[dict[str, Any]], str | None]:
+            return drain(s2)
+        first, cur = wait_for(poll, lambda r: any(m["message_id"] == reply_id for m in r[0]), a.timeout)
+        hits = [m for m in first if m["message_id"] == reply_id]
+        second, _ = poll()  # polled twice: a full re-read from the start
+        hits2 = [m for m in second if m["message_id"] == reply_id]
+        third, _ = drain(s2, cur)
         st["reply"] = hits[0] if hits else None
         run.counts.update({"inbound_reply_poll1": len(hits), "inbound_reply_poll2": len(hits2),
-                           "inbound_new_after_cursor": len(third.get("messages", []))})
-        ok = (len(hits) == 1 and len(hits2) == 1 and len(third.get("messages", [])) == 0
-              and bool(hits) and hits[0]["in_reply_to"] == st["message_id"] and hits[0]["thread_id"] == st["thread_id"])
-        return ok, (f"reply seen {len(hits)}x then {len(hits2)}x on two polls (must be 1 and 1); new after cursor "
-                    f"{len(third.get('messages', []))} (must be 0); thread/in_reply_to correlate to the RFQ: "
+                           "inbound_new_after_cursor": len(third), "inbound_total_messages_in_A": len(second)})
+        ok = (len(hits) == 1 and len(hits2) == 1 and len(third) == 0
+              and bool(hits) and hits[0]["in_reply_to"] == (st.get("b_seen_mid") or st["message_id"])
+              and hits[0]["thread_id"] == st["thread_id"])
+        return ok, (f"reply seen {len(hits)}x then {len(hits2)}x on two full polls (must be 1 and 1; A holds {len(second)} "
+                    f"message(s)); new after cursor {len(third)} (must be 0); thread/in_reply_to correlate to the RFQ: "
                     f"{bool(hits) and hits[0]['thread_id'] == st['thread_id']}"), {}
 
     run.check("C11", "inbound_exactly_once_when_polled_twice", "UID high-water mark + Message-ID dedupe: the reply is "
@@ -429,8 +453,8 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
         s3 = Server(run, work, port, agent_f, erp, chaos, "3")
         servers.append(s3)
         s3.start()
-        r = s3.rpc("list_inbound", {}).get("result", {})
-        hits = [m for m in r["messages"] if m["message_id"] == reply_id]
+        msgs, _ = drain(s3)
+        hits = [m for m in msgs if m["message_id"] == reply_id]
         with closing(journal(work)) as j:
             h1 = dict(j.execute("SELECT uidvalidity, last_uid FROM hwm WHERE folder='INBOX'").fetchone())
             n_rows = j.execute("SELECT count(*) FROM inbound WHERE message_id=?", (reply_id,)).fetchone()[0]

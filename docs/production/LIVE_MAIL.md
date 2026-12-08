@@ -45,6 +45,7 @@ password=abcdefghijklmnop
 |---|---|---|---|
 | `user`, `password` | yes | | login; `user` is also the From address unless `from_addr` is set |
 | `host` | one of | | one host for both IMAP and SMTP |
+| `port` | **rejected** | | ambiguous (IMAP and SMTP differ); the loader tells you to use `imap_port` / `smtp_port` |
 | `imap_host`, `smtp_host` | one of | `host` | separate hosts (Gmail needs these) |
 | `imap_port`, `smtp_port` | no | 993, 465 | implicit-TLS ports. There is no plaintext or STARTTLS mode |
 | `from_addr` | no | `user` | envelope/header sender |
@@ -71,8 +72,9 @@ only if every check passes. It writes `live_mail_report.json` and `live_mail_rep
 under `state/`. Real delivery is awaited for up to `--timeout` seconds (default 120). The only port the script opens is the
 `mcp_email` server on `127.0.0.1:199xx` (19900-19999).
 
-The script launches `python -m mcp_email serve --account-file A ...` as a real subprocess, arms the chaos file
-(`{"kill_after_smtp_accept": 1}`), and drives it over MCP/HTTP.
+The script launches `python -m mcp_email serve --account-file A ... --allow-chaos-with-live` as a real subprocess, arms the
+chaos file (`{"kill_after_smtp_accept": 1}`), and drives it over MCP/HTTP. The server refuses `--chaos-file` together with
+`--account-file` unless `--allow-chaos-with-live` is given, so a production start cannot be armed by accident.
 
 ## 4. What each check proves
 
@@ -84,11 +86,11 @@ The script launches `python -m mcp_email serve --account-file A ...` as a real s
 | C04 | recipient_guard_blocks_non_vendor | a non-ERP recipient is refused (`INVALID_INPUT`) and nothing reaches SMTP |
 | C05 | server_killed_after_smtp_accept | the server SIGKILLed itself after SMTP answered 250 and before the journal recorded it (returncode -9) |
 | C06 | journal_not_sent_at_restart | the crash window is real: the journal says `SUBMITTING`, not `SENT` |
-| C07 | reconcile_finds_sent_message_without_resend | after restart, `lookup_send` finds the message in A's Sent folder (IMAP search by Message-ID, else `X-Amber-Key`), the journal records `SENT` with evidence `imap_sent_search`, and replaying the same key returns `ALREADY_SENT` |
+| C07 | reconcile_finds_sent_message_without_resend | after restart the script replays the SAME key first; Amber must answer `ALREADY_SENT` (polling up to `--timeout` while the provider's Sent folder catches up; attempts and ms-to-evidence are in the report), `lookup_send` then agrees, and the journal records `SENT` with evidence `imap_sent_search` (IMAP search by Message-ID, else `X-Amber-Key`). A resend would answer `SENT` and fail C07/C08 |
 | C08 | vendor_inbox_has_exactly_one_rfq | B's real INBOX holds **exactly 1** copy of the RFQ and A's Sent holds exactly 1 |
 | C09 | message_id_preserved_by_provider | the provider kept Amber's client-supplied Message-ID (this is what makes it a usable idempotency key; not known for Gmail until the first live run) |
-| C10 | vendor_reply_sent | B replies over B's own SMTP with `quote_VB_revB.pdf` attached |
-| C11 | inbound_exactly_once_when_polled_twice | the reply is stored once; a second poll and a poll from the returned cursor add nothing; thread and `In-Reply-To` correlate to the RFQ |
+| C10 | vendor_reply_sent | B replies over B's own SMTP with `quote_VB_revB.pdf` attached, `In-Reply-To` = the Message-ID B actually received (as read in C09) |
+| C11 | inbound_exactly_once_when_polled_twice | (paging through all of A's inbox) the reply is stored once; a second poll and a poll from the returned cursor add nothing; thread and `In-Reply-To` correlate to the RFQ |
 | C12 | quote_attachment_roundtrip | the stored `.eml` carries the PDF byte for byte (sha256 equal) |
 | C13 | restart_keeps_high_water_mark | after another restart the reply is still stored once and the UID high-water mark is unchanged |
 | C14 | server_side_witness | **dry-run only**: the SMTP server counted exactly 2 DATA transactions and nothing was marked `\Seen` |
@@ -131,3 +133,7 @@ It files each submission into the sender's Sent folder like Gmail does, counts S
 * How fast Gmail delivers A -> B and B -> A (the script waits up to `--timeout`).
 * Gmail's header search is substring-based; the code re-checks the fetched headers for an exact match.
 * STARTTLS on port 587 is not supported by design (implicit TLS only).
+
+* A send stuck `SUBMITTING` on a provider that never files Sent copies is retried (probe only, never resent) indefinitely; there is
+  no operator-release tool for the live journal yet.
+* Windows: the hard-kill return code is taken from `amber_connectors_sdk.proc`; not run on Windows.
