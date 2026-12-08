@@ -123,6 +123,54 @@ export type JobReliability = {
   job_id: string; status: string; incidents: ReliabilityIncident[]; can_acknowledge: boolean;
 };
 
+// ---- Usage and spend (docs/production/USAGE_API.md). amberd mounts its HTTP API under /api, so the contract's
+// /v1/usage is reached at /api/v1/usage through the same proxy, bearer header and error handling as every other read.
+export const USAGE_BASE = "/api/v1/usage";
+export type UsageBucket = "hour" | "day";
+export type UsageBasis = "billed" | "imputed" | "reported" | "replay" | "unpriced";
+export type UsageCostByType = { input: number; cache_read: number; cache_write: number; output: number };
+export type UsageTotals = {
+  calls: number; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number;
+  output_tokens: number; reasoning_tokens: number; total_tokens: number;
+  cost_usd: number; billed_usd: number; imputed_usd: number; reported_usd: number;
+  cost_by_type: UsageCostByType; cache_savings_usd: number; cache_hit_rate: number;
+  replay_calls: number; unpriced_calls: number; error_calls: number;
+};
+export type UsageProviderRow = UsageTotals & { provider: string };
+export type UsageModelRow = UsageTotals & { model: string; provider: string; basis: UsageBasis; priced: boolean };
+export type UsageSeriesPoint = { bucket_start: string; provider: string; cost_usd: number; total_tokens: number; calls: number };
+export type UsageJobRow = { job_id: string; title: string; project: string; cost_usd: number; total_tokens: number; calls: number };
+export type UsageUnpricedRow = { model: string; provider: string; calls: number; total_tokens: number };
+export type UsageReport = {
+  window: { from: string; to: string; bucket: UsageBucket };
+  pricing_version: string;
+  totals: UsageTotals;
+  by_provider: UsageProviderRow[];
+  by_model: UsageModelRow[];
+  series: UsageSeriesPoint[];
+  by_job: UsageJobRow[];
+  unpriced: UsageUnpricedRow[];
+};
+export type UsageQuery = { from: string; to: string; bucket: UsageBucket; provider?: string; model?: string; project?: string };
+/** USD per million tokens. */
+export type ModelPrice = { input: number; output: number; cache_read: number; cache_write: number | null };
+export type ModelPriceEntry = ModelPrice & { source?: "file" | "override"; source_note?: string };
+export type UsagePrices = { pricing_version: string; models: Record<string, ModelPriceEntry>; mappings: Record<string, string> };
+export type UsagePriceUpdate = { models?: Record<string, ModelPrice>; mappings?: Record<string, string>; reset?: string[] };
+
+export const usage = {
+  report: (query: UsageQuery) => {
+    const q = new URLSearchParams({ from: query.from, to: query.to, bucket: query.bucket });
+    for (const key of ["provider", "model", "project"] as const) if (query[key]) q.set(key, query[key]!);
+    return request<UsageReport>(`${USAGE_BASE}?${q}`);
+  },
+  prices: () => request<UsagePrices>(`${USAGE_BASE}/prices`),
+  // Admin only; 422 for negative numbers. The response body is not specified by the contract, so callers re-read prices.
+  savePrices: (body: UsagePriceUpdate) => request<unknown>(`${USAGE_BASE}/prices`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }),
+};
+
 async function envelopePost(path: string, body: unknown): Promise<Envelope> {
   const res = await fetch(path, {
     method: "POST", headers: authHeaders({ "Content-Type": "application/json", Accept: "application/json" }), body: JSON.stringify(body),
