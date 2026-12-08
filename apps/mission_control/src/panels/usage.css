@@ -4,6 +4,10 @@
   gap: 18px;
   min-width: 0;
 }
+/* Grid children must shrink so wide tables scroll within their own panel. */
+.usage-page > * {
+  min-width: 0;
+}
 .usage-heading {
   align-items: end;
   flex-wrap: wrap;
@@ -409,5 +413,12 @@
   }
   .usage-types {
     grid-template-columns: 1fr;
+  }
+}
+
+/* The desktop activity popover occupies the left edge of the settings scrollport. */
+@media (min-width: 751px) {
+  .area-settings:has(.activity-dock.is-open) .workspace-content {
+    padding-left: max(var(--page-inset), calc(var(--float-inset) + 360px + var(--s-4)));
   }
 }
