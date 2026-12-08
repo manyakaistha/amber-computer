@@ -80,7 +80,8 @@ def main() -> None:
                     expect(card).to_contain_text("In use for chat", timeout=15000)
                     shot("04-claude-cli-in-use.png")
 
-                    page.goto(base + "/?view=chat")
+                    # No reload: back to chat through the nav, as a user would. The switch must apply in place.
+                    page.get_by_role("button", name="Ask Tern").first.click()
                     box = page.get_by_label("Message Tern")
                     expect(box).to_be_visible(timeout=15000)
                     box.fill("Hello, which model are you?")

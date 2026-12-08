@@ -263,6 +263,9 @@ def observed_usage_models(c: Any, *, jobs: Iterable[str] | None = None) -> dict[
     return found
 
 
+WORKSPACE_TRACE = "assistant"
+
+
 def usage_report(c: Any, *, base: Pricing, tenant_id: str, start: datetime, end: datetime,
                  bucket: str, projects: dict[str, str], project: str | None, default_project: str,
                  scoped: bool, provider: str | None = None, model: str | None = None) -> dict[str, Any]:
@@ -273,11 +276,14 @@ def usage_report(c: Any, *, base: Pricing, tenant_id: str, start: datetime, end:
     series: dict[tuple[str, str], Totals] = defaultdict(Totals)
     jobs: dict[str, Totals] = defaultdict(Totals)
     titles = {}
-    args: list[Any] = [start.isoformat(), end.isoformat()]
+    # Ask Tern chat spans (trace WORKSPACE_TRACE) belong to no job and carry no tenant: only unscoped, whole-workspace
+    # reports (local mode, the static token) include them, never a project or tenant-scoped one.
+    args: list[Any] = [start.isoformat(), end.isoformat(), WORKSPACE_TRACE, int(not scoped and project is None)]
     query = """
         SELECT s.*, j.goal_text AS title
-        FROM telemetry_spans s JOIN jobs j ON j.job_id=s.trace_id
+        FROM telemetry_spans s LEFT JOIN jobs j ON j.job_id=s.trace_id
         WHERE julianday(s.started_at) BETWEEN julianday(?) AND julianday(?)
+          AND (j.job_id IS NOT NULL OR (s.trace_id=? AND ?))
           AND s.span_kind IN ('LLM','MCP_CALL')
           AND (s.span_kind='LLM' OR (s.span_kind='MCP_CALL' AND json_extract(s.attrs,'$.specialist_usage.llm_calls')>0))
     """
@@ -305,9 +311,11 @@ def usage_report(c: Any, *, base: Pricing, tenant_id: str, start: datetime, end:
                 continue
         bucket_start = started.replace(hour=0 if bucket == "day" else started.hour, minute=0, second=0, microsecond=0)
         stamp = bucket_start.isoformat(timespec="seconds").replace("+00:00", "Z")
-        titles[job_id] = row["title"]
-        for group in (totals, providers[usage.provider],
-                      series[stamp, usage.provider], jobs[job_id]):
+        groups = [totals, providers[usage.provider], series[stamp, usage.provider]]
+        if row["title"] is not None:  # a job's span; workspace chat spans have no job row
+            titles[job_id] = row["title"]
+            groups.append(jobs[job_id])
+        for group in groups:
             group.add(usage)
         for part in usage.parts or [usage]:
             models[part.model, part.provider, part.basis].add(part)

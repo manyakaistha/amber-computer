@@ -291,7 +291,8 @@ Ask Tern (chat), voice input and talkback are off unless you configure them. Eve
 latency, token usage, and the CLI login status, never the token itself) and **Use for chat**. The choice is stored in
 the workspace database, audited, and applies to the next chat message. A saved choice wins over the environment
 variables below; with nothing saved, the environment still works. Only an administrator can change it. Chat replies
-record their tokens, so they appear on **Settings → Usage & spend**.
+record their tokens, so they appear on **Settings → Usage & spend** in the whole-workspace view (local mode or the
+static token). Chat belongs to no job, so project- and tenant-scoped usage views do not include it yet.
 
 | Connection | Needs | Models | Usage basis |
 |---|---|---|---|

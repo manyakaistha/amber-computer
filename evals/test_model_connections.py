@@ -115,7 +115,7 @@ class World:
         return [dict(r) | {"attrs": json.loads(r["attrs"] or "{}")} for r in rows]
 
     @contextmanager
-    def daemon(self, extra_env: dict[str, str] | None = None):
+    def daemon(self, extra_env: dict[str, str] | None = None, token: str | None = None):
         env = {name: os.environ[name] for name in ("SYSTEMROOT", "TMPDIR", "HOME") if name in os.environ}
         # Only the fakes: every PATH directory holding a real claude/codex is dropped, so no real CLI can run.
         system = [d for d in os.environ.get("PATH", "").split(os.pathsep)
@@ -142,6 +142,8 @@ class World:
                 else:
                     log.seek(0)
                     pytest.fail(log.read())
+                if token:
+                    http.headers["Authorization"] = f"Bearer {token}"
                 yield http
             finally:
                 if proc.poll() is None:
@@ -218,7 +220,7 @@ def test_switch_provider_live_test_button_and_spans(world):
     assert claude_span["model"] == "claude-haiku-5-5" and claude_span["input_tokens"] == 2
     assert claude_span["attrs"]["provider"] == "claude_code" and claude_span["attrs"]["basis"] == "imputed"
     assert spans[0]["attrs"]["provider"] == "codex_cli" and spans[0]["output_tokens"] == 31
-    assert spans[0]["attrs"]["basis"] in ("imputed", "unpriced")
+    assert all(s["attrs"]["basis"] == "imputed" and s["cost_usd"] > 0 for s in spans), spans
 
 
 class AnthropicStub:
@@ -280,11 +282,14 @@ def test_api_key_reaches_only_the_stub_and_the_0600_file(world):
             assert tested["ok"] is True and tested["usage"]["input_tokens"] == 1200
             assert tested["login"]["logged_in"] is True and SENTINEL[-4:] in tested["login"]["detail"]
             call("GET", "/api/assistant/autonomy")
-            call("GET", "/v1/usage")
 
             key_file = next(world.path.glob("amber-anthropic-key*.secret"))
             assert stat.S_IMODE(key_file.stat().st_mode) == 0o600 and key_file.read_text() == SENTINEL
-            assert len(stub.requests) == 2 and all(SENTINEL in json.dumps(r["headers"]) for r in stub.requests), stub.requests
+            # anthropic SDK 2.x sends an explicit api_key as "Authorization: Bearer <key>".
+            assert len(stub.requests) == 2, stub.requests
+            assert all(r["headers"].get("Authorization") == f"Bearer {SENTINEL}" for r in stub.requests)
+            assert all(SENTINEL not in json.dumps({k: v for k, v in r["headers"].items() if k != "Authorization"})
+                       for r in stub.requests)
             assert [r["model"] for r in stub.requests] == ["claude-sonnet-5-5", "claude-haiku-5-5"]
 
             spans = world.spans()
@@ -335,3 +340,22 @@ def test_non_admin_cannot_change_the_connection(tmp_path):
         ok = http.put(SETTINGS, json={"provider": "claude_cli", "model": "claude-opus-5-5"}, headers=admin_h)
         assert ok.status_code == 200, ok.text
         assert http.get(SETTINGS, headers=reader_h).json()["active"]["model"] == "claude-opus-5-5"
+
+
+def test_chat_usage_appears_on_usage_and_spend(world):
+    """Settings -> Usage & spend reads /v1/usage: the chat's tokens show there (static-token, whole-workspace view)."""
+    with world.daemon({"AMBER_TOKEN": "local-test-token"}, token="local-test-token") as http:
+        assert http.put(SETTINGS, json={"provider": "claude_cli", "model": "claude-haiku-5-5"}).status_code == 200
+        chat(http)
+        assert http.put(SETTINGS, json={"provider": "codex", "model": "gpt-6.1-terra"}).status_code == 200
+        chat(http)
+        report = http.get("/v1/usage", params={"from": "2026-01-01T00:00:00Z"})
+        assert report.status_code == 200, report.text
+        body = report.json()
+        providers = {row["provider"]: row for row in body["by_provider"]}
+        assert set(providers) == {"claude_code", "codex_cli"}
+        assert providers["claude_code"]["input_tokens"] == 2 and providers["claude_code"]["output_tokens"] == 133
+        assert body["totals"]["calls"] == 2 and body["totals"]["basis_calls"]["imputed"] == 2
+        assert body["totals"]["imputed_usd"] > 0 and body["by_job"] == []
+        models = {(row["model"], row["basis"]) for row in body["by_model"]}
+        assert models == {("claude-haiku-5-5", "imputed"), ("gpt-6.1-terra", "imputed")}
