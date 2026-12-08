@@ -539,9 +539,10 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
     setAnnouncement("");
     input.current?.focus({ preventScroll: true });
   };
-  // Tap or Enter: end the turn and send what was said. Esc (cancelVoice) discards it.
-  const finishVoice = () => {
-    voice.finish();
+  // Tap: end the turn, then the short pending window (Cancel/Edit). Enter (sendNow): send as soon as transcribed.
+  // Esc (cancelVoice) discards it.
+  const finishVoice = (sendNow = false) => {
+    voice.finish(sendNow);
     form.current?.querySelector<HTMLButtonElement>(".voice-gem-button, .voice-cover-hit")?.focus({ preventScroll: true });
   };
   const cancelVoice = () => {
@@ -561,10 +562,24 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
   const content = (
     <div className={`conversation ${inThread ? "is-thread" : "is-stage"}${drawer ? " is-contextual" : ""}`}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && voice.state === "listening") {
+        const plainEnter = event.key === "Enter" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+        if (plainEnter && voice.state === "listening") {
           event.preventDefault();
           event.stopPropagation();
-          finishVoice();
+          finishVoice(true);
+          return;
+        }
+        if (plainEnter && voice.state === "transcribing") {
+          event.preventDefault();
+          event.stopPropagation();
+          voice.sendWhenReady();
+          return;
+        }
+        // In the pending window, Enter sends now, except on the Cancel/Edit/Send buttons, which keep their own action.
+        if (plainEnter && voice.state === "pending-send" && !(event.target instanceof HTMLButtonElement)) {
+          event.preventDefault();
+          event.stopPropagation();
+          voice.sendPendingNow();
           return;
         }
         if (event.key === "Escape" && ["listening", "transcribing", "pending-send"].includes(voice.state)) {
@@ -747,7 +762,7 @@ export function Conversation({ visible, drawer, context, jobTitle, historySlot, 
           covered={voiceCovered}
           disabled={brief?.status?.voice.available === false && voice.state !== "speaking" && voice.state !== "pending-send"}
           onActivate={activateVoice}
-          onStop={voice.state === "listening" ? finishVoice : cancelVoice}
+          onStop={voice.state === "listening" ? () => finishVoice() : cancelVoice}
           composerRef={form}
         />
         <textarea ref={input} inert={voiceCovered} aria-hidden={voiceCovered || undefined} aria-label={`Message ${PRODUCT_NAME}`} placeholder={context.job_id ? "Ask about this job…" : `Message ${PRODUCT_NAME}…`} rows={1} maxLength={8000} value={session.draft}

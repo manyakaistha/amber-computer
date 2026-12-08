@@ -38,8 +38,11 @@ export interface VoiceSession {
   pendingPaused: boolean;
   error?: string;
   start(): void;
-  /** End the turn and send what was said (transcribe, then pending-send). */
-  finish(): void;
+  /** End the turn and send what was said. Tap: transcribe, then the pending-send window (Cancel/Edit). With
+   * ``sendNow`` (Enter) the transcript is sent as soon as it is ready, with no pending window. */
+  finish(sendNow?: boolean): void;
+  /** While transcribing: send the transcript as soon as it is ready instead of opening the pending window. */
+  sendWhenReady(): void;
   /** Cancel and discard. */
   stop(): void;
   cancelPending(): void;
@@ -147,6 +150,8 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
   const rafRef = useRef(0);
   const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set by Enter (finish(true) or sendWhenReady): the transcript skips the pending window and is sent at once.
+  const sendNowRef = useRef(false);
   const autoSendDeadlineRef = useRef(0);
   const autoSendRemainingRef = useRef(0);
   const speakSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -302,6 +307,13 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
 
   const beginPendingSend = useCallback((text: string) => {
     clearAutoSendTimer();
+    if (sendNowRef.current) {
+      sendNowRef.current = false;
+      setPendingText("");
+      setState("idle");
+      if (text) onSendRef.current(text);
+      return;
+    }
     autoSendRemainingRef.current = autoSendDelayMs;
     setPendingText(text);
     setState("pending-send");
@@ -576,17 +588,24 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     // The tap is a user gesture: unlock audio output now so the spoken reply is not blocked later.
     getPlayer().prime();
     clearAutoSendTimer();
+    sendNowRef.current = false;
     setPendingText("");
     void startCapture();
   }, [cancelSpeechInternal, clearAutoSendTimer, getPlayer, setPendingText, startCapture]);
 
-  const finish = useCallback(() => {
+  const finish = useCallback((sendNow = false) => {
     if (stateRef.current !== "listening") return;
+    sendNowRef.current = sendNow;
     finishTurnAndTranscribe(captureGenRef.current);
   }, [finishTurnAndTranscribe]);
 
+  const sendWhenReady = useCallback(() => {
+    if (stateRef.current === "transcribing") sendNowRef.current = true;
+  }, []);
+
   const stop = useCallback(() => {
     clearAutoSendTimer();
+    sendNowRef.current = false;
     cancelSpeechInternal();
     abortCapture();
     setPendingText("");
@@ -750,6 +769,7 @@ export function useVoiceSession(opts: UseVoiceSessionOptions): VoiceSession {
     error,
     start,
     finish,
+    sendWhenReady,
     stop,
     cancelPending,
     pausePending,
