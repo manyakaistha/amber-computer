@@ -6,7 +6,8 @@ a typed intake ticket and nothing is planned, sent, ordered or recorded.
 
 ## Routing
 
-`create_procurement_job` (MCP `amber-computer` tool and the REST/workspace paths that call it) classifies the goal. If the
+`create_procurement_job` classifies the goal. This is the MCP `amber-computer` tool; REST `POST /api/jobs` calls the
+same registered tool, though the connected proof below drives MCP only. If the
 job type has no template, the route is chosen in `apps/amberd/src/amberd/server.py` using
 `adaptive_planner_routes()` in `packages/amber_harness/src/amber_harness/planner/adaptive.py`.
 
@@ -76,7 +77,8 @@ Limits of that proof:
   ERP. The seeded ERP has no such roles, and validator V7 correctly refuses to send to a role with no address.
 - **No identity store.** The daemon runs without an identity store, so V9 (RBAC and mandates) is not exercised on this
   connected path. It is covered in-process by `test_e7_adaptive_planning.py` and `test_54_actor_context_http.py`.
-- **Not a live model.** The replayed answer is hand-authored in replay format (see `evals/held_out/MANIFEST.json`). This
+- **Not a live model.** The replayed answer is hand-authored in replay format (each replay file says so; see
+  `evals/held_out/scenarios.py`). `evals/held_out/MANIFEST.json` only pins their hashes. This
   proves the deterministic pipeline and the daemon wiring, not that a live model gives that answer.
 
 ## Recording a live answer (owner only, once)
@@ -89,6 +91,10 @@ AMBER_UNFAMILIAR_LIVE=claude_code \
 AMBER_UNFAMILIAR_RECORD_DIR="$PWD/var/unfamiliar_recordings/$(date +%Y%m%dT%H%M%S)" \
 uv run --all-packages pytest -q -s -m live evals/test_unfamiliar_goal_connected.py -k test_live_recording_run
 ```
+
+The model must have a price in `config/pricing.yaml`. The defaults (`claude-sonnet-5-5` for `claude_code`,
+`gpt-5.4-mini` for `codex_cli`) do. An unpriced `AMBER_CLAUDE_MODEL` or `AMBER_CODEX_MODEL` is refused by the budget
+guard (`PRICE_UNKNOWN`) before any call, and nothing is recorded.
 
 For Codex, use `AMBER_UNFAMILIAR_LIVE=codex_cli`. `AMBER_CODEX_MODEL`, `AMBER_CODEX_EFFORT`, `AMBER_CODEX_HOME`,
 `AMBER_CLAUDE_MODEL` and `AMBER_CLI_LLM_TIMEOUT_S` are passed through.
@@ -115,5 +121,5 @@ CLI `_call` is stubbed. That test confirmed:
 
 Replaying a live recording later: set the same `AMBER_LLM_PROVIDERS` and `AMBER_LLM_REPLAY_DIR`, and leave
 `AMBER_LLM_RECORD` unset. Be aware that a subscription CLI provider calls the CLI live on a replay miss. For a strictly
-offline replay, copy the answers into an `anthropic`-keyed replay directory (the held-out harness `--write` flow), or
-make sure every request is recorded.
+offline replay, make sure every request is recorded. Do not write live answers into `evals/held_out/replay`: that directory is frozen
+by `MANIFEST.json`.

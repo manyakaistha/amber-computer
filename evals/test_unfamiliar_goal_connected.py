@@ -90,7 +90,7 @@ def free_ports(n: int) -> list[int]:
         out.append(p)
         if len(out) == n:
             return out
-    pytest.skip("no free ports left in 19700-19799")
+    raise AssertionError("not enough free ports in 19700-19799: the connected proof did not run")
 
 
 def child_env(extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -140,8 +140,8 @@ def rows(db: Path, sql: str, *args: Any) -> list[tuple]:
         return c.execute(sql, args).fetchall()
 
 
-async def tool(c: Client, name: str, args: dict[str, Any]) -> dict[str, Any]:
-    r = await c.call_tool(name, args, read_timeout_seconds=60)
+async def tool(c: Client, name: str, args: dict[str, Any], *, timeout: float = 60) -> dict[str, Any]:
+    r = await c.call_tool(name, args, read_timeout_seconds=timeout)
     sc = r.structured_content
     assert sc is not None and sc["status"] != "ERROR", (name, sc or r.content)
     return sc
@@ -213,6 +213,7 @@ def connected_world(tmp_path: Path, planner_env: dict[str, str]):
             p.stop()
 
 
+@pytest.mark.e2e
 async def test_connected_unfamiliar_goal_plans_parks_and_sends_only_after_approval(tmp_path, monkeypatch):
     for k in KEYS + ("AMBER_LLM_RECORD", "AMBER_ADAPTIVE_PLANNER", "AMBER_CATALOG_PLANNER"):
         monkeypatch.delenv(k, raising=False)
@@ -280,16 +281,22 @@ async def test_live_recording_run(tmp_path):
     assert not rec.exists() or not any(rec.iterdir()), f"{rec} must be a fresh (absent or empty) directory"
     planner_env = {"AMBER_LLM_PROVIDERS": LIVE_PROVIDER, "AMBER_LLM_RECORD": "1", "AMBER_LLM_REPLAY_DIR": str(rec),
                    **{k: os.environ[k] for k in CLI_PASSTHROUGH if k in os.environ}}
-    with connected_world(tmp_path, planner_env) as (url, harness_db, mail):
-        async with Client(url) as c:
-            created = await tool(c, "create_procurement_job", {"goal_text": GOAL, "client_request_id": "unfamiliar-live-0001"})
-            job = created["result"]["job_id"]
-            st = await until(c, job, lambda s: bool(s["open_hitl"]), timeout=600)
-            assert outbound(mail) == [] and rows(harness_db, "SELECT COUNT(*) FROM idempotency_ledger WHERE job_id=?",
-                                                 job) == [(0,)]
-            print(f"\nlive {LIVE_PROVIDER}: job {job} opened {[t['title'] for t in st['open_hitl']]}")
-    recorded = sorted(p.name for p in rec.glob("*.json"))
-    print(f"recorded {len(recorded)} answer(s) into {rec}: {recorded}")
+    # One create holds two sequential CLI calls (classify + plan), each up to AMBER_CLI_LLM_TIMEOUT_S (default 180 s).
+    cli_timeout = float(os.environ.get("AMBER_CLI_LLM_TIMEOUT_S", "180"))
+    try:
+        with connected_world(tmp_path, planner_env) as (url, harness_db, mail):
+            async with Client(url) as c:
+                created = await tool(c, "create_procurement_job", {"goal_text": GOAL, "client_request_id": "unfamiliar-live-0001"},
+                                     timeout=2 * cli_timeout + 120)
+                job = created["result"]["job_id"]
+                st = await until(c, job, lambda s: bool(s["open_hitl"]) or s["status"] == "FAILED", timeout=600)
+                print(f"\nlive {LIVE_PROVIDER}: job {job} status {st['status']} opened {[t['title'] for t in st['open_hitl']]}")
+                assert outbound(mail) == [] and rows(harness_db, "SELECT COUNT(*) FROM idempotency_ledger WHERE job_id=?",
+                                                     job) == [(0,)]
+                assert st["open_hitl"], "the job neither parked for approval nor opened a ticket"
+    finally:  # the recordings are the point of the run: always report them, even if an assertion above failed
+        recorded = sorted(p.name for p in rec.glob("*.json")) if rec.exists() else []
+        print(f"recorded {len(recorded)} answer(s) into {rec}: {recorded}")
     assert recorded, "the live run recorded nothing"
 
 
