@@ -448,7 +448,8 @@ class LiveMailbox:
                 if typ != "OK":
                     raise ConnectionError("inbox UID search failed")
                 uids = sorted(u for u in map(int, (data[0] or b"").split()) if u > last)  # n:* echoes the last msg
-                stats = {"fetched": 0, "stored": 0, "duplicates": 0, "rescanned": int(rescanned), "uidvalidity": uv}
+                stats = {"fetched": 0, "stored": 0, "duplicates": 0, "own_outbound": 0, "rescanned": int(rescanned),
+                         "uidvalidity": uv}
                 for uid in uids:
                     typ, parts = im.uid("FETCH", str(uid), "(INTERNALDATE BODY.PEEK[])")
                     if typ != "OK":
@@ -456,7 +457,7 @@ class LiveMailbox:
                     tup = next(p for p in parts if isinstance(p, tuple))
                     raw = tup[1]
                     stats["fetched"] += 1
-                    stats["stored" if self._store_inbound(a.inbox_folder, uv, uid, raw, tup[0]) else "duplicates"] += 1
+                    stats[self._store_inbound(a.inbox_folder, uv, uid, raw, tup[0])] += 1
                 with closing(self._db()) as c:
                     row = c.execute("SELECT last_uid FROM hwm WHERE folder=?", (a.inbox_folder,)).fetchone()
                 stats["hwm"] = row["last_uid"] if row else 0
@@ -471,20 +472,33 @@ class LiveMailbox:
                 except Exception:  # noqa: BLE001
                     pass
 
-    def _store_inbound(self, folder: str, uv: int, uid: int, raw: bytes, fetch_head: bytes) -> bool:
+    def _store_inbound(self, folder: str, uv: int, uid: int, raw: bytes, fetch_head: bytes) -> str:
+        """Store one INBOX message; returns ``stored``, ``duplicates`` or ``own_outbound``.
+
+        ``own_outbound``: the message is a copy of something Amber itself sent (its Message-ID, or its ``X-Amber-Key``, is
+        in the ``sends`` journal). That happens whenever a recipient is the agent mailbox itself, e.g. a plus-address of
+        the same account (``agent+vendor@...``): the provider delivers Amber's own RFQ back into this INBOX. Such a copy is
+        not inbound mail and must never be listed (it would sit on the RFQ thread, since an RFQ's thread_id is its own
+        Message-ID, and look like a vendor message). Keyed on Amber's journal, NOT on the From address: a genuine reply
+        can legitimately arrive From the agent's own address (a single-account test, a forward, a shared mailbox).
+        The UID high-water mark still advances past it."""
         msg = email.message_from_bytes(raw, policy=email.policy.default)
         mid = (msg.get("Message-ID") or "").strip() or f"<imap-{uv}-{uid}@amber.local>"
+        amber_key = (msg.get("X-Amber-Key") or "").strip()
         irt = (msg.get("In-Reply-To") or "").strip() or None
         subject = str(msg.get("Subject") or "")
         from_addr = str(msg.get("From") or "")
         t = imaplib.Internaldate2tuple(fetch_head)
         received = _iso(datetime.fromtimestamp(time.mktime(t), UTC)) if t else _now()
-        aid, _ = self.blobs.put_bytes(raw)
+        with closing(self._db()) as c:
+            own = (c.execute("SELECT 1 FROM sends WHERE message_id=?", (mid,)).fetchone()
+                   or (amber_key and c.execute("SELECT 1 FROM sends WHERE idem_key=?", (amber_key,)).fetchone()))
+        aid = None if own else self.blobs.put_bytes(raw)[0]
         with closing(self._db()) as c:
             c.execute("BEGIN IMMEDIATE")
             try:
                 dup = c.execute("SELECT 1 FROM inbound WHERE message_id=?", (mid,)).fetchone()
-                if not dup:
+                if not dup and not own:
                     parent = None
                     if irt:
                         parent = (c.execute("SELECT thread_id FROM sends WHERE message_id=?", (irt,)).fetchone()
@@ -499,7 +513,7 @@ class LiveMailbox:
             except BaseException:
                 c.execute("ROLLBACK")
                 raise
-        return not dup
+        return "own_outbound" if own else ("duplicates" if dup else "stored")
 
     async def list_inbound(self, since_cursor: str | None, thread_id: str | None, limit: int | None) -> dict[str, Any]:
         after = 0
