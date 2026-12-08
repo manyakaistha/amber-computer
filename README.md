@@ -96,7 +96,7 @@ flowchart LR
 
 | | Step | What happens |
 |---|---|---|
-| 01 | **Goal** | Plain English over MCP. Both official goal sentences plan; missing fields open per-field tickets; an unknown goal opens one capability-gap ticket. |
+| 01 | **Goal** | Plain English over MCP. Both official goal sentences plan; missing fields open per-field tickets; an unfamiliar goal with no template goes to the adaptive planner by default when a planner model is configured, or opens a typed capability-gap ticket ([`docs/production/UNFAMILIAR_GOALS.md`](docs/production/UNFAMILIAR_GOALS.md)). |
 | 02 | **Plan** | A YAML template compiles into a durable DAG of typed steps. A person approves the plan before anything leaves the building. |
 | 03 | **Specialist crew** | Four specialist MCP servers parse documents (with OCR), level bids, check compliance against the spec, and forecast delivery. |
 | 04 | **Ledger + you** | Every external effect goes through an idempotency ledger, sent once, and only with a single-use receipt from an approved ticket. |
@@ -176,9 +176,9 @@ Amber can do everything over MCP.
 |---|---|
 | **Ask Tern** | Chat and voice about your jobs ("Brief me", "Why did the recommendation change?"). Grounded in the current job state. Needs a chat provider; see [Talk to Tern](#optional-talk-to-tern). |
 | **Inbox** | Everything waiting on a person: plan, RFQ, reminder and award approvals, and escalations. Each shows the exact packet you approve. |
-| **Jobs** | Each job with tabs **Overview**, **Workflow**, **Evidence** and **Decisions**. The `···` menu adds the execution plan, activity timeline, action history (the ledger), costs and usage, evidence search, and completion and export. |
+| **Jobs** | Each job with tabs **Overview**, **Workflow**, **Evidence**, **Decisions**, and **Story**. The **Story** tab shows the simulated-day timeline and exports a self-contained offline HTML page (`scripts/export_story.py`). The `···` menu adds the execution plan, activity timeline, action history (the ledger), costs and usage, evidence search, and completion and export. |
 | **Activity** | What Tern is doing right now, and the history. Stop any job; the chat confirms "Okay, this was killed by the user." |
-| **Settings** | Connections, voice and talkback (engine, mute), workspace setup. |
+| **Settings** | Connections, **Usage & spend** (tokens and cost by provider and model, cache savings, 1-hour cache writes, and editable prices with automatic LiteLLM list prices; `/v1/usage` also breaks down by job), connectors, autonomy, voice and talkback (engine, mute), workspace setup. |
 | **Demo panel** | In the demo only, from the **Sandbox demo** button (bottom right): Add Revision B, Simulate crash (a real `kill -9`), Resume. |
 
 ---
@@ -316,7 +316,7 @@ uv run --all-packages python scripts/codegen.py && git status --short
 make verify
 ```
 
-Last recorded run of the non-live suite: **1058 passed, 8 deselected in 425 s (`uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider -q`, one run on 2026-12-08, Mac mini, macOS)**. The 8 deselected are `live` tests that spend real model credit; run them by hand with `-m live`.
+Last recorded full non-live run: **1058 passed, 8 deselected in 425 s (`uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider -q`, one run on 2026-12-08, Mac mini, macOS)**, prior to later 2026-12-08 additions (see [`docs/production/IMPLEMENTATION.md`](docs/production/IMPLEMENTATION.md) for subsequent targeted runs). The 8 deselected are `live` tests that spend real model credit; run them by hand with `-m live`.
 
 ---
 
@@ -345,16 +345,11 @@ acknowledges these as `script:alpha-reviewer`, a scripted identity, never presen
 <details>
 <summary><b>Honest scope: what this does not claim</b></summary>
 
-- **Not "any job".** The workflows come from shipped YAML templates and the demo seeds `goal_overrides`; it does not
-  compile arbitrary free text into a plan. Both official goal sentences plan; an unknown goal opens one capability-gap
-  ticket (`evals/test_r1_intake.py`).
-- **Live cost per run is INCONCLUSIVE (not measured).** No production-key run is recorded. The only dollar figure is an
-  ESTIMATE of about $1.09 per flagship run (see [Models and cost per run](#models-and-cost-per-run)). The `$5` per-job
-  budget in `config/policy.yaml` is stored but not enforced.
-- **The default demo shows no reminder.** Every Alpha quote arrives before the deadline. `POST /demo/advance` moves the
-  clock and the proof export shows it; the reminder and escalation are proven by the days scenario test.
+- **Bounded planning, not "any job".** Shipped workflows come from YAML templates, and the demo seeds `goal_overrides`. A goal with no template goes to the adaptive planner by default when `AMBER_LLM_PROVIDERS` is set ([`docs/production/UNFAMILIAR_GOALS.md`](docs/production/UNFAMILIAR_GOALS.md)). Deterministic checks bound the plan (up to 60 nodes, fan-out 8, 5 loop iterations, 90-day waits, and 8 plan revisions per job). Without a planner model, or if a plan fails validation or replay lookup, it opens a typed `CAPABILITY_GAP` or `MISSING_INFO` ticket and sends nothing.
+- **Live model cost.** Replay runs make 0 model calls. Live model runs use subscription CLIs (`scripts/live_model_runs.py`); see [`docs/production/LIVE_RUNS.md`](docs/production/LIVE_RUNS.md). Planner calls pass through `budget_guard.GuardedLLM` against the job cap (`$5` in `config/policy.yaml`), project budget, and pricing table.
+- **The default demo shows no reminder.** Every Alpha quote arrives before the deadline. `POST /demo/advance` moves the clock and the proof export shows it; the reminder and escalation are proven by the days scenario test and `scripts/reliability_demo.py`.
 - **Lead times are synthetic.** Fixture lead times (28 to 38 weeks after approved submittals) are synthetic. Our planning band of roughly 30 to 80 weeks for UL 1558 low-voltage switchgear is an assumption, not a cited public statistic.
-- **Connectors are mocked.** Gmail, Outlook, Slack, Jira, Linear, Procore and SAP connectors are verified only against local mock servers and sandbox systems of record. No live Gmail, Jira, Linear or other external endpoint is exercised in tests or in the demo, and no production Procore or SAP adapter exists. The Jira and Linear tool names follow the vendors' public docs and are untested against the live servers.
+- **Connectors and live mail.** Gmail, Outlook, Slack, Jira, Linear, Procore and SAP connectors are verified only against local mock servers and sandbox systems of record. `servers/mcp_email` supports implicit-TLS IMAP/SMTP (`--account-file`, ports 993 and 465), verified in dry run only against a local TLS simulator (`scripts/verify_live_mail.py --dry-run`, [`docs/production/LIVE_MAIL.md`](docs/production/LIVE_MAIL.md)); live external mailboxes are **NOT VERIFIED** yet. No production Procore or SAP adapter exists.
 - **No variant-suite accuracy numbers.** The blueprint plans 30 generated variants; they do not exist yet.
 - **Standalone `amberd serve` is not a full agent.** See [Reference](#reference).
 
@@ -402,7 +397,9 @@ Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them
 | `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` | opt in to LLM extractors (`claude`, `openai`, `groq`, or local-only `claude_code`, `codex_cli`) | optional |
 | `AMBER_CODEX_HOME`, `AMBER_CLAUDE_MODEL`, `AMBER_CODEX_MODEL`, `AMBER_CLI_LLM_CONCURRENCY`, `AMBER_CLI_LLM_TIMEOUT_S` | subscription CLI providers (below) | optional |
 | `AMBER_LLM_RECORD`, `AMBER_LLM_REPLAY_DIR` | record/replay LLM responses (default dir `var/llm_replay`) | optional |
-| `AMBER_CATALOG_PLANNER` | `1` = for a job type with no template, an LLM may compose a validated plan from cataloged read tools plus approval-gated email (otherwise the capability-gap ticket). Bounded; not "any job" | optional, default off |
+| `AMBER_ADAPTIVE_PLANNER`, `AMBER_CATALOG_PLANNER` | goals with no template go to the adaptive planner by default when `AMBER_LLM_PROVIDERS` is set (`0` opts out; `AMBER_CATALOG_PLANNER=1` selects the catalog planner) | optional |
+| `AMBER_AUTO_PRICES` | set `0` to disable daily cached LiteLLM list-price loading in `amberd` | optional |
+| `AMBER_MCP_ALLOWED_HOSTS` | comma-separated hostname allowlist required in production for remote MCP connections, checks, and calls | production |
 | `AMBER_RECEIPT_TTL_HOURS` | lifetime of an approval's dispatch receipt on the engine clock (default `24`). An expired receipt re-opens a fresh approval; it never skips the send | optional |
 | `AMBER_BLOB_DIR`, `AMBER_CONFIG_DIR`, `AMBER_FIXTURE` | blob root (`var/blobs`), config dir, scenario fixture | optional |
 | `AMBER_MAIL_DB`, `AMBER_ERP_DB`, `AMBER_VAULT_DB`, `AMBER_SCHEDULE_DB` | connector SQLite files | optional |
@@ -418,30 +415,28 @@ Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them
 - **Default (deterministic replay): $0.00, 0 paid model calls.** Totals, dates, percentiles, the exclusion sweep and
   citation checks are Python. Extractors are deterministic unless you opt in with `AMBER_*_EXTRACTOR`. `--live` only
   passes env through. Command: `scripts/demo.py` (replay mode).
-- **Live cost per run: ESTIMATE about $1.09 per flagship run. Not measured.** Produced by
-  `python3 kaya-track01-blueprint/tools/estimate_cost.py` (re-run 2026-12-08) at the list prices in
-  `config/pricing.yaml` (`pricing_version: anthropic-2026-11-03`). The estimator routes Sonnet 5.5 to extraction,
-  compliance and drafts, Haiku 5.5 to tickets and entity leftovers, and Opus 5.5 to the recommendation memo and award
-  packet. That routing is the blueprint's plan; the code does not route that way today. Live measured cost:
-  INCONCLUSIVE. No production-key run is recorded; the one Groq free-tier attempt hit HTTP 413.
-  `uv run --all-packages python evals/report_economics.py --runs 10 --live` produces a MEASURED verdict given a
-  production key.
+- **Blueprint estimator (not a live measurement): ESTIMATE about $1.09 per flagship run.** Produced by
+  `python3 kaya-track01-blueprint/tools/estimate_cost.py` (re-run 2026-12-08) at earlier list prices. The estimator routes Sonnet 5.5 to extraction, compliance and drafts, Haiku 5.5 to tickets and entity leftovers, and Opus 5.5 to the recommendation memo and award packet. That routing is the blueprint's plan; the code does not route that way today.
+- **Usage & spend and pricing sources:** `config/pricing.yaml` (`pricing_version: vendor-2026-12-08`) stores vendor-verified Standard tier list prices for 11 OpenAI and Anthropic models, including 1-hour cache-write rates (`cache_write_1h`) for Anthropic models ([`docs/production/PRICING_SOURCES.md`](docs/production/PRICING_SOURCES.md)). `amberd` loads daily cached LiteLLM list prices automatically (`AMBER_AUTO_PRICES=0` disables; `scripts/sync_prices.py` syncs `config/pricing.yaml`), and admins can override prices in **Settings → Usage & spend** (`PUT /v1/usage/prices`). The Usage page shows tokens and cost by provider and model (and `/v1/usage` returns `by_job`), cache savings, cache-hit rate, and flags unpriced usage instead of showing `$0` ([`docs/production/USAGE_API.md`](docs/production/USAGE_API.md)).
 
-| Role | Model id | Where configured | Cost basis |
+### Live model cost
+
+Live model cost table: see docs/production/LIVE_RUNS.md
+
+| Role | Model id | Where configured | Cost basis (`config/pricing.yaml`, [`PRICING_SOURCES.md`](docs/production/PRICING_SOURCES.md)) |
 |---|---|---|---|
-| Specialist LLM router (opt-in extractors, planner) | `claude-sonnet-5-5` | `servers/specialist_common/src/amber_specialist_common/llm.py` `MODEL` | List $2.00 in / $10.00 out per MTok (`config/pricing.yaml`, not confirmed against a bill) |
-| Ask Tern, Codex CLI provider (default) | `gpt-6.1-terra` | `apps/amberd/src/amberd/assistant_providers.py` `MODEL`; env `AMBER_ASSISTANT_MODEL` | Subscription CLI. Not in `pricing.yaml`: unpriced |
-| Ask Tern, OpenAI provider (standard) | `gpt-5.4-mini` | env `AMBER_OPENAI_MODEL` | $0.75 in / $4.50 out per MTok, marked ASSUMPTION (unverified) in `pricing.yaml` |
+| Specialist LLM router (opt-in extractors, planner) | `claude-sonnet-5-5` | `servers/specialist_common/src/amber_specialist_common/llm.py` `MODEL` | List $2.00 in / $0.10 cache read / $2.50 (5m) or $4.00 (1h) cache write / $10.00 out per MTok |
+| Ask Tern, Codex CLI provider (default) | `gpt-6.1-terra` | `apps/amberd/src/amberd/assistant_providers.py` `MODEL`; env `AMBER_ASSISTANT_MODEL` | List $1.00 in / $0.05 cache read / $1.25 cache write / $5.00 out per MTok (subscription CLI; imputed) |
+| Ask Tern, OpenAI provider (standard) | `gpt-5.4-mini` | env `AMBER_OPENAI_MODEL` | List $0.75 in / $0.075 cache read / $4.50 out per MTok (no separate cache-write fee) |
 | Ask Tern, Anthropic provider (standard) | `claude-sonnet-5-5` (router model) | env `AMBER_ANTHROPIC_MODEL` | As above |
-| Ask Tern, Unrestricted mode, Anthropic | `claude-opus-5-5` | `UNRESTRICTED_DEFAULTS`; env `AMBER_ANTHROPIC_MODEL_UNRESTRICTED` | List $4.00 in / $20.00 out per MTok |
-| Ask Tern, Unrestricted mode, OpenAI | `gpt-5.4` | `UNRESTRICTED_DEFAULTS`; env `AMBER_OPENAI_MODEL_UNRESTRICTED` | Not in `pricing.yaml`: unpriced |
-| Cost estimator only | `claude-haiku-5-5` | `config/pricing.yaml` (priced, not routed in code) | List $0.10 in / $0.50 out per MTok |
-| Groq test provider (test-only, free tier) | `openai/gpt-oss-120b` | `AMBER_LLM_PROVIDERS=groq`, `AMBER_LLM_MODEL` | $0.15 in / $0.60 out per MTok, marked ASSUMPTION (unverified); feeds no reported number |
+| Ask Tern, Unrestricted mode, Anthropic | `claude-opus-5-5` | `UNRESTRICTED_DEFAULTS`; env `AMBER_ANTHROPIC_MODEL_UNRESTRICTED` | List $4.00 in / $0.20 cache read / $5.00 (5m) or $8.00 (1h) cache write / $20.00 out per MTok |
+| Ask Tern, Unrestricted mode, OpenAI | `gpt-5.4` | `UNRESTRICTED_DEFAULTS`; env `AMBER_OPENAI_MODEL_UNRESTRICTED` | Not in `config/pricing.yaml`: unpriced unless supplied via override or automatic list |
+| Cost estimator only | `claude-haiku-5-5` | `config/pricing.yaml` | List $0.10 in / $0.01 cache read / $0.125 (5m) or $0.20 (1h) cache write / $0.50 out per MTok (<=100K) |
+| Groq test provider (test-only, free tier) | `openai/gpt-oss-120b` | `AMBER_LLM_PROVIDERS=groq`, `AMBER_LLM_MODEL` | $0.15 in / $0.075 cache read / $0.60 out per MTok, marked unverified assumption in `config/pricing.yaml` |
 | Speech-to-text (local) | faster-whisper `tiny.en` | env `AMBER_WHISPER_MODEL` | Runs locally, no API charge |
 | Talkback | ElevenLabs Flash v2.5 (`eleven_flash_v2_5`) when keyed, else Kokoro if installed, else macOS `say` | `ELEVENLABS_API_KEY`, `ELEVENLABS_MODEL_ID` (`apps/amberd/src/amberd/assistant_tts.py`) | Billed by the ElevenLabs plan, not priced here. Fallbacks are local |
 
-Unrestricted-mode Ask Tern is the only path that reaches `claude-opus-5-5` or `gpt-5.4`. No per-run cost was measured
-for any model above.
+Unrestricted-mode Ask Tern is the only path that reaches `claude-opus-5-5` or `gpt-5.4`.
 
 **Subscription-backed providers (`claude_code`, `codex_cli`): opt-in, local testing only.** These drive the official,
 logged-in `claude` and `codex` CLIs so long local runs use subscription quota instead of API credit. They are never
@@ -456,8 +451,8 @@ selected unless you ask.
 - Each call is a one-shot subprocess: prompt on stdin, empty temp cwd, a per-call timeout (`AMBER_CLI_LLM_TIMEOUT_S`,
   default 180) and a concurrency cap (`AMBER_CLI_LLM_CONCURRENCY`, default 2). A usage limit raises
   `LlmRateLimited(reset_at)` (retryable). Output is re-validated against the schema.
-- Cost label: `SUBSCRIPTION (imputed at list API price)`. `evals/report_economics.py --live --provider claude_code|codex_cli`
-  reports `TOKENS_MEASURED_COST_IMPUTED`, never `MEASURED`.
+- **Exact token capture:** `claude_code` reads per-turn `modelUsage` (including `cacheCreationEphemeral1hInputTokens` and `thinkingTokens`) and `total_cost_usd`; `codex_cli` reads `turn.completed` and rollout transcripts, splitting `cached_input_tokens` and `cache_write_input_tokens` out of `input_tokens` (`evals/test_cli_usage_capture.py`, [`docs/production/USAGE_SOURCES.md`](docs/production/USAGE_SOURCES.md)). `scripts/live_model_runs.py` cross-checks spans, stdout usage, and CLI transcripts.
+- Cost label: `imputed` (`TOKENS_MEASURED_COST_IMPUTED` in `evals/report_economics.py --live --provider claude_code|codex_cli`), never `billed` / `MEASURED`.
 
 ```bash
 # owner smoke tests: spend subscription quota; run by hand, never in CI
@@ -494,19 +489,25 @@ migrations and rollback all live in `scripts/ops/`. The runbook is [`docs/operat
 The [production roadmap](docs/production/ROADMAP.md) defines the release gates and the complete product backlog.
 The [implementation record](docs/production/IMPLEMENTATION.md) distinguishes delivered changes from live acceptance.
 
-- [Deploy the nonroot container](deploy/README.md), with persistent state, separate secrets, runtime identity, same-origin UI, and required-service checks.
-- [Provision users and operate the service](docs/production/OPERATIONS.md), including credential rotation, diagnostics, and uncertain-action recovery.
-- [Qualify a release and customer pilot](docs/production/ACCEPTANCE.md). Customer email, ERP, and schedule endpoints must implement the declared MCP contract and pass live acceptance.
+- [Deploy the nonroot container](deploy/README.md), with persistent state, separate secrets, runtime identity, same-origin UI, required-service checks, and operator-approved remote MCP hosts (`AMBER_MCP_ALLOWED_HOSTS`).
+- [Provision users and operate the service](docs/production/OPERATIONS.md), including credential rotation, diagnostics, readiness fault checks (`evals/test_readiness_faults.py`: scheduler stall, storage failure, low disk), and uncertain-action recovery.
+- [Qualify a release and customer pilot](docs/production/ACCEPTANCE.md). Customer email, ERP, and schedule endpoints must implement the declared MCP contract and pass live acceptance. Live IMAP/SMTP mail (`servers/mcp_email`) is verified in dry run only (`scripts/verify_live_mail.py --dry-run`, [`docs/production/LIVE_MAIL.md`](docs/production/LIVE_MAIL.md)); live mailboxes remain NOT VERIFIED.
 
-Run the connected, simulated-days reliability demonstration:
+Run the connected, simulated-days reliability demonstration (14 steps):
 
 ```sh
 uv run --all-packages python scripts/reliability_demo.py
 ```
 
-It checks a delayed quote, an approved reminder, a daemon SIGKILL inside that send (reconciled, never resent), escalation, revision, a refused stale-approval replay, a duplicate email, a specialist outage, a second daemon restart, and one draft-order handoff.
-Its output includes a step record and proof export. It uses synthetic data, sandbox effects, deterministic extraction, and scripted approvals.
+It checks a delayed quote, an approved reminder, and a daemon SIGKILL inside that send (reconciled, never resent). It then exercises escalation, revision, a refused stale-approval replay, a duplicate email, a specialist outage, and a second daemon restart. Finally it verifies absent-approver delegation (48 h timeout to `script:backup-approver`), a post-approval Revision C price change (ERP outage and +USD 6,500 surcharge moving vendor price from USD 1,294,350 to 1,300,850), and one `DRAFT` purchase order handoff at USD 1,300,850.
+Its output includes a step record, proof export, and a **Story** timeline view/offline HTML export (`scripts/export_story.py`). It uses synthetic data, sandbox effects, deterministic extraction, and scripted approvals.
 It is separate from the production service. See the [scenario scope](docs/reliability-demo/README.md).
+
+Run the 12-scenario disruption suite (`scripts/run_disruption_suite.py`; two consecutive runs both scored **12 PASS, 0 FAIL** in [`docs/production/disruption-scorecard.md`](docs/production/disruption-scorecard.md)):
+
+```sh
+uv run --all-packages python scripts/run_disruption_suite.py --output /tmp/disruption-run
+```
 
 Run the local release gates and retain evidence:
 
