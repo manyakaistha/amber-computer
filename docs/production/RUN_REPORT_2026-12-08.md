@@ -1,6 +1,6 @@
 # Run report, 2026-12-08
 
-This report covers what was built, what was tested and what real-model runs cost on 2026-12-08. The branch is `design/independent-workspace`; this report was written at commit `f37277b`. That day there were 79 commits and 24 merges.
+This report covers what was built, what was tested and what real-model runs cost on 2026-12-08. The branch is `design/independent-workspace`; this report was written at commit `f37277b` and updated at `e9832c3` with the model connections page and the voice changes (sections 2.10 and 2.11). That day there were 79 commits and 24 merges.
 
 Every number here names the run or test it came from. **NOT VERIFIED** marks anything that was not run. The live-model tables have one run per row, so each row is a single observation, not an average.
 
@@ -30,6 +30,8 @@ Contents:
 | Disruption suite (12 scenarios) | **12/12 PASS, twice in a row** |
 | Full non-live test suite | 1,204 passed, 1 failed, 9 deselected in 658 s on `1b1acfb`. The one failure was an outdated test expectation, now fixed. The full suite was not rerun after later merges |
 | Usage & spend page | Built, polished, and captured with real spend from the live runs |
+| Model connections page (Settings) | Anyone can point Ask Tern at the Claude CLI, a Claude API key or the Codex CLI. Real Claude CLI test passed in 3.6 s and real Codex CLI test in 6.3 s; the chat answered through both |
+| Voice | Local transcription and ElevenLabs talkback working. **Enter now sends a spoken message straight away**; tapping the mic keeps the review countdown. Checked in a real browser |
 
 ---
 
@@ -153,6 +155,45 @@ Contents:
 - **Connector host approval in production.** `deployment_host_denied` uses `AMBER_MCP_ALLOWED_HOSTS` and is enforced on connect, check and call. A denied call returns `HOST_NOT_APPROVED` (403).
 - **Tern UI merged from main.** The new design, the connectors service and the session gate. Brand text now comes from `PRODUCT_NAME`.
 
+### 2.10 Model connections (Settings → Model connections)
+
+Before this, Ask Tern only worked if the daemon was started with the right environment variables, so a new tester saw "Tern can't answer right now". Now anyone can pick the chat model in the UI.
+
+- **Three choices:**
+  - **Claude CLI:** uses the logged-in `claude` command (subscription, no key).
+  - **Claude API key:** pasted on the page and stored in a 0600 file `amber-anthropic-key*.secret` beside the database. It is passed to the client explicitly, never through the environment, and never returned by the API.
+  - **Codex CLI:** uses the logged-in `codex` command.
+  - Each has a model drop-down.
+- **API:** `GET` and `PUT /api/settings/model-connection`, and `POST /api/settings/model-connection/test` which makes one real call and reports the time.
+- **The saved choice is read on every turn and takes precedence over environment variables.** No restart is needed.
+- **Usage:** chat and test calls are recorded as telemetry spans. Unscoped (local or static-token) usage reports now include these job-less assistant spans, so Ask Tern spend shows on Usage & spend.
+- **The chat's "connect a model" note now has a link** to this page that you can click. It used to ignore the pointer.
+- **Code:**
+  - `apps/amberd/src/amberd/model_connection.py`, `assistant_providers.py`
+  - `apps/mission_control/src/settings/ModelConnections.tsx`, `ConnectModelLink.tsx`
+- **Commits:** `ab94596`, `be23dd4`, `9cd97d5`, `a8f652f`, `c94f1c1`.
+
+### 2.11 Voice: working end to end, and Enter sends
+
+- **Voice was showing as unavailable** because no transcription provider and no ElevenLabs key were configured. The demo now runs with:
+  - `AMBER_TRANSCRIPTION_PROVIDER=local` (faster-whisper, `--extra voice`);
+  - `ELEVENLABS_API_KEY`, read from a private file, for talkback.
+- **Check of the voice routes against the running demo:**
+  - `/api/assistant/speak` returned 21,150 bytes of ElevenLabs mp3.
+  - `/api/assistant/transcribe` turned that mp3 back into "Turn is ready, one request needs your decision." in about 2 s.
+  - The "Voice is unavailable" warning is gone.
+- **Change: Enter sends at once in voice mode** (commit `e9832c3`; `useVoiceSession.ts`, `Conversation.tsx`, `VoicePill.tsx`):
+
+  | Voice state | Enter now does |
+  |---|---|
+  | Listening | Stops recording and sends as soon as the transcript is ready, with no countdown |
+  | Transcribing | Sends the moment the text is ready |
+  | Countdown showing | Sends now. When focus is on Cancel or Edit, Enter presses that button instead |
+
+  - A **tap** on the mic still opens the 2-second countdown with Cancel and Edit, so you can review first.
+  - **Escape** still cancels.
+  - The listening hint reads "Press Enter to send, tap to review first, Escape to cancel."
+
 ---
 
 ## 3. Bugs found and fixed
@@ -201,6 +242,11 @@ Checked and found correct by the review:
 | Engine, disruption, story, delegation | `tests/engine/test_engine.py`, `evals/test_disruption_suite.py`, `test_job_story.py`, `test_approval_delegation.py` | 29 passed |
 | Lint and codegen | `scripts/lint_invariants.py`, `scripts/codegen.py --check` | Passed (260 runtime files); committed models match |
 | Frontend | `npm run build` in `apps/mission_control` | Passed |
+| Model connections | `uv run --all-packages python -m pytest -q evals/test_model_connections.py` | 4 passed in 14.77 s (rerun at `e9832c3`) |
+| Model connections, real CLIs | Settings → Model connections → Test, then one chat question, in the running demo | Claude CLI (`claude-sonnet-5-5`): passed in 3.6 s and the chat answered. Codex CLI: passed in 6.3 s and the chat answered. Screenshots in `artifacts/model-connections/real-*.png` |
+| Model connections, browser check | `scripts/capture_model_connections.py` (real daemon, fake CLIs, headless Chromium at 1440×900) | Five screenshots in `artifacts/model-connections/01-05*.png` |
+| Voice Enter-to-send, real browser | Playwright Chromium against the running demo (port 5173). Fake microphone playing an ElevenLabs recording of "Which request needs my decision?". One run per case | **Enter:** chat request sent 0.9 s after the key press, no countdown shown, and Tern answered with the pending switchgear approval (`artifacts/voice/enter-sends-tern-answers.png`). **Tap:** countdown shown, nothing sent automatically during the check. No page errors |
+| Frontend after the voice change | `npx tsc --noEmit`, `npm run build` | Clean; build passed |
 
 Tests added during the work:
 - **Real-number tests:**
@@ -374,7 +420,9 @@ The first attempt used two accounts and failed at login: the passwords given wer
 | Full test suite after the last seven merges | Not rerun (last full run: `1b1acfb`) |
 | Two-mailbox live email; non-Gmail providers | Not run live |
 | Repeat counts | Every live row is a single run. No averages or variance are claimed |
-| UI checks needing a live model (assistant avatar, voice) | Not run |
+| UI checks needing a live model (assistant avatar) | Not run. Voice was checked in a real browser (section 4.1) |
+| Voice on a real microphone and in non-Chromium browsers | Not run. Only Chromium's fake audio device was used |
+| Claude API key option on the Model connections page with a real key | Not run. The key was already spent on the billed run and deleted; it was checked against a local stub only |
 | Story titles cut mid-word (backend `message[:100]`) | Seen, not fixed |
 
 ---
@@ -403,6 +451,7 @@ uv run --all-packages --with playwright python scripts/capture_usage_from_db.py 
 
 Related docs:
 - `docs/production/LIVE_RUNS.md`
+- `docs/design/independent-workspace/CHAT-AND-VOICE.md`
 - `docs/production/LIVE_MAIL.md`
 - `docs/production/USAGE_API.md`
 - `docs/production/USAGE_SOURCES.md`
