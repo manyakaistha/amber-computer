@@ -372,7 +372,7 @@ function PricesPanel({ prices, error, pendingModel, onPendingTaken, onSaved }: {
                 </td>)}
                 <td><input className="glass-field usage-input mono" aria-label={`Map ${r.model || "new model"} to`} placeholder="—" list="usage-models"
                   disabled={r.removed || readOnly} value={r.alias} onChange={(e) => update(r.id, { alias: e.target.value })} /></td>
-                <td className="small-text muted" title={entry?.source_note}>{r.isNew ? "New" : r.removed ? "Automatic after saving" : mapped && !entry ? "Mapping" : entry?.source === "override" ? "Custom" : "Automatic"}</td>
+                <td className="small-text muted" title={entry?.source_note ?? (entry?.fetched_date ? `Automatic (${entry.fetched_date})` : undefined)}>{r.isNew ? "New" : r.removed ? "Automatic after saving" : mapped && !entry ? "Mapping" : entry?.source === "override" ? "Custom" : "Automatic"}</td>
                 <td className="r">{r.isNew
                   ? <button className="btn ghost small" type="button" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))} aria-label="Remove new model">Remove row</button>
                   : r.removed

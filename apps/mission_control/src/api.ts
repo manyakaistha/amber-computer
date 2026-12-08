@@ -188,7 +188,12 @@ export type UsageReport = {
 export type UsageQuery = { from: string; to: string; bucket: UsageBucket; provider?: string; model?: string; project?: string };
 /** USD per million tokens. */
 export type ModelPrice = { input: number; output: number; cache_read: number; cache_write: number | null };
-export type ModelPriceEntry = ModelPrice & { source?: "file" | "override"; source_note?: string };
+export type ModelPriceEntry = ModelPrice & {
+  source?: "file" | "override" | "automatic";
+  source_note?: string;
+  fetched_date?: string;
+  fetched_at?: string;
+};
 export type UsagePrices = { pricing_version: string; models: Record<string, ModelPriceEntry>; mappings: Record<string, string> };
 export type UsagePriceUpdate = { models?: Record<string, ModelPrice>; mappings?: Record<string, string>; reset?: string[] };
 

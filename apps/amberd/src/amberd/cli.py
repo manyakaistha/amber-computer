@@ -31,6 +31,7 @@ from amber_harness.outbound import (
     endpoints_from_config, outbound_handlers,
 )
 from amber_harness.submittal_nodes import McpErpSubmittalConnector
+from amber_harness.price_sync import AutoPriceCatalog
 from amber_harness.store import HarnessStore
 from amber_harness.telemetry import Pricing
 from amber_harness.templates import load_templates
@@ -115,8 +116,10 @@ async def serve(a: argparse.Namespace) -> None:
     if "mcp-schedule" in endpoints:
         connectors["schedule"] = McpScheduleConnector(endpoints["mcp-schedule"])
     clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
+    auto_prices = AutoPriceCatalog(clock=clock)
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
-                    clock=clock, pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
+                    clock=clock, pricing=Pricing.load(cfg / "pricing.yaml", automatic=auto_prices),
+                    retry_base_seconds=a.retry_base_seconds)
     from amber_harness.story import StoryJournal
     engine.journal = StoryJournal.beside(a.db)  # sidecar for the judge-readable job story (restarts, duplicates, refusals)
     identity_gate = install_identity(engine)

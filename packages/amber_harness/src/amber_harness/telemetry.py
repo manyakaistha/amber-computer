@@ -12,7 +12,7 @@ import math
 import re
 import sqlite3
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -62,35 +62,44 @@ class Pricing:
     mappings: dict[str, str] = field(default_factory=dict)
     source_notes: dict[str, str | None] = field(default_factory=dict)
     overridden: frozenset[str] = frozenset()
+    automatic: Any = None  # optional AutoPriceCatalog (override > file > automatic)
 
     @classmethod
-    def load(cls, path: str | Path) -> Pricing:
+    def load(cls, path: str | Path, *, automatic: Any = None) -> Pricing:
         d = yaml.safe_load(Path(path).read_text())
         models = {model: {k: rate for k, rate in entry.items() if k in TOKEN_TYPES}
                   for model, entry in d["models"].items()}
         notes = {model: entry.get("source_note", d.get("source_note")) for model, entry in d["models"].items()}
         return cls(d["pricing_version"], models, float(d.get("cache_write_multiplier", 1.25)),
-                   d.get("mappings") or {}, notes)
+                   d.get("mappings") or {}, notes, automatic=automatic)
 
-    def rates(self, model: str) -> dict[str, float] | None:
+    def rates(self, model: str, *, provider: str | None = None) -> dict[str, float] | None:
         visited = set()
         while model in self.mappings:
             if model in visited:
                 return None
             visited.add(model)
             model = self.mappings[model]
-        return self._model_rates(model) if model in self.models else None
+        if model in self.models:
+            return self._model_rates(model)
+        if self.automatic is not None:
+            mp = self.automatic.lookup(model, provider=provider)
+            if mp is not None:
+                return self._rates_from_dict(mp.to_pricing_dict())
+        return None
 
     def _model_rates(self, model: str) -> dict[str, float]:
-        p = self.models[model]
+        return self._rates_from_dict(self.models[model])
+
+    def _rates_from_dict(self, p: Mapping[str, float | None]) -> dict[str, float]:
         input_price = float(p["input"])
         cache_write = p.get("cache_write")
         return {"input": input_price, "output": float(p["output"]), "cache_read": float(p["cache_read"]),
                 "cache_write": input_price * self.cache_write_multiplier if cache_write is None else float(cache_write)}
 
     def cost(self, model: str, *, input_tokens: int, output_tokens: int, cache_read_tokens: int = 0,
-             cache_write_tokens: int = 0) -> float:
-        rates = self.rates(model)
+             cache_write_tokens: int = 0, provider: str | None = None) -> float:
+        rates = self.rates(model, provider=provider)
         if rates is None:
             raise KeyError(f"no price for model {model!r} in pricing {self.version}")
         return round(sum(cost_by_type(rates, input_tokens=input_tokens, output_tokens=output_tokens,
@@ -98,7 +107,7 @@ class Pricing:
 
     def _with_overrides(self, revision: int, models: dict[str, Any], mappings: dict[str, str]) -> Pricing:
         return Pricing(f"{self.version}+overrides-{revision}", self.models | models, self.cache_write_multiplier,
-                       self.mappings | mappings, self.source_notes, frozenset(models))
+                       self.mappings | mappings, self.source_notes, frozenset(models), automatic=self.automatic)
 
     @staticmethod
     def _overrides(c: Any, tenant_id: str) -> tuple[int, dict[str, Any], dict[str, str]]:
@@ -131,15 +140,53 @@ class Pricing:
                    json.dumps(next_models, sort_keys=True), json.dumps(next_mappings, sort_keys=True)))
         return updated
 
-    def catalog(self) -> dict[str, Any]:
-        models = {}
+    def catalog(self, extra_models: Iterable[str] = (), *,
+                providers: Mapping[str, str | None] | None = None) -> dict[str, Any]:
+        models: dict[str, Any] = {}
         for model in sorted(self.models):
             # Catalog entries are actual model prices. Aliases are listed separately.
             price = self._model_rates(model)
             override = model in self.overridden
             models[model] = {**price, "source": "override" if override else "file",
                              "source_note": "Workspace override" if override else self.source_notes.get(model) or "Configured price file"}
-        return {"pricing_version": self.version, "models": models, "mappings": dict(sorted(self.mappings.items()))}
+        if self.automatic is not None:
+            candidates = list(dict.fromkeys(
+                m for m in (*extra_models, *self.mappings.values())
+                if isinstance(m, str) and m and m != "unknown" and m not in self.models and m not in self.mappings
+            ))
+            auto_catalog = self.automatic.catalog if candidates else {}
+            if candidates and auto_catalog:
+                from amber_harness.price_sync import merge_prices, normalize_provider_hint
+
+                norm_providers = {
+                    k: norm for k, v in (providers or {}).items()
+                    if (norm := normalize_provider_hint(v)) is not None
+                }
+                resolved = merge_prices(
+                    model_ids=candidates,
+                    automatic_catalog=auto_catalog,
+                    fetched_at=self.automatic.fetched_at,
+                    cache_write_multiplier=self.cache_write_multiplier,
+                    providers=norm_providers,
+                )
+                for model, mp in resolved.sources.items():
+                    entry: dict[str, Any] = {
+                        "input": mp.input,
+                        "output": mp.output,
+                        "cache_read": mp.cache_read if mp.cache_read is not None else mp.input,
+                        "cache_write": mp.cache_write,
+                        "source": "automatic",
+                        "source_note": mp.source_note or (
+                            f"LiteLLM catalog ({mp.fetched_date})" if mp.fetched_date else "LiteLLM catalog"
+                        ),
+                    }
+                    if mp.fetched_date is not None:
+                        entry["fetched_date"] = mp.fetched_date
+                    if mp.fetched_at is not None:
+                        entry["fetched_at"] = mp.fetched_at
+                    models[model] = entry
+        return {"pricing_version": self.version, "models": dict(sorted(models.items())),
+                "mappings": dict(sorted(self.mappings.items()))}
 
 
 def cost_by_type(rates: dict[str, float], **tokens: int) -> dict[str, float]:
@@ -222,17 +269,19 @@ class SpanRecorder:
 
         def write(c: Any) -> None:
             if replay:
-                sp.attrs.update(basis="replay", replay=True, reasoning_tokens=0, reported_cost_usd=None,
-                                **{f"recorded_{key}": value for key, value in tokens.items()},
-                                recorded_reasoning_tokens=reasoning)
+                sp.attrs.update(
+                    basis="replay", replay=True, reasoning_tokens=0, reported_cost_usd=None,
+                    **{f"recorded_{key}": getattr(usage, f"recorded_{key}", 0) or value for key, value in tokens.items()},
+                    recorded_reasoning_tokens=getattr(usage, "recorded_reasoning_tokens", 0) or reasoning,
+                )
             else:
                 for key, count in tokens.items():
                     setattr(sp, key, count)
                 job = c.execute("SELECT tenant_id FROM jobs WHERE job_id=?", (trace_id,)).fetchone()
                 pricing = self.pricing.effective(c, tenant or (job[0] if job else "default")) if self.pricing else None
-                rates = pricing.rates(model) if pricing else None
+                rates = pricing.rates(model, provider=provider) if pricing else None
                 if rates is not None:
-                    sp.cost_usd = pricing.cost(model, **tokens)
+                    sp.cost_usd = pricing.cost(model, provider=provider, **tokens)
                     sp.attrs.update(pricing_version=pricing.version, price_rates=rates)
                 else:
                     sp.attrs["cost_unavailable"] = True

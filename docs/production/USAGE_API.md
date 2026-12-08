@@ -56,7 +56,7 @@ Empty windows return zeroed totals and empty arrays, never 404.
 {
   "pricing_version": "...",
   "models": {"claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.1, "cache_write": 2.5,
-                                   "source": "file|override", "source_note": "vendor page, date"}},
+                                   "source": "file|override|automatic", "fetched_date": "2026-12-08", "source_note": "vendor page, date"}},
   "mappings": {"some-alias": "claude-sonnet-5-5"}
 }
 ```

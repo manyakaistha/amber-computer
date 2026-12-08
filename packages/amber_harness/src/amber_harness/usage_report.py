@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -68,13 +69,13 @@ def _usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
     stored = fields.get("cost_usd")
     if basis == "reported" and reported is None:
         reported = stored
-    rates = pricing.rates(model)
+    rates = pricing.rates(model, provider=provider)
     call = Usage(model, provider, "unpriced", calls, tokens, error,
                  reported=float(reported) if reported is not None else None)
     billable_tokens = {key: tokens[key] for key in TOKEN_FIELDS[:-1]}
     if basis == "reported" or (reported is not None and not subscription and basis not in ("billed", "unpriced")):
         call.basis = "reported" if reported is not None else "unpriced"
-        if call.basis == "reported" and (reference := base.rates(model)) is not None:
+        if call.basis == "reported" and (reference := base.rates(model, provider=provider)) is not None:
             reference = fields.get("price_rates") or reference
             call.list_price = sum(cost_by_type(reference, **billable_tokens).values())
     elif subscription and rates is not None:
@@ -89,7 +90,7 @@ def _usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
         version = fields.get("pricing_version")
         recorded_rates = fields.get("price_rates")
         if recorded_rates is None and version in (None, base.version):
-            recorded_rates = base.rates(model)
+            recorded_rates = base.rates(model, provider=provider)
         components = cost_by_type(recorded_rates, **billable_tokens) if recorded_rates else {}
         matching_price = bool(components) and abs(sum(components.values()) - float(stored)) <= 0.0000005
         if basis == "billed" or stored > 0 or (matching_price and fields.get("pricing_version")):
@@ -99,6 +100,17 @@ def _usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
                 call.components = components
                 call.cache_savings = (tokens["cache_read_tokens"] / 1_000_000
                                       * (recorded_rates["input"] - recorded_rates["cache_read"]))
+        elif rates is not None:
+            call.basis = "billed"
+            call.components = cost_by_type(rates, **billable_tokens)
+            call.cost = sum(call.components.values())
+            call.cache_savings = tokens["cache_read_tokens"] / 1_000_000 * (rates["input"] - rates["cache_read"])
+    elif not subscription and rates is not None:
+        # No live cost was recorded (e.g. model absent from pricing.yaml); fill from current automatic/override rates.
+        call.basis = "billed"
+        call.components = cost_by_type(rates, **billable_tokens)
+        call.cost = sum(call.components.values())
+        call.cache_savings = tokens["cache_read_tokens"] / 1_000_000 * (rates["input"] - rates["cache_read"])
     return call
 
 
@@ -159,6 +171,46 @@ class Totals:
                 "cache_savings_usd": round(self.cache_savings, 8),
                 "cache_hit_rate": self.tokens["cache_read_tokens"] / input_total if input_total else 0.0,
                 "basis_calls": self.bases, "error_calls": self.error_calls}
+
+
+def observed_usage_models(c: Any, *, jobs: Iterable[str] | None = None) -> dict[str, str | None]:
+    """Distinct models (with provider hint) that appear in persisted LLM and specialist usage spans."""
+    args: list[Any] = []
+    query = """
+        SELECT s.span_kind, s.name, s.model, s.attrs
+        FROM telemetry_spans s
+        WHERE s.span_kind IN ('LLM','MCP_CALL')
+          AND (s.span_kind='LLM' OR (s.span_kind='MCP_CALL' AND json_extract(s.attrs,'$.specialist_usage.llm_calls')>0))
+    """
+    if jobs is not None:
+        job_list = list(jobs)
+        if not job_list:
+            return {}
+        query += " AND s.trace_id IN (SELECT value FROM json_each(?))"
+        args.append(json.dumps(job_list))
+    found: dict[str, str | None] = {}
+    for row in c.execute(query, args):
+        attrs = _json_obj(row["attrs"])
+        if row["span_kind"] == "LLM":
+            model = row["model"] or attrs.get("model")
+            models = [model] if isinstance(model, str) and model and model != "unknown" else []
+            prov = usage_provider(row["name"], attrs)
+        else:
+            specialist = _json_obj(attrs.get("specialist_usage"))
+            if not int(specialist.get("llm_calls") or 0):
+                continue
+            raw_models = specialist.get("models") or []
+            single = specialist.get("model")
+            candidates = ([single] if isinstance(single, str) and single else []) + [
+                m for m in raw_models if isinstance(m, str) and m
+            ]
+            models = [m for m in candidates if m != "unknown"]
+            prov = usage_provider(row["name"], {**attrs, **specialist})
+        hint = None if prov in ("unknown", "replay") else prov
+        for m in models:
+            if m not in found or (found[m] is None and hint is not None):
+                found[m] = hint
+    return found
 
 
 def usage_report(c: Any, *, base: Pricing, tenant_id: str, start: datetime, end: datetime,

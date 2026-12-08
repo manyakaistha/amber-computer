@@ -28,8 +28,9 @@ SUBSCRIPTION_COST_LABEL = "SUBSCRIPTION (imputed at list API price)"
 
 
 class LlmUnavailable(ToolFailure):
-    def __init__(self, message: str, retryable: bool = False):
+    def __init__(self, message: str, retryable: bool = False, *, usage: LlmUsage | None = None):
         super().__init__("UPSTREAM_ERROR", message, retryable)
+        self.usage = usage
 
 
 class LlmRateLimited(LlmUnavailable):
@@ -38,9 +39,9 @@ class LlmRateLimited(LlmUnavailable):
     timezone-aware datetime, or None when the CLI gave no parseable time. It travels over MCP inside the envelope
     error message as ``reset_at=<ISO-8601>`` (see ``parse_reset_at_from_message``)."""
 
-    def __init__(self, message: str, reset_at: datetime | None = None):
+    def __init__(self, message: str, reset_at: datetime | None = None, *, usage: LlmUsage | None = None):
         suffix = f" reset_at={reset_at.isoformat()}" if reset_at else ""
-        super().__init__(f"LLM_RATE_LIMITED: {message}{suffix}", retryable=True)
+        super().__init__(f"LLM_RATE_LIMITED: {message}{suffix}", retryable=True, usage=usage)
         self.reset_at = reset_at
 
 
@@ -69,8 +70,17 @@ class LlmUsage:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    reasoning_tokens: int = 0
     models: list[str] = field(default_factory=list)
+    provider: str | None = None
     subscription: bool = False  # tokens measured on a logged-in CLI subscription; cost is imputed at list API price
+    reported_cost_usd: float | None = None
+    replay: bool = False
+    recorded_input_tokens: int = 0
+    recorded_output_tokens: int = 0
+    recorded_cache_read_tokens: int = 0
+    recorded_cache_write_tokens: int = 0
+    recorded_reasoning_tokens: int = 0
 
     def add(self, other: LlmUsage) -> None:
         self.calls += other.calls
@@ -78,10 +88,38 @@ class LlmUsage:
         self.output_tokens += other.output_tokens
         self.cache_read_tokens += other.cache_read_tokens
         self.cache_write_tokens += other.cache_write_tokens
+        self.reasoning_tokens += other.reasoning_tokens
+        self.recorded_input_tokens += other.recorded_input_tokens
+        self.recorded_output_tokens += other.recorded_output_tokens
+        self.recorded_cache_read_tokens += other.recorded_cache_read_tokens
+        self.recorded_cache_write_tokens += other.recorded_cache_write_tokens
+        self.recorded_reasoning_tokens += other.recorded_reasoning_tokens
         self.subscription = self.subscription or other.subscription
+        self.replay = (self.replay or other.replay) and self.calls == 0
+        if other.provider and not self.provider:
+            self.provider = other.provider
+        if other.reported_cost_usd is not None:
+            self.reported_cost_usd = round((self.reported_cost_usd or 0.0) + other.reported_cost_usd, 8)
         for m in other.models:
             if m not in self.models:
                 self.models.append(m)
+
+
+def replay_usage(hit: dict[str, Any], *, model: str) -> LlmUsage:
+    """Build replay usage from a cached response: zero live calls/cost, recorded tokens kept separately."""
+    rec = hit.get("usage") if isinstance(hit.get("usage"), dict) else {}
+    rec_model = hit.get("model") or (rec.get("models")[0] if isinstance(rec.get("models"), list) and rec.get("models") else None) or model
+    return LlmUsage(
+        calls=0,
+        models=[rec_model] if rec_model else [],
+        provider="replay",
+        replay=True,
+        recorded_input_tokens=int(rec.get("recorded_input_tokens") or rec.get("input_tokens") or 0),
+        recorded_output_tokens=int(rec.get("recorded_output_tokens") or rec.get("output_tokens") or 0),
+        recorded_cache_read_tokens=int(rec.get("recorded_cache_read_tokens") or rec.get("cache_read_tokens") or 0),
+        recorded_cache_write_tokens=int(rec.get("recorded_cache_write_tokens") or rec.get("cache_write_tokens") or 0),
+        recorded_reasoning_tokens=int(rec.get("recorded_reasoning_tokens") or rec.get("reasoning_tokens") or 0),
+    )
 
 
 class Pricing:
@@ -111,31 +149,96 @@ class Pricing:
     def cost_usd(self, u: LlmUsage) -> float | None:
         """List-price cost, or None (``cost_unavailable``) when any model is missing from pricing.yaml (R-57):
         an unpriced model must never raise and must never silently cost 0."""
+        if u.replay:
+            return 0.0
         if not u.models:
             return 0.0
         if not self.priced(u):
             return None
         # usage is accumulated across models; the live client records one model per call, so price by the first.
         p = self.models[u.models[0]]
+        cw_rate = p.get("cache_write")
+        cw = float(cw_rate) if cw_rate is not None else p["input"] * self.write_mult
         total = u.input_tokens * p["input"] / 1e6
         total += u.output_tokens * p["output"] / 1e6
         total += u.cache_read_tokens * p["cache_read"] / 1e6
-        total += u.cache_write_tokens * p["input"] * self.write_mult / 1e6
-        return round(total, 6)
+        total += u.cache_write_tokens * cw / 1e6
+        return round(total, 8)
 
     def telemetry(self, u: LlmUsage) -> dict[str, Any]:
-        t: dict[str, Any] = {"llm_calls": u.calls, "input_tokens": u.input_tokens, "output_tokens": u.output_tokens}
+        if u.replay and not u.calls:
+            t: dict[str, Any] = {
+                "llm_calls": 1,
+                "replay": True,
+                "basis": "replay",
+                "provider": "replay",
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "reasoning_tokens": 0,
+                "recorded_input_tokens": u.recorded_input_tokens or u.input_tokens,
+                "recorded_output_tokens": u.recorded_output_tokens or u.output_tokens,
+                "recorded_cache_read_tokens": u.recorded_cache_read_tokens or u.cache_read_tokens,
+                "recorded_cache_write_tokens": u.recorded_cache_write_tokens or u.cache_write_tokens,
+                "recorded_reasoning_tokens": u.recorded_reasoning_tokens or u.reasoning_tokens,
+                "cost_usd": 0.0,
+                "pricing_version": self.version,
+            }
+            if u.models:
+                t["models"] = list(u.models)
+            return t
+        t = {
+            "llm_calls": u.calls,
+            "input_tokens": u.input_tokens,
+            "output_tokens": u.output_tokens,
+            "cache_read_tokens": u.cache_read_tokens,
+            "cache_write_tokens": u.cache_write_tokens,
+            "reasoning_tokens": u.reasoning_tokens,
+        }
+        if u.provider:
+            t["provider"] = u.provider
         cost = self.cost_usd(u)
         if cost is None:
             t["cost_unavailable"] = True
         else:
             t["cost_usd"] = cost
+        if u.reported_cost_usd is not None:
+            t["reported_cost_usd"] = u.reported_cost_usd
         t["pricing_version"] = self.version
         if u.subscription:
             t["cost_basis"] = SUBSCRIPTION_COST_LABEL
+        if u.reported_cost_usd is not None and (not u.subscription or cost is None):
+            t["basis"] = "reported"
+        elif cost is None:
+            t["basis"] = "unpriced"
+        else:
+            t["basis"] = "imputed" if u.subscription else "billed"
+        # Keep models last so 900-char warning truncation can only clip an oversize models list.
         if u.models:
             t["models"] = list(u.models)
         return t
+
+
+def usage_warning(usage: LlmUsage | None, pricing: Pricing | None = None) -> list[dict[str, str]]:
+    """Serialize specialist LLM usage as an ``LLM_USAGE`` envelope warning (survives both OK and ERROR envelopes)."""
+    if usage is None or (not usage.calls and not usage.replay):
+        return []
+    t = (pricing or Pricing.default()).telemetry(usage)
+    return [{"code": "LLM_USAGE", "message": ", ".join(f"{k}={v}" for k, v in t.items())[:900]}]
+
+
+def attach_usage_warning(exc: BaseException, usage: LlmUsage | None = None, pricing: Pricing | None = None) -> None:
+    """Attach an ``LLM_USAGE`` warning to a ``ToolFailure`` when a model call ran before the failure."""
+    if not isinstance(exc, ToolFailure):
+        return
+    u = usage if (usage is not None and (usage.calls or usage.replay)) else getattr(exc, "usage", None)
+    if not isinstance(u, LlmUsage) or (not u.calls and not u.replay):
+        return
+    existing = list(exc.warnings or [])
+    if any(w.get("code") == "LLM_USAGE" for w in existing):
+        return
+    exc.warnings = existing + usage_warning(u, pricing)
 
 
 def request_key(model: str, system: str, messages: list[dict[str, Any]], schema: dict[str, Any]) -> str:
@@ -187,7 +290,7 @@ class AnthropicStructuredLLM:
         key = request_key(self.model, system, messages, schema)
         hit = self.cache.get(key)
         if hit is not None:
-            return LlmResult(hit["response"], LlmUsage())  # a replay makes no API call: zero calls, zero cost
+            return LlmResult(hit["response"], replay_usage(hit, model=self.model))
         api_key = self._api_key or os.environ.get("ANTHROPIC_API_KEY")
         if not api_key:
             raise ReplayCacheMiss(f"no recorded response for request {key[:12]} and ANTHROPIC_API_KEY is not set")
@@ -204,21 +307,25 @@ class AnthropicStructuredLLM:
             raise LlmUnavailable(f"connection error: {e}", retryable=True) from e
         except anthropic.APIStatusError as e:
             raise LlmUnavailable(f"Anthropic API {e.status_code}: {e.message}", retryable=e.status_code >= 500) from e
+        u = resp.usage
+        details = getattr(u, "output_tokens_details", None)
+        reasoning = (getattr(details, "thinking_tokens", 0) or getattr(details, "reasoning_tokens", 0) or 0) if details else 0
+        usage = LlmUsage(calls=1, input_tokens=u.input_tokens, output_tokens=u.output_tokens,
+                         cache_read_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
+                         cache_write_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0,
+                         reasoning_tokens=int(reasoning), provider="anthropic", models=[self.model])
         if resp.stop_reason == "refusal":
-            raise LlmUnavailable(f"model refused the request: {getattr(resp, 'stop_details', None)}")
+            raise LlmUnavailable(f"model refused the request: {getattr(resp, 'stop_details', None)}", usage=usage)
         if resp.stop_reason == "max_tokens":
-            raise LlmUnavailable("model output truncated at max_tokens; structured output is incomplete")
+            raise LlmUnavailable("model output truncated at max_tokens; structured output is incomplete", usage=usage)
         text = next((b.text for b in resp.content if b.type == "text"), "")
         try:
             data = json.loads(text)
         except ValueError as e:
-            raise LlmUnavailable(f"model returned non-JSON structured output: {e}") from e
-        u = resp.usage
-        usage = LlmUsage(calls=1, input_tokens=u.input_tokens, output_tokens=u.output_tokens,
-                         cache_read_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
-                         cache_write_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0, models=[self.model])
+            raise LlmUnavailable(f"model returned non-JSON structured output: {e}", usage=usage) from e
         if self.record:
-            self.cache.put(key, {"key": key, "model": self.model, "response": data, "usage": usage.__dict__})
+            self.cache.put(key, {"key": key, "provider": "anthropic", "model": self.model,
+                                 "response": data, "usage": usage.__dict__})
         return LlmResult(data, usage)
 
 
@@ -246,15 +353,15 @@ class OpenAICompatibleStructuredLLM:
         import httpx2
         from jsonschema import Draft202012Validator
 
-        def validate(data: dict[str, Any]) -> None:
+        def validate(data: dict[str, Any], usage: LlmUsage | None = None) -> None:
             if not Draft202012Validator(schema).is_valid(data):
-                raise LlmUnavailable("structured output did not match its schema")
+                raise LlmUnavailable("structured output did not match its schema", usage=usage)
 
         key = request_key(f"{self.provider}:{self.base_url}:{self.model}", system, messages, schema)
         hit = self.cache.get(key)
         if hit is not None:
             validate(hit["response"])
-            return LlmResult(hit["response"], LlmUsage())
+            return LlmResult(hit["response"], replay_usage(hit, model=self.model))
         token = self._api_key or os.environ.get(self.key_env)
         if not token:
             raise ReplayCacheMiss(f"no replay for {key[:12]} and {self.key_env} is unset")
@@ -274,20 +381,24 @@ class OpenAICompatibleStructuredLLM:
         if not response.is_success:
             status = response.status_code
             raise LlmUnavailable(f"{self.provider} returned HTTP {status}", retryable=status == 429 or status >= 500)
+        usage: LlmUsage | None = None
         try:
             payload = response.json()
-            choice = payload["choices"][0]
-            if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
-                raise LlmUnavailable(f"{self.provider} did not complete the structured response")
-            data = json.loads(choice["message"]["content"])
             counters = payload["usage"]
             cached = (counters.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0
-            usage = LlmUsage(calls=1, input_tokens=counters["prompt_tokens"] - cached,
-                             output_tokens=counters["completion_tokens"], cache_read_tokens=cached,
-                             models=[self.model])
+            reasoning = (counters.get("completion_tokens_details") or {}).get("reasoning_tokens", 0) or 0
+            usage = LlmUsage(calls=1, input_tokens=max(0, int(counters["prompt_tokens"]) - int(cached)),
+                             output_tokens=int(counters["completion_tokens"]), cache_read_tokens=int(cached),
+                             reasoning_tokens=int(reasoning), provider=self.provider, models=[self.model])
+            choice = payload["choices"][0]
+            if choice["finish_reason"] != "stop" or choice["message"].get("refusal"):
+                raise LlmUnavailable(f"{self.provider} did not complete the structured response", usage=usage)
+            data = json.loads(choice["message"]["content"])
+        except LlmUnavailable:
+            raise
         except (KeyError, IndexError, TypeError, ValueError) as exc:
-            raise LlmUnavailable(f"{self.provider} returned malformed structured output") from exc
-        validate(data)
+            raise LlmUnavailable(f"{self.provider} returned malformed structured output", usage=usage) from exc
+        validate(data, usage)
         if self.record:
             self.cache.put(key, {"key": key, "provider": self.provider, "model": self.model,
                                  "response": data, "usage": usage.__dict__})

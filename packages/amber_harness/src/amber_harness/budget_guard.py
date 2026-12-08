@@ -236,7 +236,8 @@ class BudgetGuard:
                 "SELECT span_id, json_extract(attrs,'$.specialist_usage.cost_usd'), json_extract(attrs,'$.specialist_usage.input_tokens'),"
                 " json_extract(attrs,'$.specialist_usage.output_tokens'), json_extract(attrs,'$.specialist_usage.models')"
                 " FROM telemetry_spans WHERE trace_id=? AND node_id=? AND span_kind='MCP_CALL'"
-                " AND COALESCE(json_extract(attrs,'$.specialist_usage.llm_calls'),0)>0", (job_id, node_id)).fetchall())
+                " AND COALESCE(json_extract(attrs,'$.specialist_usage.llm_calls'),0)>0"
+                " AND COALESCE(json_extract(attrs,'$.specialist_usage.replay'),0)=0", (job_id, node_id)).fetchall())
             for span_id, cost, tin, tout, models in rows:
                 self.project.record_usage_once(span_id, *scope, model=f"specialist{models or ''}", tokens=int(tin or 0) + int(tout or 0),
                                                usd=_usd(cost) if cost is not None else Decimal(0))
