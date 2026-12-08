@@ -10,6 +10,9 @@ subscription run into a metered API run. NEVER pass ``--bare`` to ``claude``: it
 Opt-in, local testing only (not for judges). Tokens are measured; cost is IMPUTED at list API price
 (``SUBSCRIPTION (imputed at list API price)``), never a billed amount.
 
+Usage is taken from what each CLI reports about itself (``claude_usage`` / ``codex_usage``). ``LlmUsage.input_tokens``
+is always the UNCACHED input; cache reads and writes are separate fields.
+
 Every call: the prompt on stdin (then closed, EOF), an empty temp cwd, a wall-clock timeout (process tree killed), a process-wide concurrency
 cap (``AMBER_CLI_LLM_CONCURRENCY``, default 2), an explicit model id, and the replay cache keyed by provider+model.
 """
@@ -241,7 +244,8 @@ class _CliStructuredLLM:
         hit = self.cache.get(key)
         if hit is not None:
             log_usage("replay_hit", provider=self.provider, model=self.model, key=key[:16])
-            return LlmResult(hit["response"], LlmUsage())
+            # no model call: zero tokens. The recorded usage stays in the cache entry, it is not re-counted.
+            return LlmResult(hit["response"], LlmUsage(provider=self.provider, replay=True))
         root = os.environ.get(CWD_ROOT_ENV) or None
         with tempfile.TemporaryDirectory(prefix=f"amber-{self.provider}-", dir=root) as cwd:  # empty cwd: no project files leak in
             try:
@@ -266,6 +270,31 @@ class _CliStructuredLLM:
 
 
 # ----------------------------------------------------------------------------- claude_code
+def claude_usage(result: dict[str, Any], model: str) -> LlmUsage:
+    """Usage of one ``claude -p --output-format json`` result object.
+
+    With one model, tokens come from the top-level ``usage`` block. ``modelUsage`` is keyed by model; when it lists more
+    than one (the CLI used extra models internally) the tokens are summed over it instead, so they cover the same calls
+    as ``total_cost_usd``. Every model is recorded, the requested one first (``Pricing`` prices by ``models[0]``).
+    ``thinking_tokens`` is part of ``output_tokens``. ``total_cost_usd`` is kept as ``reported_cost_usd``."""
+    per_model = result.get("modelUsage") or {}
+    if len(per_model) > 1:
+        tokens = {name: sum(int(m.get(key) or 0) for m in per_model.values()) for name, key in (
+            ("input_tokens", "inputTokens"), ("output_tokens", "outputTokens"),
+            ("cache_read_tokens", "cacheReadInputTokens"), ("cache_write_tokens", "cacheCreationInputTokens"),
+            ("reasoning_tokens", "thinkingTokens"))}
+    else:
+        u = result.get("usage") or {}
+        tokens = {"input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
+                  "cache_read_tokens": int(u.get("cache_read_input_tokens") or 0),
+                  "cache_write_tokens": int(u.get("cache_creation_input_tokens") or 0),
+                  "reasoning_tokens": int((u.get("output_tokens_details") or {}).get("thinking_tokens") or 0)}
+    names = [m.get("canonicalModel") or key for key, m in per_model.items()]
+    cost = result.get("total_cost_usd")
+    return LlmUsage(calls=1, **tokens, models=list(dict.fromkeys([model, *names])), subscription=True,
+                    provider="claude_code", reported_cost_usd=None if cost is None else float(cost))
+
+
 class ClaudeCodeStructuredLLM(_CliStructuredLLM):
     provider = "claude_code"
 
@@ -305,12 +334,7 @@ class ClaudeCodeStructuredLLM(_CliStructuredLLM):
         data = obj.get("structured_output")
         if not isinstance(data, dict):
             raise LlmUnavailable("claude returned no structured_output (schema not honoured)")
-        u = obj.get("usage") or {}
-        usage = LlmUsage(calls=1, input_tokens=int(u.get("input_tokens") or 0), output_tokens=int(u.get("output_tokens") or 0),
-                         cache_read_tokens=int(u.get("cache_read_input_tokens") or 0),
-                         cache_write_tokens=int(u.get("cache_creation_input_tokens") or 0),
-                         models=[self.model], subscription=True)
-        return data, usage
+        return data, claude_usage(obj, self.model)
 
     @staticmethod
     def _raise_for_text(text: str, fallback: str) -> None:
@@ -320,6 +344,25 @@ class ClaudeCodeStructuredLLM(_CliStructuredLLM):
 
 
 # ----------------------------------------------------------------------------- codex_cli
+CODEX_EFFORTS = ("low", "medium", "high", "xhigh")
+
+
+def codex_usage(usage: dict[str, Any], model: str) -> LlmUsage:
+    """Usage of one ``codex exec --json`` ``turn.completed`` event.
+
+    ``input_tokens`` INCLUDES ``cached_input_tokens``, so that part is split out. ``cache_write_input_tokens`` is split
+    out too: that it sits inside ``input_tokens`` is INFERRED from codex's own test data (no real non-zero value seen).
+    ``reasoning_output_tokens`` is part of ``output_tokens``: codex maps it from the API's ``output_tokens_details``
+    breakdown (codex-api/src/sse/responses.rs). A real turn (31 output, 14 reasoning) is consistent with that but does
+    not prove it by itself. It is kept alongside, never added. codex reports no cost."""
+    cached = int(usage.get("cached_input_tokens") or 0)
+    written = int(usage.get("cache_write_input_tokens") or 0)
+    return LlmUsage(calls=1, input_tokens=max(0, int(usage.get("input_tokens") or 0) - cached - written),
+                    output_tokens=int(usage.get("output_tokens") or 0), cache_read_tokens=cached, cache_write_tokens=written,
+                    reasoning_tokens=int(usage.get("reasoning_output_tokens") or 0),
+                    models=[model], subscription=True, provider="codex_cli")
+
+
 class CodexCliStructuredLLM(_CliStructuredLLM):
     provider = "codex_cli"
 
@@ -327,8 +370,8 @@ class CodexCliStructuredLLM(_CliStructuredLLM):
                  **kw: Any) -> None:
         super().__init__(model=model or os.environ.get("AMBER_CODEX_MODEL") or CODEX_DEFAULT_MODEL, **kw)
         self.effort = effort or os.environ.get("AMBER_CODEX_EFFORT") or "low"
-        if self.effort not in {"low", "medium"}:
-            raise ValueError("AMBER_CODEX_EFFORT must be low or medium")
+        if self.effort not in CODEX_EFFORTS:
+            raise ValueError(f"AMBER_CODEX_EFFORT must be one of {', '.join(CODEX_EFFORTS)}")
         self.codex_home = codex_home or os.environ.get("AMBER_CODEX_HOME")
 
     def build_argv(self, exe: str, *, schema_path: str) -> list[str]:
@@ -389,11 +432,7 @@ class CodexCliStructuredLLM(_CliStructuredLLM):
             raise LlmUnavailable(f"codex final message is not JSON: {e}") from e
         if not isinstance(data, dict):
             raise LlmUnavailable("codex final message is not a JSON object")
-        cached = int(usage_raw.get("cached_input_tokens") or 0)
-        usage = LlmUsage(calls=1, input_tokens=max(0, int(usage_raw.get("input_tokens") or 0) - cached),
-                         output_tokens=int(usage_raw.get("output_tokens") or 0), cache_read_tokens=cached,
-                         models=[self.model], subscription=True)
-        return data, usage
+        return data, codex_usage(usage_raw, self.model)
 
 
 def cli_llm(name: str, **kw: Any) -> ClaudeCodeStructuredLLM | CodexCliStructuredLLM:
