@@ -204,6 +204,17 @@ def render_view(img: np.ndarray, rect, vp: dict, ow: int, oh: int) -> np.ndarray
     return cv2.resize(roi, (ow, oh), interpolation=interp)
 
 
+DRIFT = 0.03  # full-frame beats push in by 3% over their length, so long reading holds never sit as a frozen picture
+
+
+def drift(rect, u: float, duration: float):
+    """Slow, linear push-in toward the rect's centre (a gentle Ken Burns on top of the measured camera)."""
+    x, y, w, h = rect
+    k = 1.0 - DRIFT * max(0.0, min(1.0, u / max(duration, 1e-6)))
+    cx, cy = x + w / 2, y + h / 2
+    return (cx - w * k / 2, cy - h * k / 2, w * k, h * k)
+
+
 # ----------------------------------------------------------------------------------------------- composer
 class Composer:
     def __init__(self, run: Path):
@@ -245,9 +256,9 @@ class Composer:
         layout = b["layout"]
         vp = b.get("tern_viewport") or self.tl["tern_full"]
         if layout == "stage":
-            frame = render_view(self.surf["stage"].at(s), self.cams[i].at(s), {"width": 1920, "height": 1080}, W, H)
+            frame = render_view(self.surf["stage"].at(s), drift(self.cams[i].at(s), u, p.duration), {"width": 1920, "height": 1080}, W, H)
         elif layout == "tern":
-            frame = render_view(self.surf["tern"].at(s), self.cams[i].at(s), vp, W, H)
+            frame = render_view(self.surf["tern"].at(s), drift(self.cams[i].at(s), u, p.duration), vp, W, H)
         else:  # split
             frame = self.base.copy()
             for key, (x, y, w, h), vpk in (("amber", SPLIT_AMBER, self.tl["amber_vp"]), ("tern", SPLIT_TERN, vp)):

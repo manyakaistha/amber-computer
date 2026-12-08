@@ -37,8 +37,44 @@ def words(s: str) -> list[str]:
     return re.findall(r"[a-z0-9']+", s)
 
 
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen " \
+        "seventeen eighteen nineteen".split()
+_TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def _say(n: int) -> str:
+    """Integer -> English words, the way the storyboard spells numbers ("one million two hundred ninety four ...")."""
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        return _TENS[n // 10] + ("" if n % 10 == 0 else " " + _ONES[n % 10])
+    if n < 1000:
+        return _ONES[n // 100] + " hundred" + ("" if n % 100 == 0 else " " + _say(n % 100))
+    for size, name in ((10**9, "billion"), (10**6, "million"), (1000, "thousand")):
+        if n >= size:
+            return _say(n // size) + " " + name + ("" if n % size == 0 else " " + _say(n % size))
+    return str(n)
+
+
+# Whisper consistently mishears the two invented names; the check is about the words, not the spelling.
+_NAME_FIXES = [(r"\bturn('s)?\b", r"tern\1"), (r"\btarn[\s-]*(hollow|hello|halo|ellow|ellows|allow|hallow)s?\b", "tarnhollow"),
+               (r"\btarn(hollow|hello|halo|ellow|ellows|allow|hallow)s?\b", "tarnhollow"), (r"\bkiloamps?\b", "ka")]
+
+
+def normalise_hyp(hyp: str) -> str:
+    """Spell out digits ($1,294,350 -> one million ... dollars) and undo known name mishearings."""
+    def num(m: re.Match) -> str:
+        n = int(m.group(2).replace(",", ""))
+        return _say(n) + (" dollars" if m.group(1) else "")
+    out = re.sub(r"(\$)?(\d{1,3}(?:,\d{3})+|\d+)(?![\d.])", num, hyp)
+    out = out.lower()
+    for pat, rep in _NAME_FIXES:
+        out = re.sub(pat, rep, out)
+    return out
+
+
 def overlap(ref: str, hyp: str) -> float:
-    r, h = words(ref), words(hyp)
+    r, h = words(normalise_hyp(ref)), words(normalise_hyp(hyp))
     if not r:
         return 1.0
     hs = {}
