@@ -27,6 +27,7 @@ class ModelPrices(BaseModel):
     output: Rate
     cache_read: Rate
     cache_write: Rate | None = None
+    cache_write_1h: Rate | None = None
 
 
 class PriceUpdate(BaseModel):

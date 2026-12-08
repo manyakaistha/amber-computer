@@ -111,6 +111,7 @@
         "input_tokens": { "type": "integer", "minimum": 0 },
         "cache_read_tokens": { "type": "integer", "minimum": 0 },
         "cache_write_tokens": { "type": "integer", "minimum": 0 },
+        "cache_write_1h_tokens": { "type": "integer", "minimum": 0 },
         "output_tokens": { "type": "integer", "minimum": 0 },
         "cost_usd": { "type": "number", "minimum": 0 },
         "pricing_version": { "type": "string", "description": "e.g. 'anthropic-2026-11-03' from config/pricing.yaml" },

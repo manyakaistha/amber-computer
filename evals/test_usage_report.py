@@ -198,7 +198,7 @@ def test_usage_window_and_scoping(world):
         }
         assert totals["cost_usd"] == 0.01195
         assert totals["imputed_usd"] == 0.0061 and totals["billed_usd"] == 0.00585 and totals["reported_usd"] == 0.102
-        assert totals["cost_by_type"] == {"input": 0.0062, "cache_read": 0.00015, "cache_write": 0.0015, "output": 0.0041}
+        assert totals["cost_by_type"] == {"input": 0.0062, "cache_read": 0.00015, "cache_write": 0.0015, "cache_write_1h": 0.0, "output": 0.0041}
         assert totals["cache_savings_usd"] == 0.00285
         assert totals["cache_hit_rate"] == pytest.approx(1500 / 5390)
         assert totals["recorded_total_tokens"] == 460 and totals["recorded_reasoning_tokens"] == 5
@@ -224,7 +224,7 @@ def test_usage_window_and_scoping(world):
         assert filtered["totals"]["calls"] == 1 and filtered["totals"]["cost_usd"] == 0.0061
         empty = http.get(REPORT, params=WINDOW | {"to": WINDOW["from"]}, headers=bearer(world.admin_key)).json()
         assert all(empty[k] == [] for k in ("by_model", "by_provider", "series", "by_job", "unpriced"))
-        assert empty["totals"]["cost_by_type"] == dict.fromkeys(("input", "output", "cache_read", "cache_write"), 0.0)
+        assert empty["totals"]["cost_by_type"] == dict.fromkeys(("input", "output", "cache_read", "cache_write", "cache_write_1h"), 0.0)
         assert empty["totals"]["calls"] == empty["totals"]["total_tokens"] == empty["totals"]["cost_usd"] == 0
 
     with world.daemon(auth=False) as http:
@@ -234,13 +234,14 @@ def test_usage_window_and_scoping(world):
 
 def test_prices_persist_and_reprice_imputed_usage(world):
     admin, reader = bearer(world.admin_key), bearer(world.reader_key)
-    rates = {"input": 4, "output": 10, "cache_read": 0.1, "cache_write": 8}
+    rates = {"input": 4, "output": 10, "cache_read": 0.1, "cache_write": 8, "cache_write_1h": 12}
     update = {"models": {MODEL: rates}, "mappings": {"my-alias": MODEL}}
     with world.daemon() as http:
         base = http.get(PRICES, headers=reader).json()
         assert base["models"][MODEL]["source"] == "file" and base["models"][MODEL]["cache_write"] == 2.5
         assert http.put(PRICES, json=update, headers=reader).status_code == 403
         assert http.put(PRICES, json={"models": {MODEL: rates | {"cache_write": -1}}}, headers=admin).status_code == 422
+        assert http.put(PRICES, json={"models": {MODEL: rates | {"cache_write_1h": -1}}}, headers=admin).status_code == 422
         assert http.put(PRICES, json={"mappings": {"a": "b", "b": "a"}}, headers=admin).status_code == 422
         response = http.put(PRICES, json=update, headers=admin)
         assert response.status_code == 200, response.text

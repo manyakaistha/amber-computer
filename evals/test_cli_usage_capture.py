@@ -53,7 +53,7 @@ async def test_claude_real_result_tokens_cost_models_then_replay(monkeypatch, tm
     claude = llm("claude_code", tmp_path, model="claude-haiku-5-5")
     live = await run(claude)
     assert live.usage == LlmUsage(
-        calls=1, input_tokens=2, output_tokens=133, cache_read_tokens=0, cache_write_tokens=1172, reasoning_tokens=80,
+        calls=1, input_tokens=2, output_tokens=133, cache_read_tokens=0, cache_write_tokens=1172, cache_write_1h_tokens=1172, reasoning_tokens=80,
         models=["claude-haiku-5-5"], subscription=True, provider="claude_code",
         reported_cost_usd=pytest.approx(0.0003011))
 
@@ -68,7 +68,7 @@ async def test_claude_real_result_tokens_cost_models_then_replay(monkeypatch, tm
     assert hit.data == live.data
     # zero live calls, tokens and cost; the original recording is kept only in recorded_* and never priced
     assert hit.usage == LlmUsage(replay=True, provider="replay", models=["claude-haiku-5-5"], recorded_input_tokens=2,
-                                 recorded_output_tokens=133, recorded_cache_write_tokens=1172,
+                                 recorded_output_tokens=133, recorded_cache_write_tokens=1172, recorded_cache_write_1h_tokens=1172,
                                  recorded_reasoning_tokens=80)
 
 
@@ -83,6 +83,7 @@ def test_claude_extra_internal_models_are_all_recorded_and_counted():
     assert u.models == ["claude-haiku-5-5", "claude-extra-model"]
     assert (u.input_tokens, u.output_tokens, u.cache_read_tokens, u.cache_write_tokens, u.reasoning_tokens) == (
         12, 153, 30, 1212, 85)
+    assert u.cache_write_1h_tokens == 1172
     assert u.reported_cost_usd == pytest.approx(0.0013011)
     # the requested model stays first even if the CLI lists it last (Pricing prices by models[0])
     result["modelUsage"] = dict(reversed(result["modelUsage"].items()))
@@ -152,7 +153,7 @@ def total(*parts: LlmUsage) -> LlmUsage:
     return acc
 
 
-CLAUDE = LlmUsage(calls=1, input_tokens=2, output_tokens=133, cache_write_tokens=1172, reasoning_tokens=80,
+CLAUDE = LlmUsage(calls=1, input_tokens=2, output_tokens=133, cache_write_tokens=1172, cache_write_1h_tokens=1172, reasoning_tokens=80,
                   models=["claude-haiku-5-5"], subscription=True, provider="claude_code", reported_cost_usd=0.0003)
 CODEX = LlmUsage(calls=1, input_tokens=600, output_tokens=30, cache_read_tokens=400, reasoning_tokens=5,
                  models=["gpt-6.1-terra"], subscription=True, provider="codex_cli")
@@ -164,6 +165,7 @@ def test_add_sums_every_field():
     two = total(CLAUDE, CLAUDE)
     assert (two.calls, two.input_tokens, two.output_tokens, two.cache_write_tokens, two.reasoning_tokens) == (
         2, 4, 266, 2344, 160)
+    assert two.cache_write_1h_tokens == 2344
     assert two.provider == "claude_code" and two.reported_cost_usd == pytest.approx(0.0006)
     assert two.models == ["claude-haiku-5-5"] and two.subscription and not two.replay
 
@@ -186,3 +188,66 @@ def test_add_replay_only_while_nothing_live_is_in_the_sum():
     assert total(HIT).replay and total(HIT, HIT).replay and total(HIT, LlmUsage()).replay
     assert not total(HIT, CLAUDE).replay and not total(CLAUDE, HIT).replay
     assert not total().replay
+
+
+@pytest.mark.anyio
+async def test_claude_real_fixture_through_telemetry_and_usage_report(monkeypatch, tmp_path):
+    from datetime import UTC, datetime, timedelta
+    from amber_harness.engine import Engine
+    from amber_harness.store import HarnessStore
+    from amber_harness.telemetry import Pricing
+    from amber_harness.usage_report import usage_report
+    from amber_specialist_common.llm import Pricing as SpecialistPricing
+
+    replay_stdout(monkeypatch, "claude_code_haiku_result.json")
+    claude = llm("claude_code", tmp_path, model="claude-haiku-5-5")
+    live = await run(claude)
+    pricing = Pricing.load(FIXTURES.parents[1] / "config/pricing.yaml")
+    engine = Engine(HarnessStore(tmp_path / "harness.db"), handlers={}, pricing=pricing)
+    try:
+        job, _ = await engine.create_job(goal_text="Fixture cache cost", client_request_id="fixture-cache",
+                                         goal_spec={"job_type": "generic", "objective": "Fixture cache cost"})
+        await engine.spans.observe_llm(job, "planner.goal", live.usage, 10)
+        replay = await run(claude)
+        await engine.spans.observe_llm(job, "planner.goal", replay.usage, 1)
+        now = datetime.now(UTC)
+        report = await engine.store.read(lambda c: usage_report(
+            c, base=pricing, tenant_id="default", start=now - timedelta(days=1), end=now + timedelta(days=1),
+            bucket="day", projects={}, project=None, default_project="default", scoped=False))
+        totals = report["totals"]
+        assert totals["imputed_usd"] == pytest.approx(0.0003011, abs=1e-9)
+        assert totals["imputed_usd"] == pytest.approx(live.usage.reported_cost_usd, abs=1e-9)
+        assert totals["reported_usd"] == pytest.approx(live.usage.reported_cost_usd, abs=1e-9)
+        assert totals["cache_write_1h_tokens"] == totals["cache_write_tokens"] == 1172
+        assert totals["recorded_cache_write_1h_tokens"] == totals["recorded_cache_write_tokens"] == 1172
+        assert totals["total_tokens"] == totals["recorded_total_tokens"] == 1307
+        assert totals["cost_by_type"]["cache_write"] == 0
+        assert totals["cost_by_type"]["cache_write_1h"] == pytest.approx(0.0002344, abs=1e-9)
+        specialist = SpecialistPricing.default().telemetry(live.usage)
+        assert specialist["cache_write_1h_tokens"] == 1172
+        assert specialist["cost_usd"] == pytest.approx(totals["imputed_usd"], abs=1e-9)
+        # Repricing the subset uses the persisted attributes and preserves all token totals.
+        await engine.store.tx(lambda c: pricing.update(c, "default", "test", models={"claude-haiku-5-5": {
+            "input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.125, "cache_write_1h": 0.4}},
+            mappings={}, reset=[]))
+        changed = await engine.store.read(lambda c: usage_report(
+            c, base=pricing, tenant_id="default", start=now - timedelta(days=1), end=now + timedelta(days=1),
+            bucket="day", projects={}, project=None, default_project="default", scoped=False))
+        assert changed["totals"]["imputed_usd"] == pytest.approx(0.0005355, abs=1e-9)
+    finally:
+        await engine.close()
+
+
+def test_cache_write_mixed_lifetimes_and_fallback():
+    from amber_harness.telemetry import Pricing
+    from amber_specialist_common.llm import Pricing as SpecialistPricing
+
+    rates = {"input": 2, "output": 10, "cache_read": 0.1, "cache_write": 2.5, "cache_write_1h": 4}
+    usage = LlmUsage(models=["model"], cache_write_tokens=1000, cache_write_1h_tokens=400)
+    for hour_rate in (4, None, 0):
+        prices = rates | {"cache_write_1h": hour_rate}
+        expected = (600 * 2.5 + 400 * (2.5 if hour_rate is None else hour_rate)) / 1e6
+        assert Pricing("test", {"model": prices}).cost("model", input_tokens=0, output_tokens=0,
+            cache_write_tokens=1000, cache_write_1h_tokens=400) == pytest.approx(expected)
+        assert SpecialistPricing({"pricing_version": "test", "cache_write_multiplier": 1.25,
+                                 "models": {"model": prices}}).cost_usd(usage) == pytest.approx(expected)

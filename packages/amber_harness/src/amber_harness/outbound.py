@@ -60,9 +60,9 @@ def specialist_usage(env: dict[str, Any]) -> dict[str, Any]:
             elif key in {"cost_unavailable", "replay"}:
                 out[key] = raw == "True"
             elif key in {"llm_calls", "input_tokens", "output_tokens", "cache_read_tokens",
-                         "cache_write_tokens", "reasoning_tokens",
+                         "cache_write_tokens", "cache_write_1h_tokens", "reasoning_tokens",
                          "recorded_input_tokens", "recorded_output_tokens", "recorded_cache_read_tokens",
-                         "recorded_cache_write_tokens", "recorded_reasoning_tokens"}:
+                         "recorded_cache_write_tokens", "recorded_cache_write_1h_tokens", "recorded_reasoning_tokens"}:
                 out[key] = int(raw)
     return out
 

@@ -70,6 +70,7 @@ class LlmUsage:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    cache_write_1h_tokens: int = 0  # subset of cache_write_tokens
     reasoning_tokens: int = 0  # the reasoning SHARE of output_tokens, as reported: never add or price it on top
     models: list[str] = field(default_factory=list)
     provider: str | None = None  # who reported the counts; "mixed" once parts from different providers are summed
@@ -80,6 +81,7 @@ class LlmUsage:
     recorded_output_tokens: int = 0
     recorded_cache_read_tokens: int = 0
     recorded_cache_write_tokens: int = 0
+    recorded_cache_write_1h_tokens: int = 0  # subset of recorded_cache_write_tokens
     recorded_reasoning_tokens: int = 0
 
     def add(self, other: LlmUsage) -> None:
@@ -100,10 +102,12 @@ class LlmUsage:
         self.output_tokens += other.output_tokens
         self.cache_read_tokens += other.cache_read_tokens
         self.cache_write_tokens += other.cache_write_tokens
+        self.cache_write_1h_tokens += other.cache_write_1h_tokens
         self.recorded_input_tokens += other.recorded_input_tokens
         self.recorded_output_tokens += other.recorded_output_tokens
         self.recorded_cache_read_tokens += other.recorded_cache_read_tokens
         self.recorded_cache_write_tokens += other.recorded_cache_write_tokens
+        self.recorded_cache_write_1h_tokens += other.recorded_cache_write_1h_tokens
         self.recorded_reasoning_tokens += other.recorded_reasoning_tokens
         self.subscription = self.subscription or other.subscription
         for m in other.models:
@@ -124,6 +128,7 @@ def replay_usage(hit: dict[str, Any], *, model: str) -> LlmUsage:
         recorded_output_tokens=int(rec.get("recorded_output_tokens") or rec.get("output_tokens") or 0),
         recorded_cache_read_tokens=int(rec.get("recorded_cache_read_tokens") or rec.get("cache_read_tokens") or 0),
         recorded_cache_write_tokens=int(rec.get("recorded_cache_write_tokens") or rec.get("cache_write_tokens") or 0),
+        recorded_cache_write_1h_tokens=int(rec.get("recorded_cache_write_1h_tokens") or rec.get("cache_write_1h_tokens") or 0),
         recorded_reasoning_tokens=int(rec.get("recorded_reasoning_tokens") or rec.get("reasoning_tokens") or 0),
     )
 
@@ -168,7 +173,9 @@ class Pricing:
         total = u.input_tokens * p["input"] / 1e6
         total += u.output_tokens * p["output"] / 1e6
         total += u.cache_read_tokens * p["cache_read"] / 1e6
-        total += u.cache_write_tokens * cw / 1e6
+        one_hour = min(u.cache_write_tokens, max(0, u.cache_write_1h_tokens))
+        cw1h = p.get("cache_write_1h")
+        total += ((u.cache_write_tokens - one_hour) * cw + one_hour * (cw if cw1h is None else cw1h)) / 1e6
         return round(total, 8)
 
     def telemetry(self, u: LlmUsage) -> dict[str, Any]:
@@ -182,11 +189,13 @@ class Pricing:
                 "output_tokens": 0,
                 "cache_read_tokens": 0,
                 "cache_write_tokens": 0,
+                "cache_write_1h_tokens": 0,
                 "reasoning_tokens": 0,
                 "recorded_input_tokens": u.recorded_input_tokens or u.input_tokens,
                 "recorded_output_tokens": u.recorded_output_tokens or u.output_tokens,
                 "recorded_cache_read_tokens": u.recorded_cache_read_tokens or u.cache_read_tokens,
                 "recorded_cache_write_tokens": u.recorded_cache_write_tokens or u.cache_write_tokens,
+                "recorded_cache_write_1h_tokens": u.recorded_cache_write_1h_tokens or u.cache_write_1h_tokens,
                 "recorded_reasoning_tokens": u.recorded_reasoning_tokens or u.reasoning_tokens,
                 "cost_usd": 0.0,
                 "pricing_version": self.version,
@@ -200,6 +209,7 @@ class Pricing:
             "output_tokens": u.output_tokens,
             "cache_read_tokens": u.cache_read_tokens,
             "cache_write_tokens": u.cache_write_tokens,
+            "cache_write_1h_tokens": u.cache_write_1h_tokens,
             "reasoning_tokens": u.reasoning_tokens,
         }
         if u.provider:
@@ -319,6 +329,7 @@ class AnthropicStructuredLLM:
         usage = LlmUsage(calls=1, input_tokens=u.input_tokens, output_tokens=u.output_tokens,
                          cache_read_tokens=getattr(u, "cache_read_input_tokens", 0) or 0,
                          cache_write_tokens=getattr(u, "cache_creation_input_tokens", 0) or 0,
+                         cache_write_1h_tokens=getattr(getattr(u, "cache_creation", None), "ephemeral_1h_input_tokens", 0) or 0,
                          reasoning_tokens=int(reasoning), provider="anthropic", models=[self.model])
         if resp.stop_reason == "refusal":
             raise LlmUnavailable(f"model refused the request: {getattr(resp, 'stop_details', None)}", usage=usage)

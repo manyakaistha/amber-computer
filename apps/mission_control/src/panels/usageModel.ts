@@ -100,6 +100,7 @@ export const PRICE_FIELDS = [
   { key: "output", label: "Output", optional: false },
   { key: "cache_read", label: "Cache read", optional: false },
   { key: "cache_write", label: "Cache write", optional: true },
+  { key: "cache_write_1h", label: "Cache write (1h)", optional: true },
 ] as const;
 export type PriceKey = (typeof PRICE_FIELDS)[number]["key"];
 export type PriceRow = {
@@ -118,7 +119,7 @@ export function rowsFromPrices(prices: UsagePrices): PriceRow[] {
     return {
       id: `m:${model}`,
       model,
-      values: { input: str(p?.input), output: str(p?.output), cache_read: str(p?.cache_read), cache_write: str(p?.cache_write) },
+      values: { input: str(p?.input), output: str(p?.output), cache_read: str(p?.cache_read), cache_write: str(p?.cache_write), cache_write_1h: str(p?.cache_write_1h) },
       alias: prices.mappings[model] ?? "",
       isNew: false,
       removed: false,
@@ -127,7 +128,7 @@ export function rowsFromPrices(prices: UsagePrices): PriceRow[] {
 }
 let nextId = 0;
 export const newRow = (model = ""): PriceRow => ({
-  id: `new:${++nextId}`, model, values: { input: "", output: "", cache_read: "", cache_write: "" }, alias: "", isNew: true, removed: false,
+  id: `new:${++nextId}`, model, values: { input: "", output: "", cache_read: "", cache_write: "", cache_write_1h: "" }, alias: "", isNew: true, removed: false,
 });
 /** A price field is valid when it is a finite, non-negative decimal. Blank is valid only for optional fields. */
 export function parsePrice(raw: string, optional: boolean): number | null | undefined {
@@ -179,7 +180,7 @@ export function planPrices(prices: UsagePrices, rows: PriceRow[]): PricePlan {
       if (!(originalAlias !== undefined && !original && PRICE_FIELDS.every((f) => r.values[f.key].trim() === ""))) errors.set(r.id, bad);
       continue;
     }
-    const next: ModelPrice = { input: parsed.input!, output: parsed.output!, cache_read: parsed.cache_read!, cache_write: parsed.cache_write ?? null };
+    const next: ModelPrice = { input: parsed.input!, output: parsed.output!, cache_read: parsed.cache_read!, cache_write: parsed.cache_write ?? null, cache_write_1h: parsed.cache_write_1h ?? null };
     const same = original && PRICE_FIELDS.every((f) => (original[f.key] ?? null) === next[f.key]);
     if (!same) { models[model] = next; changed.add(r.id); }
   }

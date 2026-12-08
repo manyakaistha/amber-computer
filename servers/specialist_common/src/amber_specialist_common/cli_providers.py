@@ -281,12 +281,14 @@ def claude_usage(result: dict[str, Any], model: str) -> LlmUsage:
         tokens = {name: sum(int(m.get(key) or 0) for m in per_model.values()) for name, key in (
             ("input_tokens", "inputTokens"), ("output_tokens", "outputTokens"),
             ("cache_read_tokens", "cacheReadInputTokens"), ("cache_write_tokens", "cacheCreationInputTokens"),
+            ("cache_write_1h_tokens", "cacheCreationEphemeral1hInputTokens"),
             ("reasoning_tokens", "thinkingTokens"))}
     else:
         u = result.get("usage") or {}
         tokens = {"input_tokens": int(u.get("input_tokens") or 0), "output_tokens": int(u.get("output_tokens") or 0),
                   "cache_read_tokens": int(u.get("cache_read_input_tokens") or 0),
                   "cache_write_tokens": int(u.get("cache_creation_input_tokens") or 0),
+                  "cache_write_1h_tokens": int((u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0),
                   "reasoning_tokens": int((u.get("output_tokens_details") or {}).get("thinking_tokens") or 0)}
     names = [m.get("canonicalModel") or key for key, m in per_model.items()]
     cost = result.get("total_cost_usd")

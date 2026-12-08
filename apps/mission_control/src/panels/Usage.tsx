@@ -198,13 +198,14 @@ function SegmentBar({ label, segments, format }: { label: string; segments: { ke
       <dd className="num">{format(s.value)}<small>{sum > 0 ? percent(s.value / sum) : "—"}</small></dd></div>)}</dl>
   </div>;
 }
-const TYPE_COLORS = { input: "#4966b1", cache_read: "#9fb2dc", cache_write: "#c08a3e", output: "#327158" };
+const TYPE_COLORS = { input: "#4966b1", cache_read: "#9fb2dc", cache_write: "#c08a3e", cache_write_1h: "#a56530", output: "#327158" };
 
 function TotalsPanel({ totals, metric }: { totals: UsageTotals; metric: UsageMetric }) {
   const tokenSegments = [
     { key: "input", label: "Uncached input", value: totals.input_tokens, color: TYPE_COLORS.input },
     { key: "cache_read", label: "Cache read", value: totals.cache_read_tokens, color: TYPE_COLORS.cache_read },
-    { key: "cache_write", label: "Cache write", value: totals.cache_write_tokens, color: TYPE_COLORS.cache_write },
+    { key: "cache_write_1h", label: "Cache write (1h)", value: totals.cache_write_1h_tokens ?? 0, color: TYPE_COLORS.cache_write_1h },
+    { key: "cache_write", label: "Cache write", value: totals.cache_write_tokens - (totals.cache_write_1h_tokens ?? 0), color: TYPE_COLORS.cache_write },
     { key: "output", label: "Output", value: totals.output_tokens, color: TYPE_COLORS.output },
   ];
   const costSegments = tokenSegments.map((s) => ({ ...s, label: s.key === "input" ? "Input" : s.label, value: totals.cost_by_type[s.key as keyof UsageTotals["cost_by_type"]] }));
@@ -345,12 +346,12 @@ function PricesPanel({ prices, error, pendingModel, onPendingTaken, onSaved }: {
     {error && <p className="error" role="alert">{error}</p>}
     {!prices && !error && <p className="muted" role="status">Loading prices…</p>}
     {prices && <>
-      <p className="muted small-text">USD per 1M tokens. Cache write may be left blank. A mapped model is priced as the model it maps to. Saved prices apply to cost computed afterwards: recorded billed cost is not rewritten, and API estimates are recomputed from tokens at current prices.</p>
+      <p className="muted small-text">USD per 1M tokens. Cache write prices may be left blank. The 1-hour price defaults to the cache write price. A mapped model is priced as the model it maps to. Saved prices apply to cost computed afterwards: recorded billed cost is not rewritten, and API estimates are recomputed from tokens at current prices.</p>
       <div className="usage-table-wrap">
         <table className="grid usage-prices" aria-label="Model prices">
           <thead><tr><th>Model ID</th>{PRICE_FIELDS.map((f) => <th key={f.key} className="r">{f.label}{f.optional && <small> optional</small>}</th>)}<th>Map to</th><th>Source</th><th /></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={8} className="usage-empty-cell">No model prices yet. Add a row to set one.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={9} className="usage-empty-cell">No model prices yet. Add a row to set one.</td></tr>}
             {rows.map((r) => {
               const err = plan?.errors.get(r.id);
               const entry = prices.models[r.model];

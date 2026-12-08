@@ -42,6 +42,7 @@ CREATE INDEX IF NOT EXISTS ix_usage_span_time ON telemetry_spans(julianday(start
 """
 
 TOKEN_TYPES = ("input", "cache_read", "cache_write", "output")
+PRICE_TYPES = (*TOKEN_TYPES, "cache_write_1h")
 PROVIDERS = frozenset({"anthropic", "openai", "claude_code", "codex_cli", "groq", "replay"})
 SUBSCRIPTION_PROVIDERS = frozenset({"claude_code", "codex_cli"})
 
@@ -67,7 +68,7 @@ class Pricing:
     @classmethod
     def load(cls, path: str | Path, *, automatic: Any = None) -> Pricing:
         d = yaml.safe_load(Path(path).read_text())
-        models = {model: {k: rate for k, rate in entry.items() if k in TOKEN_TYPES}
+        models = {model: {k: rate for k, rate in entry.items() if k in PRICE_TYPES}
                   for model, entry in d["models"].items()}
         notes = {model: entry.get("source_note", d.get("source_note")) for model, entry in d["models"].items()}
         return cls(d["pricing_version"], models, float(d.get("cache_write_multiplier", 1.25)),
@@ -94,16 +95,19 @@ class Pricing:
     def _rates_from_dict(self, p: Mapping[str, float | None]) -> dict[str, float]:
         input_price = float(p["input"])
         cache_write = p.get("cache_write")
+        cache_write = input_price * self.cache_write_multiplier if cache_write is None else float(cache_write)
         return {"input": input_price, "output": float(p["output"]), "cache_read": float(p["cache_read"]),
-                "cache_write": input_price * self.cache_write_multiplier if cache_write is None else float(cache_write)}
+                "cache_write": cache_write,
+                "cache_write_1h": float(p["cache_write_1h"]) if p.get("cache_write_1h") is not None else cache_write}
 
     def cost(self, model: str, *, input_tokens: int, output_tokens: int, cache_read_tokens: int = 0,
-             cache_write_tokens: int = 0, provider: str | None = None) -> float:
+             cache_write_tokens: int = 0, cache_write_1h_tokens: int = 0, provider: str | None = None) -> float:
         rates = self.rates(model, provider=provider)
         if rates is None:
             raise KeyError(f"no price for model {model!r} in pricing {self.version}")
         return round(sum(cost_by_type(rates, input_tokens=input_tokens, output_tokens=output_tokens,
-                                      cache_read_tokens=cache_read_tokens, cache_write_tokens=cache_write_tokens).values()), 8)
+                                      cache_read_tokens=cache_read_tokens, cache_write_tokens=cache_write_tokens,
+                                      cache_write_1h_tokens=cache_write_1h_tokens).values()), 8)
 
     def _with_overrides(self, revision: int, models: dict[str, Any], mappings: dict[str, str]) -> Pricing:
         return Pricing(f"{self.version}+overrides-{revision}", self.models | models, self.cache_write_multiplier,
@@ -175,6 +179,7 @@ class Pricing:
                         "output": mp.output,
                         "cache_read": mp.cache_read if mp.cache_read is not None else mp.input,
                         "cache_write": mp.cache_write,
+                        "cache_write_1h": mp.cache_write_1h,
                         "source": "automatic",
                         "source_note": mp.source_note or (
                             f"LiteLLM catalog ({mp.fetched_date})" if mp.fetched_date else "LiteLLM catalog"
@@ -190,7 +195,11 @@ class Pricing:
 
 
 def cost_by_type(rates: dict[str, float], **tokens: int) -> dict[str, float]:
-    return {kind: (tokens[f"{kind}_tokens"] / 1_000_000) * rates[kind] for kind in TOKEN_TYPES}
+    one_hour = min(tokens.get("cache_write_tokens", 0), max(0, tokens.get("cache_write_1h_tokens", 0)))
+    costs = {kind: (tokens.get(f"{kind}_tokens", 0) / 1_000_000) * rates[kind] for kind in TOKEN_TYPES}
+    costs["cache_write"] = (tokens.get("cache_write_tokens", 0) - one_hour) / 1_000_000 * rates["cache_write"]
+    costs["cache_write_1h"] = one_hour / 1_000_000 * rates.get("cache_write_1h", rates["cache_write"])
+    return costs
 
 
 @dataclass
@@ -213,14 +222,17 @@ class Span:
     status: str = "OK"
 
     def add_llm_usage(self, pricing: Pricing, model: str, *, input_tokens: int, output_tokens: int,
-                      cache_read_tokens: int = 0, cache_write_tokens: int = 0, effort: str | None = None) -> float:
+                      cache_read_tokens: int = 0, cache_write_tokens: int = 0, cache_write_1h_tokens: int = 0,
+                      effort: str | None = None) -> float:
         c = pricing.cost(model, input_tokens=input_tokens, output_tokens=output_tokens,
-                         cache_read_tokens=cache_read_tokens, cache_write_tokens=cache_write_tokens)
+                         cache_read_tokens=cache_read_tokens, cache_write_tokens=cache_write_tokens,
+                         cache_write_1h_tokens=cache_write_1h_tokens)
         self.model, self.effort = model, effort
         self.input_tokens += input_tokens
         self.output_tokens += output_tokens
         self.cache_read_tokens += cache_read_tokens
         self.cache_write_tokens += cache_write_tokens
+        self.attrs["cache_write_1h_tokens"] = self.attrs.get("cache_write_1h_tokens", 0) + cache_write_1h_tokens
         self.cost_usd = round(self.cost_usd + c, 8)
         self.attrs.update(pricing_version=pricing.version, price_rates=pricing.rates(model))
         return c
@@ -259,6 +271,7 @@ class SpanRecorder:
         model = usage.models[0] if len(usage.models) == 1 else "unknown"
         sp = Span(span_id(), trace_id, "LLM", name, None, None, iso(datetime.now(UTC)), model=model)
         tokens = {f"{kind}_tokens": getattr(usage, f"{kind}_tokens") for kind in TOKEN_TYPES}
+        tokens["cache_write_1h_tokens"] = getattr(usage, "cache_write_1h_tokens", 0)
         reasoning = getattr(usage, "reasoning_tokens", 0)
         reported = getattr(usage, "reported_cost_usd", None)
         subscription = getattr(usage, "subscription", False) or provider in SUBSCRIPTION_PROVIDERS
@@ -276,7 +289,10 @@ class SpanRecorder:
                 )
             else:
                 for key, count in tokens.items():
-                    setattr(sp, key, count)
+                    if key == "cache_write_1h_tokens":
+                        sp.attrs[key] = count
+                    else:
+                        setattr(sp, key, count)
                 job = c.execute("SELECT tenant_id FROM jobs WHERE job_id=?", (trace_id,)).fetchone()
                 pricing = self.pricing.effective(c, tenant or (job[0] if job else "default")) if self.pricing else None
                 rates = pricing.rates(model, provider=provider) if pricing else None

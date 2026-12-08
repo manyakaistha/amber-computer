@@ -392,7 +392,7 @@ def test_real_amberd_and_specialist_tokens_provider_and_error_usage(tmp_path: Pa
         "        'structured_output': {'requirements': 'schema-invalid-by-design'},\n"
         "        'total_cost_usd': 0.0031,\n"
         "        'usage': {'input_tokens': 900, 'cache_read_input_tokens': 100,\n"
-        "                  'cache_creation_input_tokens': 50, 'output_tokens': 75,\n"
+        "                  'cache_creation_input_tokens': 50, 'cache_creation': {'ephemeral_1h_input_tokens': 20}, 'output_tokens': 75,\n"
         "                  'output_tokens_details': {'thinking_tokens': 10}},\n"
         "    }\n"
         "else:\n"
@@ -401,7 +401,7 @@ def test_real_amberd_and_specialist_tokens_provider_and_error_usage(tmp_path: Pa
         "        'structured_output': json.loads(OK_PAYLOAD),\n"
         "        'total_cost_usd': 0.0081,\n"
         "        'usage': {'input_tokens': 1500, 'cache_read_input_tokens': 600,\n"
-        "                  'cache_creation_input_tokens': 300, 'output_tokens': 220,\n"
+        "                  'cache_creation_input_tokens': 300, 'cache_creation': {'ephemeral_1h_input_tokens': 100}, 'output_tokens': 220,\n"
         "                  'output_tokens_details': {'thinking_tokens': 45}},\n"
         "    }\n"
         "sys.stdout.write(json.dumps(out) + '\\n')\n",
@@ -464,6 +464,7 @@ def test_real_amberd_and_specialist_tokens_provider_and_error_usage(tmp_path: Pa
     assert by_job[job_ok][0] == "OK"
     assert by_job[job_ok][1]["cache_read_tokens"] == 600
     assert by_job[job_ok][1]["cache_write_tokens"] == 300
+    assert by_job[job_ok][1]["cache_write_1h_tokens"] == 100
     assert by_job[job_ok][1]["reasoning_tokens"] == 45
     assert by_job[job_ok][1]["provider"] == "claude_code"
     assert by_job[job_ok][1]["reported_cost_usd"] == pytest.approx(0.0081)
@@ -473,6 +474,7 @@ def test_real_amberd_and_specialist_tokens_provider_and_error_usage(tmp_path: Pa
     assert by_job[job_err][1]["input_tokens"] == 900
     assert by_job[job_err][1]["cache_read_tokens"] == 100
     assert by_job[job_err][1]["cache_write_tokens"] == 50
+    assert by_job[job_err][1]["cache_write_1h_tokens"] == 20
     assert by_job[job_err][1]["output_tokens"] == 75
     assert by_job[job_err][1]["reasoning_tokens"] == 10
     assert by_job[job_err][1]["provider"] == "claude_code"
@@ -485,12 +487,13 @@ def test_real_amberd_and_specialist_tokens_provider_and_error_usage(tmp_path: Pa
     assert totals["input_tokens"] == 1500 + 900
     assert totals["cache_read_tokens"] == 600 + 100
     assert totals["cache_write_tokens"] == 300 + 50
+    assert totals["cache_write_1h_tokens"] == 120
     assert totals["output_tokens"] == 220 + 75
     assert totals["reasoning_tokens"] == 45 + 10
     assert totals["total_tokens"] == (1500 + 900) + (600 + 100) + (300 + 50) + (220 + 75)
     assert totals["reported_usd"] == pytest.approx(0.0081 + 0.0031)
     # claude-sonnet-5-5: $2/M in, $0.10/M cache_read, $2.50/M cache_write, $10/M out
-    expected_cost = (2400 * 2.0 + 700 * 0.10 + 350 * 2.50 + 295 * 10.0) / 1_000_000
+    expected_cost = (2400 * 2.0 + 700 * 0.10 + 230 * 2.50 + 120 * 4.0 + 295 * 10.0) / 1_000_000
     assert totals["imputed_usd"] == pytest.approx(expected_cost)
     assert totals["cost_usd"] == pytest.approx(expected_cost)
     assert totals["cache_savings_usd"] == pytest.approx(700 * (2.0 - 0.10) / 1_000_000)

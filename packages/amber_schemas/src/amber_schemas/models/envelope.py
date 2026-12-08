@@ -173,6 +173,7 @@ class CostTelemetry(AmberBase):
     input_tokens: conint(ge=0)
     cache_read_tokens: conint(ge=0) | None = None
     cache_write_tokens: conint(ge=0) | None = None
+    cache_write_1h_tokens: conint(ge=0) | None = None
     output_tokens: conint(ge=0)
     cost_usd: confloat(ge=0.0)
     pricing_version: str | None = Field(

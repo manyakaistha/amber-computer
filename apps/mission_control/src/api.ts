@@ -162,9 +162,9 @@ export type JobReliability = {
 export const USAGE_BASE = "/api/v1/usage";
 export type UsageBucket = "hour" | "day";
 export type UsageBasis = "billed" | "imputed" | "reported" | "replay" | "unpriced";
-export type UsageCostByType = { input: number; cache_read: number; cache_write: number; output: number };
+export type UsageCostByType = { input: number; cache_read: number; cache_write: number; cache_write_1h: number; output: number };
 export type UsageTotals = {
-  calls: number; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number;
+  calls: number; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; cache_write_1h_tokens: number;
   output_tokens: number; reasoning_tokens: number; total_tokens: number;
   cost_usd: number; billed_usd: number; imputed_usd: number; reported_usd: number;
   cost_by_type: UsageCostByType; cache_savings_usd: number; cache_hit_rate: number;
@@ -187,7 +187,7 @@ export type UsageReport = {
 };
 export type UsageQuery = { from: string; to: string; bucket: UsageBucket; provider?: string; model?: string; project?: string };
 /** USD per million tokens. */
-export type ModelPrice = { input: number; output: number; cache_read: number; cache_write: number | null };
+export type ModelPrice = { input: number; output: number; cache_read: number; cache_write: number | null; cache_write_1h?: number | null };
 export type ModelPriceEntry = ModelPrice & {
   source?: "file" | "override" | "automatic";
   source_note?: string;

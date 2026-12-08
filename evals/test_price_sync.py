@@ -177,6 +177,10 @@ def test_conversion_arithmetic_against_real_snapshot(tmp_path: Path) -> None:
     )
     # 0.5*2 + 0.1*10 + 0.2*0.1 + 0.1*(2*1.25) = 1.0 + 1.0 + 0.02 + 0.25 = 2.27
     assert cost == 2.27
+    assert pricing.cost("claude-sonnet-5-5", input_tokens=500_000, output_tokens=100_000,
+                        cache_read_tokens=200_000, cache_write_tokens=100_000,
+                        cache_write_1h_tokens=40_000) == 2.33
+    assert pricing.catalog()["models"]["claude-sonnet-5-5"]["cache_write_1h"] == 4.0
 
 
 def test_provider_prefixed_lookup_and_unpriced_never_zero() -> None:

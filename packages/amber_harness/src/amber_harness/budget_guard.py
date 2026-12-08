@@ -132,7 +132,8 @@ class CallBudget:
         cost: Decimal | None = None
         if pricing is not None and pricing.rates(model) is not None:
             cost = _usd(pricing.cost(model, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
-                                     cache_read_tokens=usage.cache_read_tokens, cache_write_tokens=usage.cache_write_tokens))
+                                     cache_read_tokens=usage.cache_read_tokens, cache_write_tokens=usage.cache_write_tokens,
+                                     cache_write_1h_tokens=getattr(usage, "cache_write_1h_tokens", 0)))
             self.pending_usd += cost
         else:
             self.unpriced = True  # never $0: everything after this is refused until the model is priced

@@ -12,13 +12,15 @@ from amber_harness.clock import parse_iso
 from amber_harness.telemetry import (
     SUBSCRIPTION_PROVIDERS,
     TOKEN_TYPES,
+    PRICE_TYPES,
     Pricing,
     _json_obj,
     cost_by_type,
     usage_provider,
 )
 
-TOKEN_FIELDS = tuple(f"{kind}_tokens" for kind in TOKEN_TYPES) + ("reasoning_tokens",)
+TOTAL_TOKEN_FIELDS = tuple(f"{kind}_tokens" for kind in TOKEN_TYPES)
+TOKEN_FIELDS = (*TOTAL_TOKEN_FIELDS, "cache_write_1h_tokens", "reasoning_tokens")
 BASES = ("billed", "imputed", "reported", "replay", "unpriced")
 
 
@@ -72,7 +74,7 @@ def _usage(row: Any, base: Pricing, pricing: Pricing) -> Usage | None:
     rates = pricing.rates(model, provider=provider)
     call = Usage(model, provider, "unpriced", calls, tokens, error,
                  reported=float(reported) if reported is not None else None)
-    billable_tokens = {key: tokens[key] for key in TOKEN_FIELDS[:-1]}
+    billable_tokens = {key: tokens[key] for key in (*TOTAL_TOKEN_FIELDS, "cache_write_1h_tokens")}
     if basis == "reported" or (reported is not None and not subscription and basis not in ("billed", "unpriced")):
         call.basis = "reported" if reported is not None else "unpriced"
         if call.basis == "reported" and (reference := base.rates(model, provider=provider)) is not None:
@@ -125,7 +127,7 @@ class Totals:
     reported_usd: float = 0.0
     reported_list_price: float | None = None
     unallocated_cost: float = 0.0
-    components: dict[str, float] = field(default_factory=lambda: dict.fromkeys(TOKEN_TYPES, 0.0))
+    components: dict[str, float] = field(default_factory=lambda: dict.fromkeys(PRICE_TYPES, 0.0))
     cache_savings: float = 0.0
     error_calls: int = 0
 
@@ -154,15 +156,15 @@ class Totals:
         # Aggregates report the known subtotal. When every live call is unpriced there is no dollar figure.
         cost = self.billed_usd + self.imputed_usd
         unknown = self.bases["unpriced"]
-        return {"calls": self.calls, "total_tokens": sum(self.tokens[k] for k in TOKEN_FIELDS[:-1]),
+        return {"calls": self.calls, "total_tokens": sum(self.tokens[k] for k in TOTAL_TOKEN_FIELDS),
                 "cost_usd": None if unknown and unknown + self.bases["replay"] == self.calls else round(cost, 8),
                 "unpriced_calls": unknown, "replay_calls": self.bases["replay"],
-                "recorded_total_tokens": sum(self.recorded[k] for k in TOKEN_FIELDS[:-1]),
+                "recorded_total_tokens": sum(self.recorded[k] for k in TOTAL_TOKEN_FIELDS),
                 "billed_usd": round(self.billed_usd, 8), "imputed_usd": round(self.imputed_usd, 8),
                 "reported_usd": round(self.reported_usd, 8)}
 
     def full(self) -> dict[str, Any]:
-        input_total = sum(self.tokens[k] for k in TOKEN_FIELDS[:-2])
+        input_total = sum(self.tokens[k] for k in TOTAL_TOKEN_FIELDS if k != "output_tokens")
         return {**self.compact(), **self.tokens, **{f"recorded_{k}": v for k, v in self.recorded.items()},
                 "cost_by_type": {k: round(v, 8) for k, v in self.components.items()},
                 "unallocated_cost_usd": round(self.unallocated_cost, 8),
