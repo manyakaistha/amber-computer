@@ -237,6 +237,7 @@ async def gap_ticket(rig, c, goal) -> tuple[dict, dict]:
 
 
 async def test_flag_off_is_unchanged_a_capability_gap_ticket_even_when_a_recording_exists(rig, replay_env):
+    replay_env.setenv("AMBER_ADAPTIVE_PLANNER", "0")  # the adaptive default would otherwise take the untemplated goal
     rig.server = srv.build_server(rig.engine, templates=load_templates(ROOT / "config" / "templates"), servers_cfg=[], endpoints=DEAD_ERP)
     async with Client(rig.server) as c:
         t, detail = await gap_ticket(rig, c, GOAL_READ)  # GOAL_READ has a replay file; the flag is off, so it is not read

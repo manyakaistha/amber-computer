@@ -1,4 +1,11 @@
-"""Adaptive planner for unfamiliar jobs (E7 features 37-39, 43-45), OFF unless ``AMBER_ADAPTIVE_PLANNER=1``.
+"""Adaptive planner for unfamiliar jobs (E7 features 37-39, 43-45): the DEFAULT route for a goal with no job template.
+
+Routing (``adaptive_planner_routes``): ``AMBER_ADAPTIVE_PLANNER=0`` opts out (template-only intake; the #27 catalog
+planner if ``AMBER_CATALOG_PLANNER=1``); ``=1`` forces it on; unset means ON whenever a planner model is configured
+(``AMBER_LLM_PROVIDERS``) and the operator has not explicitly chosen the catalog planner. With no model configured the
+job opens a capability-gap intake ticket that says so; nothing is planned or sent. Free-text plan changes through
+steering stay explicit opt-in (``adaptive_planner_enabled``: ``=1`` only), so template jobs are never re-planned by
+default.
 
 Pipeline (the model only ever proposes; every step after the model call is deterministic):
 
@@ -31,17 +38,42 @@ from amber_harness.brand import PRODUCT_NAME
 from amber_harness.planner import ir as ir_mod
 from amber_harness.planner.authority import AuthorityGate, check_plan_authority
 from amber_harness.planner.capabilities import CapabilityCatalog
-from amber_harness.planner.catalog_planner import _read_directory
+from amber_harness.planner.catalog_planner import _read_directory, catalog_planner_enabled
 from amber_harness.planner.plan_validator import (
     ADAPTIVE_TYPES, CONSTRAINT_KEYS, DATE_CONSTRAINTS, MAX_NODES_ADAPTIVE, has_effects, validate_composed_plan,
     validate_recipients_in_directory)
 
 FLAG = "AMBER_ADAPTIVE_PLANNER"
 PLACEHOLDER = "<missing>"
+# Replans are human-triggered (steering), never run inside a scheduler wake; this caps applied revisions per job so a
+# replayed ($0) or subscription model cannot be driven into unbounded replanning. The planner is NOT called past it.
+MAX_PLAN_REVISIONS = 8
+_ON = frozenset({"1", "true", "on", "yes"})
+_OFF = frozenset({"0", "false", "off", "no"})
+
+
+def _flag() -> bool | None:
+    """Explicit operator choice: True (on), False (opt-out) or None (unset / unrecognised: the default applies)."""
+    v = os.environ.get(FLAG, "").strip().lower()
+    return True if v in _ON else False if v in _OFF else None
 
 
 def adaptive_planner_enabled() -> bool:
-    return os.environ.get(FLAG) == "1"
+    """Explicit opt-in only (``AMBER_ADAPTIVE_PLANNER=1``): gates free-text steering replans of an existing job."""
+    return _flag() is True
+
+
+def adaptive_planner_opted_out() -> bool:
+    return _flag() is False
+
+
+def adaptive_planner_routes(router: Any) -> bool:
+    """Whether a goal with NO job template goes to the adaptive planner. Default: yes when a planner model is configured
+    (``router`` is not None) unless the operator explicitly chose the #27 catalog planner (``AMBER_CATALOG_PLANNER=1``)."""
+    flag = _flag()
+    if flag is not None:
+        return flag
+    return router is not None and not catalog_planner_enabled()
 
 
 _SYSTEM = """You compose a job plan for a construction-procurement agent from a FIXED catalog. A deterministic validator and
