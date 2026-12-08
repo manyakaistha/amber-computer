@@ -52,6 +52,9 @@ BADGES = {
     "draft": "DRAFT",
     "in_flight": "in flight at crash",
     "outage": "outage",
+    "expired": "approver absent, expired",
+    "delegated": "delegated to backup",
+    "refused": "decision refused",
 }
 _SCHEMA = ("CREATE TABLE IF NOT EXISTS story_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, "
            "job_id TEXT, after_seq INTEGER, wall_at TEXT NOT NULL, engine_at TEXT, payload TEXT NOT NULL)")
@@ -502,8 +505,10 @@ def build_story(harness_db: str | Path, job_id: str, *, journal_db: str | Path |
                 opt = res.get("option_id")
                 verb = {"approve": "Approved", "reject": "Rejected", "edit": "Edited"}.get(res.get("decision") or "",
                                                                                   str(status or "").capitalize())
+                title = str(t.get("title") or "")
+                appr_badges = (["expired"] if status == "EXPIRED" else []) + (["delegated"] if "(delegated to" in title else [])
                 add("approval", seq, wall, f"{verb} by {who}: {t.get('title')}",
-                    seq=seq, ref=hid,
+                    seq=seq, ref=hid, badges=appr_badges,
                     detail=(f"Option: {opt}. " if opt else "") + (f"Bound to {len(bound)} effect(s); "
                                                                   f"{len(rc)} single-use receipt(s) minted." if bound else ""),
                     evidence={"hitl_id": hid, "approver": who, "status": status, "decision": res.get("decision"),
@@ -588,7 +593,7 @@ def build_story(harness_db: str | Path, job_id: str, *, journal_db: str | Path |
             add("approval", pos, r["wall_at"],
                 f"{'Stale approval refused' if stale else 'Approval refused'}: {p.get('title')}", engine_at=r["engine_at"],
                 jid=r["id"],
-                badges=["stale_refused"] if stale else [],
+                badges=["stale_refused"] if stale else ["refused"],
                 detail=(f"{p.get('code')}: {str(p.get('message') or '').rstrip('.')}."
                         + (f" The request was superseded at event #{superseded_at[p['hitl_id']]}."
                            if p.get("hitl_id") in superseded_at else "") + " Nothing was dispatched."),

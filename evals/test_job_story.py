@@ -66,8 +66,9 @@ def test_story_tells_the_recovery_sequence_in_order(demo):
     assert r["provider"]["count"] == 1, "the reconciled reminder must exist exactly once at the mail provider"
     assert r["idem_key"] == inflight[0]["idem_key"] and r["receipt"]["receipt_id"]
 
-    [sup] = _index(es, lambda e: e["kind"] == "approval" and "superseded" in e["badges"], "superseded award")
     [stale] = _index(es, lambda e: e["kind"] == "approval" and "stale_refused" in e["badges"], "stale approval refusal")
+    [sup] = _index(es, lambda e: e["kind"] == "approval" and "superseded" in e["badges"]
+                   and e["evidence"]["hitl_id"] == es[stale]["evidence"]["hitl_id"], "superseded award")
     assert es[stale]["evidence"]["code"] == "STALE_NONCE"
     assert es[stale]["evidence"]["ticket_status"] == "SUPERSEDED"
     assert es[stale]["evidence"]["hitl_id"] == es[sup]["evidence"]["hitl_id"]
@@ -83,21 +84,30 @@ def test_story_tells_the_recovery_sequence_in_order(demo):
     assert prep < c1 < recon < sup < stale < dup < c2 < po, (prep, c1, recon, sup, stale, dup, c2, po)
     assert outage[0] < c2
 
-    # simulated days: RFQs day 0, the reminder day 3, Rev B and the PO day 6 (event-log times are all wall time)
+    # simulated days: RFQs day 0, the reminder day 3, Rev B day 6; the absent approver's deadline, Rev C and the PO day 9
     rfq = _index(es, lambda e: e["kind"] == "effect" and e["evidence"]["node_id"].startswith("rfq_send:"), "RFQs")
     assert len(rfq) == 4 and {es[i]["sim_day"] for i in rfq} == {0}
     assert es[recon]["sim_day"] == 3
-    [rev_b] = _index(es, lambda e: e["kind"] == "inbound" and "revision" in e["badges"], "Rev B")
-    assert es[rev_b]["sim_day"] == 6 and es[po]["sim_day"] == 6
-    assert [d["day"] for d in story["days"]] == [0, 3, 5, 6]
+    rev_b, rev_c = _index(es, lambda e: e["kind"] == "inbound" and "revision" in e["badges"], "Rev B and Rev C")
+    assert es[rev_b]["sim_day"] == 6 and es[rev_c]["sim_day"] == 9 and es[po]["sim_day"] == 9
+    assert [d["day"] for d in story["days"]] == [0, 3, 5, 6, 9]
+
+    # absent approver: the primary request expires, the backup decides, a late or wrong-approver decision is refused
+    [expired] = _index(es, lambda e: e["kind"] == "approval" and "expired" in e["badges"], "expired award")
+    assert es[expired]["evidence"]["approver"] == "system:approval-delegation"
+    [backup] = _index(es, lambda e: e["kind"] == "approval" and "delegated" in e["badges"]
+                      and e["evidence"].get("approver") == "script:backup-approver", "backup approval")
+    refused = _index(es, lambda e: e["kind"] == "approval" and "refused" in e["badges"], "refused late decision")
+    assert expired < min(refused) and expired < backup < rev_c < po
 
     # every irreversible effect: idempotency key, ledger state, receipt; every approval bound to what it released
     for e in es:
         if e["kind"] == "effect" and "in_flight" not in e["badges"]:
             ev = e["evidence"]
             assert ev["idem_key"] and ev["ledger_status"] == "COMMITTED" and ev["receipt"]["receipt_id"], e["title"]
-    award = next(e for e in es if e["kind"] == "approval" and e["title"].endswith("Approve V-B Rev B"))
-    assert award["evidence"]["approver"] == "script:alpha-reviewer"
+    # price changed after approval: the PO runs only on the fresh Rev C approval, never on the backup's stale one
+    award = next(e for e in es if e["kind"] == "approval" and e["title"].endswith("Approve V-B Rev C"))
+    assert award["evidence"]["approver"] == "script:primary-approver"
     assert award["evidence"]["bound_effects"][0]["request_hash"] and award["evidence"]["receipts"]
     # no model is used in this keyless run: the story says so instead of reporting $0.00
     assert story["cost"]["status"] == "UNAVAILABLE" and story["counts"].get("model", 0) == 0
@@ -114,7 +124,7 @@ def test_static_export_is_self_contained(demo, tmp_path):
         assert f">{label}</span>" in page, label
     for needle in ("http://", "https://", "<link", " src=", "@import"):
         assert needle not in page, f"static export references the network: {needle}"
-    assert page.count("<section class='day'>") == 4
+    assert page.count("<section class='day'>") == 5
 
 
 def test_story_route_is_authenticated_and_matches_the_builder(demo, tmp_path):
