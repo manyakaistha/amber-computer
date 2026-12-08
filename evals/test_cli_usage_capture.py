@@ -66,7 +66,10 @@ async def test_claude_real_result_tokens_cost_models_then_replay(monkeypatch, tm
     monkeypatch.setattr(cp, "run_cli", never)
     hit = await run(claude)
     assert hit.data == live.data
-    assert hit.usage == LlmUsage(replay=True, provider="claude_code")  # zero tokens, no cost, no models
+    # zero live calls, tokens and cost; the original recording is kept only in recorded_* and never priced
+    assert hit.usage == LlmUsage(replay=True, provider="replay", models=["claude-haiku-5-5"], recorded_input_tokens=2,
+                                 recorded_output_tokens=133, recorded_cache_write_tokens=1172,
+                                 recorded_reasoning_tokens=80)
 
 
 def test_claude_extra_internal_models_are_all_recorded_and_counted():
@@ -111,7 +114,9 @@ async def test_codex_real_turn_tokens_and_reasoning_then_replay(monkeypatch, tmp
     # the 14 reasoning tokens are read as a share of the 31 output tokens (see codex_usage); codex reports no cost
     assert live.usage == LlmUsage(calls=1, input_tokens=26137, output_tokens=31, reasoning_tokens=14,
                                   models=["gpt-6.1-terra"], subscription=True, provider="codex_cli")
-    assert (await run(codex)).usage == LlmUsage(replay=True, provider="codex_cli")
+    assert (await run(codex)).usage == LlmUsage(replay=True, provider="replay", models=["gpt-6.1-terra"],
+                                                recorded_input_tokens=26137, recorded_output_tokens=31,
+                                                recorded_reasoning_tokens=14)
 
 
 def test_codex_cached_and_cache_write_are_split_out_of_input():

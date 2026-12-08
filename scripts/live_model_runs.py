@@ -249,11 +249,13 @@ def span_totals(db: Path, job_ids: list[str] | None = None) -> dict[str, Any]:
                     out[dest].append(a[k])
         for (attrs,) in c.execute("SELECT attrs FROM telemetry_spans WHERE span_kind='MCP_CALL'" + where, args):
             u = json.loads(attrs or "{}").get("specialist_usage") or {}
-            if not u.get("llm_calls"):
+            if not u.get("llm_calls") or u.get("replay"):
                 continue
             out["specialist_spans"] += 1
             out["calls"] += int(u["llm_calls"])
             out["input_tokens"] += int(u.get("input_tokens") or 0)
+            out["cache_read_tokens"] += int(u.get("cache_read_tokens") or 0)
+            out["cache_write_tokens"] += int(u.get("cache_write_tokens") or 0)
             out["output_tokens"] += int(u.get("output_tokens") or 0)
             if u.get("cost_unavailable") or u.get("cost_usd") is None:
                 out["unpriced_calls"] += int(u["llm_calls"])

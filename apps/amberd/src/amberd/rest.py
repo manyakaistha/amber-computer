@@ -1384,10 +1384,12 @@ def economics_of(spans: list[dict[str, Any]]) -> dict[str, Any]:
             m["source"].add("amberd")
             job["amberd_cost_usd"] += s["cost_usd"]
             job["llm_calls"] += 1
-        elif s["span_kind"] == "MCP_CALL" and (u := attrs.get("specialist_usage")) and u.get("llm_calls"):
+        elif s["span_kind"] == "MCP_CALL" and (u := attrs.get("specialist_usage")) and u.get("llm_calls") and not u.get("replay"):
             m = model_row("+".join(u.get("models") or ["unknown"]))
             m["calls"] += u["llm_calls"]
             m["input_tokens"] += u.get("input_tokens", 0)
+            m["cache_read_tokens"] += u.get("cache_read_tokens", 0)
+            m["cache_write_tokens"] += u.get("cache_write_tokens", 0)
             m["output_tokens"] += u.get("output_tokens", 0)
             m["cost_usd"] += u.get("cost_usd", 0.0)
             m["source"].add("specialist")

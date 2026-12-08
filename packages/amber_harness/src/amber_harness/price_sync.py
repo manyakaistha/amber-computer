@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -37,6 +37,13 @@ FALLBACK_URL = (
 )
 FALLBACK_HEADERS: dict[str, str] = {"Accept": "application/vnd.github.raw+json"}
 USER_AGENT = "amber-price-sync"
+
+AUTO_PRICES_ENV = "AMBER_AUTO_PRICES"
+_DISABLED_VALUES = frozenset({"0", "false", "no", "off", "disabled"})
+_PROVIDER_PREFIX_ALIASES: dict[str, str] = {
+    "claude_code": "anthropic",
+    "codex_cli": "openai",
+}
 
 DEFAULT_REFRESH_INTERVAL = timedelta(days=1)
 DEFAULT_TIMEOUT_SECONDS = 20.0
@@ -75,6 +82,99 @@ def default_cache_path() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
     base = Path(xdg).expanduser() if xdg else Path.home() / ".cache"
     return base / "amber" / "litellm_model_prices.json"
+
+
+def auto_prices_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    """Whether automatic cached LiteLLM price lookup is enabled (disable with ``AMBER_AUTO_PRICES=0``)."""
+    env = os.environ if environ is None else environ
+    raw = env.get(AUTO_PRICES_ENV)
+    if raw is None or not raw.strip():
+        return True
+    return raw.strip().lower() not in _DISABLED_VALUES
+
+
+def normalize_provider_hint(provider: str | None) -> str | None:
+    """Map subscription CLI provider names onto their LiteLLM vendor prefix."""
+    if not provider:
+        return None
+    norm = provider.strip().lower().replace("-", "_")
+    return _PROVIDER_PREFIX_ALIASES.get(norm, norm) or None
+
+
+class AutoPriceCatalog:
+    """Offline-safe, non-blocking holder for the cached LiteLLM price catalog.
+
+    Loads from disk at startup (or skips cleanly when absent/disabled) and reloads at most
+    once per ``refresh_interval`` (default 1 day). Never blocks on the network.
+    """
+
+    def __init__(
+        self,
+        *,
+        cache_path: str | Path | None = None,
+        enabled: bool | None = None,
+        refresh_interval: timedelta = DEFAULT_REFRESH_INTERVAL,
+        clock: Clock | None = None,
+    ) -> None:
+        self.enabled = auto_prices_enabled() if enabled is None else bool(enabled)
+        self.cache_path = Path(cache_path) if cache_path is not None else default_cache_path()
+        self.refresh_interval = refresh_interval
+        self.clock = clock or SystemClock()
+        self._catalog: dict[str, dict[str, Any]] = {}
+        self._fetched_at: str | None = None
+        self._last_checked: datetime | None = None
+        self.load()
+
+    def load(self) -> SyncResult | None:
+        """Synchronously load the cached catalog from disk without touching the network."""
+        self._last_checked = self.clock.now()
+        if not self.enabled:
+            self._catalog = {}
+            self._fetched_at = None
+            return None
+        res = load_cached_catalog(self.cache_path)
+        if res is not None and res.ok:
+            self._catalog = res.catalog
+            self._fetched_at = res.fetched_at
+            return res
+        self._catalog = {}
+        self._fetched_at = None
+        return None
+
+    def maybe_reload(self) -> bool:
+        """Reload from disk if at least ``refresh_interval`` has passed since the last check."""
+        if not self.enabled:
+            return False
+        now = self.clock.now()
+        if self._last_checked is not None and (now - self._last_checked) < self.refresh_interval:
+            return False
+        self.load()
+        return True
+
+    @property
+    def catalog(self) -> dict[str, dict[str, Any]]:
+        self.maybe_reload()
+        return self._catalog
+
+    @property
+    def fetched_at(self) -> str | None:
+        self.maybe_reload()
+        return self._fetched_at
+
+    @property
+    def fetched_date(self) -> str | None:
+        return _date_part(self.fetched_at)
+
+    def lookup(self, model_id: str, *, provider: str | None = None) -> ModelPrice | None:
+        self.maybe_reload()
+        if not self._catalog:
+            return None
+        return lookup_model_price(
+            self._catalog,
+            model_id,
+            provider=normalize_provider_hint(provider),
+            fetched_at=self._fetched_at,
+        )
 
 
 def _date_part(ts: str | None) -> str | None:

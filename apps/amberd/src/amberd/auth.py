@@ -454,7 +454,8 @@ class IdentityAuth:
         if scope["method"] == "PUT":
             if not admin:
                 raise _Deny(403, "PERMISSION_DENIED", "price overrides require an administrator")
-            return UsageAccess(p.actor, p.tenant_id, {}, True)
+            jobs = {job: project for project in visible for job in self.store.list_resources("job", p.tenant_id, [project])}
+            return UsageAccess(p.actor, p.tenant_id, jobs, True)
 
         query = parse_qs(scope.get("query_string", b"").decode("latin-1"))
         wanted = query.get("project", [])
@@ -469,8 +470,6 @@ class IdentityAuth:
                         if Permission.USAGE_READ in self.authorizer.rbac.permissions(project_roles)]
             if not projects:
                 raise _Deny(403, "PERMISSION_DENIED", "workspace usage requires usage:read")
-        if path == "/v1/usage/prices":
-            return UsageAccess(p.actor, p.tenant_id, {}, admin)
         jobs = {job: project for project in projects for job in self.store.list_resources("job", p.tenant_id, [project])}
         return UsageAccess(p.actor, p.tenant_id, jobs, admin)
 

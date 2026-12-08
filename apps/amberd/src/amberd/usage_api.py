@@ -7,7 +7,7 @@ from typing import Annotated
 
 from amber_harness.clock import parse_iso
 from amber_harness.telemetry import Pricing
-from amber_harness.usage_report import usage_report
+from amber_harness.usage_report import observed_usage_models, usage_report
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -87,16 +87,28 @@ class UsageApi:
         if access is None:
             return _error(401, "UNAUTHORIZED", "Unauthorized")
         store = self.api.engine.store
+        jobs = list(access.projects) if access.projects is not None else None
         if request.method in ("GET", "HEAD"):
-            return JSONResponse(await store.read(lambda c: self.base.effective(c, access.tenant).catalog()))
+            def read_prices(c):
+                usage_models = observed_usage_models(c, jobs=jobs)
+                return self.base.effective(c, access.tenant).catalog(usage_models, providers=usage_models)
+
+            return JSONResponse(await store.read(read_prices))
         if not access.admin:
             return _error(403, "PERMISSION_DENIED", "price overrides require an administrator")
         try:
             update = PriceUpdate.model_validate(await request.json())
-            result = await store.tx(lambda c: self.base.update(
-                c, access.tenant, access.actor, models={model: value.model_dump() for model, value in update.models.items()},
-                mappings=update.mappings, reset=update.reset,
-            ).catalog())
+
+            def write_prices(c):
+                updated = self.base.update(
+                    c, access.tenant, access.actor,
+                    models={model: value.model_dump() for model, value in update.models.items()},
+                    mappings=update.mappings, reset=update.reset,
+                )
+                usage_models = observed_usage_models(c, jobs=jobs)
+                return updated.catalog(usage_models, providers=usage_models)
+
+            result = await store.tx(write_prices)
         except (JSONDecodeError, UnicodeError):
             return _error(422, "INVALID_INPUT", "invalid JSON price update")
         except ValidationError as exc:

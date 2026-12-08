@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from amber_specialist_common.llm import (
-    MODEL, LlmRateLimited, LlmResult, LlmUnavailable, LlmUsage, ReplayCache, request_key,
+    MODEL, LlmRateLimited, LlmResult, LlmUnavailable, LlmUsage, ReplayCache, replay_usage, request_key,
 )
 
 CLAUDE_DEFAULT_MODEL = MODEL
@@ -244,8 +244,7 @@ class _CliStructuredLLM:
         hit = self.cache.get(key)
         if hit is not None:
             log_usage("replay_hit", provider=self.provider, model=self.model, key=key[:16])
-            # no model call: zero tokens. The recorded usage stays in the cache entry, it is not re-counted.
-            return LlmResult(hit["response"], LlmUsage(provider=self.provider, replay=True))
+            return LlmResult(hit["response"], replay_usage(hit, model=self.model))
         root = os.environ.get(CWD_ROOT_ENV) or None
         with tempfile.TemporaryDirectory(prefix=f"amber-{self.provider}-", dir=root) as cwd:  # empty cwd: no project files leak in
             try:
@@ -258,7 +257,7 @@ class _CliStructuredLLM:
         errs = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.path))
         if errs:
             log_usage("schema_invalid", provider=self.provider, model=self.model, key=key[:16])
-            raise LlmUnavailable(f"{self.provider} output failed schema validation: {errs[0].message[:200]}")
+            raise LlmUnavailable(f"{self.provider} output failed schema validation: {errs[0].message[:200]}", usage=usage)
         if self.record:
             self.cache.put(key, {"key": key, "provider": self.provider, "model": self.model, "response": data,
                                  "usage": usage.__dict__})
@@ -328,19 +327,22 @@ class ClaudeCodeStructuredLLM(_CliStructuredLLM):
         log_usage("call", provider=self.provider, model=self.model, cwd=os.path.realpath(cwd),
                   session_id=obj.get("session_id"), is_error=bool(obj.get("is_error")),
                   usage=_numbers(obj.get("usage")), total_cost_usd=obj.get("total_cost_usd"))
+        usage = claude_usage(obj, self.model)
+        has_tokens = any((usage.input_tokens, usage.output_tokens, usage.cache_read_tokens, usage.cache_write_tokens))
+        err_usage = usage if (has_tokens or usage.reported_cost_usd is not None) else None
         if obj.get("is_error") or (obj.get("subtype") or "success") != "success":
             msg = str(obj.get("result") or obj.get("error") or err or "")
-            self._raise_for_text(msg, f"claude error subtype={obj.get('subtype')}: {msg[:300]}")
+            self._raise_for_text(msg, f"claude error subtype={obj.get('subtype')}: {msg[:300]}", usage=err_usage)
         data = obj.get("structured_output")
         if not isinstance(data, dict):
-            raise LlmUnavailable("claude returned no structured_output (schema not honoured)")
-        return data, claude_usage(obj, self.model)
+            raise LlmUnavailable("claude returned no structured_output (schema not honoured)", usage=err_usage)
+        return data, usage
 
     @staticmethod
-    def _raise_for_text(text: str, fallback: str) -> None:
+    def _raise_for_text(text: str, fallback: str, *, usage: LlmUsage | None = None) -> None:
         if is_usage_limit(text):
-            raise LlmRateLimited(text.strip()[:300], parse_reset_at(text))
-        raise LlmUnavailable(fallback)
+            raise LlmRateLimited(text.strip()[:300], parse_reset_at(text), usage=usage)
+        raise LlmUnavailable(fallback, usage=usage)
 
 
 # ----------------------------------------------------------------------------- codex_cli
@@ -426,13 +428,14 @@ class CodexCliStructuredLLM(_CliStructuredLLM):
             if is_usage_limit(tail):
                 raise LlmRateLimited(tail.strip(), parse_reset_at(tail))
             raise LlmUnavailable(f"codex exited {rc} without a completed turn: {tail!r}")
+        usage = codex_usage(usage_raw, self.model)
         try:
             data = json.loads(final)
         except ValueError as e:
-            raise LlmUnavailable(f"codex final message is not JSON: {e}") from e
+            raise LlmUnavailable(f"codex final message is not JSON: {e}", usage=usage) from e
         if not isinstance(data, dict):
-            raise LlmUnavailable("codex final message is not a JSON object")
-        return data, codex_usage(usage_raw, self.model)
+            raise LlmUnavailable("codex final message is not a JSON object", usage=usage)
+        return data, usage
 
 
 def cli_llm(name: str, **kw: Any) -> ClaudeCodeStructuredLLM | CodexCliStructuredLLM:
