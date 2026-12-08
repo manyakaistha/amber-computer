@@ -1004,7 +1004,7 @@ function Slide09() {
     ["65 kA", "V-B offered vs. 100\u00A0kA required, both\u00A0citations", "eval T-06 · oracle", "c-signal", true],
     ["1 send", "Per vendor after real kill\u00A0-9 mid\u2011send, 10/10\u00A0runs", "eval T-01 · gate", "c-paper", false],
     [<>8<span style={{ margin: "0 10px", color: "var(--muted)" }}>/</span>20</>, "Steps re\u2011run / untouched when Revision\u00A0B\u00A0lands", "eval T-03 · gate", "c-paper", false],
-    ["850", "Non-live tests passed on integrated build, 8\u00A0deselected", "PROGRESS.md · gate", "c-paper", false],
+    ["1058", "Non-live tests passed on the submission build, 8\u00A0deselected", "PROGRESS.md · gate", "c-paper", false],
   ];
 
   return (
@@ -1084,7 +1084,7 @@ function Slide10() {
     [40, "Accuracy", "Oracle-exact $1 totals, $54k catch, V-B 65\u00A0kA critical\u00A0spec\u00A0miss."],
     [30, "Customer value", "PM sets goal & approves plan, reminder, award — not 4\u00A0bids\u00A0by\u00A0hand."],
     [20, "Trustworthiness", "Every figure cited, no invented vendors, human approval, one\u2011tap\u00A0stop."],
-    [10, "Build quality", "One command: make demo. 850 tests in the integrated\u00A0gate."],
+    [10, "Build quality", "One command: make demo. 1058 tests in the non-live\u00A0gate."],
   ];
   const shipped = [
     "Identity & RBAC",
