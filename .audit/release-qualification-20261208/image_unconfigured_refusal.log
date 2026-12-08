@@ -1,0 +1,7 @@
+production startup refused: production prerequisites are incomplete:
+- AMBER_ENV=production is required for service startup
+- AMBER_IDENTITY_DB is required; bootstrap identity before starting
+- AMBER_VAULT_KEYS is required for the encrypted identity vault
+- AMBER_PUBLIC_URL must be an http(s) origin
+- AMBER_RATE_LIMIT_PER_MINUTE must be a positive integer
+- AMBER_MIN_FREE_DISK_MB must be a positive integer

@@ -1,0 +1,12 @@
+bootstrap created private separate credentials
+container started as configured default uid
+production readiness is healthy
+unauthenticated jobs denied
+authenticated session has expected project and tenant
+scoped dry-run intake job created with minimum budget and no model credentials
+proxy accepts and persists over-one-megabyte synthetic attachment
+attachment metadata matches input
+uploaded evidence is readable by project
+authenticated operations report readiness
+built UI session flow verified in Chromium
+{"status": "PASSED", "output": "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/container", "error": null, "shutdown": {"docker_stop_exit": 0, "state": "0 false", "daemon_shutdown_logged": true}}

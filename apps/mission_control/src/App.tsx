@@ -26,6 +26,7 @@ import { AgentStatus } from "./shell/AgentStatus";
 import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
 import { Conversation, type ChatAction } from "./conversation/Conversation";
+import { ReliabilityPanel } from "./panels/Reliability";
 
 type Tab =
   | "summary"
@@ -566,6 +567,7 @@ export function App() {
                       {job.job_type === "procure_package" && (
                         <WorkMilestones data={data} />
                       )}
+                      <ReliabilityPanel jobId={jobId!} />
                       <WorkResult
                         job={job}
                         onHistory={() => selectTab("audit")}
@@ -621,6 +623,7 @@ export function App() {
                       staleAward={staleAward}
                     />
                   )}
+                  {route.tab === "ledger" && <ReliabilityPanel jobId={jobId!} />}
                   {route.tab === "ledger" && (
                     <LedgerPanel ledger={data.ledger} events={data.events} />
                   )}

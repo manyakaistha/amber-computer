@@ -26,6 +26,7 @@ import contextlib
 import json
 import logging
 import math
+import os
 import re
 import sqlite3
 import time
@@ -34,6 +35,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from amber_connectors_sdk.blobs import BlobIntegrityError
 from amber_harness.actor_context import STATE_KEY, ActorScope, acting_as
@@ -230,6 +232,93 @@ class Api:
                 identity_store.conn.executescript(MCP_SCHEMA)
         self.economics_dir = Path(economics_dir) if economics_dir else None
         self._blob_json: dict[str, Any] = {}  # content-addressed => immutable => safe to memoize
+        self._supervision = None
+        self._supervision_tmp = None
+
+    def supervision(self):
+        if self._supervision is None:
+            from amber_harness.supervision import JobSupervision
+            if str(self.engine.store.path) == ":memory:":
+                import tempfile
+                self._supervision_tmp = tempfile.TemporaryDirectory(prefix="amber-supervision-")
+                path = Path(self._supervision_tmp.name) / "supervision.db"
+            else:
+                path = Path(self.engine.store.path).with_name("supervision.db")
+            self._supervision = JobSupervision(self.engine, path)
+        return self._supervision
+
+    def close(self) -> None:
+        self.workspace.close()
+        if self._supervision_tmp is not None:
+            self._supervision_tmp.cleanup()
+
+    async def reliability(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        state = await self.supervision().inspect(job_id)
+        state["owner"] = self.workspace.owner(job_id)
+        state["acknowledgement_is_resolution"] = False
+        state["can_acknowledge"] = False
+        actor = (request.scope.get("state") or {}).get(STATE_KEY)
+        if isinstance(actor, ActorScope) and self.identity_store is not None and actor.project_id:
+            from amberd.identity.models import Permission
+            from amberd.identity.rbac import Rbac
+            roles = self.identity_store.roles_for(actor.tenant_id, actor.actor.removeprefix("user:"), actor.project_id)
+            state["can_acknowledge"] = Permission.UPDATE_RECORD in Rbac().permissions(roles)
+        return JSONResponse(state)
+
+    async def acknowledge_incident(self, request: Request) -> Response:
+        job_id = request.path_params["job_id"]
+        actor = (request.scope.get("state") or {}).get(STATE_KEY)
+        if not isinstance(actor, ActorScope):
+            return JSONResponse({"error": {"code": "UNAUTHORIZED", "message": "A verified identity is required"}}, status_code=401)
+        body = await _body(request)
+        comment = body.get("comment", "")
+        if not isinstance(comment, str) or len(comment) > 4096:
+            return JSONResponse({"error": {"code": "INVALID_INPUT", "message": "Comment must contain at most 4096 characters"}}, status_code=400)
+        try:
+            incident = await self.supervision().acknowledge(job_id, request.path_params["incident_id"], actor.actor, comment)
+        except KeyError:
+            return JSONResponse({"error": {"code": "NOT_FOUND", "message": "Active incident not found"}}, status_code=404)
+        return JSONResponse({"incident": incident, "acknowledgement_is_resolution": False})
+
+    async def session(self, request: Request) -> Response:
+        """Describe this verified identity without returning a credential or other tenants' projects."""
+        actor = (request.scope.get("state") or {}).get(STATE_KEY)
+        if not isinstance(actor, ActorScope) or self.identity_store is None:
+            return JSONResponse({"mode": "development", "authenticated": False, "projects": []})
+        from amberd.identity.rbac import Rbac
+        user_id = actor.actor.removeprefix("user:")
+        projects = []
+        with self.identity_store.lock:
+            for pid in self.identity_store.visible_projects(actor.tenant_id, user_id):
+                row = self.identity_store.conn.execute("SELECT name FROM projects WHERE tenant_id=? AND project_id=?",
+                                                       (actor.tenant_id, pid)).fetchone()
+                roles = self.identity_store.roles_for(actor.tenant_id, user_id, pid)
+                projects.append({"project_id": pid, "name": row["name"], "roles": sorted(r.value for r in roles),
+                                 "permissions": sorted(p.value for p in Rbac().permissions(roles))})
+        return JSONResponse({"mode": "identity", "authenticated": True, "actor": actor.actor,
+                             "tenant_id": actor.tenant_id, "projects": projects})
+
+    async def operations(self, request: Request) -> Response:
+        operations = getattr(self.engine, "operations", None)
+        if operations is None:
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        snapshot = await operations.snapshot()
+        actor = (request.scope.get("state") or {}).get(STATE_KEY)
+        allowed = None
+        if isinstance(actor, ActorScope) and self.identity_store is not None:
+            uid = actor.actor.removeprefix("user:")
+            allowed = set(self.identity_store.list_resources("job", actor.tenant_id,
+                          self.identity_store.visible_projects(actor.tenant_id, uid)))
+        def counts(c: Any) -> dict[str, int]:
+            out: dict[str, int] = {}
+            for row in c.execute("SELECT job_id,status FROM jobs"):
+                if allowed is None or row["job_id"] in allowed:
+                    out[row["status"]] = out.get(row["status"], 0) + 1
+            return out
+        snapshot["jobs_by_status"] = await self._read(counts)
+        return JSONResponse(snapshot, status_code=200 if snapshot["status"] == "ready" else 503)
 
     # ------------------------------------------------------------------ blob helpers
     def _read_blob_json(self, ref: str) -> Any:
@@ -857,6 +946,8 @@ class Api:
         preset = next((p for p in self.MCP_PRESETS if p["preset_id"] == body.get("preset_id")), None)
         url = str(body.get("url") or (preset or {}).get("url") or "").strip()
         bad = self._valid_mcp_url(url)
+        if not bad:
+            bad = self._deployment_mcp_host(url)
         if bad:
             return JSONResponse({"error": {"code": "INVALID_INPUT", "message": bad}}, status_code=422)
         credential = body.get("credential")
@@ -891,6 +982,15 @@ class Api:
             self._mcp_memory[cid] = row
         return JSONResponse(self._public_connection(row), status_code=201)
 
+    @staticmethod
+    def _deployment_mcp_host(url: str) -> str | None:
+        from amberd.production import production
+        if production():
+            allowed = {h.strip().lower() for h in os.environ.get("AMBER_MCP_ALLOWED_HOSTS", "").split(",") if h.strip()}
+            if urlsplit(url).hostname not in allowed:
+                return "this MCP host is not approved in AMBER_MCP_ALLOWED_HOSTS by the deployment operator"
+        return None
+
     async def ws_mcp_check(self, request: Request) -> Response:
         """Probe a stored connection with RemoteMCPClient (initialize + tools/list) and record state + discovered tools."""
         from amber_connectors_sdk.remote_mcp import RemoteMCPClient, RemoteMCPError
@@ -898,6 +998,8 @@ class Api:
         row = self._conn_row(request.path_params["connection_id"])
         if row is None:
             return JSONResponse({"error": {"code": "NOT_FOUND", "message": "connection not found"}}, status_code=404)
+        if denied := self._deployment_mcp_host(row["url"]):
+            return JSONResponse({"error": {"code": "HOST_NOT_APPROVED", "message": denied}}, status_code=403)
 
         async def token() -> str | None:
             if not row["secret_id"] or self.vault is None:
@@ -1339,6 +1441,8 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/assistant/chat", assistant.chat, methods=["POST"]),
         Route("/assistant/transcribe", assistant.transcribe, methods=["POST"]),
         Route("/health", api.health),
+        Route("/session", api.session),
+        Route("/operations", api.operations),
         Route("/jobs", api.list_jobs),
         Route("/jobs/{job_id}", api.job_detail),
         Route("/jobs/{job_id}/dag", api.dag),
@@ -1380,9 +1484,13 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/jobs/{job_id}/timeline", api.ws_timeline),
         Route("/jobs/{job_id}/evidence/search", api.ws_evidence_search),
         Route("/jobs/{job_id}/completion", api.ws_completion),
+        Route("/jobs/{job_id}/reliability", api.reliability),
+        Route("/jobs/{job_id}/incidents/{incident_id}/ack", api.acknowledge_incident, methods=["POST"]),
         Route("/jobs/{job_id}/audit-export", api.ws_audit_export),
     ]
-    return Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
+    app = Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
+    app.state.api = api
+    return app
 
 
 def mount_api(mcp_app: Starlette, api: Starlette) -> Starlette:

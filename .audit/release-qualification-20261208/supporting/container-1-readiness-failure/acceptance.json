@@ -1,0 +1,16 @@
+{
+  "status": "FAILED",
+  "image": "sha256:7b6989606635601559a95687f3f92c6047a5d8895bcb6fba94fc1b7c93626a66 10001:10001",
+  "scope": "minimal staging profile; synthetic input; no customer connector or workflow qualified",
+  "checks": [
+    "bootstrap created private separate credentials",
+    "container started as configured default uid"
+  ],
+  "error": "container failed to become ready",
+  "shutdown": {
+    "docker_stop_exit": 0,
+    "state": "1 false",
+    "daemon_shutdown_logged": false
+  },
+  "shutdown_error": "container failed graceful shutdown"
+}

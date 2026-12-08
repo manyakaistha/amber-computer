@@ -108,6 +108,10 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
         return Permission.READ, "MEMBER", None  # assistant scopes facts before generation
     if parts == ["health"]:
         return None, None, None
+    if parts == ["session"] and method == "GET":
+        return Permission.READ, "MEMBER", None
+    if parts == ["operations"] and method == "GET":
+        return Permission.ADMIN_CONNECTIONS, "ADMIN_ANY", None
     if parts == ["jobs"] and method == "GET":
         return Permission.READ, "LIST", None
     if parts == ["jobs"] and method == "POST":  # composer: create in the project named by X-Amber-Project
@@ -139,6 +143,8 @@ def _rest_route(method: str, path: str) -> tuple[Permission | None, str | None, 
         if method == "GET":
             return Permission.READ, "job", parts[1]
         if method == "POST" and parts[2:] in (["steer"], ["external-events"], ["attachments"]):
+            return Permission.UPDATE_RECORD, "job", parts[1]
+        if method == "POST" and len(parts) == 5 and parts[2] == "incidents" and parts[4] == "ack":
             return Permission.UPDATE_RECORD, "job", parts[1]
         # issue #54: reconciling an UNKNOWN_OUTCOME effect and assigning an owner are approve-level decisions on the job
         if method == "POST" and len(parts) == 5 and parts[2] == "ledger" and parts[4] == "reconcile":

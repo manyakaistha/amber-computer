@@ -4,6 +4,31 @@ Durable, long-horizon procurement agent for the Kaya AI Grand Challenge (Track 0
 [`kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md`](kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md)
 (frozen reference; never edited). Build status lives in [`PROGRESS.md`](PROGRESS.md).
 
+## Production and reliability work
+
+The [production roadmap](docs/production/ROADMAP.md) defines the release gates and the complete product backlog.
+The [implementation record](docs/production/IMPLEMENTATION.md) distinguishes delivered changes from live acceptance.
+
+- [Deploy the nonroot container](deploy/README.md), with persistent state, separate secrets, runtime identity, same-origin UI, and required-service checks.
+- [Provision users and operate the service](docs/production/OPERATIONS.md), including credential rotation, diagnostics, and uncertain-action recovery.
+- [Qualify a release and customer pilot](docs/production/ACCEPTANCE.md). Customer email, ERP, and schedule endpoints must implement the declared MCP contract and pass live acceptance.
+
+Run the connected, simulated-days reliability demonstration:
+
+```sh
+uv run --all-packages python scripts/reliability_demo.py
+```
+
+It checks a delayed quote, an approved reminder, a daemon SIGKILL inside that send (reconciled, never resent), escalation, revision, a refused stale-approval replay, a duplicate email, a specialist outage, a second daemon restart, and one draft-order handoff.
+Its output includes a step record and proof export. It uses synthetic data, sandbox effects, deterministic extraction, and scripted approvals.
+It is separate from the production service. See the [scenario scope](docs/reliability-demo/README.md).
+
+Run the local release gates and retain evidence:
+
+```sh
+uv run --all-packages python scripts/qualify_release.py --out /absolute/new/evidence-directory --require-browser
+```
+
 ## Quick start: the connected demo
 
 Requires [uv](https://docs.astral.sh/uv/), Python 3.13 (3.12 also works), Node 20+ with npm (for the UI; `npm ci` runs

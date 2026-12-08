@@ -1,0 +1,3 @@
+2026-12-08 11:36:06,820 amber.email.guard recipient policy is OPEN: no ERP db configured, outbound recipients are not validated
+2026-12-08 11:36:06,823 amberd amberd up: owner=amberd:4096801:DT9CNG reclaimed=0 verified_jobs=0
+2026-12-08 11:36:07,061 amberd amberd HTTP auth disabled: AMBER_TOKEN is unset (local open mode)

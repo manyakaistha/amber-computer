@@ -8,10 +8,24 @@ import type {
 } from "./workspaceTypes";
 
 // Same-origin requests; vite proxies /api and /demo (see vite.config.ts and README).
-const TOKEN = (import.meta.env.VITE_AMBER_TOKEN as string | undefined) ?? "";
+// Production credentials are entered at runtime and live only in this tab's memory.
+let sessionToken = import.meta.env.DEV ? ((import.meta.env.VITE_AMBER_TOKEN as string | undefined) ?? "") : "";
+let runtimeMode: "development" | "identity" = "development";
+
+export function setRuntimeMode(mode: "development" | "identity"): void {
+  runtimeMode = mode;
+}
+
+export function setSessionToken(token: string): void {
+  sessionToken = token.trim();
+}
+
+export function clearSessionToken(): void {
+  sessionToken = "";
+}
 
 export function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return TOKEN ? { Authorization: `Bearer ${TOKEN}`, ...extra } : extra;
+  return sessionToken ? { Authorization: `Bearer ${sessionToken}`, ...extra } : extra;
 }
 
 export class ApiError extends Error {
@@ -90,11 +104,23 @@ export const ws = {
   timeline: (id: string) => request<{ entries: TimelineEntry[] }>(`/api/jobs/${id}/timeline`).then((r) => r.entries),
   evidence: (id: string, q: string) => request<EvidenceSearch>(`/api/jobs/${id}/evidence/search?q=${encodeURIComponent(q)}`),
   completion: (id: string) => request<Completion>(`/api/jobs/${id}/completion`),
+  reliability: (id: string) => request<JobReliability>(`/api/jobs/${id}/reliability`),
+  acknowledgeIncident: (id: string, incident: string, comment: string) => request<{ incident: ReliabilityIncident }>(
+    `/api/jobs/${id}/incidents/${incident}/ack`, jsonPost({ comment })),
   auditExport: async (id: string, format: "json" | "markdown"): Promise<string> => {
     const res = await fetch(`/api/jobs/${id}/audit-export?format=${format}`, { headers: authHeaders() });
     if (!res.ok) throw new ApiError(res.status, `HTTP_${res.status}`, `audit export failed (${res.status})`);
     return res.text();
   },
+};
+
+export type ReliabilityIncident = {
+  incident_id: string; kind: string; severity: string; summary: string; next_action: string;
+  source_id: string; created_at: string; age_seconds: number; clock_basis: string;
+  acknowledged_by?: string; acknowledged_at?: string;
+};
+export type JobReliability = {
+  job_id: string; status: string; incidents: ReliabilityIncident[]; can_acknowledge: boolean;
 };
 
 async function envelopePost(path: string, body: unknown): Promise<Envelope> {
@@ -111,6 +137,7 @@ async function envelopePost(path: string, body: unknown): Promise<Envelope> {
 export interface DemoStatus { [key: string]: unknown }
 export const demo = {
   status: async (): Promise<DemoStatus | null> => {
+    if (runtimeMode === "identity") return null;
     try {
       const res = await fetch("/demo/status", { headers: authHeaders({ Accept: "application/json" }) });
       if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return null;
@@ -120,6 +147,7 @@ export const demo = {
     }
   },
   act: async (action: "inject-rev-b" | "crash" | "resume"): Promise<{ ok: boolean; body: unknown }> => {
+    if (runtimeMode === "identity") return { ok: false, body: { error: "Demo controls are unavailable in this workspace" } };
     try {
       const res = await fetch(`/demo/${action}`, { method: "POST", headers: authHeaders({ Accept: "application/json" }) });
       return { ok: res.ok, body: await res.json().catch(() => null) };

@@ -938,6 +938,7 @@ def endpoints_from_config(servers: list[dict[str, Any]]) -> dict[str, McpEndpoin
             max_concurrency=int(server.get("max_concurrency", 4)),
             failure_threshold=int(server.get("failure_threshold", 3)),
             breaker_seconds=float(server.get("breaker_seconds", 30)),
+            bearer_token_env=server.get("bearer_token_env"),
         )
         for server in servers if server.get("enabled")
     }

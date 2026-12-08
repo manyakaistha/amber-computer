@@ -1,0 +1,29 @@
+{
+  "phase": "before changes",
+  "command": [
+    "/home/manya/amber-computer/.venv/bin/python",
+    "-m",
+    "amberd.cli",
+    "serve",
+    "--db",
+    "/home/manya/.cache/tmp/amber-production-baseline-uhksarju/harness.db",
+    "--mail-db",
+    "/home/manya/.cache/tmp/amber-production-baseline-uhksarju/mail.db",
+    "--blob-dir",
+    "/home/manya/.cache/tmp/amber-production-baseline-uhksarju/blobs",
+    "--port",
+    "34751"
+  ],
+  "configuration": {
+    "AMBER_ENV": "production",
+    "identity": "absent"
+  },
+  "unauthenticated_jobs_http_status": 200,
+  "server_exited": null,
+  "state_directory": "/home/manya/.cache/tmp/amber-production-baseline-uhksarju",
+  "server_log": ".audit/production-baseline-server.log",
+  "server_log_sha256": "753fbeebb69766d5fad323c21d3a964d1e7c00bb0e58364306fa5935f4ff3bd0",
+  "captured_at_from_file_mtime": "2026-12-08T06:06:07.089989+00:00",
+  "sampled_while_running": true,
+  "server_exited_note": "Exit status was sampled before teardown; termination status was not retained."
+}

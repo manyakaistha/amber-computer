@@ -497,6 +497,11 @@ class Engine:
             self._wake.set()
 
     async def close(self) -> None:
-        for t in list(self._running.values()):
+        tasks = list(self._running.values())
+        for t in tasks:
             t.cancel()
+        # Node finally blocks write accounting and release state. Keep the actor alive until they finish.
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self.started = False
         self.store.close()

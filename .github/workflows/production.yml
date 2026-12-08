@@ -1,0 +1,120 @@
+name: Production deployment
+
+on:
+  push:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'deploy/**'
+      - 'scripts/deploy_check.py'
+      - 'evals/test_production_deployment.py'
+      - 'apps/**'
+      - 'packages/**'
+      - 'servers/**'
+      - 'uv.lock'
+      - '.github/workflows/production.yml'
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'deploy/**'
+      - 'scripts/deploy_check.py'
+      - 'evals/test_production_deployment.py'
+      - 'apps/**'
+      - 'packages/**'
+      - 'servers/**'
+      - 'uv.lock'
+      - '.github/workflows/production.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deployment-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.13.7
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: apps/mission_control/package-lock.json
+      - name: Install locked Python workspace
+        run: uv sync --locked --all-packages
+      - name: Verify generated contracts
+        run: uv run --all-packages python scripts/codegen.py --check
+      - name: Lint runtime invariants
+        run: uv run --all-packages python scripts/lint_invariants.py
+      - name: Production deployment behavior eval
+        run: uv run --all-packages python -m pytest evals/test_production_deployment.py -q -p no:cacheprovider
+      - name: Production profile and supervisor reliability evals
+        run: >-
+          uv run --all-packages python -m pytest
+          evals/test_production_profile.py
+          evals/test_job_supervision.py
+          evals/test_t01_kill9_resume.py
+          evals/test_t03_rev_b_invalidation.py
+          evals/test_t12_outage_recovery.py
+          -q -p no:cacheprovider
+      - name: Build Mission Control
+        run: npm ci && npm run build
+        working-directory: apps/mission_control
+      - name: Build non-root production image
+        run: docker build --pull --tag amber-computer:ci-${{ github.sha }} .
+      - name: Validate image metadata and unprivileged user
+        run: |
+          test "$(docker image inspect amber-computer:ci-${{ github.sha }} --format '{{.Config.User}}')" = "10001:10001"
+          docker run --rm --entrypoint nginx amber-computer:ci-${{ github.sha }} -t -c /etc/nginx/nginx.conf
+          docker run --rm --entrypoint sh amber-computer:ci-${{ github.sha }} -ec 'command -v ocrmypdf && command -v tesseract && command -v tini && ! find /opt/amber -name admin.key -o -name secrets.env | grep -q .'
+          docker run --rm --entrypoint python amber-computer:ci-${{ github.sha }} deploy/runtime.py check > /tmp/amber-image-preflight.json
+          python -c 'import json; p=json.load(open("/tmp/amber-image-preflight.json")); assert p["mode"] == "PREFLIGHT_ONLY" and p["ready"] is False and p.get("starts_services") is not True, p'
+          if docker run --rm amber-computer:ci-${{ github.sha }}; then
+            echo 'unconfigured production service unexpectedly started' >&2
+            exit 1
+          else
+            status=$?
+            test "$status" -eq 78
+          fi
+          printf 'AMBER_VAULT_KEYS="primary:deployment-secret-sentinel"\n' >/tmp/amber-secret-sentinel.env
+          if docker run --rm --mount type=bind,src=/tmp/amber-secret-sentinel.env,dst=/run/secrets/amber.env,readonly -e AMBER_SECRETS_FILE=/run/secrets/amber.env amber-computer:ci-${{ github.sha }} >/tmp/amber-startup-output.txt 2>&1; then
+            echo 'unconfigured service unexpectedly started with an incomplete secret mount' >&2
+            exit 1
+          else
+            status=$?
+            test "$status" -eq 78
+          fi
+          ! grep -q 'deployment-secret-sentinel' /tmp/amber-startup-output.txt
+      - name: Smoke test Nginx with a read-only root filesystem
+        run: |
+          image=amber-computer:ci-${{ github.sha }}
+          container=amber-edge-smoke-${{ github.run_id }}
+          docker run --rm -d --name "$container" --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+            --tmpfs /var/cache/nginx:rw,uid=10001,gid=10001,mode=0700 \
+            --tmpfs /var/lib/nginx:rw,uid=10001,gid=10001,mode=0700 \
+            --tmpfs /var/log/nginx:rw,uid=10001,gid=10001,mode=0700 \
+            -p 127.0.0.1:18080:8080 --entrypoint nginx "$image" -g 'daemon off;'
+          trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail --head http://127.0.0.1:18080/ >/tmp/amber-edge-headers.txt; then break; fi
+            sleep 1
+          done
+          grep -qi '^content-security-policy: .*frame-ancestors' /tmp/amber-edge-headers.txt
+          grep -qi '^x-frame-options: DENY' /tmp/amber-edge-headers.txt
+          grep -qi '^x-content-type-options: nosniff' /tmp/amber-edge-headers.txt
+          dd if=/dev/zero of=/tmp/amber-upload-8m.bin bs=1M count=8 status=none
+          dd if=/dev/zero of=/tmp/amber-upload-10m.bin bs=1M count=10 status=none
+          under_limit=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 -X POST --data-binary @/tmp/amber-upload-8m.bin http://127.0.0.1:18080/)
+          over_limit=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 -X POST --data-binary @/tmp/amber-upload-10m.bin http://127.0.0.1:18080/)
+          test "$under_limit" != 413
+          test "$over_limit" = 413

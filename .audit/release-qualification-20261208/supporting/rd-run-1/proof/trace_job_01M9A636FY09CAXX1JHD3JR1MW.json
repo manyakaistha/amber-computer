@@ -1,0 +1,3650 @@
+{
+  "chains": [
+    {
+      "approval": {
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "node_id": "hitl_plan",
+        "resolved_at": "2026-12-08T06:40:12.955Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "approval_node_id": "hitl_plan",
+      "approval_receipt_id": "rcpt_d5ffd90eacca9e0f41a06663",
+      "approval_ticket_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "complete": true,
+      "correlation_id": "34538023a7d0658a79bafccac53ad7319c1e0e17b0e65b979ad4de10268fb637",
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-08T06:40:13.172Z",
+        "connector": "email",
+        "external_ref": "<ab748ce3bd9e8f0b459a9c8c9574aeca7d2e4ea633066093c97d92854af4bc98@amber.local>",
+        "idem_key": "34538023a7d0658a79bafccac53ad7319c1e0e17b0e65b979ad4de10268fb637",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-A",
+        "status": "COMMITTED"
+      },
+      "event_seqs": [
+        12,
+        15,
+        28,
+        29,
+        35,
+        36,
+        37,
+        38,
+        39,
+        43,
+        45,
+        49,
+        52
+      ],
+      "job_id": "job_01M9A636FY09CAXX1JHD3JR1MW",
+      "missing": [],
+      "node_id": "rfq_send:V-A",
+      "node_span_ids": [
+        "span_01M9A636SJ5YKNAPAN7RRXBTS8",
+        "span_01M9A6375MWY7Y2C6QFQ9VS9EP",
+        "span_01M9A6376W5Q1DWT1DW1YY6WN8"
+      ],
+      "provider_effect_id": "<ab748ce3bd9e8f0b459a9c8c9574aeca7d2e4ea633066093c97d92854af4bc98@amber.local>",
+      "receipt": {
+        "approval_node_id": "hitl_plan",
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-08T06:40:13.021110Z",
+        "consumed_idem_key": "34538023a7d0658a79bafccac53ad7319c1e0e17b0e65b979ad4de10268fb637",
+        "effect_node_id": "rfq_send:V-A",
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "minted_at": "2026-12-08T06:40:12.942851Z",
+        "receipt_id": "rcpt_d5ffd90eacca9e0f41a06663",
+        "status": "CONSUMED"
+      },
+      "specialist_calls": [],
+      "trace_id": "job_01M9A636FY09CAXX1JHD3JR1MW"
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "node_id": "hitl_plan",
+        "resolved_at": "2026-12-08T06:40:12.955Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "approval_node_id": "hitl_plan",
+      "approval_receipt_id": "rcpt_3e60c775d3b9b9075e59fec7",
+      "approval_ticket_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "complete": true,
+      "correlation_id": "e37ddcee10bffd58c21af7dd97482551acc0fa46b162a8a7c78c861e34cfb784",
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-08T06:40:13.182Z",
+        "connector": "email",
+        "external_ref": "<e4c97ae428abc5fc03ff133045c599b672a8d606f22d180b0e87ed4f6367bebd@amber.local>",
+        "idem_key": "e37ddcee10bffd58c21af7dd97482551acc0fa46b162a8a7c78c861e34cfb784",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-B",
+        "status": "COMMITTED"
+      },
+      "event_seqs": [
+        12,
+        15,
+        28,
+        29,
+        35,
+        36,
+        37,
+        38,
+        40,
+        44,
+        46,
+        50,
+        54
+      ],
+      "job_id": "job_01M9A636FY09CAXX1JHD3JR1MW",
+      "missing": [],
+      "node_id": "rfq_send:V-B",
+      "node_span_ids": [
+        "span_01M9A636SJ5YKNAPAN7RRXBTS8",
+        "span_01M9A6375MWY7Y2C6QFQ9VS9EP",
+        "span_01M9A6376WEDEDT94J69E84R2T"
+      ],
+      "provider_effect_id": "<e4c97ae428abc5fc03ff133045c599b672a8d606f22d180b0e87ed4f6367bebd@amber.local>",
+      "receipt": {
+        "approval_node_id": "hitl_plan",
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-08T06:40:13.030331Z",
+        "consumed_idem_key": "e37ddcee10bffd58c21af7dd97482551acc0fa46b162a8a7c78c861e34cfb784",
+        "effect_node_id": "rfq_send:V-B",
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "minted_at": "2026-12-08T06:40:12.942851Z",
+        "receipt_id": "rcpt_3e60c775d3b9b9075e59fec7",
+        "status": "CONSUMED"
+      },
+      "specialist_calls": [],
+      "trace_id": "job_01M9A636FY09CAXX1JHD3JR1MW"
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "node_id": "hitl_plan",
+        "resolved_at": "2026-12-08T06:40:12.955Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "approval_node_id": "hitl_plan",
+      "approval_receipt_id": "rcpt_32d3cae71cb70b0a5390d159",
+      "approval_ticket_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "complete": true,
+      "correlation_id": "02d730b943740dfc3db109eafb8757f160ca89bb869dfb0c87047d31e770e63b",
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-08T06:40:13.195Z",
+        "connector": "email",
+        "external_ref": "<7d82dd79df1a0187841b4fd27415dfc2bc616d51f37e367feb86e3d2f5c8f39e@amber.local>",
+        "idem_key": "02d730b943740dfc3db109eafb8757f160ca89bb869dfb0c87047d31e770e63b",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-C",
+        "status": "COMMITTED"
+      },
+      "event_seqs": [
+        12,
+        15,
+        28,
+        29,
+        35,
+        36,
+        37,
+        38,
+        41,
+        47,
+        48,
+        51,
+        56
+      ],
+      "job_id": "job_01M9A636FY09CAXX1JHD3JR1MW",
+      "missing": [],
+      "node_id": "rfq_send:V-C",
+      "node_span_ids": [
+        "span_01M9A636SJ5YKNAPAN7RRXBTS8",
+        "span_01M9A6375MWY7Y2C6QFQ9VS9EP",
+        "span_01M9A6377P717TS5GTYYRVRCD0"
+      ],
+      "provider_effect_id": "<7d82dd79df1a0187841b4fd27415dfc2bc616d51f37e367feb86e3d2f5c8f39e@amber.local>",
+      "receipt": {
+        "approval_node_id": "hitl_plan",
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-08T06:40:13.050605Z",
+        "consumed_idem_key": "02d730b943740dfc3db109eafb8757f160ca89bb869dfb0c87047d31e770e63b",
+        "effect_node_id": "rfq_send:V-C",
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "minted_at": "2026-12-08T06:40:12.942851Z",
+        "receipt_id": "rcpt_32d3cae71cb70b0a5390d159",
+        "status": "CONSUMED"
+      },
+      "specialist_calls": [],
+      "trace_id": "job_01M9A636FY09CAXX1JHD3JR1MW"
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "node_id": "hitl_plan",
+        "resolved_at": "2026-12-08T06:40:12.955Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+      },
+      "approval_node_id": "hitl_plan",
+      "approval_receipt_id": "rcpt_37b306bb7da47e5fb13e5a9a",
+      "approval_ticket_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "complete": true,
+      "correlation_id": "7b124bb2dc13cbcb0456facf9902cb226daa49ea584646fb72e8379722fcdc82",
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-08T06:40:13.444Z",
+        "connector": "email",
+        "external_ref": "<f0df34a8126d5e6014e9f11e1a8fab32b298106844a8427365bbf928d083b1da@amber.local>",
+        "idem_key": "7b124bb2dc13cbcb0456facf9902cb226daa49ea584646fb72e8379722fcdc82",
+        "mode": "COMMIT",
+        "node_id": "rfq_send:V-D",
+        "status": "COMMITTED"
+      },
+      "event_seqs": [
+        12,
+        15,
+        28,
+        29,
+        35,
+        36,
+        37,
+        38,
+        42,
+        58,
+        61,
+        64,
+        65
+      ],
+      "job_id": "job_01M9A636FY09CAXX1JHD3JR1MW",
+      "missing": [],
+      "node_id": "rfq_send:V-D",
+      "node_span_ids": [
+        "span_01M9A636SJ5YKNAPAN7RRXBTS8",
+        "span_01M9A6375MWY7Y2C6QFQ9VS9EP",
+        "span_01M9A637JKMBM0C02T4ERCX1GF"
+      ],
+      "provider_effect_id": "<f0df34a8126d5e6014e9f11e1a8fab32b298106844a8427365bbf928d083b1da@amber.local>",
+      "receipt": {
+        "approval_node_id": "hitl_plan",
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-08T06:40:13.396709Z",
+        "consumed_idem_key": "7b124bb2dc13cbcb0456facf9902cb226daa49ea584646fb72e8379722fcdc82",
+        "effect_node_id": "rfq_send:V-D",
+        "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+        "minted_at": "2026-12-08T06:40:12.942851Z",
+        "receipt_id": "rcpt_37b306bb7da47e5fb13e5a9a",
+        "status": "CONSUMED"
+      },
+      "specialist_calls": [],
+      "trace_id": "job_01M9A636FY09CAXX1JHD3JR1MW"
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_XB5H3RATG3TH0FFCVA4QTWP63W",
+        "node_id": "remind_gate:V-B",
+        "resolved_at": "2026-12-08T06:40:14.392Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve reminder to V-B"
+      },
+      "approval_node_id": "remind_gate:V-B",
+      "approval_receipt_id": "rcpt_e2bcaef253ae64aaef51442e",
+      "approval_ticket_id": "hitl_XB5H3RATG3TH0FFCVA4QTWP63W",
+      "complete": true,
+      "correlation_id": "51e41b5c7268215a314d127fc0f08f75d99399d6740ef9552758b3f5d894bacd",
+      "effect": {
+        "action": "send_email",
+        "committed_at": "2026-12-08T06:40:16.397Z",
+        "connector": "email",
+        "external_ref": "<ea020c4e9bf3d3615d78493a968d77c26df4cdb93fcf98e204eddbaede33a41c@amber.local>",
+        "idem_key": "51e41b5c7268215a314d127fc0f08f75d99399d6740ef9552758b3f5d894bacd",
+        "mode": "COMMIT",
+        "node_id": "remind:V-B",
+        "status": "COMMITTED"
+      },
+      "event_seqs": [
+        107,
+        116,
+        121,
+        122,
+        126,
+        127,
+        132,
+        138,
+        139,
+        142,
+        145,
+        148,
+        151,
+        156,
+        157
+      ],
+      "job_id": "job_01M9A636FY09CAXX1JHD3JR1MW",
+      "missing": [],
+      "node_id": "remind:V-B",
+      "node_span_ids": [
+        "span_01M9A638CP0MW4Y1RBRD0P5TPC",
+        "span_01M9A638M1XTFR2CMF1RZM72QD",
+        "span_01M9A63ADZQTV9ABTH4DZKY7ND"
+      ],
+      "provider_effect_id": "<ea020c4e9bf3d3615d78493a968d77c26df4cdb93fcf98e204eddbaede33a41c@amber.local>",
+      "receipt": {
+        "approval_node_id": "remind_gate:V-B",
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-11T06:40:14.712571Z",
+        "consumed_idem_key": "51e41b5c7268215a314d127fc0f08f75d99399d6740ef9552758b3f5d894bacd",
+        "effect_node_id": "remind:V-B",
+        "hitl_id": "hitl_XB5H3RATG3TH0FFCVA4QTWP63W",
+        "minted_at": "2026-12-11T06:40:14.389350Z",
+        "receipt_id": "rcpt_e2bcaef253ae64aaef51442e",
+        "status": "CONSUMED"
+      },
+      "specialist_calls": [],
+      "trace_id": "job_01M9A636FY09CAXX1JHD3JR1MW"
+    },
+    {
+      "approval": {
+        "hitl_id": "hitl_QVPAH0S1M35RFJ52JQ81KRYKDV",
+        "node_id": "hitl_award",
+        "resolved_at": "2026-12-08T06:40:55.788Z",
+        "resolved_by": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "title": "Approve V-B Rev B"
+      },
+      "approval_node_id": "hitl_award",
+      "approval_receipt_id": "rcpt_3381768c83469f47e24329b5",
+      "approval_ticket_id": "hitl_QVPAH0S1M35RFJ52JQ81KRYKDV",
+      "complete": true,
+      "correlation_id": "76dda99c7a5497698a7222926321cd6864b45f31b6d3c6e339c31ac4f89d5dfb",
+      "effect": {
+        "action": "create_po_draft",
+        "committed_at": "2026-12-08T06:41:01.085Z",
+        "connector": "erp",
+        "external_ref": "PO-DC02-000123",
+        "idem_key": "76dda99c7a5497698a7222926321cd6864b45f31b6d3c6e339c31ac4f89d5dfb",
+        "mode": "DRAFT",
+        "node_id": "po_draft",
+        "status": "COMMITTED"
+      },
+      "event_seqs": [
+        240,
+        241,
+        242,
+        243,
+        250,
+        251,
+        287,
+        288,
+        289,
+        290,
+        291,
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        299
+      ],
+      "job_id": "job_01M9A636FY09CAXX1JHD3JR1MW",
+      "missing": [],
+      "node_id": "po_draft",
+      "node_span_ids": [
+        "span_01M9A646WMTFGM87D87QYY394X",
+        "span_01M9A64GV3EJQX56RJRBVBKMGQ",
+        "span_01M9A64H6CXRAYZ60F714YTBQ9",
+        "span_01M9A64HHBHZW5VCWXASQRHJHD"
+      ],
+      "provider_effect_id": "PO-DC02-000123",
+      "receipt": {
+        "approval_node_id": "hitl_award",
+        "approver": "script:alpha-reviewer",
+        "consumed_at": "2026-12-14T06:40:56.366078Z",
+        "consumed_idem_key": "76dda99c7a5497698a7222926321cd6864b45f31b6d3c6e339c31ac4f89d5dfb",
+        "effect_node_id": "po_draft",
+        "hitl_id": "hitl_QVPAH0S1M35RFJ52JQ81KRYKDV",
+        "minted_at": "2026-12-14T06:40:55.788005Z",
+        "receipt_id": "rcpt_3381768c83469f47e24329b5",
+        "status": "CONSUMED"
+      },
+      "specialist_calls": [],
+      "trace_id": "job_01M9A636FY09CAXX1JHD3JR1MW"
+    }
+  ],
+  "correlation_key": "idempotency_ledger.idem_key",
+  "counts": {
+    "committed_effects": 6,
+    "effects": 6,
+    "events": 300,
+    "incomplete_committed_effects": 0,
+    "receipts": 6,
+    "spans": 111,
+    "tickets": 10
+  },
+  "events": [
+    {
+      "actor": "caller",
+      "causation_seq": null,
+      "event_type": "JOB_CREATED",
+      "node_id": null,
+      "seq": 1
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "PLAN_COMPILED",
+      "node_id": null,
+      "seq": 2
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_context",
+      "seq": 3
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "directory",
+      "seq": 4
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "need_date",
+      "seq": 5
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_context",
+      "seq": 6
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "directory",
+      "seq": 7
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "need_date",
+      "seq": 8
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "directory",
+      "seq": 9
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "need_date",
+      "seq": 10
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "directory",
+      "seq": 11
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_plan",
+      "seq": 12
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_context",
+      "seq": 13
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "need_date",
+      "seq": 14
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_plan",
+      "seq": 15
+    },
+    {
+      "actor": "external:document_uploaded",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "seq": 16
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "seq": 17
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "seq": 18
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "seq": 19
+    },
+    {
+      "actor": "system",
+      "causation_seq": 16,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_context",
+      "seq": 20
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_context",
+      "seq": 21
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_context",
+      "seq": 22
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "allowances",
+      "seq": 23
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "project_context",
+      "seq": 24
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "spec",
+      "seq": 25
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "allowances",
+      "seq": 26
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "project_context",
+      "seq": 27
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "hitl_plan",
+      "seq": 28
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "hitl_plan",
+      "seq": 29
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "allowances",
+      "seq": 30
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "project_context",
+      "seq": 31
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "spec",
+      "seq": 32
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "allowances",
+      "seq": 33
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "spec",
+      "seq": 34
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "hitl_plan",
+      "seq": 35
+    },
+    {
+      "actor": "system",
+      "causation_seq": 35,
+      "event_type": "NODE_WOKEN",
+      "node_id": "hitl_plan",
+      "seq": 36
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_plan",
+      "seq": 37
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "hitl_plan",
+      "seq": 38
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-A",
+      "seq": 39
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-B",
+      "seq": 40
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-C",
+      "seq": 41
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "rfq_send:V-D",
+      "seq": 42
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-A",
+      "seq": 43
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-B",
+      "seq": 44
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-A",
+      "seq": 45
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-B",
+      "seq": 46
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-C",
+      "seq": 47
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-C",
+      "seq": 48
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-A",
+      "seq": 49
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-B",
+      "seq": 50
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-C",
+      "seq": 51
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-A",
+      "seq": 52
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-A",
+      "seq": 53
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-B",
+      "seq": 54
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-B",
+      "seq": 55
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-C",
+      "seq": 56
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-C",
+      "seq": 57
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "rfq_send:V-D",
+      "seq": 58
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-A",
+      "seq": 59
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-B",
+      "seq": 60
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "rfq_send:V-D",
+      "seq": 61
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote:V-A",
+      "seq": 62
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote:V-B",
+      "seq": 63
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "rfq_send:V-D",
+      "seq": 64
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "rfq_send:V-D",
+      "seq": 65
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote:V-D",
+      "seq": 66
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-C",
+      "seq": 67
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-D",
+      "seq": 68
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote:V-C",
+      "seq": 69
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote:V-D",
+      "seq": 70
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "seq": 71
+    },
+    {
+      "actor": "system",
+      "causation_seq": 71,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "seq": 72
+    },
+    {
+      "actor": "system",
+      "causation_seq": 71,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-A",
+      "seq": 73
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-A",
+      "seq": 74
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-A",
+      "seq": 75
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-A",
+      "seq": 76
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-A",
+      "seq": 77
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "seq": 78
+    },
+    {
+      "actor": "system",
+      "causation_seq": 78,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "seq": 79
+    },
+    {
+      "actor": "system",
+      "causation_seq": 78,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-C",
+      "seq": 80
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-A",
+      "seq": 81
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-A",
+      "seq": 82
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-C",
+      "seq": 83
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-A",
+      "seq": 84
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "seq": 85
+    },
+    {
+      "actor": "system",
+      "causation_seq": 85,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "seq": 86
+    },
+    {
+      "actor": "system",
+      "causation_seq": 85,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-D",
+      "seq": 87
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-A",
+      "seq": 88
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-A",
+      "seq": 89
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-D",
+      "seq": 90
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-C",
+      "seq": 91
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-C",
+      "seq": 92
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote:V-B",
+      "seq": 93
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-A",
+      "seq": 94
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-D",
+      "seq": 95
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-D",
+      "seq": 96
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-C",
+      "seq": 97
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-A",
+      "seq": 98
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-C",
+      "seq": 99
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-C",
+      "seq": 100
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote:V-B",
+      "seq": 101
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-D",
+      "seq": 102
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-A",
+      "seq": 103
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-D",
+      "seq": 104
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-D",
+      "seq": 105
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote:V-B",
+      "seq": 106
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind_gate:V-B",
+      "seq": 107
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-A",
+      "seq": 108
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-A",
+      "seq": 109
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-C",
+      "seq": 110
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-D",
+      "seq": 111
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-C",
+      "seq": 112
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-C",
+      "seq": 113
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-D",
+      "seq": 114
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-D",
+      "seq": 115
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-B",
+      "seq": 116
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-A",
+      "seq": 117
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-C",
+      "seq": 118
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-A",
+      "seq": 119
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-C",
+      "seq": 120
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "remind_gate:V-B",
+      "seq": 121
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "remind_gate:V-B",
+      "seq": 122
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-D",
+      "seq": 123
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-A",
+      "seq": 124
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-C",
+      "seq": 125
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "remind_gate:V-B",
+      "seq": 126
+    },
+    {
+      "actor": "system",
+      "causation_seq": 126,
+      "event_type": "NODE_WOKEN",
+      "node_id": "remind_gate:V-B",
+      "seq": 127
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-D",
+      "seq": 128
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-A",
+      "seq": 129
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-C",
+      "seq": 130
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-C",
+      "seq": 131
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind_gate:V-B",
+      "seq": 132
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-D",
+      "seq": 133
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-C",
+      "seq": 134
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-C",
+      "seq": 135
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-D",
+      "seq": 136
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-D",
+      "seq": 137
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind_gate:V-B",
+      "seq": 138
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-B",
+      "seq": 139
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-C",
+      "seq": 140
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-D",
+      "seq": 141
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-B",
+      "seq": 142
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-C",
+      "seq": 143
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-D",
+      "seq": 144
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "remind:V-B",
+      "seq": 145
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-D",
+      "seq": 146
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "spec",
+      "seq": 147
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "remind:V-B",
+      "seq": 148
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-D",
+      "seq": 149
+    },
+    {
+      "actor": "system",
+      "causation_seq": 34,
+      "event_type": "MCP_CALL_INTERRUPTED",
+      "node_id": "spec",
+      "seq": 150
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "remind:V-B",
+      "seq": 151
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "spec",
+      "seq": 152
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-D",
+      "seq": 153
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "spec",
+      "seq": 154
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-D",
+      "seq": 155
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "remind:V-B",
+      "seq": 156
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "remind:V-B",
+      "seq": 157
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_2:V-B",
+      "seq": 158
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-B",
+      "seq": 159
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote_2:V-B",
+      "seq": 160
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_2:V-B",
+      "seq": 161
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_2:V-B",
+      "seq": 162
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_2:V-B",
+      "seq": 163
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "await_quote_final:V-B",
+      "seq": 164
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-B",
+      "seq": 165
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "await_quote_final:V-B",
+      "seq": 166
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote_final:V-B",
+      "seq": 167
+    },
+    {
+      "actor": "script:reliability-demo",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "await_quote_final:V-B",
+      "seq": 168
+    },
+    {
+      "actor": "system",
+      "causation_seq": 168,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-B",
+      "seq": 169
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-B",
+      "seq": 170
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "await_quote_final:V-B",
+      "seq": 171
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "seq": 172
+    },
+    {
+      "actor": "system",
+      "causation_seq": 172,
+      "event_type": "ARTIFACT_INGESTED",
+      "node_id": null,
+      "seq": 173
+    },
+    {
+      "actor": "system",
+      "causation_seq": 172,
+      "event_type": "NODE_WOKEN",
+      "node_id": "await_quote_final:V-B",
+      "seq": 174
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "await_quote_final:V-B",
+      "seq": 175
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "await_quote_final:V-B",
+      "seq": 176
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "spec",
+      "seq": 177
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-A",
+      "seq": 178
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-B",
+      "seq": 179
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-C",
+      "seq": 180
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-D",
+      "seq": 181
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-A",
+      "seq": 182
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 183
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-C",
+      "seq": 184
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-D",
+      "seq": 185
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "seq": 186
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 187
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "seq": 188
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-D",
+      "seq": 189
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "seq": 190
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 191
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "seq": 192
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-D",
+      "seq": 193
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-D",
+      "seq": 194
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-D",
+      "seq": 195
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-D",
+      "seq": 196
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 197
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 198
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-B",
+      "seq": 199
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-B",
+      "seq": 200
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "seq": 201
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "seq": 202
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-B",
+      "seq": 203
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "seq": 204
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-A",
+      "seq": 205
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-A",
+      "seq": 206
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-A",
+      "seq": 207
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-A",
+      "seq": 208
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-A",
+      "seq": 209
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-A",
+      "seq": 210
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "seq": 211
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-C",
+      "seq": 212
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-C",
+      "seq": 213
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "level_bids",
+      "seq": 214
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-C",
+      "seq": 215
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "level_bids",
+      "seq": 216
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-C",
+      "seq": 217
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-C",
+      "seq": 218
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "level_bids",
+      "seq": 219
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "level_bids",
+      "seq": 220
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-C",
+      "seq": 221
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "recommend",
+      "seq": 222
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "seq": 223
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "seq": 224
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "seq": 225
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "seq": 226
+    },
+    {
+      "actor": "system",
+      "causation_seq": 226,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "seq": 227
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "seq": 228
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "seq": 229
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "seq": 230
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "seq": 231
+    },
+    {
+      "actor": "system",
+      "causation_seq": 231,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "seq": 232
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "seq": 233
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "seq": 234
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "seq": 235
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "seq": 236
+    },
+    {
+      "actor": "system",
+      "causation_seq": 236,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "seq": 237
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "seq": 238
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "recommend",
+      "seq": 239
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_award",
+      "seq": 240
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_award",
+      "seq": 241
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "hitl_award",
+      "seq": 242
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "hitl_award",
+      "seq": 243
+    },
+    {
+      "actor": "external:vendor_email",
+      "causation_seq": null,
+      "event_type": "EXTERNAL_EVENT_RECEIVED",
+      "node_id": null,
+      "seq": 244
+    },
+    {
+      "actor": "system",
+      "causation_seq": 244,
+      "event_type": "ARTIFACT_SUPERSEDED",
+      "node_id": null,
+      "seq": 245
+    },
+    {
+      "actor": "system",
+      "causation_seq": 244,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "quote:V-B",
+      "seq": 246
+    },
+    {
+      "actor": "system",
+      "causation_seq": 244,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "level_bids",
+      "seq": 247
+    },
+    {
+      "actor": "system",
+      "causation_seq": 244,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "schedule_risk:V-B",
+      "seq": 248
+    },
+    {
+      "actor": "system",
+      "causation_seq": 244,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "recommend",
+      "seq": 249
+    },
+    {
+      "actor": "system",
+      "causation_seq": 244,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "hitl_award",
+      "seq": 250
+    },
+    {
+      "actor": "system",
+      "causation_seq": 244,
+      "event_type": "NODE_INVALIDATED",
+      "node_id": "hitl_award",
+      "seq": 251
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "quote:V-B",
+      "seq": 252
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 253
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 254
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 255
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 256
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 257
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 258
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "quote:V-B",
+      "seq": 259
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "quote:V-B",
+      "seq": 260
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "quote:V-B",
+      "seq": 261
+    },
+    {
+      "actor": "system",
+      "causation_seq": 261,
+      "event_type": "NODE_WOKEN",
+      "node_id": "quote:V-B",
+      "seq": 262
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 263
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 264
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 265
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 266
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 267
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 268
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "quote:V-B",
+      "seq": 269
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "quote:V-B",
+      "seq": 270
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "level_bids",
+      "seq": 271
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "schedule_risk:V-B",
+      "seq": 272
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "level_bids",
+      "seq": 273
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "seq": 274
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "schedule_risk:V-B",
+      "seq": 275
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "MCP_CALL_STARTED",
+      "node_id": "level_bids",
+      "seq": 276
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "level_bids",
+      "seq": 277
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "schedule_risk:V-B",
+      "seq": 278
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "recommend",
+      "seq": 279
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "seq": 280
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "recommend",
+      "seq": 281
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "recommend",
+      "seq": 282
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "recommend",
+      "seq": 283
+    },
+    {
+      "actor": "system",
+      "causation_seq": 283,
+      "event_type": "NODE_WOKEN",
+      "node_id": "recommend",
+      "seq": 284
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "recommend",
+      "seq": 285
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "recommend",
+      "seq": 286
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "hitl_award",
+      "seq": 287
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_award",
+      "seq": 288
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "HITL_OPENED",
+      "node_id": "hitl_award",
+      "seq": 289
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_WAITING",
+      "node_id": "hitl_award",
+      "seq": 290
+    },
+    {
+      "actor": "script:alpha-reviewer",
+      "causation_seq": null,
+      "event_type": "HITL_RESOLVED",
+      "node_id": "hitl_award",
+      "seq": 291
+    },
+    {
+      "actor": "system",
+      "causation_seq": 291,
+      "event_type": "NODE_WOKEN",
+      "node_id": "hitl_award",
+      "seq": 292
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "hitl_award",
+      "seq": 293
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "hitl_award",
+      "seq": 294
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_READY",
+      "node_id": "po_draft",
+      "seq": 295
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_STARTED",
+      "node_id": "po_draft",
+      "seq": 296
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_PREPARED",
+      "node_id": "po_draft",
+      "seq": 297
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "SIDE_EFFECT_COMMITTED",
+      "node_id": "po_draft",
+      "seq": 298
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "NODE_SUCCEEDED",
+      "node_id": "po_draft",
+      "seq": 299
+    },
+    {
+      "actor": "system",
+      "causation_seq": null,
+      "event_type": "JOB_SUCCEEDED",
+      "node_id": null,
+      "seq": 300
+    }
+  ],
+  "job_id": "job_01M9A636FY09CAXX1JHD3JR1MW",
+  "receipts": [
+    {
+      "approval_node_id": "hitl_plan",
+      "approver": "script:alpha-reviewer",
+      "consumed_at": "2026-12-08T06:40:13.050605Z",
+      "consumed_idem_key": "02d730b943740dfc3db109eafb8757f160ca89bb869dfb0c87047d31e770e63b",
+      "effect_node_id": "rfq_send:V-C",
+      "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "minted_at": "2026-12-08T06:40:12.942851Z",
+      "receipt_id": "rcpt_32d3cae71cb70b0a5390d159",
+      "status": "CONSUMED"
+    },
+    {
+      "approval_node_id": "hitl_plan",
+      "approver": "script:alpha-reviewer",
+      "consumed_at": "2026-12-08T06:40:13.396709Z",
+      "consumed_idem_key": "7b124bb2dc13cbcb0456facf9902cb226daa49ea584646fb72e8379722fcdc82",
+      "effect_node_id": "rfq_send:V-D",
+      "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "minted_at": "2026-12-08T06:40:12.942851Z",
+      "receipt_id": "rcpt_37b306bb7da47e5fb13e5a9a",
+      "status": "CONSUMED"
+    },
+    {
+      "approval_node_id": "hitl_plan",
+      "approver": "script:alpha-reviewer",
+      "consumed_at": "2026-12-08T06:40:13.030331Z",
+      "consumed_idem_key": "e37ddcee10bffd58c21af7dd97482551acc0fa46b162a8a7c78c861e34cfb784",
+      "effect_node_id": "rfq_send:V-B",
+      "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "minted_at": "2026-12-08T06:40:12.942851Z",
+      "receipt_id": "rcpt_3e60c775d3b9b9075e59fec7",
+      "status": "CONSUMED"
+    },
+    {
+      "approval_node_id": "hitl_plan",
+      "approver": "script:alpha-reviewer",
+      "consumed_at": "2026-12-08T06:40:13.021110Z",
+      "consumed_idem_key": "34538023a7d0658a79bafccac53ad7319c1e0e17b0e65b979ad4de10268fb637",
+      "effect_node_id": "rfq_send:V-A",
+      "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "minted_at": "2026-12-08T06:40:12.942851Z",
+      "receipt_id": "rcpt_d5ffd90eacca9e0f41a06663",
+      "status": "CONSUMED"
+    },
+    {
+      "approval_node_id": "remind_gate:V-B",
+      "approver": "script:alpha-reviewer",
+      "consumed_at": "2026-12-11T06:40:14.712571Z",
+      "consumed_idem_key": "51e41b5c7268215a314d127fc0f08f75d99399d6740ef9552758b3f5d894bacd",
+      "effect_node_id": "remind:V-B",
+      "hitl_id": "hitl_XB5H3RATG3TH0FFCVA4QTWP63W",
+      "minted_at": "2026-12-11T06:40:14.389350Z",
+      "receipt_id": "rcpt_e2bcaef253ae64aaef51442e",
+      "status": "CONSUMED"
+    },
+    {
+      "approval_node_id": "hitl_award",
+      "approver": "script:alpha-reviewer",
+      "consumed_at": "2026-12-14T06:40:56.366078Z",
+      "consumed_idem_key": "76dda99c7a5497698a7222926321cd6864b45f31b6d3c6e339c31ac4f89d5dfb",
+      "effect_node_id": "po_draft",
+      "hitl_id": "hitl_QVPAH0S1M35RFJ52JQ81KRYKDV",
+      "minted_at": "2026-12-14T06:40:55.788005Z",
+      "receipt_id": "rcpt_3381768c83469f47e24329b5",
+      "status": "CONSUMED"
+    }
+  ],
+  "spans": [
+    {
+      "name": "wait.event",
+      "node_id": "await_context",
+      "parent_span_id": null,
+      "span_id": "span_01M9A636GY00JHGV0DZMR4GC1A",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.318466Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp.call",
+      "node_id": "directory",
+      "parent_span_id": null,
+      "span_id": "span_01M9A636GYAVJ197ENXVMYHVWA",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.318576Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp.call",
+      "node_id": "need_date",
+      "parent_span_id": null,
+      "span_id": "span_01M9A636GYF6T7VEXN12C335A2",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.318681Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-erp/list_vendors",
+      "node_id": "directory",
+      "parent_span_id": "span_01M9A636GYAVJ197ENXVMYHVWA",
+      "span_id": "span_01M9A636GYV5FGHN4V202AN8GB",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:12.328461Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-schedule/need_date",
+      "node_id": "need_date",
+      "parent_span_id": "span_01M9A636GYF6T7VEXN12C335A2",
+      "span_id": "span_01M9A636GYZ36C3A0SYS2NPCWB",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:12.385603Z",
+      "status": "OK"
+    },
+    {
+      "name": "hitl.approval",
+      "node_id": "hitl_plan",
+      "parent_span_id": null,
+      "span_id": "span_01M9A636SJ5YKNAPAN7RRXBTS8",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.594520Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_context",
+      "parent_span_id": null,
+      "span_id": "span_01M9A636VK96XHYZFCCVD1G2PC",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.659726Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp.call",
+      "node_id": "allowances",
+      "parent_span_id": null,
+      "span_id": "span_01M9A636WZAE6KQXV6098A8QF9",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.703805Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.context",
+      "node_id": "project_context",
+      "parent_span_id": null,
+      "span_id": "span_01M9A636WZW9304HQSMT2EC983",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.703910Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_xlsx",
+      "node_id": "allowances",
+      "parent_span_id": "span_01M9A636WZAE6KQXV6098A8QF9",
+      "span_id": "span_01M9A636X0SNP8HJZEGW1DSYR4",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:12.734097Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_document",
+      "node_id": "spec",
+      "parent_span_id": "span_01M9A6371SBZXGX5BQRJXZD8HY",
+      "span_id": "span_01M9A6372SV7GFZJS0JRC8ZX1F",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:12.937Z",
+      "status": "INTERRUPTED"
+    },
+    {
+      "name": "hitl.approval",
+      "node_id": "hitl_plan",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6375MWY7Y2C6QFQ9VS9EP",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:12.980265Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.rfq",
+      "node_id": "rfq_send:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6376W5Q1DWT1DW1YY6WN8",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.020116Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.rfq",
+      "node_id": "rfq_send:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6376WEDEDT94J69E84R2T",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.020195Z",
+      "status": "OK"
+    },
+    {
+      "name": "email/send_email",
+      "node_id": "rfq_send:V-A",
+      "parent_span_id": "span_01M9A6376W5Q1DWT1DW1YY6WN8",
+      "span_id": "span_01M9A63776ED15TZPHPW3T408Q",
+      "span_kind": "CONNECTOR",
+      "started_at": "2026-12-08T06:40:13.030170Z",
+      "status": "OK"
+    },
+    {
+      "name": "email/send_email",
+      "node_id": "rfq_send:V-B",
+      "parent_span_id": "span_01M9A6376WEDEDT94J69E84R2T",
+      "span_id": "span_01M9A6377EYHA1934FVQ81AZAT",
+      "span_kind": "CONNECTOR",
+      "started_at": "2026-12-08T06:40:13.038208Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.rfq",
+      "node_id": "rfq_send:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6377P717TS5GTYYRVRCD0",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.046560Z",
+      "status": "OK"
+    },
+    {
+      "name": "email/send_email",
+      "node_id": "rfq_send:V-C",
+      "parent_span_id": "span_01M9A6377P717TS5GTYYRVRCD0",
+      "span_id": "span_01M9A63796VR8H9QEDJT96577H",
+      "span_kind": "CONNECTOR",
+      "started_at": "2026-12-08T06:40:13.094034Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.rfq",
+      "node_id": "rfq_send:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637JKMBM0C02T4ERCX1GF",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.395689Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637JKFHDD9KXCJJ38GHYC",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.395783Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637JKZZCRQ39YHATNG7FP",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.395843Z",
+      "status": "OK"
+    },
+    {
+      "name": "email/send_email",
+      "node_id": "rfq_send:V-D",
+      "parent_span_id": "span_01M9A637JKMBM0C02T4ERCX1GF",
+      "span_id": "span_01M9A637JX6Y86PTGN1YRKKWVY",
+      "span_kind": "CONNECTOR",
+      "started_at": "2026-12-08T06:40:13.405175Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637PVKNKC3YEYZ30NM5M2",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.531115Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637PVME4AWP8QWEHFQRGY",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.531216Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637SGD6C99HQ1W1641XJ9",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.617016Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.remind_approval",
+      "node_id": "remind_gate:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637WAW11RSRK3T4SSC2XM",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.706942Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637ZQJ92WZ345V8P3QW2V",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.815338Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.remind",
+      "node_id": "remind:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A637ZQ82Z8NBTD1E11MGM8",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.815485Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6381BXR9ACJKY09DCWMCC",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.867459Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6383WFMB9H1EVVBRWYBWQ",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.948318Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.remind_approval",
+      "node_id": "remind_gate:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6384ZJW7GG84QP7K627GD",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:13.983926Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63867SNMJ04VTVMCD4AQQ",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.023452Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.remind_approval",
+      "node_id": "remind_gate:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63882YESJGWQVZWWDK9D5",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.082156Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6388259ZPDH9XJ7BWWQWN",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.082250Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.remind",
+      "node_id": "remind:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638AFH2DPVV0JFJTTGJK5",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.159774Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.remind",
+      "node_id": "remind:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638AFWGTYFQVM995CBNSP",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.159887Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.remind_approval",
+      "node_id": "remind_gate:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638CP0MW4Y1RBRD0P5TPC",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.230752Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638DKNY0KZSPVCQCN6H4F",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.259183Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638DKJB47CJZTECT3ZA47",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.259291Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638FVSC9GMD9RERFHX1B9",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.331535Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638HQ3Q8ZD1CP6TX1M9VK",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.391691Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638HQNP38NE4YKF9AXCFJ",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.391796Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.remind_approval",
+      "node_id": "remind_gate:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638M1XTFR2CMF1RZM72QD",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.465285Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638MKHAH62Q9EFET88TFF",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.483946Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638MMR2EV4X7TQ1HYDB1S",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.484037Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638QYCBGD3D4HG0462VPM",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.590827Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A638QYRP91HWZ1XM2789J0",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:14.590950Z",
+      "status": "OK"
+    },
+    {
+      "name": "email.remind",
+      "node_id": "remind:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63ADZQTV9ABTH4DZKY7ND",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:16.319546Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp.call",
+      "node_id": "spec",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63ADZ71FMZKVRY29R4GRS",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:16.319631Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63ADZF8BQZQAMYF6TFNY5",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:16.319689Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_document",
+      "node_id": "spec",
+      "parent_span_id": "span_01M9A63ADZ71FMZKVRY29R4GRS",
+      "span_id": "span_01M9A63AE0BB480HKT5R9C3DQV",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:16.328629Z",
+      "status": "OK"
+    },
+    {
+      "name": "email/send_email",
+      "node_id": "remind:V-B",
+      "parent_span_id": "span_01M9A63ADZQTV9ABTH4DZKY7ND",
+      "span_id": "span_01M9A63AEBC6K56YJGHX0NNSYZ",
+      "span_kind": "CONNECTOR",
+      "started_at": "2026-12-08T06:40:16.331861Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63ATP21Z81X6KX02C2QH1",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:16.726164Z",
+      "status": "OK"
+    },
+    {
+      "name": "wait.event",
+      "node_id": "await_quote_2:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63BJQMZNHP5XS9S2B07GS",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:17.495408Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63BM79BD1V59RF9001RGN",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:17.543803Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63BZZSVH91RWY9BKXB8JX",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:17.919781Z",
+      "status": "OK"
+    },
+    {
+      "name": "quote.escalate_wait",
+      "node_id": "await_quote_final:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63C2H3XHDP9MJSDVWSH9R",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:18.001160Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.quote",
+      "node_id": "quote:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63FB0JPQR6BTW589P6M2H",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:21.344439Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.quote",
+      "node_id": "quote:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63FB05CYVF2J43A7G1GQN",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:21.344535Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.quote",
+      "node_id": "quote:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63FB0GJ4QD1N1WTK5V7TH",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:21.344591Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.quote",
+      "node_id": "quote:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63FFQ5QRGXF48MGPBH1X9",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:21.495032Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-A",
+      "parent_span_id": "span_01M9A63FB0JPQR6BTW589P6M2H",
+      "span_id": "span_01M9A63FB14G3MZH3PYAVJP0J8",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:21.509464Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A63FB05CYVF2J43A7G1GQN",
+      "span_id": "span_01M9A63FB1N5G1P5VK47N0PFAE",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:21.523642Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-C",
+      "parent_span_id": "span_01M9A63FB0GJ4QD1N1WTK5V7TH",
+      "span_id": "span_01M9A63FB32YRKV9PV9TG4E0NZ",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:21.536385Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-D",
+      "parent_span_id": "span_01M9A63FFQ5QRGXF48MGPBH1X9",
+      "span_id": "span_01M9A63FH3ZQG5VYARJGGFSYHW",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:21.578383Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_document",
+      "node_id": "quote:V-A",
+      "parent_span_id": "span_01M9A63FB0JPQR6BTW589P6M2H",
+      "span_id": "span_01M9A63FP6EMT880NA8MYTSP42",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:21.715040Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_xlsx",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A63FB05CYVF2J43A7G1GQN",
+      "span_id": "span_01M9A63FQ2QZ742TR1SK5TQN90",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:21.743180Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_document",
+      "node_id": "quote:V-C",
+      "parent_span_id": "span_01M9A63FB0GJ4QD1N1WTK5V7TH",
+      "span_id": "span_01M9A63FXFV5JME37XN1DH6802",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:22.097495Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.forecast",
+      "node_id": "schedule_risk:V-D",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63G3ZM4GB30MH661X2NHD",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:22.144010Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-bid-leveler/extract_quote",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A63FB05CYVF2J43A7G1GQN",
+      "span_id": "span_01M9A63GJNW4WQSHN531Q8CBJM",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:22.626729Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-spec-compliance/check_compliance",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A63FB05CYVF2J43A7G1GQN",
+      "span_id": "span_01M9A63H56F9GTDH1BXZA1K9Q8",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:23.305240Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.forecast",
+      "node_id": "schedule_risk:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63HH0Q0MBNG8WTH6YTJZV",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:23.584694Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-schedule-risk/forecast_delivery",
+      "node_id": "schedule_risk:V-B",
+      "parent_span_id": "span_01M9A63HH0Q0MBNG8WTH6YTJZV",
+      "span_id": "span_01M9A63HH2FNHM3SBW986XHC2H",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:23.598004Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-bid-leveler/extract_quote",
+      "node_id": "quote:V-A",
+      "parent_span_id": "span_01M9A63FB0JPQR6BTW589P6M2H",
+      "span_id": "span_01M9A63JK64721P4Y64F5D3PPF",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:24.694060Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-spec-compliance/check_compliance",
+      "node_id": "quote:V-A",
+      "parent_span_id": "span_01M9A63FB0JPQR6BTW589P6M2H",
+      "span_id": "span_01M9A63N1TDP3WTWB2BRDD9VMT",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:27.230765Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.forecast",
+      "node_id": "schedule_risk:V-A",
+      "parent_span_id": null,
+      "span_id": "span_01M9A63N7C748N1J6VXMBS5XBW",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:27.372997Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-schedule-risk/forecast_delivery",
+      "node_id": "schedule_risk:V-A",
+      "parent_span_id": "span_01M9A63N7C748N1J6VXMBS5XBW",
+      "span_id": "span_01M9A63N7FTA0QHGD405Z5V2ZH",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:27.475254Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-bid-leveler/extract_quote",
+      "node_id": "quote:V-C",
+      "parent_span_id": "span_01M9A63FB0GJ4QD1N1WTK5V7TH",
+      "span_id": "span_01M9A6457A8N43BGNC3WXDFHM0",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:43.768267Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-spec-compliance/check_compliance",
+      "node_id": "quote:V-C",
+      "parent_span_id": "span_01M9A63FB0GJ4QD1N1WTK5V7TH",
+      "span_id": "span_01M9A645AJAJXYPNEZMMFCT2AX",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:43.939459Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp.call",
+      "node_id": "level_bids",
+      "parent_span_id": null,
+      "span_id": "span_01M9A645M2H4Z1CZBAMX0BY19J",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:44.162635Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.forecast",
+      "node_id": "schedule_risk:V-C",
+      "parent_span_id": null,
+      "span_id": "span_01M9A645M2T1E52M2SRPGMEHCC",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:44.162739Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-schedule-risk/forecast_delivery",
+      "node_id": "schedule_risk:V-C",
+      "parent_span_id": "span_01M9A645M2T1E52M2SRPGMEHCC",
+      "span_id": "span_01M9A645M47KXEWS5CBKB27G2H",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:44.180715Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-bid-leveler/level_bids",
+      "node_id": "level_bids",
+      "parent_span_id": "span_01M9A645M2H4Z1CZBAMX0BY19J",
+      "span_id": "span_01M9A645MQMJR8YH38FNX4D0GJ",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:44.285947Z",
+      "status": "OK"
+    },
+    {
+      "name": "decide.recommend",
+      "node_id": "recommend",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64607YP0RMMYZ65312FN6",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:44.551743Z",
+      "status": "OK"
+    },
+    {
+      "name": "decide.recommend",
+      "node_id": "recommend",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6469P8XDJDBD67A88GD4C",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:44.854748Z",
+      "status": "OK"
+    },
+    {
+      "name": "decide.recommend",
+      "node_id": "recommend",
+      "parent_span_id": null,
+      "span_id": "span_01M9A646GSGB9E9375GMHEZ0MF",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:45.081819Z",
+      "status": "OK"
+    },
+    {
+      "name": "decide.recommend",
+      "node_id": "recommend",
+      "parent_span_id": null,
+      "span_id": "span_01M9A646PCAC43QFH58DMP5D4P",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:45.260383Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.award_approval",
+      "node_id": "hitl_award",
+      "parent_span_id": null,
+      "span_id": "span_01M9A646WMTFGM87D87QYY394X",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:45.460959Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.quote",
+      "node_id": "quote:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A6474TPKDM5BYV7PNJCFAT",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:45.722628Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A6474TPKDM5BYV7PNJCFAT",
+      "span_id": "span_01M9A6474W02HG8YX8HSGA9SPT",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:45.738500Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_document",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A6474TPKDM5BYV7PNJCFAT",
+      "span_id": "span_01M9A64781YVRR9VYVA0XYPC3H",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:45.840543Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A6474TPKDM5BYV7PNJCFAT",
+      "span_id": "span_01M9A647BZ7HA1HYVEN64KB3CS",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:45.964336Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_xlsx",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A6474TPKDM5BYV7PNJCFAT",
+      "span_id": "span_01M9A647CV8EX6NBAHV7YP21MZ",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:45.993592Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-bid-leveler/extract_quote",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A6474TPKDM5BYV7PNJCFAT",
+      "span_id": "span_01M9A647G81TTPACJPWRJQ2R7B",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:46.102750Z",
+      "status": "ERROR"
+    },
+    {
+      "name": "procurement.quote",
+      "node_id": "quote:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64CXRPJ10KME5BXRJ1CM2",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:51.640865Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A64CXRPJ10KME5BXRJ1CM2",
+      "span_id": "span_01M9A64CXS2TVAGXV1K3JZPCRP",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:51.660619Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_document",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A64CXRPJ10KME5BXRJ1CM2",
+      "span_id": "span_01M9A64CZZ5DMYNFWWQPG1KK7K",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:51.719390Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_email",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A64CXRPJ10KME5BXRJ1CM2",
+      "span_id": "span_01M9A64D1YE3Q786ZC001920DS",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:51.788356Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-doc-parser/parse_xlsx",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A64CXRPJ10KME5BXRJ1CM2",
+      "span_id": "span_01M9A64D2V5T36VEMTVZ4HVASR",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:51.821823Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-bid-leveler/extract_quote",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A64CXRPJ10KME5BXRJ1CM2",
+      "span_id": "span_01M9A64D5W4P17N76Z50XDBF8G",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:51.915709Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-spec-compliance/check_compliance",
+      "node_id": "quote:V-B",
+      "parent_span_id": "span_01M9A64CXRPJ10KME5BXRJ1CM2",
+      "span_id": "span_01M9A64DD5Z2GDH1D6DNNV0EQS",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:53.324075Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp.call",
+      "node_id": "level_bids",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64F2Q9263QN4B1PE5KG4E",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:53.847923Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.forecast",
+      "node_id": "schedule_risk:V-B",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64F2RVTA3CWD4T8CTEZRF",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:53.848029Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-schedule-risk/forecast_delivery",
+      "node_id": "schedule_risk:V-B",
+      "parent_span_id": "span_01M9A64F2RVTA3CWD4T8CTEZRF",
+      "span_id": "span_01M9A64F2WZMM8HVJ0MD85RZCZ",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:53.963486Z",
+      "status": "OK"
+    },
+    {
+      "name": "mcp-bid-leveler/level_bids",
+      "node_id": "level_bids",
+      "parent_span_id": "span_01M9A64F2Q9263QN4B1PE5KG4E",
+      "span_id": "span_01M9A64F6GMNSSGYNAH6BR7VH5",
+      "span_kind": "MCP_CALL",
+      "started_at": "2026-12-08T06:40:54.081927Z",
+      "status": "OK"
+    },
+    {
+      "name": "decide.recommend",
+      "node_id": "recommend",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64G43Y4ZD9279D60X94S1",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:54.915398Z",
+      "status": "OK"
+    },
+    {
+      "name": "decide.recommend",
+      "node_id": "recommend",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64GFP4CHHXKNX6H84J9DW",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:55.286648Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.award_approval",
+      "node_id": "hitl_award",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64GV3EJQX56RJRBVBKMGQ",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:55.651940Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.award_approval",
+      "node_id": "hitl_award",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64H6CXRAYZ60F714YTBQ9",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:56.012942Z",
+      "status": "OK"
+    },
+    {
+      "name": "procurement.po_draft",
+      "node_id": "po_draft",
+      "parent_span_id": null,
+      "span_id": "span_01M9A64HHBHZW5VCWXASQRHJHD",
+      "span_kind": "NODE",
+      "started_at": "2026-12-08T06:40:56.363784Z",
+      "status": "OK"
+    },
+    {
+      "name": "erp/create_po_draft",
+      "node_id": "po_draft",
+      "parent_span_id": "span_01M9A64HHBHZW5VCWXASQRHJHD",
+      "span_id": "span_01M9A64P0Q259NDAKD8Q6PVJ10",
+      "span_kind": "CONNECTOR",
+      "started_at": "2026-12-08T06:41:00.951685Z",
+      "status": "OK"
+    }
+  ],
+  "tickets": [
+    {
+      "hitl_id": "hitl_9QRZG98WJTNJM1TR744YRHPNG6",
+      "node_id": "hitl_plan",
+      "resolved_at": "2026-12-08T06:40:12.955Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear"
+    },
+    {
+      "hitl_id": "hitl_XB5H3RATG3TH0FFCVA4QTWP63W",
+      "node_id": "remind_gate:V-B",
+      "resolved_at": "2026-12-08T06:40:14.392Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Approve reminder to V-B"
+    },
+    {
+      "hitl_id": "hitl_FM75CJ39M72G80WGDR122MBV61",
+      "node_id": "await_quote_final:V-B",
+      "resolved_at": "2026-12-08T06:40:17.896Z",
+      "resolved_by": "script:reliability-demo",
+      "status": "APPROVED",
+      "title": "Vendor silent: V-B has not quoted after a reminder"
+    },
+    {
+      "hitl_id": "hitl_HHCCRRNBP72Z0MFS0RSK1DFRDF",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-08T06:40:44.775Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t"
+    },
+    {
+      "hitl_id": "hitl_H4999ZEXQ419MEJB06MPQ99V0J",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-08T06:40:44.966Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100"
+    },
+    {
+      "hitl_id": "hitl_W1WAR6K49W71GQKA6HNR0C4N1P",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-08T06:40:45.228Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited valu"
+    },
+    {
+      "hitl_id": "hitl_CEC4JZ5NTZC83569M4MPQ7WHTZ",
+      "node_id": "hitl_award",
+      "resolved_at": null,
+      "resolved_by": "system:invalidator",
+      "status": "SUPERSEDED",
+      "title": "Approve V-C Rev A"
+    },
+    {
+      "hitl_id": "hitl_K1AW3J7D4B9Z8EK3A9S8S8DQ71",
+      "node_id": "quote:V-B",
+      "resolved_at": "2026-12-08T06:40:51.598Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Specialist unavailable: mcp-bid-leveler"
+    },
+    {
+      "hitl_id": "hitl_8MQE8ST607V6JWZDPACKWNKM6M",
+      "node_id": "recommend",
+      "resolved_at": "2026-12-08T06:40:55.062Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t"
+    },
+    {
+      "hitl_id": "hitl_QVPAH0S1M35RFJ52JQ81KRYKDV",
+      "node_id": "hitl_award",
+      "resolved_at": "2026-12-08T06:40:55.788Z",
+      "resolved_by": "script:alpha-reviewer",
+      "status": "APPROVED",
+      "title": "Approve V-B Rev B"
+    }
+  ],
+  "trace_id": "job_01M9A636FY09CAXX1JHD3JR1MW"
+}

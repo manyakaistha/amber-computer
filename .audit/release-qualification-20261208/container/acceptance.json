@@ -1,0 +1,55 @@
+{
+  "status": "PASSED",
+  "image": "sha256:73db39c40b204f62821eb18719382f89331925e4415f3f07245a4eaa3134cadd 10001:10001",
+  "scope": "minimal staging profile; synthetic input; no customer connector or workflow qualified",
+  "checks": [
+    "bootstrap created private separate credentials",
+    "container started as configured default uid",
+    "production readiness is healthy",
+    "unauthenticated jobs denied",
+    "authenticated session has expected project and tenant",
+    "scoped dry-run intake job created with minimum budget and no model credentials",
+    "proxy accepts and persists over-one-megabyte synthetic attachment",
+    "attachment metadata matches input",
+    "uploaded evidence is readable by project",
+    "authenticated operations report readiness",
+    "built UI session flow verified in Chromium"
+  ],
+  "job_id": "job_01M9A95X932PS6JBTT4VJ0Q1CA",
+  "tenant_id": "t_6f904061cee0",
+  "project_id": "p_094146331b2d",
+  "attachment": {
+    "sha256": "b01c829b7b480e117363116f0ab8bc098966a501c320b63a47e016641b4d229a",
+    "bytes": 2000000,
+    "artifact_id": "sha256:b01c829b7b480e117363116f0ab8bc098966a501c320b63a47e016641b4d229a"
+  },
+  "operations": {
+    "status": "ready",
+    "checks": {
+      "scheduler": true,
+      "database": true,
+      "disk": true,
+      "required_services": true
+    },
+    "services": {
+      "mcp-doc-parser": {
+        "pinned": true,
+        "healthy": true,
+        "circuit_open": false
+      }
+    },
+    "storage_free_bytes": 322488631296,
+    "minimum_free_bytes": 134217728,
+    "uptime_seconds": 2,
+    "deployment": "single_owner",
+    "profile": "production",
+    "jobs_by_status": {
+      "PLANNING": 1
+    }
+  },
+  "shutdown": {
+    "docker_stop_exit": 0,
+    "state": "0 false",
+    "daemon_shutdown_logged": true
+  }
+}

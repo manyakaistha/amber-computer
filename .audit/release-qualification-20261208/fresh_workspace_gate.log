@@ -1,0 +1,29 @@
+== [1/4] blueprint verifier (fresh venv, kaya-track01-blueprint/ untouched)
+PASS  1. harness.sql builds + enforces invariants                                          harness 16 tables + connectors 11 tables; 9 constraint violations correctly rejected; economics view = (2, 1500, 0.0041)
+PASS  2. JSON Schemas valid + ground truth fits contracts + negatives rejected             2 schema files valid; 7 positive instances from ground truth OK; 6/6 negatives rejected
+PASS  3. ground truth reproducible                                                         ground_truth.json reproducible: OK
+PASS  4. kill -9 => exactly one email (both crash windows)                                 2 crash windows PASS
+PASS  5. inbound MCP smoke: codegen models -> MCPServer -> envelope validated (mcp 2.3.0)  generated AmberEnvelope via structuredContent validates against both schema files; idempotent create; if/then gap caught by jsonschema
+PASS  6. cost estimator runs                                                               ESTIMATED LLM cost per flagship run: $1.09
+PASS  7. blueprint covers every required section                                           36 required headings present; 1040 lines
+PASS  8. every tool in blueprint section 5 has an in/out schema (and vice versa)           49 tools across 11 servers; all refs resolve; blueprint section 5 and registry agree (49 names checked)
+== [2/4] fresh workspace venv from uv.lock
+OK codegen: committed models match fresh generation
+== [3/4] static invariant lint
+OK lint: 241 runtime files; no oracle refs, no stdout prints, no bare tool decorators
+== [4/4] pytest (not live)
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+........................................................................ [ 31%]
+........................................................................ [ 38%]
+........................................................................ [ 46%]
+........................................................................ [ 54%]
+........................................................................ [ 62%]
+........................................................................ [ 69%]
+........................................................................ [ 77%]
+........................................................................ [ 85%]
+........................................................................ [ 93%]
+...............................................................          [100%]
+927 passed, 8 deselected in 1135.35s (0:18:55)
+== verify: ALL GREEN (/home/manya/amber-computer)

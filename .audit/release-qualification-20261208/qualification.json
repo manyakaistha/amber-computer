@@ -1,0 +1,105 @@
+{
+  "created_at": "2026-12-08T07:13:29.059619+00:00",
+  "head": "34e511bf5e5902e955be6fce03b10f1050c02f8a",
+  "tracked_diff_sha256": "71a3c5fb33f6452e23d6c1e2f9f90026c0af5230ded3c18b16012b511d8ec880",
+  "source_manifest_sha256": "6c3e9652b1f489affc8ccf74be905ac4d5585ae064dca9d9b489026796b0e3ec",
+  "scope": "local non-live release qualification; external provider acceptance is separate",
+  "browser_required": true,
+  "gates": [
+    {
+      "name": "fresh_workspace_gate",
+      "command": [
+        "bash",
+        "scripts/verify.sh",
+        "-q"
+      ],
+      "cwd": "/home/manya/amber-computer",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "verdict": "VERIFIED",
+      "log": "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/fresh_workspace_gate.log"
+    },
+    {
+      "name": "frontend_build",
+      "command": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "cwd": "/home/manya/amber-computer/apps/mission_control",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "verdict": "VERIFIED",
+      "log": "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/frontend_build.log"
+    },
+    {
+      "name": "connected_resilience",
+      "command": [
+        "uv",
+        "run",
+        "--all-packages",
+        "python",
+        "scripts/reliability_demo.py",
+        "--dir",
+        "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/resilience"
+      ],
+      "cwd": "/home/manya/amber-computer",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "verdict": "VERIFIED",
+      "log": "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/connected_resilience.log"
+    },
+    {
+      "name": "image_user",
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--entrypoint",
+        "id",
+        "amber-computer:rc-20261208",
+        "-u"
+      ],
+      "cwd": "/home/manya/amber-computer",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "verdict": "VERIFIED",
+      "log": "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/image_user.log"
+    },
+    {
+      "name": "image_unconfigured_refusal",
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "amber-computer:rc-20261208"
+      ],
+      "cwd": "/home/manya/amber-computer",
+      "exit_code": 78,
+      "expected_exit_code": 78,
+      "verdict": "VERIFIED",
+      "log": "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/image_unconfigured_refusal.log"
+    },
+    {
+      "name": "image_configured_ingress",
+      "command": [
+        "uv",
+        "run",
+        "--all-packages",
+        "python",
+        "scripts/verify_container.py",
+        "--image",
+        "amber-computer:rc-20261208",
+        "--out",
+        "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/container"
+      ],
+      "cwd": "/home/manya/amber-computer",
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "verdict": "VERIFIED",
+      "log": "/home/manya/.cache/tmp/claude-1000/-home-manya-amber-computer/2a39f1e3-b0b1-4a14-b8f9-c92f0157bdf7/scratchpad/qual-final-3/image_configured_ingress.log"
+    }
+  ],
+  "status": "VERIFIED",
+  "image_scope": "nonroot, fail-closed refusal and configured-ingress acceptance with synthetic input"
+}

@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "invalid credential refused",
+    "valid credential signs in",
+    "credential absent from local and session storage",
+    "new tab requires sign-in",
+    "refresh requires sign-in",
+    "sign-out clears session"
+  ],
+  "status": "PASSED"
+}
