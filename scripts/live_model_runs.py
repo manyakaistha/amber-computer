@@ -615,6 +615,9 @@ class Runner:
                 continue
             rec = self.run_one(plan, i)
             self.runs.append(rec)
+            # saved as each run ends, so a killed runner (out of memory, Ctrl-C) loses at most the run in progress
+            with (self.out / "runs.partial.jsonl").open("a") as f:
+                f.write(json.dumps(rec, default=str) + "\n")
             sys.stderr.write(f"[{i}/{len(plans)}] {rec['run_id']}: passed={rec['passed']} calls={rec['cli_stdout']['calls']}"
                              f" tokens={rec['cli_stdout']['tokens']['total_tokens']} imputed=${rec['imputed_usd']['usd']:.6f}"
                              f" transcripts={rec['transcripts'].get('status')} wall={rec['wall_s']}s\n")

@@ -328,7 +328,8 @@ class ClaudeCodeStructuredLLM(_CliStructuredLLM):
             self._raise_for_text(err or out, f"claude exited {rc} without a JSON result: {(err or out)[:300]!r}")
         log_usage("call", provider=self.provider, model=self.model, cwd=os.path.realpath(cwd),
                   session_id=obj.get("session_id"), is_error=bool(obj.get("is_error")),
-                  usage=_numbers(obj.get("usage")), total_cost_usd=obj.get("total_cost_usd"))
+                  usage=_numbers(obj.get("usage")), total_cost_usd=obj.get("total_cost_usd"),
+                  model_usage={str(k): _numbers(v) for k, v in (obj.get("modelUsage") or {}).items()})
         usage = claude_usage(obj, self.model)
         has_tokens = any((usage.input_tokens, usage.output_tokens, usage.cache_read_tokens, usage.cache_write_tokens))
         err_usage = usage if (has_tokens or usage.reported_cost_usd is not None) else None
