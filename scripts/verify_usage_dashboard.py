@@ -174,12 +174,12 @@ def wait_http(url: str, proc: subprocess.Popen, timeout: float = 60) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=ROOT / "artifacts" / "usage-dashboard")
-    ap.add_argument("--mock-port", type=int, default=19201)
-    ap.add_argument("--vite-port", type=int, default=19200)
+    ap.add_argument("--mock-port", type=int, default=20401)
+    ap.add_argument("--vite-port", type=int, default=20400)
     ap.add_argument("--chromium", default="/usr/bin/chromium")
     ap.add_argument("--serve-only", action="store_true")
     args = ap.parse_args()
-    assert 19200 <= args.mock_port <= 19299 and 19200 <= args.vite_port <= 19299, "use ports 19200-19299"
+    assert 20400 <= args.mock_port <= 20420 and 20400 <= args.vite_port <= 20420, "use ports 20400-20420"
     for name in ("usage_day.json", "usage_hour.json", "usage_empty.json"):
         check_contract(load(name))
     args.out.mkdir(parents=True, exist_ok=True)
@@ -223,7 +223,7 @@ def drive(base: str, mock: Mock, args) -> int:
         page.goto(base + "/?view=usage")
 
         # 1. Cost view, daily (default).
-        expect(page.get_by_role("heading", name="Usage", exact=True)).to_be_visible(timeout=30000)
+        expect(page.get_by_role("heading", name="Usage & spend", exact=True)).to_be_visible(timeout=30000)
         expect(page.get_by_role("heading", name="Daily cost by provider")).to_be_visible()
         expect(page.get_by_test_id("usage-total")).to_have_text(money(day["totals"]["cost_usd"]))
         assert usage_requests(mock)[-1]["query"]["bucket"] == "day"
@@ -330,7 +330,7 @@ def drive(base: str, mock: Mock, args) -> int:
         expect(page.locator(".usage-savebar")).to_contain_text("Saved")
         put = [r for r in mock.requests if r["method"] == "PUT"]
         assert len(put) == 1, put
-        assert put[0]["body"] == {"models": {"llama-4-scout": {"input": 0.11, "output": 0.34, "cache_read": 0.02, "cache_write": None}},
+        assert put[0]["body"] == {"models": {"llama-4-scout": {"input": 0.11, "output": 0.34, "cache_read": 0.02, "cache_write": None, "cache_write_1h": None}},
                                   "reset": ["claude-haiku-5-5"]}, put[0]["body"]
         expect(page.locator("#usage-prices .usage-kicker")).to_have_text("anthropic-2026-11-03+overrides-4")
         # The server-side 422 is surfaced through the typed client as an ApiError.
@@ -375,10 +375,10 @@ def drive(base: str, mock: Mock, args) -> int:
 
         # Navigation entry: the top bar reaches the page.
         page.goto(base + "/?view=jobs")
-        page.get_by_role("navigation", name="Workspace").get_by_role("button", name="Usage").click()
-        expect(page.get_by_role("heading", name="Usage", exact=True)).to_be_visible()
-        expect(page.get_by_role("heading", name="Usage", exact=True)).to_be_focused()
-        report["checks"]["nav_entry"] = {"heading_focused": True}
+        page.get_by_role("button", name="Settings", exact=True).click()
+        page.get_by_role("navigation", name="Settings sections").get_by_role("button", name="Usage & spend").click()
+        expect(page.get_by_role("heading", name="Usage & spend", exact=True)).to_be_visible()
+        report["checks"]["nav_entry"] = {"settings_section_visible": True}
         browser.close()
     report["page_errors"] = errors
     assert not errors, errors
