@@ -33,6 +33,7 @@ import { ActivityPage } from "./activity/ActivityPage";
 import { ReliabilityPanel } from "./panels/Reliability";
 import { Conversation } from "./conversation/Conversation";
 import { isReview } from "./conversation/assistant";
+import { StoryPanel } from "./panels/Story";
 
 type Tab =
   | "summary"
@@ -44,7 +45,8 @@ type Tab =
   | "plan"
   | "timeline"
   | "search"
-  | "audit";
+  | "audit"
+  | "story";
 type Area =
   | "chat"
   | "jobs"
@@ -67,6 +69,7 @@ const TABS: Tab[] = [
   "timeline",
   "search",
   "audit",
+  "story",
 ];
 function readRoute() {
   const q = new URLSearchParams(window.location.search);
@@ -531,6 +534,7 @@ export function App() {
                       { id: "dag", label: "Workflow" },
                       { id: "citations", label: "Evidence" },
                       { id: "hitl", label: "Decisions", count: open },
+                      { id: "story", label: "Story" },
                     ]}
                     trailing={
                       <details ref={more} className="more-menu">
@@ -657,6 +661,7 @@ export function App() {
                     />
                   )}
                   {route.tab === "audit" && <CompletionPanel jobId={jobId!} />}
+                  {route.tab === "story" && <StoryPanel jobId={jobId!} />}
                 </div>
               </>
             )}

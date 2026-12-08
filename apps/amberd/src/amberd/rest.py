@@ -44,7 +44,7 @@ from amber_harness.engine import Engine
 from mcp.server import MCPServer
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response, StreamingResponse
+from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from amberd.connectors import ConnectorError, ConnectorService
@@ -1241,6 +1241,20 @@ class Api:
         return Response(render_markdown(proof), media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="audit_{job_id}.md"'})
 
+    async def job_story(self, request: Request) -> Response:
+        """Judge-readable story (amber_harness.story): typed timeline by simulated day; ``?format=html`` = offline page."""
+        from amber_harness.story import build_story, render_html
+
+        job_id = request.path_params["job_id"]
+        await self._require_job(job_id)
+        path = self.engine.store.path
+        if path == ":memory:":
+            return JSONResponse({"error": {"code": "UNAVAILABLE", "message": "in-memory store has no story"}}, status_code=503)
+        story = await asyncio.to_thread(build_story, path, job_id)
+        if (request.query_params.get("format") or "json").lower() == "html":
+            return HTMLResponse(render_html(story))
+        return JSONResponse(json.loads(json.dumps(story, default=str)))
+
     # -- job composer: the registered create_procurement_job tool is the only write path
     async def ws_create_job(self, request: Request) -> Response:
         return await self.create_job(await _body(request), request)
@@ -1518,6 +1532,7 @@ def build_api(engine: Engine, server: MCPServer, *, economics_dir: str | Path | 
         Route("/jobs/{job_id}/reliability", api.reliability),
         Route("/jobs/{job_id}/incidents/{incident_id}/ack", api.acknowledge_incident, methods=["POST"]),
         Route("/jobs/{job_id}/audit-export", api.ws_audit_export),
+        Route("/jobs/{job_id}/story", api.job_story),
     ]
     app = Starlette(routes=routes, exception_handlers={EngineError: _engine_error})
     app.state.api = api
