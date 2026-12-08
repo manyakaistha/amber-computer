@@ -18,6 +18,14 @@ counts the same tokens from three places and reports all three with their basis 
 Imputed $ = cli_stdout tokens priced at the LiteLLM list snapshot in USAGE_SOURCES.md (or ``--prices``). It is a list-
 price figure for a subscription run, never a bill. CLI-reported $ is Claude's own ``total_cost_usd``, kept beside it.
 
+The ONE metered run (docs/production/LIVE_RUNS.md, "The one billed run"): ``--billed-key-file PATH`` allows matrix rows
+``{provider: anthropic, model: claude-sonnet-5-5}`` (Amber's metered Anthropic provider) and refuses every CLI row in the
+same invocation. The key is read from the file in this process only, handed to the children of that run through their
+environment, redacted from everything the runner writes, and checked for in every output file. ``--max-usd-billed``
+(default 2.00) stops new runs once exceeded; ``--repeats`` > 1 is refused. The result gets a "Billed run" section:
+tokens from the API ``usage`` as recorded in spans with ``basis=billed``, ``billed_usd`` at this file's price table, the
+span totals and the difference.
+
 Scenarios:
   heldout  the 8 frozen unfamiliar-goal goals of evals/test_e7_adaptive_planning.py, planned by the live model through
            the real adaptive pipeline (plan_adaptive -> create_job -> submit_plan), checked with the e7 assertions, then
@@ -61,6 +69,15 @@ API_KEY_VARS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "CODEX_API_KEY", "GROQ_AP
 # running inside Claude Code): removed from this process so no specialist or daemon child inherits them either. The
 # CLI provider strips them from every CLI call anyway (cli_providers._STRIPPED_ENV).
 DROPPED_VARS = ("ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")
+# A billed run: the key goes only to the Anthropic API. An inherited ANTHROPIC_BASE_URL (a proxy, a pool) would receive it,
+# so it is removed; the only way to set a base URL is --billed-base-url, and that must be a loopback address (the test stub).
+BILLED_PROVIDER = "anthropic"
+BILLED_MODEL = "claude-sonnet-5-5"
+DEFAULT_MAX_USD_BILLED = 2.00
+KEY_ENV = "ANTHROPIC_API_KEY"
+BASE_URL_ENV = "ANTHROPIC_BASE_URL"
+MIN_KEY_LEN = 8  # redaction replaces every occurrence of the key: a very short value would mangle unrelated text
+REDACTED = "[REDACTED-API-KEY]"
 SCENARIOS = ("demo", "heldout")
 PORT_RANGE = range(20000, 20100)
 TERMINAL = {"SUCCEEDED", "FAILED", "CANCELLED"}
@@ -96,14 +113,20 @@ class MatrixRow:
     def label(self) -> str:
         return f"{self.provider}:{self.model}" + (f"@{self.effort}" if self.effort else "")
 
+    @property
+    def billed(self) -> bool:
+        return self.provider == BILLED_PROVIDER
+
 
 class MatrixError(ValueError):
     pass
 
 
-def parse_matrix(text: str, prices: dict[str, dict[str, float | None]]) -> list[MatrixRow]:
+def parse_matrix(text: str, prices: dict[str, dict[str, float | None]], *, billed: bool = False) -> list[MatrixRow]:
     """``runs:`` (or a bare list) of {provider, model, effort?}. Refuses unknown providers, a codex row without a valid
-    effort, effort on a claude row, duplicates, and any model with no price (an unpriced run would report $0)."""
+    effort, effort on a claude row, duplicates, and any model with no price (an unpriced run would report $0).
+    ``billed=True`` (``--billed-key-file``) is the metered mode: only ``{anthropic, claude-sonnet-5-5}`` rows, no CLI rows.
+    Without it an ``anthropic`` row is refused (the subscription-only rule stays)."""
     data = yaml.safe_load(text)
     items = data.get("runs") if isinstance(data, dict) else data
     if not isinstance(items, list) or not items:
@@ -116,8 +139,17 @@ def parse_matrix(text: str, prices: dict[str, dict[str, float | None]]) -> list[
         if unknown:
             raise MatrixError(f"row {i}: unknown keys {sorted(unknown)}")
         provider, model, effort = it.get("provider"), it.get("model"), it.get("effort")
-        if provider not in PROVIDERS:
-            raise MatrixError(f"row {i}: provider must be one of {PROVIDERS}, got {provider!r}")
+        if billed:
+            if provider != BILLED_PROVIDER:
+                raise MatrixError(f"row {i}: with --billed-key-file only provider {BILLED_PROVIDER!r} rows run, so the paid "
+                                  f"run is isolated; CLI row {provider!r} is refused (run it in a separate invocation)")
+            if model != BILLED_MODEL:
+                raise MatrixError(f"row {i}: a billed row must be model {BILLED_MODEL!r}, got {model!r}")
+            if effort is not None:
+                raise MatrixError(f"row {i}: effort does not apply to a billed {BILLED_PROVIDER} row")
+        elif provider not in PROVIDERS:
+            hint = f" ({BILLED_PROVIDER!r} rows need --billed-key-file)" if provider == BILLED_PROVIDER else ""
+            raise MatrixError(f"row {i}: provider must be one of {PROVIDERS}, got {provider!r}{hint}")
         if not isinstance(model, str) or not model.strip():
             raise MatrixError(f"row {i}: model is required")
         if provider == "codex_cli":
@@ -307,6 +339,116 @@ def diff(a: dict[str, Any], b: dict[str, Any] | None) -> dict[str, int] | None:
                                                              "cache_write_tokens", "output_tokens", "total_tokens")}
 
 
+def billed_totals(db: Path, job_ids: list[str] | None, prices: dict[str, dict[str, float | None]],
+                  default_model: str) -> dict[str, Any]:
+    """Tokens of every live span whose ``basis`` is ``billed`` (what the Anthropic API reported in ``usage``, as Amber
+    recorded it: harness LLM spans and specialist usage on MCP_CALL spans), by model, and ``billed_usd`` = those tokens
+    at THIS runner's price table (not the span's own cost). Live spans of any other basis are counted apart, never priced."""
+    keys = ("input_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_1h_tokens", "output_tokens")
+    by_model: dict[str, dict[str, int]] = {}
+    other = {"spans": 0, "bases": [], "tokens": 0}
+    out: dict[str, Any] = {"spans": 0, "calls": 0, "replay_spans": 0}
+
+    def take(models: dict[str, dict[str, int]], basis: Any, calls: int) -> None:
+        if basis == "replay":  # served from the replay cache: no API call, no spend; counted so the run can say so
+            out["replay_spans"] += 1
+            return
+        if basis != "billed":
+            other["spans"] += 1
+            other["tokens"] += sum(int(t.get(k) or 0) for t in models.values() for k in
+                                   ("input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens"))
+            if basis not in other["bases"]:
+                other["bases"].append(basis)
+            return
+        out["spans"] += 1
+        out["calls"] += calls
+        for model, t in models.items():
+            into = by_model.setdefault(model, dict.fromkeys(keys, 0))
+            for k in keys:
+                into[k] += int(t.get(k) or 0)
+
+    if db.is_file():
+        where, args = ("", ()) if not job_ids else (f" AND trace_id IN ({','.join('?' * len(job_ids))})", tuple(job_ids))
+        with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as c:
+            for model, inp, cr, cw, outp, attrs in c.execute(
+                    "SELECT model,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,attrs FROM telemetry_spans"
+                    " WHERE span_kind='LLM'" + where, args):
+                a = json.loads(attrs or "{}")
+                own = {"input_tokens": inp or 0, "cache_read_tokens": cr or 0, "cache_write_tokens": cw or 0,
+                       "cache_write_1h_tokens": a.get("cache_write_1h_tokens") or 0, "output_tokens": outp or 0}
+                take(a.get("by_model") or {model or default_model: own}, a.get("basis"), int(a.get("llm_calls") or 1))
+            for (attrs,) in c.execute("SELECT attrs FROM telemetry_spans WHERE span_kind='MCP_CALL'" + where, args):
+                u = json.loads(attrs or "{}").get("specialist_usage") or {}
+                if not u.get("llm_calls"):
+                    continue
+                if u.get("replay"):
+                    out["replay_spans"] += 1
+                    continue
+                own = {k: u.get(k) or 0 for k in keys}
+                models = u.get("models") or []
+                take(u.get("by_model") or {(models[0] if models else default_model): own}, u.get("basis"), int(u["llm_calls"]))
+    totals = dict.fromkeys(keys, 0)
+    for t in by_model.values():
+        for k in keys:
+            totals[k] += t[k]
+    unpriced = sorted(m for m in by_model if m not in prices)
+    usd = None if unpriced else round(sum(impute_usd(t, prices[m]) for m, t in by_model.items()), 8)
+    return {**out, "tokens": totals, "by_model": by_model, "billed_usd": usd, "unpriced_models": unpriced,
+            "non_billed_live_spans": other}
+
+
+# ============================================================================================== the key, never leaked
+def read_billed_key(path: str) -> str:
+    """The key, from the file, whole-file stripped. Errors name the path only, never any content."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise MatrixError(f"--billed-key-file {path}: cannot read ({type(exc).__name__})") from None
+    key = text.strip()
+    if len(key) < MIN_KEY_LEN or any(ch.isspace() for ch in key):
+        raise MatrixError(f"--billed-key-file {path}: expected one whitespace-free key of at least {MIN_KEY_LEN} characters")
+    return key
+
+
+def check_loopback_url(url: str) -> str:
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    if u.scheme != "http" or u.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        raise MatrixError("--billed-base-url must be an http loopback URL (the offline test stub); the real run uses none")
+    return url.rstrip("/")
+
+
+def redact(text: str, secret: str | None) -> str:
+    return text.replace(secret, REDACTED) if secret else text
+
+
+_SECRET: list[str | None] = [None]  # the billed key, for clip() only; set in main(), never written anywhere
+
+
+def clip(text: str, n: int) -> str:
+    """Redact the billed key, THEN truncate: a key straddling the cut must not leave a readable prefix."""
+    return redact(text, _SECRET[0])[:n]
+
+
+def scrub_tree(root: Path, secret: str) -> list[str]:
+    """Defence in depth: overwrite any occurrence of the key under ``root`` (same length, so databases stay valid).
+    Returns the files that had to be scrubbed (should be empty: nothing is meant to write the key anywhere)."""
+    needle, fill = secret.encode(), b"X" * len(secret.encode())
+    hit = []
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not p.is_symlink():
+            data = p.read_bytes()
+            if needle in data:
+                p.write_bytes(data.replace(needle, fill))
+                hit.append(str(p))
+    return hit
+
+
+def leak_scan(root: Path, secret: str) -> list[str]:
+    needle = secret.encode()
+    return [str(p) for p in sorted(root.rglob("*")) if p.is_file() and not p.is_symlink() and needle in p.read_bytes()]
+
+
 # ==================================================================================================== cross-check
 def cross_check(row: MatrixRow, log: dict[str, Any], *, codex_home: str | None,
                 run_window: tuple[float, float] | None = None) -> dict[str, Any]:
@@ -420,10 +562,13 @@ def heldout_check(name: str, res: Any, first_open_triggers: list[str]) -> bool:
     raise KeyError(name)
 
 
-def make_llm(row: MatrixRow, replay_dir: Path, codex_home: str | None) -> Any:
+def make_llm(row: MatrixRow, replay_dir: Path, codex_home: str | None, api_key: str | None = None) -> Any:
     from amber_harness.llm import RoutedStructuredLLM
     from amber_specialist_common.cli_providers import cli_llm
-    from amber_specialist_common.llm import ReplayCache
+    from amber_specialist_common.llm import AnthropicStructuredLLM, ReplayCache
+    if row.billed:  # in-process (held-out): the key goes to the client object only, never into this process's environment
+        return RoutedStructuredLLM([AnthropicStructuredLLM(model=row.model, cache=ReplayCache(replay_dir), api_key=api_key,
+                                                           record=True)])
     kw: dict[str, Any] = {"model": row.model, "cache": ReplayCache(replay_dir), "record": True}
     if row.provider == "codex_cli":
         kw.update(effort=row.effort, codex_home=codex_home)
@@ -431,14 +576,14 @@ def make_llm(row: MatrixRow, replay_dir: Path, codex_home: str | None) -> Any:
 
 
 async def run_heldout(row: MatrixRow, name: str, run_dir: Path, replay_dir: Path, codex_home: str | None,
-                      max_rounds: int = 8) -> dict[str, Any]:
+                      max_rounds: int = 8, api_key: str | None = None) -> dict[str, Any]:
     sys.path.insert(0, str(ROOT / "evals"))
     from amber_harness.planner.adaptive import plan_adaptive
     from held_out import harness, scenarios
     from held_out.support import SERVERS, Identity, World
 
     goal, spec, profile, evidence, _ = scenarios.SCENARIOS[name]
-    ident, router = Identity(), make_llm(row, replay_dir, codex_home)
+    ident, router = Identity(), make_llm(row, replay_dir, codex_home, api_key)
     w = World(run_dir / "world")
     await w.engine.start()
     try:
@@ -462,11 +607,11 @@ async def run_heldout(row: MatrixRow, name: str, run_dir: Path, replay_dir: Path
         try:
             approvals, rounds = await _drive(w, job, max_rounds)
         except Exception as exc:  # noqa: BLE001 - the planning result above stands; say why driving stopped
-            drive_error = f"{type(exc).__name__}: {exc}"[:400]
+            drive_error = clip(f"{type(exc).__name__}: {exc}", 400)
         st = await w.engine.job_state(job)
         return {"job_ids": [job], "store": str(run_dir / "world" / "harness.db"), "outcome": res.outcome,
                 "passed": passed, "expected": HELDOUT_EXPECT[name], "errors": res.errors[:4],
-                "detail": str(res.detail or "")[:300], "missing_capabilities": list(res.missing_capabilities or []),
+                "detail": clip(str(res.detail or ""), 300), "missing_capabilities": list(res.missing_capabilities or []),
                 "unauthorized_capabilities": list(res.unauthorized_capabilities or []),
                 "missing_fields": list(res.missing_fields or []),
                 "first_open_tickets": first, "final_status": st["status"],
@@ -523,7 +668,8 @@ def run_demo(row: MatrixRow, run_dir: Path) -> dict[str, Any]:
     import reliability_demo as rd
     import test_wave2_procurement_e2e as w2
 
-    extra = ("AMBER_CLI_USAGE_LOG", "AMBER_CLI_KEEP_TRANSCRIPTS", "AMBER_CLI_CWD_ROOT")
+    # ANTHROPIC_BASE_URL: only ever set (by the runner) for the offline stub; ANTHROPIC_API_KEY is already in the list.
+    extra = ("AMBER_CLI_USAGE_LOG", "AMBER_CLI_KEEP_TRANSCRIPTS", "AMBER_CLI_CWD_ROOT", "AMBER_ANTHROPIC_MODEL", BASE_URL_ENV)
     w2.LIVE_SPECIALIST_VARS = tuple(dict.fromkeys((*w2.LIVE_SPECIALIST_VARS, *extra)))  # this process only
     path = run_dir / "demo"
     path.mkdir(parents=True)
@@ -541,7 +687,7 @@ def run_demo(row: MatrixRow, run_dir: Path) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - the demo's own check failures are a run result, not a crash
         while isinstance(exc, BaseExceptionGroup) and exc.exceptions:  # a TaskGroup failure: report the real cause
             exc = exc.exceptions[0]
-        result["error"] = f"{type(exc).__name__}: {exc}"[:600]
+        result["error"] = clip(f"{type(exc).__name__}: {exc}", 600)
     harness_db = path / "harness.db"
     final = None
     job_ids: list[str] = []
@@ -576,6 +722,33 @@ class Runner:
     run_env: dict[str, str] = field(default_factory=dict)  # timeouts / concurrency applied to every run
     runs: list[dict[str, Any]] = field(default_factory=list)
     imputed_so_far: float = 0.0
+    billed_key: str | None = field(default=None, repr=False)  # the metered key: this process's memory and the run's children only
+    billed_base_url: str | None = None  # loopback stub URL for the offline test; None for the real run
+    max_usd_billed: float | None = None
+    billed_so_far: float = 0.0
+    scrubbed: list[str] = field(default_factory=list)
+
+    def child_env(self, plan: RunPlan, run_dir: Path, replay_dir: Path, log_path: Path, cwd_root: Path) -> dict[str, str | None]:
+        """The environment of one run: set while the run's children start (they inherit it) and restored afterwards."""
+        row = plan.row
+        env: dict[str, str | None] = {
+            "AMBER_LLM_REPLAY_DIR": str(replay_dir), "AMBER_LLM_RECORD": "1", "AMBER_CLI_USAGE_LOG": str(log_path),
+            "AMBER_CLI_KEEP_TRANSCRIPTS": "1", "AMBER_CLI_CWD_ROOT": str(cwd_root),
+            "AMBER_LLM_PROVIDERS": row.provider, **self.run_env}
+        if row.billed:
+            env["AMBER_ANTHROPIC_MODEL"] = row.model
+            env[BASE_URL_ENV] = self.billed_base_url  # None unsets any inherited value: the key never goes to a proxy
+            if plan.scenario == "demo":  # amberd + specialist servers read the key from their environment
+                env[KEY_ENV] = self.billed_key
+        elif row.provider == "claude_code":
+            env["AMBER_CLAUDE_MODEL"] = row.model
+        else:
+            env.update(AMBER_CODEX_MODEL=row.model, AMBER_CODEX_EFFORT=row.effort or "low", AMBER_CODEX_HOME=self.codex_home)
+        if plan.scenario == "demo":
+            extractor = "claude" if row.billed else row.provider  # the specialists name the metered Anthropic client "claude"
+            env.update(AMBER_E2E_LIVE="1", AMBER_QUOTE_EXTRACTOR=extractor, AMBER_SPEC_EXTRACTOR=extractor,
+                       AMBER_PARAM_MAPPER=extractor)
+        return env
 
     def run_one(self, plan: RunPlan, idx: int) -> dict[str, Any]:
         row = plan.row
@@ -585,16 +758,7 @@ class Runner:
         replay_dir.mkdir(parents=True)
         cwd_root = Path(tempfile.mkdtemp(prefix="amblr-"))
         assert not any(replay_dir.iterdir()), "replay dir must start empty"
-        env = {"AMBER_LLM_REPLAY_DIR": str(replay_dir), "AMBER_LLM_RECORD": "1", "AMBER_CLI_USAGE_LOG": str(log_path),
-               "AMBER_CLI_KEEP_TRANSCRIPTS": "1", "AMBER_CLI_CWD_ROOT": str(cwd_root),
-               "AMBER_LLM_PROVIDERS": row.provider, **self.run_env}
-        if row.provider == "claude_code":
-            env["AMBER_CLAUDE_MODEL"] = row.model
-        else:
-            env.update(AMBER_CODEX_MODEL=row.model, AMBER_CODEX_EFFORT=row.effort or "low", AMBER_CODEX_HOME=self.codex_home)
-        if plan.scenario == "demo":
-            env.update(AMBER_E2E_LIVE="1", AMBER_QUOTE_EXTRACTOR=row.provider, AMBER_SPEC_EXTRACTOR=row.provider,
-                       AMBER_PARAM_MAPPER=row.provider)
+        env = self.child_env(plan, run_dir, replay_dir, log_path, cwd_root)
         started_at = datetime.now(UTC).isoformat()
         t_start = time.time()
         t0 = time.perf_counter()
@@ -603,11 +767,14 @@ class Runner:
                 if plan.scenario == "demo":
                     res = run_demo(row, run_dir)
                 else:
-                    res = asyncio.run(run_heldout(row, plan.scenario.split(":", 1)[1], run_dir, replay_dir, self.codex_home))
+                    res = asyncio.run(run_heldout(row, plan.scenario.split(":", 1)[1], run_dir, replay_dir, self.codex_home,
+                                                  api_key=self.billed_key if row.billed else None))
             except Exception as exc:  # noqa: BLE001 - a harness failure is recorded, the matrix continues
                 res = {"job_ids": [], "store": None, "outcome": "HARNESS_ERROR", "passed": False,
-                       "errors": [f"{type(exc).__name__}: {exc}"[:600]], "final_status": None}
+                       "errors": [clip(f"{type(exc).__name__}: {exc}", 600)], "final_status": None}
         wall_s = round(time.perf_counter() - t0, 3)
+        if row.billed:
+            return self.billed_record(plan, rid, run_dir, res, started_at, wall_s)
         log = read_usage_log(log_path)
         spans = span_totals(Path(res["store"]), res["job_ids"] or None) if res.get("store") else span_totals(Path("-"))
         cc = cross_check(row, log, codex_home=self.codex_home, run_window=(t_start, time.time()))
@@ -636,8 +803,61 @@ class Runner:
         rec["diff_spans_minus_stdout"] = diff(spans, {**log["tokens"], "calls": log["calls"]})
         return rec
 
+    def billed_record(self, plan: RunPlan, rid: str, run_dir: Path, res: dict[str, Any], started_at: str,
+                      wall_s: float) -> dict[str, Any]:
+        """A metered run's record. Tokens are the API ``usage`` as Amber recorded it in spans with basis=billed; there is no
+        CLI stdout or transcript for this row. Nothing here or in the run dir may contain the key (redacted, then scanned)."""
+        row = plan.row
+        store = Path(res["store"]) if res.get("store") else Path("-")
+        jobs = res["job_ids"] or None
+        spans = span_totals(store, jobs)
+        billed = billed_totals(store, jobs, self.prices, row.model)
+        usd = billed["billed_usd"]
+        span_usd = spans["span_cost_usd"]
+        self.billed_so_far += max(usd or 0.0, span_usd)  # the cap counts the larger figure: it must not undercount spend
+        t = billed["tokens"]
+        rec = {
+            "run_id": rid, "provider": row.provider, "model": row.model, "effort": None, "scenario": plan.scenario,
+            "repeat": plan.repeat, "started_at": started_at, "wall_s": wall_s, **res, "billed_run": True,
+            "billed": {"basis": "API usage as recorded in telemetry_spans with basis=billed, priced at " + self.price_source,
+                       "calls": billed["calls"], "spans": billed["spans"], "tokens": t, "by_model": billed["by_model"],
+                       "billed_usd": usd, "unpriced_models": billed["unpriced_models"],
+                       "non_billed_live_spans": billed["non_billed_live_spans"]},
+            "spans": {"basis": "telemetry_spans in the run's Amber store", **spans},
+            "span_cost_usd": span_usd,
+            "billed_usd_minus_span_cost_usd": None if usd is None else round(usd - span_usd, 8),
+            "diff_spans_minus_billed_tokens": {
+                "input_tokens": spans["input_tokens"] - t["input_tokens"],
+                "cache_read_tokens": spans["cache_read_tokens"] - t["cache_read_tokens"],
+                "cache_write_tokens": spans["cache_write_tokens"] - t["cache_write_tokens"],
+                "output_tokens": spans["output_tokens"] - t["output_tokens"]},
+            "replay": {"dir_empty_at_start": True, "hits": billed["replay_spans"],
+                       "check": "PASS" if billed["replay_spans"] == 0 else
+                       f"NOTE: {billed['replay_spans']} replay spans (answered from this run's own cache, no API call)"},
+        }
+        if self.billed_key:
+            rec = json.loads(redact(json.dumps(rec, default=str), self.billed_key))
+            self.scrubbed += scrub_tree(run_dir, self.billed_key)
+        return rec
+
+    def billed_stop(self, plan: RunPlan, idx: int) -> bool:
+        """The hard spend cap, checked before each run starts (a run in progress is not interrupted)."""
+        if not plan.row.billed:
+            return False
+        why = None
+        if self.max_usd_billed is not None and self.billed_so_far > self.max_usd_billed:
+            why = f"--max-usd-billed {self.max_usd_billed:.2f} exceeded (billed so far ${self.billed_so_far:.6f})"
+        elif any(r.get("billed", {}).get("unpriced_models") for r in self.runs):
+            why = "an earlier billed run used an unpriced model (spend unknown)"
+        if why:
+            self.runs.append({"run_id": f"{idx:03d}-skipped", "provider": plan.row.provider, "model": plan.row.model,
+                              "effort": None, "scenario": plan.scenario, "repeat": plan.repeat, "skipped": why})
+        return why is not None
+
     def run_all(self, plans: list[RunPlan]) -> None:
         for i, plan in enumerate(plans, 1):
+            if self.billed_stop(plan, i):
+                continue
             if any(r.get("imputed_usd", {}).get("unpriced_models") for r in self.runs):
                 self.runs.append({"run_id": f"{i:03d}-skipped", "provider": plan.row.provider, "model": plan.row.model,
                                   "effort": plan.row.effort, "scenario": plan.scenario, "repeat": plan.repeat,
@@ -654,6 +874,12 @@ class Runner:
             # saved as each run ends, so a killed runner (out of memory, Ctrl-C) loses at most the run in progress
             with (self.out / "runs.partial.jsonl").open("a") as f:
                 f.write(json.dumps(rec, default=str) + "\n")
+            if rec.get("billed_run"):
+                b = rec["billed"]
+                sys.stderr.write(f"[{i}/{len(plans)}] {rec['run_id']}: passed={rec['passed']} billed_calls={b['calls']} "
+                                 f"tokens={sum(b['tokens'].values()) - b['tokens']['cache_write_1h_tokens']}"
+                                 f" billed_usd={b['billed_usd']} spans_usd={rec['span_cost_usd']} wall={rec['wall_s']}s\n")
+                continue
             cost_label = "unpriced" if rec["imputed_usd"]["usd"] is None else f"${rec['imputed_usd']['usd']:.6f}"
             sys.stderr.write(f"[{i}/{len(plans)}] {rec['run_id']}: passed={rec['passed']} calls={rec['cli_stdout']['calls']}"
                              f" tokens={rec['cli_stdout']['tokens']['total_tokens']} imputed={cost_label}"
@@ -671,7 +897,7 @@ def aggregate(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Per model (and effort): runs, pass rate, mean/min/max tokens by type, imputed and CLI-reported $, wall time."""
     groups: dict[tuple[str, str, str | None, str], list[dict[str, Any]]] = {}
     for r in runs:
-        if "skipped" in r:
+        if "skipped" in r or r.get("billed_run"):  # a billed run has its own section (render_billed), not CLI averages
             continue
         kind = r["scenario"].split(":", 1)[0]  # demo and held-out runs are never averaged together
         groups.setdefault((r["provider"], r["model"], r.get("effort"), kind), []).append(r)
@@ -723,7 +949,63 @@ def render_md(meta: dict[str, Any], summary: list[dict[str, Any]], runs: list[di
               f"| wall time per run, s | {_fmt(s['wall_s'])} |",
               f"| replay hits (must be 0) | {s['replay_hits']} |",
               f"| runs whose transcripts were all found | {s['transcripts_found_runs']}/{s['runs']} |", ""]
-    L += ["## Per run: three counts of the same tokens", "",
+    cli_runs = [r for r in runs if not r.get("billed_run") and not (r.get("skipped") and r.get("provider") == BILLED_PROVIDER)]
+    if cli_runs:
+        L += render_cli_table(cli_runs)
+    if len(cli_runs) != len(runs):
+        L += render_billed(meta, [r for r in runs if r not in cli_runs])
+    return "\n".join(L)
+
+
+def render_billed(meta: dict[str, Any], runs: list[dict[str, Any]]) -> list[str]:
+    """The "Billed run" section: tokens from the API usage as Amber recorded it (basis=billed), priced at the runner's
+    table, beside Amber's own span totals and the difference."""
+    cap = meta.get("max_usd_billed")
+    L = ["## Billed run", "",
+         f"Metered Anthropic API run. Hard cap `--max-usd-billed` ${cap:.2f}, checked before each run starts (a run already "
+         "started is not interrupted); repeats are refused for billed rows. **Tokens** are the API responses' `usage` "
+         "(input = uncached, cache read, cache write with its 1-hour share, output) as recorded in Amber's `telemetry_spans` "
+         "with `basis=billed`. **billed_usd** = those tokens × the runner's price table (" + meta["price_source"] + "). "
+         "**span cost** = the `cost_usd` Amber itself wrote on the same spans (config/pricing.yaml). "
+         "**difference** = billed_usd − span cost.", ""]
+    for r in runs:
+        if r.get("skipped"):
+            L += [f"- `{r['run_id']}` SKIPPED: {r['skipped']}", ""]
+            continue
+        b, sp = r["billed"], r["spans"]
+        t = b["tokens"]
+        usd = b["billed_usd"]
+        diff_usd = r["billed_usd_minus_span_cost_usd"]
+        non = b["non_billed_live_spans"]
+        L += [f"### `{r['run_id']}` — {r['outcome']}, passed={r['passed']}, final status {r['final_status']}", "",
+              "| measure | value |", "|---|---|",
+              f"| model calls (billed spans) | {b['calls']} in {b['spans']} spans |",
+              f"| input tokens (uncached) | {t['input_tokens']:,} |",
+              f"| cache read tokens | {t['cache_read_tokens']:,} |",
+              f"| cache write tokens | {t['cache_write_tokens']:,} (of which 1-hour: {t['cache_write_1h_tokens']:,}) |",
+              f"| output tokens | {t['output_tokens']:,} |",
+              f"| **billed_usd** | {'UNPRICED (' + ', '.join(b['unpriced_models']) + ')' if usd is None else f'${usd:.6f}'} |",
+              f"| span totals: calls / input / cache read / cache write / output | {sp['calls']} / {sp['input_tokens']:,} / "
+              f"{sp['cache_read_tokens']:,} / {sp['cache_write_tokens']:,} / {sp['output_tokens']:,} |",
+              f"| span cost (Amber's `cost_usd`) | ${r['span_cost_usd']:.6f} ({sp['unpriced_calls']} unpriced calls) |",
+              f"| **difference** (billed_usd − span cost) | {'n/a' if diff_usd is None else f'${diff_usd:+.6f}'} |",
+              f"| token difference, spans − billed (input / read / write / output) | "
+              + " / ".join(f"{v:+d}" for v in r["diff_spans_minus_billed_tokens"].values()) + " |",
+              f"| replay spans (no API call; must be 0 unless a specialist restarted) | {r['replay']['hits']} |",
+              f"| live spans NOT basis=billed | {non['spans']} ({', '.join(map(str, non['bases'])) or 'none'}; {non['tokens']:,} tokens, unpriced here) |",
+              f"| wall time, s | {r['wall_s']} |", ""]
+    spent = meta.get("billed_usd_total")
+    L += [f"Billed total this invocation: {'n/a' if spent is None else f'${spent:.6f}'} (cap ${cap:.2f}).", ""]
+    scan = meta.get("key_leak_scan")
+    if scan is not None:
+        L += [f"Key leak check: the key value was searched for in every file under the output directory "
+              f"({scan['files_scanned']} files): {len(scan['hits'])} hits; {len(scan['scrubbed_during_run'])} files needed scrubbing "
+              "during the run.", ""]
+    return L
+
+
+def render_cli_table(runs: list[dict[str, Any]]) -> list[str]:
+    L = ["## Per run: three counts of the same tokens", "",
           ("spans = Amber's telemetry_spans; stdout = CLI stdout usage; transcript = the CLI's transcript files for each "
           "call's cwd. diff = first minus second, per token type (calls / input / cache read / cache write / output)."), "",
           ("| run | outcome | passed | final status | calls | total tokens (stdout) | imputed $ | reported $ | transcripts |"
@@ -744,7 +1026,7 @@ def render_md(meta: dict[str, Any], summary: list[dict[str, Any]], runs: list[di
                  f"{d(r['diff_spans_minus_transcripts'])} | {d(r['diff_stdout_minus_transcripts'])} | {r['wall_s']} |")
     L += ["", ("Spans for each run are kept in that run's Amber store (`store` in results.json). Replay hits are recorded "
           "and shown, not folded into pass/fail. `--max-usd-imputed` is checked between runs, not inside one."), ""]
-    return "\n".join(L)
+    return L
 
 
 # ============================================================================================================== main
@@ -780,18 +1062,41 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--specialist-timeout-s", type=float, default=900.0,
                     help="demo: amberd's per-call timeout to each specialist (servers.yaml timeout_s)")
     ap.add_argument("--dry-run", action="store_true", help="validate the matrix and print the plan; call nothing")
+    ap.add_argument("--billed-key-file", metavar="PATH",
+                    help="THE metered run: file holding an Anthropic API key. Allows only anthropic rows with model "
+                         f"{BILLED_MODEL} (and refuses CLI rows in the same invocation). The key is read here, handed "
+                         "to this run's children through their environment and never written anywhere")
+    ap.add_argument("--max-usd-billed", type=float, default=DEFAULT_MAX_USD_BILLED,
+                    help=f"billed rows: stop starting runs once billed spend exceeds this (default {DEFAULT_MAX_USD_BILLED:.2f})")
+    ap.add_argument("--billed-base-url", metavar="URL",
+                    help="TEST ONLY: send billed requests to this loopback http URL (an offline stub) instead of Anthropic")
     a = ap.parse_args(argv)
 
     if set_keys := [k for k in API_KEY_VARS if os.environ.get(k)]:
-        ap.error(f"refusing to run with metered API credentials in the environment: {set_keys} (unset them)")
+        ap.error(f"refusing to run with metered API credentials in the environment: {set_keys} (unset them; a billed run "
+                 "takes its key only from --billed-key-file)")
+    if a.billed_base_url and not a.billed_key_file:
+        ap.error("--billed-base-url needs --billed-key-file")
+    if not (a.max_usd_billed > 0):
+        ap.error("--max-usd-billed must be > 0")
     dropped = [k for k in DROPPED_VARS if k in os.environ]
     for k in dropped:
         os.environ.pop(k)
-    prices, price_source = load_prices(a.prices)
+    billed_key = base_url = None
     try:
-        rows = parse_matrix(Path(a.matrix).read_text(), prices)
+        if a.billed_key_file:
+            billed_key = read_billed_key(a.billed_key_file)
+            base_url = check_loopback_url(a.billed_base_url) if a.billed_base_url else None
+        prices, price_source = load_prices(a.prices)
+        rows = parse_matrix(Path(a.matrix).read_text(), prices, billed=bool(billed_key))
     except MatrixError as e:
         ap.error(str(e))
+    _SECRET[0] = billed_key
+    if billed_key and a.repeats > 1:
+        ap.error("--repeats must be 1 for billed rows: the one paid run is not repeated")
+    if billed_key:
+        dropped += [k for k in (BASE_URL_ENV,) if k in os.environ]
+        os.environ.pop(BASE_URL_ENV, None)  # an inherited proxy URL must never receive the key
     scenarios = [s.strip() for s in a.scenarios.split(",") if s.strip()]
     if not scenarios or set(scenarios) - set(SCENARIOS):
         ap.error(f"--scenarios must be a comma list of {SCENARIOS}")
@@ -827,7 +1132,10 @@ def main(argv: list[str] | None = None) -> int:
             "claude_config_dir": os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude"),
             "codex_home": a.codex_home, "run_env": run_env,
             "max_usd_imputed": a.max_usd_imputed, "env_vars_dropped": dropped}
-    runner = Runner(out, prices, a.codex_home, a.max_usd_imputed, price_source, run_env)
+    if billed_key:  # the key FILE path is recorded for provenance; the key itself is never an attribute of anything written
+        meta.update(billed_key_file=a.billed_key_file, max_usd_billed=a.max_usd_billed, billed_base_url=base_url)
+    runner = Runner(out, prices, a.codex_home, a.max_usd_imputed, price_source, run_env, billed_key=billed_key,
+                    billed_base_url=base_url, max_usd_billed=a.max_usd_billed if billed_key else None)
     try:
         runner.run_all(plans)
     finally:
@@ -836,10 +1144,25 @@ def main(argv: list[str] | None = None) -> int:
         unpriced = any(r.get("imputed_usd", {}).get("unpriced_models") for r in runner.runs)
         meta["imputed_usd_total"] = None if unpriced else round(runner.imputed_so_far, 8)
         meta["imputed_usd_known_subtotal"] = round(runner.imputed_so_far, 8)
-        (out / "results.json").write_text(json.dumps({"meta": meta, "by_model": summary, "runs": runner.runs},
-                                                     indent=1, default=str) + "\n")
-        (out / "results.md").write_text(render_md(meta, summary, runner.runs))
+        if billed_key:
+            meta["billed_usd_total"] = round(runner.billed_so_far, 8)
+            leaked = scrub_tree(out, billed_key)  # nothing should have written the key; if anything did, overwrite it
+            meta["key_leak_scan"] = {"files_scanned": sum(1 for p in out.rglob("*") if p.is_file()), "hits": [],
+                                     "scrubbed_during_run": sorted({*runner.scrubbed, *leaked})}
+        results = json.dumps({"meta": meta, "by_model": summary, "runs": runner.runs}, indent=1, default=str) + "\n"
+        markdown = render_md(meta, summary, runner.runs)
+        (out / "results.json").write_text(redact(results, billed_key))
+        (out / "results.md").write_text(redact(markdown, billed_key))
+        if billed_key:  # last word: the output tree, results included, must not contain the key
+            if hits := leak_scan(out, billed_key):
+                sys.stderr.write(f"KEY LEAK: {len(hits)} output files held the key and were overwritten: {hits}\n")
+                scrub_tree(out, billed_key)
+                meta["key_leak_scan"]["hits"] = hits
+                (out / "results.json").write_text(redact(json.dumps({"meta": meta, "by_model": summary, "runs": runner.runs},
+                                                                    indent=1, default=str) + "\n", billed_key))
     sys.stderr.write(f"wrote {out / 'results.json'} and {out / 'results.md'}\n")
+    if billed_key and (meta["key_leak_scan"]["hits"] or meta["key_leak_scan"]["scrubbed_during_run"]):
+        return 3  # the key reached a file; it was overwritten, but that is a defect to fix before any real run
     return 0 if runner.runs and all(r.get("passed") for r in runner.runs if "skipped" not in r) else 1
 
 

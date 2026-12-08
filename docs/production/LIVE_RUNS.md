@@ -13,6 +13,7 @@ Options:
 - `--heldout a,b`: run only some of the 8 held-out goals.
 - `--dry-run`: validate the matrix and print the plan without calling anything.
 - `--prices FILE`: per-model price overrides (USD per 1M tokens).
+- `--billed-key-file PATH`, `--max-usd-billed USD`: the one metered run, below. Without `--billed-key-file` an `anthropic` row is refused and the no-API-key rule above applies unchanged.
 
 ## The matrix
 
@@ -127,6 +128,36 @@ How to read it:
   claude-sonnet-5-5 used `until_event` but wrote an unbounded wait and was rejected by the validator (7,484 tokens,
   $0.0353). Codex models were not rerun (usage limit).
 
+## The one billed run
+
+The owner makes exactly one metered run with an Anthropic API key that has a small budget. This is the only mode that uses a key.
+
+```
+uv run --all-packages python scripts/live_model_runs.py --matrix config/live_model_matrix_billed.yaml \
+    --scenarios demo --billed-key-file <PATH-TO-FILE-HOLDING-THE-KEY> --max-usd-billed 2 \
+    --out var/live_runs/billed-$(date +%Y%m%d-%H%M)
+```
+
+Before running it: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY` and `GROQ_API_KEY` must be unset (the runner still refuses to start if any is set; the key comes only from the file). Put the key alone in a file with mode 600, outside the repository.
+
+Rules, each covered by `evals/test_live_model_runs.py` (`-k billed`):
+
+- **Rows.** `--billed-key-file` allows only `{provider: anthropic, model: claude-sonnet-5-5}`, Amber's metered `anthropic` provider (`AMBER_LLM_PROVIDERS=anthropic` for amberd and the specialist servers; the extractors are set to `claude`). Any CLI row in the same invocation is refused, so the paid run is isolated.
+- **Key handling.** The runner reads the file once. It reaches the demo's child processes (amberd, the specialist servers, the connector servers) only through their environment, and only while the run is in progress; the held-out path hands it to the in-process client object instead. It is never in argv, never in `results.json`/`results.md`, and exception text and records are redacted before being written. After each run and at the end, every file under `--out` is searched for the key value; a hit is overwritten in place and the runner exits 3. `results.json` records the key file's path and `meta.key_leak_scan`, never the key.
+- **Base URL.** An inherited `ANTHROPIC_BASE_URL` is removed from the runner's environment, so the key can never be sent to a proxy. Only `--billed-base-url` (loopback `http://` only, test use) sets one.
+- **Cap.** `--max-usd-billed` defaults to 2.00 and must be above 0. It is checked before each run starts: once billed spend exceeds it, the remaining runs are written as skipped. A run already started is not interrupted, so a single run can overshoot it. **For the documented command (one demo run) the cap therefore bounds nothing**: the check happens once, at $0. The real bound on the spend is the budget of the key itself; set that to what you can lose. `--repeats` greater than 1 is refused for billed rows. The spend counted is the larger of `billed_usd` and the span cost.
+
+Result: `results.md` has a "Billed run" section. Its tokens are the API responses' `usage` (uncached input, cache read, cache write with its 1-hour share, output) as recorded in Amber's telemetry spans with `basis=billed`. It reports:
+
+- `billed_usd`: those tokens priced at this runner's price table (`LITELLM_PRICES`);
+- the span totals: Amber's own token sums and `cost_usd` (`config/pricing.yaml`) over the same run;
+- the difference: `billed_usd` minus span cost, and the token difference spans minus billed;
+- any live span whose basis is not `billed`, which is counted but never priced.
+
+`billed_usd` is a list-price figure computed from reported usage. It is not the invoice. Compare it with the console's usage for the key.
+
+Offline proof (no network, no real key): `evals/test_live_model_runs.py -k billed` points the real Anthropic SDK at a local stub server that returns canned `messages` responses with `usage`. The installed SDK (2.13.0) sends the key as `Authorization: Bearer <key>`, not as `x-api-key`; the tests check either header.
+
 ## Smoke run on the development Mac, 2026-12-08
 
 The evidence is in `live-runs-smoke-2026-12-08/`, produced by this command:
@@ -175,3 +206,11 @@ One risk for real models: the demo sets the bid-leveler's `failure_threshold` to
 ### Covered offline only
 
 `evals/test_live_model_runs.py` runs the whole loop against stub `claude`/`codex` executables that follow the documented formats. This covers the Claude token path, including cache read/write and the 1-hour share.
+
+### Billed run: NOT VERIFIED against the real API
+
+- **Auth header.** The task asked to prove the key reaches `x-api-key`. The installed SDK (2.13.0) sends it as `Authorization: Bearer <key>`, and the offline tests accept either. Whether the real API accepts that for this key is untested; if not, expect a rejected request with no spend.
+- No real key or real API call was used. Billed accounting was verified only against the local stub (canned `usage`).
+- The demo scenario with the stub: the specialist subprocesses sent the key and their usage became `basis=billed` spans, but the canned answers are not valid extractor output, so that demo run failed by design. A complete successful demo on the real model is untested.
+- Whether the real API's `usage` fields match what the SDK parser and Amber's spans read (cache write 1-hour share, cache reads) is untested.
+- Whether Amber's span cost and `billed_usd` agree on a real run is untested; the offline run agrees because both tables hold the same prices today.
