@@ -108,14 +108,15 @@ async def test_codex_real_turn_tokens_and_reasoning_then_replay(monkeypatch, tmp
     codex = llm("codex_cli", tmp_path, model="gpt-6.1-terra", effort="low")
     live = await run(codex)
     assert live.data == {"answer": "363"}
-    # 31 output tokens INCLUDE the 14 reasoning tokens; codex reports no cost
+    # the 14 reasoning tokens are read as a share of the 31 output tokens (see codex_usage); codex reports no cost
     assert live.usage == LlmUsage(calls=1, input_tokens=26137, output_tokens=31, reasoning_tokens=14,
                                   models=["gpt-6.1-terra"], subscription=True, provider="codex_cli")
     assert (await run(codex)).usage == LlmUsage(replay=True, provider="codex_cli")
 
 
 def test_codex_cached_and_cache_write_are_split_out_of_input():
-    """SYNTHETIC counts (the real recording had 0 of both); the subset relation is codex's own token mapping."""
+    """SYNTHETIC counts (the real recording had 0 of both). Cached-inside-input is codex's own accounting;
+    cache-write-inside-input is inferred from codex's test data."""
     u = cp.codex_usage({"input_tokens": 100, "cached_input_tokens": 40, "cache_write_input_tokens": 25,
                         "output_tokens": 10, "reasoning_output_tokens": 5}, "gpt-6.1-terra")
     assert (u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens, u.reasoning_tokens) == (

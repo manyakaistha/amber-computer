@@ -294,9 +294,11 @@ CODEX_EFFORTS = ("low", "medium", "high", "xhigh")
 def codex_usage(usage: dict[str, Any], model: str) -> LlmUsage:
     """Usage of one ``codex exec --json`` ``turn.completed`` event.
 
-    ``input_tokens`` INCLUDES ``cached_input_tokens`` and ``cache_write_input_tokens``, so both are split out.
-    ``reasoning_output_tokens`` is part of ``output_tokens`` (codex maps it from the API's
-    ``output_tokens_details``): it is kept alongside, never added. codex reports no cost."""
+    ``input_tokens`` INCLUDES ``cached_input_tokens``, so that part is split out. ``cache_write_input_tokens`` is split
+    out too: that it sits inside ``input_tokens`` is INFERRED from codex's own test data (no real non-zero value seen).
+    ``reasoning_output_tokens`` is part of ``output_tokens``: codex maps it from the API's ``output_tokens_details``
+    breakdown (codex-api/src/sse/responses.rs). A real turn (31 output, 14 reasoning) is consistent with that but does
+    not prove it by itself. It is kept alongside, never added. codex reports no cost."""
     cached = int(usage.get("cached_input_tokens") or 0)
     written = int(usage.get("cache_write_input_tokens") or 0)
     return LlmUsage(calls=1, input_tokens=max(0, int(usage.get("input_tokens") or 0) - cached - written),
