@@ -102,6 +102,26 @@ async def test_codex_real_usage_limit_is_rate_limited_with_reset_time(monkeypatc
     assert not list((tmp_path / "replay").glob("*.json"))
 
 
+@pytest.mark.anyio
+async def test_codex_real_turn_tokens_and_reasoning_then_replay(monkeypatch, tmp_path):
+    replay_stdout(monkeypatch, "codex_cli_terra_low.jsonl")
+    codex = llm("codex_cli", tmp_path, model="gpt-6.1-terra", effort="low")
+    live = await run(codex)
+    assert live.data == {"answer": "363"}
+    # 31 output tokens INCLUDE the 14 reasoning tokens; codex reports no cost
+    assert live.usage == LlmUsage(calls=1, input_tokens=26137, output_tokens=31, reasoning_tokens=14,
+                                  models=["gpt-6.1-terra"], subscription=True, provider="codex_cli")
+    assert (await run(codex)).usage == LlmUsage(replay=True, provider="codex_cli")
+
+
+def test_codex_cached_and_cache_write_are_split_out_of_input():
+    """SYNTHETIC counts (the real recording had 0 of both); the subset relation is codex's own token mapping."""
+    u = cp.codex_usage({"input_tokens": 100, "cached_input_tokens": 40, "cache_write_input_tokens": 25,
+                        "output_tokens": 10, "reasoning_output_tokens": 5}, "gpt-6.1-terra")
+    assert (u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens, u.reasoning_tokens) == (
+        35, 40, 25, 10, 5)
+
+
 @pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh"])
 @pytest.mark.parametrize("model", ["gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol"])
 def test_codex_models_and_efforts_pass_through_unchanged(model, effort, monkeypatch):

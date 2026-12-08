@@ -294,11 +294,13 @@ CODEX_EFFORTS = ("low", "medium", "high", "xhigh")
 def codex_usage(usage: dict[str, Any], model: str) -> LlmUsage:
     """Usage of one ``codex exec --json`` ``turn.completed`` event.
 
-    ``input_tokens`` INCLUDES ``cached_input_tokens``, so the cached part is split out. ``reasoning_output_tokens`` is
-    part of ``output_tokens``: it is kept alongside, never added. codex reports no cost."""
+    ``input_tokens`` INCLUDES ``cached_input_tokens`` and ``cache_write_input_tokens``, so both are split out.
+    ``reasoning_output_tokens`` is part of ``output_tokens`` (codex maps it from the API's
+    ``output_tokens_details``): it is kept alongside, never added. codex reports no cost."""
     cached = int(usage.get("cached_input_tokens") or 0)
-    return LlmUsage(calls=1, input_tokens=max(0, int(usage.get("input_tokens") or 0) - cached),
-                    output_tokens=int(usage.get("output_tokens") or 0), cache_read_tokens=cached,
+    written = int(usage.get("cache_write_input_tokens") or 0)
+    return LlmUsage(calls=1, input_tokens=max(0, int(usage.get("input_tokens") or 0) - cached - written),
+                    output_tokens=int(usage.get("output_tokens") or 0), cache_read_tokens=cached, cache_write_tokens=written,
                     reasoning_tokens=int(usage.get("reasoning_output_tokens") or 0),
                     models=[model], subscription=True, provider="codex_cli")
 
