@@ -363,6 +363,8 @@ button.home-request:active { background: var(--well-fill); box-shadow: var(--pre
 .assistant-working { display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); }
 .working-dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--teal); }
 .chat-error { color: var(--red); font-size: var(--type-13); }
+/* The note itself ignores the pointer; its Settings link must not. */
+.chat-error a[data-testid="connect-model-link"] { pointer-events: auto; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .chat-error .btn { margin-top: var(--s-2); }
 .history-error { margin: var(--s-3) auto; }
 .history-rail {
