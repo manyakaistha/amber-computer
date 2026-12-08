@@ -869,18 +869,49 @@ class ApproveAward:
             raise NodeRejected("Infeasible award was not acknowledged")
         return {"hitl_id": res["hitl_id"], **rec}
 
+    @staticmethod
+    async def _changes_since_approval(ctx: NodeContext, rec: dict[str, Any]) -> dict[str, Any] | None:
+        """The award was approved before (an earlier generation of this node) and the evidence then changed, e.g. a
+        vendor re-priced after the approval but before the PO draft. Shown to the approver as an old -> new diff. The
+        earlier approval's receipt is bound to the old ``request_hash`` and that node generation, so it can never
+        release the new PO; this diff only explains why a fresh approval is being asked for. Live read, not a node read
+        (it must not change the evidence revision)."""
+        prior = await ctx.engine.store.read(lambda c: c.execute(
+            "SELECT h.hitl_id, h.proposed_diff, h.resolved_by, (SELECT group_concat(r.status) FROM dispatch_receipts r"
+            " WHERE r.hitl_id=h.hitl_id) AS receipts FROM hitl_requests h WHERE h.job_id=? AND h.node_id=?"
+            " AND h.status='APPROVED' ORDER BY h.resolved_at DESC, h.hitl_id DESC LIMIT 1",
+            (ctx.job_id, ctx.node_id)).fetchone())
+        old = json.loads(prior["proposed_diff"]) if prior is not None and prior["proposed_diff"] else None
+        if not isinstance(old, dict) or old.get("recommended_vendor") is None:
+            return None
+        diff: dict[str, Any] = {}
+        for field_, key in (("vendor", "recommended_vendor"), ("rev", "recommended_rev")):
+            if old.get(key) != rec.get(key):
+                diff[field_] = {"approved": old.get(key), "proposed": rec.get(key)}
+        for field_, key in (("vendor_price_usd", "recommended_price_usd"), ("leveled_total_usd", "recommended_total_usd")):
+            if old.get(key) != rec.get(key) and None not in (old.get(key), rec.get(key)):
+                diff[field_] = {"approved": old[key], "proposed": rec[key], "delta": rec[key] - old[key]}
+        if not diff:
+            return None
+        return {"approval_hitl_id": prior["hitl_id"], "approved_by": prior["resolved_by"],
+                "approved_effect_dispatched": "CONSUMED" in (prior["receipts"] or "").split(","), **diff}
+
     async def run(self, ctx: NodeContext, params: dict[str, Any]) -> dict[str, Any]:
         rec = await ctx.upstream(params["recommendation"])
         vendor = rec["recommended_vendor"]
         if vendor is None:
             return await ApproveAward._infeasible(ctx, rec)
 
+        changes = await ApproveAward._changes_since_approval(ctx, rec)
+
         async def packet(hitl_id: str) -> dict[str, Any]:
             return {**rec, "pricing": {"vendor_price_usd": rec["recommended_price_usd"],
                                        "owner_adders_usd": rec["owner_adders_usd"],
                                        "leveled_total_usd": rec["recommended_total_usd"]},
+                    **({"changes_since_approval": changes} if changes else {}),
                     "effects": await ctx.gated_effects(pending={"hitl_id": hitl_id, **rec})}
 
+        price = changes.get("vendor_price_usd") if changes else None
         result = await ctx.ask_human(
             trigger_type="IRREVERSIBLE_ACTION", severity="HIGH",
             title=f"Approve {vendor} Rev {rec['recommended_rev']}",
@@ -889,7 +920,10 @@ class ApproveAward:
                       f"USD {rec['recommended_total_usd']:,}. Planned award date {rec['dates']['planned_award_date']} "
                       f"(order-by {rec['dates']['order_by_date'] or 'not set'}; as-of {rec['dates']['as_of']}, "
                       f"{rec['dates']['as_of_clock']})."
-                      + (f" Flags: {', '.join(rec['flags'])}." if rec.get("flags") else "")),
+                      + (f" Flags: {', '.join(rec['flags'])}." if rec.get("flags") else "")
+                      + (f" PRICE CHANGED since approval {changes['approval_hitl_id']}: vendor price USD "
+                         f"{price['approved']:,} -> USD {price['proposed']:,} ({price['delta']:+,}). That approval no "
+                         "longer authorizes this purchase order." if price else "")),
             options=[{"option_id": "approve", "label": "Approve", "effect": "Create the draft"},
                      {"option_id": "reject", "label": "Reject", "effect": "Stop the award"}],
             citation_ids=rec["award_citation_ids"], proposed_diff=packet)
@@ -917,7 +951,13 @@ class DraftPurchaseOrder:
             return {"skipped": "NO_AWARD", "reason": (approval.get("infeasible") or {}).get("kind")}
         project = await ctx.upstream(params["context"])
         e = po_effect(approval, approval["hitl_id"], project)
-        async with _park_on_outage(ctx, self.endpoints["mcp-erp"]):
+        endpoint = self.endpoints["mcp-erp"]
+        async with _park_on_outage(ctx, endpoint):
+            # Probe the system of record BEFORE the ledger prepares (and consumes the approval receipt): a known ERP outage
+            # parks the node with nothing prepared, so evidence that changes during the outage (a re-priced quote)
+            # re-opens the approval cleanly instead of leaving a PREPARED row bound to the superseded price.
+            if not await endpoint.check_health():
+                raise ConnectorUnavailable(f"{endpoint.server} is unreachable; no purchase order was prepared")
             return await ctx.side_effect(e["connector"], e["action"], e["args"], mode=e["mode"])
 
 

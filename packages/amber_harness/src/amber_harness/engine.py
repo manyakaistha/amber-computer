@@ -112,6 +112,8 @@ class Engine:
         # E7: the E1 authority gate (planner.authority.AuthorityGate) revisions and deferred plans are checked against;
         # installed by amberd, which owns identity. None = no plan-time authority check (dispatch still gates).
         self.authority: Any = None
+        # Absent-approver delegation (approval_policy.ApprovalDelegation); installed by amberd from policy.yaml. None = off.
+        self.approval_delegation: Any = None
         # #54: one guard in front of every model call and every model-using specialist dispatch (jobs.max_usd always; the
         # project budget when amberd installs one). Replaced by amberd when identity is configured.
         self.budget_guard: BudgetGuard = BudgetGuard(self)
