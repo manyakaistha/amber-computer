@@ -1,0 +1,2769 @@
+{
+  "job_id": "job_01M9AJGWQPPTJC299XY6FV7TES",
+  "goal_text": "Procure the Alpha 480V main switchgear package",
+  "status": "SUCCEEDED",
+  "created_at": "2026-12-08T10:17:23.958Z",
+  "kinds": [
+    "job",
+    "inbound",
+    "decision",
+    "approval",
+    "effect",
+    "restart",
+    "outage",
+    "timer",
+    "model"
+  ],
+  "badges": {
+    "crash": "crash",
+    "reconciled": "reconciled, not resent",
+    "stale_refused": "stale approval refused",
+    "duplicate": "duplicate ignored",
+    "superseded": "superseded",
+    "revision": "revision",
+    "draft": "DRAFT",
+    "in_flight": "in flight at crash",
+    "outage": "outage"
+  },
+  "counts": {
+    "job": 2,
+    "decision": 13,
+    "inbound": 7,
+    "approval": 11,
+    "effect": 7,
+    "timer": 2,
+    "badge:in_flight": 1,
+    "restart": 3,
+    "badge:crash": 2,
+    "badge:reconciled": 2,
+    "badge:revision": 1,
+    "badge:superseded": 1,
+    "outage": 2,
+    "badge:outage": 2,
+    "badge:stale_refused": 1,
+    "badge:duplicate": 1,
+    "badge:draft": 1
+  },
+  "days": [
+    {
+      "day": 0,
+      "date": "2026-12-08",
+      "count": 12
+    },
+    {
+      "day": 3,
+      "date": "2026-12-11",
+      "count": 7
+    },
+    {
+      "day": 5,
+      "date": "2026-12-13",
+      "count": 12
+    },
+    {
+      "day": 6,
+      "date": "2026-12-14",
+      "count": 16
+    }
+  ],
+  "entries": [
+    {
+      "kind": "job",
+      "seq": 1,
+      "wall_at": "2026-12-08T10:17:23.958Z",
+      "engine_at": null,
+      "title": "Job opened",
+      "detail": "Procure the Alpha 480V main switchgear package",
+      "badges": [],
+      "evidence": {
+        "goal_spec": {
+          "budget_cap_usd": 1450000,
+          "job_type": "procure_package",
+          "objective": "480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+          "package_id": "SWG-480V-DC02",
+          "spec_section": "26 23 00",
+          "vendor_pool": [
+            "V-A",
+            "V-B",
+            "V-C",
+            "V-D"
+          ]
+        }
+      },
+      "ref": null,
+      "id": "s0000",
+      "sim_at": "2026-12-08T10:17:23.958097Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 2,
+      "wall_at": "2026-12-08T10:17:23.959Z",
+      "engine_at": null,
+      "title": "Plan compiled: 43 steps",
+      "detail": "The job was planned into a dependency graph of steps; irreversible steps wait for approval.",
+      "badges": [],
+      "evidence": {
+        "steps": [
+          {
+            "node_id": "allowances",
+            "node_type": "mcp.call"
+          },
+          {
+            "node_id": "await_context",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote:V-A",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote:V-B",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote:V-C",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote:V-D",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote_2:V-A",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote_2:V-B",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote_2:V-C",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote_2:V-D",
+            "node_type": "wait.event"
+          },
+          {
+            "node_id": "await_quote_final:V-A",
+            "node_type": "quote.escalate_wait"
+          },
+          {
+            "node_id": "await_quote_final:V-B",
+            "node_type": "quote.escalate_wait"
+          },
+          {
+            "node_id": "await_quote_final:V-C",
+            "node_type": "quote.escalate_wait"
+          },
+          {
+            "node_id": "await_quote_final:V-D",
+            "node_type": "quote.escalate_wait"
+          },
+          {
+            "node_id": "directory",
+            "node_type": "mcp.call"
+          },
+          {
+            "node_id": "hitl_award",
+            "node_type": "procurement.award_approval"
+          },
+          {
+            "node_id": "hitl_plan",
+            "node_type": "hitl.approval"
+          },
+          {
+            "node_id": "level_bids",
+            "node_type": "mcp.call"
+          },
+          {
+            "node_id": "need_date",
+            "node_type": "mcp.call"
+          },
+          {
+            "node_id": "po_draft",
+            "node_type": "procurement.po_draft"
+          },
+          {
+            "node_id": "project_context",
+            "node_type": "procurement.context"
+          },
+          {
+            "node_id": "quote:V-A",
+            "node_type": "procurement.quote"
+          },
+          {
+            "node_id": "quote:V-B",
+            "node_type": "procurement.quote"
+          },
+          {
+            "node_id": "quote:V-C",
+            "node_type": "procurement.quote"
+          },
+          {
+            "node_id": "quote:V-D",
+            "node_type": "procurement.quote"
+          },
+          {
+            "node_id": "recommend",
+            "node_type": "decide.recommend"
+          },
+          {
+            "node_id": "remind:V-A",
+            "node_type": "email.remind"
+          },
+          {
+            "node_id": "remind:V-B",
+            "node_type": "email.remind"
+          },
+          {
+            "node_id": "remind:V-C",
+            "node_type": "email.remind"
+          },
+          {
+            "node_id": "remind:V-D",
+            "node_type": "email.remind"
+          },
+          {
+            "node_id": "remind_gate:V-A",
+            "node_type": "quote.remind_approval"
+          },
+          {
+            "node_id": "remind_gate:V-B",
+            "node_type": "quote.remind_approval"
+          },
+          {
+            "node_id": "remind_gate:V-C",
+            "node_type": "quote.remind_approval"
+          },
+          {
+            "node_id": "remind_gate:V-D",
+            "node_type": "quote.remind_approval"
+          },
+          {
+            "node_id": "rfq_send:V-A",
+            "node_type": "email.rfq"
+          },
+          {
+            "node_id": "rfq_send:V-B",
+            "node_type": "email.rfq"
+          },
+          {
+            "node_id": "rfq_send:V-C",
+            "node_type": "email.rfq"
+          },
+          {
+            "node_id": "rfq_send:V-D",
+            "node_type": "email.rfq"
+          },
+          {
+            "node_id": "schedule_risk:V-A",
+            "node_type": "procurement.forecast"
+          },
+          {
+            "node_id": "schedule_risk:V-B",
+            "node_type": "procurement.forecast"
+          },
+          {
+            "node_id": "schedule_risk:V-C",
+            "node_type": "procurement.forecast"
+          },
+          {
+            "node_id": "schedule_risk:V-D",
+            "node_type": "procurement.forecast"
+          },
+          {
+            "node_id": "spec",
+            "node_type": "mcp.call"
+          }
+        ]
+      },
+      "ref": null,
+      "id": "s0001",
+      "sim_at": "2026-12-08T10:17:23.959097Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "inbound",
+      "seq": 16,
+      "wall_at": "2026-12-08T10:17:24.022Z",
+      "engine_at": null,
+      "title": "Documents uploaded (3)",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "event_kind": "document_uploaded",
+        "dedupe_key": "alpha-context",
+        "actor": "external:document_uploaded",
+        "message_id": null,
+        "subject": null,
+        "artifacts": [
+          {
+            "artifact_id": "sha256:f3bab6238d9413ffc033935d4df878084535f2e8556420937970f039d57a7aec",
+            "logical_name": "procurement_context",
+            "revision": "A",
+            "supersedes": null
+          },
+          {
+            "artifact_id": "sha256:871505d7a49b720d88f2f23d3baea4dcc1aea85bca6bea2f0209b888dd2a2189",
+            "logical_name": "specification",
+            "revision": "A",
+            "supersedes": null
+          },
+          {
+            "artifact_id": "sha256:ffb3e45be11559fc0ed4be4a89ea8ee9e549dffe0017d1d47414205fb007395b",
+            "logical_name": "allowances",
+            "revision": "A",
+            "supersedes": null
+          }
+        ],
+        "supersedes": null
+      },
+      "ref": null,
+      "id": "s0002",
+      "sim_at": "2026-12-08T10:17:24.022097Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 21,
+      "wall_at": "2026-12-08T10:17:24.024Z",
+      "engine_at": null,
+      "title": "Agent asked for approval: Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+      "detail": "Send RFQs to the selected prequalified ERP vendors?",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+        "node_id": "hitl_plan",
+        "trigger_type": "IRREVERSIBLE_ACTION",
+        "severity": "HIGH",
+        "question": "Send RFQs to the selected prequalified ERP vendors?",
+        "options": [
+          {
+            "effect": "continue",
+            "label": "Approve",
+            "option_id": "approve"
+          },
+          {
+            "effect": "stop",
+            "label": "Reject",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [],
+        "reads": [
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "directory",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          }
+        ],
+        "bound_effects": [
+          {
+            "node_id": "rfq_send:V-A",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-A",
+            "to_addrs": [
+              "rfq@northline-electrical-supply.sandbox.invalid"
+            ],
+            "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e"
+          },
+          {
+            "node_id": "rfq_send:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-B",
+            "to_addrs": [
+              "rfq@meridian-power-systems.sandbox.invalid"
+            ],
+            "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c"
+          },
+          {
+            "node_id": "rfq_send:V-C",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-C",
+            "to_addrs": [
+              "rfq@cobalt-switchgear-co.sandbox.invalid"
+            ],
+            "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095"
+          },
+          {
+            "node_id": "rfq_send:V-D",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-D",
+            "to_addrs": [
+              "rfq@ridgeway-electric-mfg.sandbox.invalid"
+            ],
+            "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab"
+          }
+        ]
+      },
+      "ref": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+      "id": "s0003",
+      "sim_at": "2026-12-08T10:17:24.024097Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 34,
+      "wall_at": "2026-12-08T10:17:24.069Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Approve RFQs for 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+      "detail": "Bound to 4 effect(s); 4 single-use receipt(s) minted.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:24.069Z",
+        "bound_effects": [
+          {
+            "node_id": "rfq_send:V-A",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-A",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e"
+          },
+          {
+            "node_id": "rfq_send:V-B",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-B",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c"
+          },
+          {
+            "node_id": "rfq_send:V-C",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-C",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095"
+          },
+          {
+            "node_id": "rfq_send:V-D",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-D",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab"
+          }
+        ],
+        "receipts": [
+          {
+            "receipt_id": "rcpt_c83dc4c7c7da0981fba6803d",
+            "effect_node_id": "rfq_send:V-A",
+            "approver": "script:alpha-reviewer",
+            "minted_at": "2026-12-08T10:17:24.069143Z",
+            "expires_at": "2026-12-09T10:17:24.069143Z",
+            "consumed_at": "2026-12-08T10:17:24.079090Z",
+            "status": "CONSUMED",
+            "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+            "consumed_idem_key": "31d185ab90c0e5d000dd756f3bf01419fcae893e65cfafcbba7ddaba4a84be6e"
+          },
+          {
+            "receipt_id": "rcpt_d9959ffd99327571405c0541",
+            "effect_node_id": "rfq_send:V-B",
+            "approver": "script:alpha-reviewer",
+            "minted_at": "2026-12-08T10:17:24.069143Z",
+            "expires_at": "2026-12-09T10:17:24.069143Z",
+            "consumed_at": "2026-12-08T10:17:24.084175Z",
+            "status": "CONSUMED",
+            "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+            "consumed_idem_key": "2822d78645f956f0cb70410afefb1f40548972f40d812125be4d4d0d796caa06"
+          },
+          {
+            "receipt_id": "rcpt_c49b66da622045b32f57ac61",
+            "effect_node_id": "rfq_send:V-C",
+            "approver": "script:alpha-reviewer",
+            "minted_at": "2026-12-08T10:17:24.069143Z",
+            "expires_at": "2026-12-09T10:17:24.069143Z",
+            "consumed_at": "2026-12-08T10:17:24.110125Z",
+            "status": "CONSUMED",
+            "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+            "consumed_idem_key": "257bd1c9fe36e6393b9502dc1525646c097ee1732f48d5cb24565b16eda88fc6"
+          },
+          {
+            "receipt_id": "rcpt_b4aff437d5447a06a7877163",
+            "effect_node_id": "rfq_send:V-D",
+            "approver": "script:alpha-reviewer",
+            "minted_at": "2026-12-08T10:17:24.069143Z",
+            "expires_at": "2026-12-09T10:17:24.069143Z",
+            "consumed_at": "2026-12-08T10:17:24.111798Z",
+            "status": "CONSUMED",
+            "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+            "consumed_idem_key": "df39c73f350bf2eedd839c375147974042d40d1b2002f670418b552b52ae5c21"
+          }
+        ]
+      },
+      "ref": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+      "id": "s0004",
+      "sim_at": "2026-12-08T10:17:24.069546Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "effect",
+      "seq": 46,
+      "wall_at": "2026-12-08T10:17:24.105Z",
+      "engine_at": null,
+      "title": "RFQ email sent to V-A",
+      "detail": "Ledger COMMITTED via act; provider ref <f48327d6c1ec16f1b1a64c3164f7e77e698922f9b4b5d0cfd70cd2416e6a2fe7@amber.local>. Provider rows with this key: 1.",
+      "badges": [],
+      "evidence": {
+        "idem_key": "31d185ab90c0e5d000dd756f3bf01419fcae893e65cfafcbba7ddaba4a84be6e",
+        "node_id": "rfq_send:V-A",
+        "connector": "email",
+        "action": "send_email",
+        "mode": "COMMIT",
+        "ledger_status": "COMMITTED",
+        "via": "act",
+        "prepared_at": "2026-12-08T10:17:24.079Z",
+        "committed_at": "2026-12-08T10:17:24.104Z",
+        "external_ref": "<f48327d6c1ec16f1b1a64c3164f7e77e698922f9b4b5d0cfd70cd2416e6a2fe7@amber.local>",
+        "receipt": {
+          "receipt_id": "rcpt_c83dc4c7c7da0981fba6803d",
+          "hitl_id": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+          "approver": "script:alpha-reviewer",
+          "minted_at": "2026-12-08T10:17:24.069143Z",
+          "consumed_at": "2026-12-08T10:17:24.079090Z",
+          "expires_at": "2026-12-09T10:17:24.069143Z",
+          "request_hash": "9e37c37ddb3e0b38d014b9107618477719744b7c79b6302293883cbe12ecb49e",
+          "status": "CONSUMED"
+        },
+        "approval_ticket": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+        "specialist_calls": [],
+        "provider": {
+          "table": "mail_messages",
+          "count": 1,
+          "rows": [
+            {
+              "message_id": "<f48327d6c1ec16f1b1a64c3164f7e77e698922f9b4b5d0cfd70cd2416e6a2fe7@amber.local>",
+              "direction": "OUTBOUND",
+              "to_addrs": "[\"rfq@northline-electrical-supply.sandbox.invalid\"]",
+              "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+              "created_at": null
+            }
+          ]
+        }
+      },
+      "ref": null,
+      "id": "s0005",
+      "sim_at": "2026-12-08T10:17:24.105546Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "effect",
+      "seq": 47,
+      "wall_at": "2026-12-08T10:17:24.106Z",
+      "engine_at": null,
+      "title": "RFQ email sent to V-B",
+      "detail": "Ledger COMMITTED via act; provider ref <fa70df50dd2064b0d7028b97417045fd99fff01ee84b91e1ca7ffc8755b1f2f0@amber.local>. Provider rows with this key: 1.",
+      "badges": [],
+      "evidence": {
+        "idem_key": "2822d78645f956f0cb70410afefb1f40548972f40d812125be4d4d0d796caa06",
+        "node_id": "rfq_send:V-B",
+        "connector": "email",
+        "action": "send_email",
+        "mode": "COMMIT",
+        "ledger_status": "COMMITTED",
+        "via": "act",
+        "prepared_at": "2026-12-08T10:17:24.084Z",
+        "committed_at": "2026-12-08T10:17:24.106Z",
+        "external_ref": "<fa70df50dd2064b0d7028b97417045fd99fff01ee84b91e1ca7ffc8755b1f2f0@amber.local>",
+        "receipt": {
+          "receipt_id": "rcpt_d9959ffd99327571405c0541",
+          "hitl_id": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+          "approver": "script:alpha-reviewer",
+          "minted_at": "2026-12-08T10:17:24.069143Z",
+          "consumed_at": "2026-12-08T10:17:24.084175Z",
+          "expires_at": "2026-12-09T10:17:24.069143Z",
+          "request_hash": "6de58ab001748b73e6fd9265471d406ec40102147e63c13b9fabff529b556f0c",
+          "status": "CONSUMED"
+        },
+        "approval_ticket": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+        "specialist_calls": [],
+        "provider": {
+          "table": "mail_messages",
+          "count": 1,
+          "rows": [
+            {
+              "message_id": "<fa70df50dd2064b0d7028b97417045fd99fff01ee84b91e1ca7ffc8755b1f2f0@amber.local>",
+              "direction": "OUTBOUND",
+              "to_addrs": "[\"rfq@meridian-power-systems.sandbox.invalid\"]",
+              "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+              "created_at": null
+            }
+          ]
+        }
+      },
+      "ref": null,
+      "id": "s0006",
+      "sim_at": "2026-12-08T10:17:24.106546Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "effect",
+      "seq": 56,
+      "wall_at": "2026-12-08T10:17:24.113Z",
+      "engine_at": null,
+      "title": "RFQ email sent to V-C",
+      "detail": "Ledger COMMITTED via act; provider ref <45bc30238aa5dfa84295780d5158626ad8e8b4702629666f585da049f92e82e1@amber.local>. Provider rows with this key: 1.",
+      "badges": [],
+      "evidence": {
+        "idem_key": "257bd1c9fe36e6393b9502dc1525646c097ee1732f48d5cb24565b16eda88fc6",
+        "node_id": "rfq_send:V-C",
+        "connector": "email",
+        "action": "send_email",
+        "mode": "COMMIT",
+        "ledger_status": "COMMITTED",
+        "via": "act",
+        "prepared_at": "2026-12-08T10:17:24.110Z",
+        "committed_at": "2026-12-08T10:17:24.113Z",
+        "external_ref": "<45bc30238aa5dfa84295780d5158626ad8e8b4702629666f585da049f92e82e1@amber.local>",
+        "receipt": {
+          "receipt_id": "rcpt_c49b66da622045b32f57ac61",
+          "hitl_id": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+          "approver": "script:alpha-reviewer",
+          "minted_at": "2026-12-08T10:17:24.069143Z",
+          "consumed_at": "2026-12-08T10:17:24.110125Z",
+          "expires_at": "2026-12-09T10:17:24.069143Z",
+          "request_hash": "0801964315f5c7fc59141c568132302dc3713e316ea8a0233302123b9e126095",
+          "status": "CONSUMED"
+        },
+        "approval_ticket": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+        "specialist_calls": [],
+        "provider": {
+          "table": "mail_messages",
+          "count": 1,
+          "rows": [
+            {
+              "message_id": "<45bc30238aa5dfa84295780d5158626ad8e8b4702629666f585da049f92e82e1@amber.local>",
+              "direction": "OUTBOUND",
+              "to_addrs": "[\"rfq@cobalt-switchgear-co.sandbox.invalid\"]",
+              "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+              "created_at": null
+            }
+          ]
+        }
+      },
+      "ref": null,
+      "id": "s0007",
+      "sim_at": "2026-12-08T10:17:24.113546Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "effect",
+      "seq": 59,
+      "wall_at": "2026-12-08T10:17:24.116Z",
+      "engine_at": null,
+      "title": "RFQ email sent to V-D",
+      "detail": "Ledger COMMITTED via act; provider ref <b730b1006e42f63a34f25b53dea90ee727322a648e66429e56123d3760256da0@amber.local>. Provider rows with this key: 1.",
+      "badges": [],
+      "evidence": {
+        "idem_key": "df39c73f350bf2eedd839c375147974042d40d1b2002f670418b552b52ae5c21",
+        "node_id": "rfq_send:V-D",
+        "connector": "email",
+        "action": "send_email",
+        "mode": "COMMIT",
+        "ledger_status": "COMMITTED",
+        "via": "act",
+        "prepared_at": "2026-12-08T10:17:24.111Z",
+        "committed_at": "2026-12-08T10:17:24.116Z",
+        "external_ref": "<b730b1006e42f63a34f25b53dea90ee727322a648e66429e56123d3760256da0@amber.local>",
+        "receipt": {
+          "receipt_id": "rcpt_b4aff437d5447a06a7877163",
+          "hitl_id": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+          "approver": "script:alpha-reviewer",
+          "minted_at": "2026-12-08T10:17:24.069143Z",
+          "consumed_at": "2026-12-08T10:17:24.111798Z",
+          "expires_at": "2026-12-09T10:17:24.069143Z",
+          "request_hash": "c9e6405277881c98b65c28f21c87874b82ad0b8e8b1cdc8c848ea7c16211a0ab",
+          "status": "CONSUMED"
+        },
+        "approval_ticket": "hitl_FZVEMTMMM7X35QX6A4SZVKPX0C",
+        "specialist_calls": [],
+        "provider": {
+          "table": "mail_messages",
+          "count": 1,
+          "rows": [
+            {
+              "message_id": "<b730b1006e42f63a34f25b53dea90ee727322a648e66429e56123d3760256da0@amber.local>",
+              "direction": "OUTBOUND",
+              "to_addrs": "[\"rfq@ridgeway-electric-mfg.sandbox.invalid\"]",
+              "subject": "RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+              "created_at": null
+            }
+          ]
+        }
+      },
+      "ref": null,
+      "id": "s0008",
+      "sim_at": "2026-12-08T10:17:24.116546Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "inbound",
+      "seq": 70,
+      "wall_at": "2026-12-08T10:17:24.214Z",
+      "engine_at": null,
+      "title": "Vendor email from V-A",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "event_kind": "vendor_email",
+        "dedupe_key": "email:<va-quote-a-0001@northline-electrical-supply.invalid>",
+        "actor": "external:vendor_email",
+        "message_id": "<va-quote-a-0001@northline-electrical-supply.invalid>",
+        "subject": null,
+        "artifacts": [
+          {
+            "artifact_id": "sha256:a78de49cbcdf72fcf11c36798db43c7307caa4c7b5b8bb7d707544f2d1cd73cc",
+            "logical_name": "quote:V-A",
+            "revision": "A",
+            "supersedes": null
+          }
+        ],
+        "supersedes": null
+      },
+      "ref": null,
+      "id": "s0009",
+      "sim_at": "2026-12-08T10:17:24.214362Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "inbound",
+      "seq": 90,
+      "wall_at": "2026-12-08T10:17:24.239Z",
+      "engine_at": null,
+      "title": "Vendor email from V-C",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "event_kind": "vendor_email",
+        "dedupe_key": "email:<vc-quote-a-0001@cobalt-switchgear-co.invalid>",
+        "actor": "external:vendor_email",
+        "message_id": "<vc-quote-a-0001@cobalt-switchgear-co.invalid>",
+        "subject": null,
+        "artifacts": [
+          {
+            "artifact_id": "sha256:9d55c4acbe6e5bd1b69ecf351921235eced6e6ff35cc7cdc277beceb8c9b2b1d",
+            "logical_name": "quote:V-C",
+            "revision": "A",
+            "supersedes": null
+          }
+        ],
+        "supersedes": null
+      },
+      "ref": null,
+      "id": "s0010",
+      "sim_at": "2026-12-08T10:17:24.239635Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "inbound",
+      "seq": 95,
+      "wall_at": "2026-12-08T10:17:24.249Z",
+      "engine_at": null,
+      "title": "Vendor email from V-D",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "event_kind": "vendor_email",
+        "dedupe_key": "email:<vd-nobid-0001@ridgeway-electric-mfg.invalid>",
+        "actor": "external:vendor_email",
+        "message_id": "<vd-nobid-0001@ridgeway-electric-mfg.invalid>",
+        "subject": null,
+        "artifacts": [
+          {
+            "artifact_id": "sha256:745f8bee32d50b94b4b30e8907f692361959e0b2cc04d2a482a5b49b0bcd48b6",
+            "logical_name": "quote:V-D",
+            "revision": "A",
+            "supersedes": null
+          }
+        ],
+        "supersedes": null
+      },
+      "ref": null,
+      "id": "s0011",
+      "sim_at": "2026-12-08T10:17:24.249204Z",
+      "clock_basis": "derived",
+      "sim_day": 0,
+      "badge_labels": []
+    },
+    {
+      "kind": "timer",
+      "seq": 106,
+      "wall_at": "2026-12-08T10:17:24.256Z",
+      "engine_at": "2026-12-11T10:17:24.255747Z",
+      "title": "Deadline passed for await_quote:V-B",
+      "detail": "Waited until 2026-12-11T10:17:24.120143Z (engine clock); no matching reply had arrived.",
+      "badges": [],
+      "evidence": {
+        "wait_id": "wait_749B32SDQCTDZ5CSFSARQ8HPPM",
+        "wake_at": "2026-12-11T10:17:24.120143Z",
+        "fired_at": "2026-12-11T10:17:24.255747Z"
+      },
+      "ref": null,
+      "id": "s0012",
+      "sim_at": "2026-12-11T10:17:24.255747Z",
+      "clock_basis": "engine",
+      "sim_day": 3,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 127,
+      "wall_at": "2026-12-08T10:17:24.269Z",
+      "engine_at": null,
+      "title": "Agent asked for approval: Approve reminder to V-B",
+      "detail": "V-B has not quoted after 3 days. Send one reminder?",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_D5FRRK5XT4KGBH6T8RNX9W9QXS",
+        "node_id": "remind_gate:V-B",
+        "trigger_type": "IRREVERSIBLE_ACTION",
+        "severity": "MEDIUM",
+        "question": "V-B has not quoted after 3 days. Send one reminder?",
+        "options": [
+          {
+            "effect": "continue",
+            "label": "Approve",
+            "option_id": "approve"
+          },
+          {
+            "effect": "stop",
+            "label": "Reject",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [],
+        "reads": [
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "await_quote:V-B",
+            "version_ref": "sha256:a44e90a51055b1054d74550387f8c1cd3795ebb07e8405e7e32351818ac95341"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "directory",
+            "version_ref": "sha256:cfccff3bee5c8ba736d71eb6d2c7e482cf35159f59461b6189565dc0cf2fdd2a"
+          }
+        ],
+        "bound_effects": [
+          {
+            "node_id": "remind:V-B",
+            "connector": "email",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-B",
+            "to_addrs": [
+              "rfq@meridian-power-systems.sandbox.invalid"
+            ],
+            "subject": "Reminder: RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+            "request_hash": "647aa190cb55ae3fb044e4b1439bd103638eb170b64ecb04a69bf52b3cabe55d"
+          }
+        ]
+      },
+      "ref": "hitl_D5FRRK5XT4KGBH6T8RNX9W9QXS",
+      "id": "s0013",
+      "sim_at": "2026-12-11T10:17:24.268747Z",
+      "clock_basis": "derived",
+      "sim_day": 3,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 141,
+      "wall_at": "2026-12-08T10:17:24.363Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Approve reminder to V-B",
+      "detail": "Bound to 1 effect(s); 1 single-use receipt(s) minted.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_D5FRRK5XT4KGBH6T8RNX9W9QXS",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:24.363Z",
+        "bound_effects": [
+          {
+            "node_id": "remind:V-B",
+            "action": "send_email",
+            "mode": "COMMIT",
+            "vendor_id": "V-B",
+            "request_hash": "647aa190cb55ae3fb044e4b1439bd103638eb170b64ecb04a69bf52b3cabe55d"
+          }
+        ],
+        "receipts": [
+          {
+            "receipt_id": "rcpt_6b852c40bdc513b36af9d0d2",
+            "effect_node_id": "remind:V-B",
+            "approver": "script:alpha-reviewer",
+            "minted_at": "2026-12-11T10:17:24.363145Z",
+            "expires_at": "2026-12-12T10:17:24.363145Z",
+            "consumed_at": "2026-12-11T10:17:24.368241Z",
+            "status": "CONSUMED",
+            "request_hash": "647aa190cb55ae3fb044e4b1439bd103638eb170b64ecb04a69bf52b3cabe55d",
+            "consumed_idem_key": "aa8af74b0637ae709e74604581666960f51dac0bd53817c31492b03f94a1141c"
+          }
+        ]
+      },
+      "ref": "hitl_D5FRRK5XT4KGBH6T8RNX9W9QXS",
+      "id": "s0014",
+      "sim_at": "2026-12-11T10:17:24.363377Z",
+      "clock_basis": "derived",
+      "sim_day": 3,
+      "badge_labels": []
+    },
+    {
+      "kind": "effect",
+      "seq": 147,
+      "wall_at": "2026-12-08T10:17:24.368Z",
+      "engine_at": null,
+      "title": "Effect prepared, then the daemon died: remind:V-B",
+      "detail": "The ledger row was PREPARED (intent recorded) before the provider call; the commit never happened in this process.",
+      "badges": [
+        "in_flight"
+      ],
+      "evidence": {
+        "idem_key": "aa8af74b0637ae709e74604581666960f51dac0bd53817c31492b03f94a1141c",
+        "node_id": "remind:V-B",
+        "ledger_status_at_crash": "PREPARED",
+        "action": "send_email",
+        "connector": "email",
+        "key": "aa8af74b0637ae709e74604581666960f51dac0bd53817c31492b03f94a1141c",
+        "mode": "COMMIT"
+      },
+      "ref": null,
+      "id": "s0015",
+      "sim_at": "2026-12-11T10:17:24.368377Z",
+      "clock_basis": "derived",
+      "sim_day": 3,
+      "badge_labels": [
+        "in flight at crash"
+      ]
+    },
+    {
+      "kind": "restart",
+      "seq": null,
+      "wall_at": "2026-12-08T10:17:25.012Z",
+      "engine_at": "2026-12-11T10:17:25.015910Z",
+      "title": "Daemon crashed (killed without a clean stop); restarted and recovered this job",
+      "detail": "Last event before the crash: #147. The crash instant itself is not recorded; it was detected at restart. 1 effect(s) were in flight (ledger PREPARED): remind:V-B -> committed via reconcile at event #154.",
+      "badges": [
+        "crash",
+        "reconciled"
+      ],
+      "evidence": {
+        "boot_id": "a521931e276d45498d4a1aa7dc32f396",
+        "previous_exit": "crash",
+        "last_seq_before_boot": 147,
+        "in_flight_effects": [
+          {
+            "action": "send_email",
+            "connector": "email",
+            "idem_key": "aa8af74b0637ae709e74604581666960f51dac0bd53817c31492b03f94a1141c",
+            "mode": "COMMIT",
+            "node_id": "remind:V-B",
+            "prepared_at": "2026-12-08T10:17:24.368Z",
+            "outcome": "committed via reconcile at event #154"
+          }
+        ],
+        "interrupted_calls": [
+          {
+            "node_id": "spec",
+            "payload": {
+              "server": "mcp-doc-parser",
+              "span_id": "span_01M9AJGWT3DQ8KVEY2TERE2SAR",
+              "started_seq": 33,
+              "tool": "parse_document"
+            },
+            "seq": 150
+          }
+        ],
+        "source": "story_journal"
+      },
+      "ref": null,
+      "id": "s0016",
+      "sim_at": "2026-12-11T10:17:25.015910Z",
+      "clock_basis": "engine",
+      "sim_day": 3,
+      "badge_labels": [
+        "crash",
+        "reconciled, not resent"
+      ]
+    },
+    {
+      "kind": "restart",
+      "seq": 150,
+      "wall_at": "2026-12-08T10:17:25.014Z",
+      "engine_at": null,
+      "title": "Specialist call interrupted by a process exit: mcp-doc-parser/parse_document",
+      "detail": "Started at event #33 and never returned; the step was re-run after restart.",
+      "badges": [],
+      "evidence": {
+        "server": "mcp-doc-parser",
+        "span_id": "span_01M9AJGWT3DQ8KVEY2TERE2SAR",
+        "started_seq": 33,
+        "tool": "parse_document"
+      },
+      "ref": null,
+      "id": "s0017",
+      "sim_at": "2026-12-11T10:17:25.017910Z",
+      "clock_basis": "derived",
+      "sim_day": 3,
+      "badge_labels": []
+    },
+    {
+      "kind": "effect",
+      "seq": 154,
+      "wall_at": "2026-12-08T10:17:25.150Z",
+      "engine_at": null,
+      "title": "Reminder email sent to V-B",
+      "detail": "After the restart, reconciliation found this effect already delivered under its idempotency key and committed the ledger WITHOUT sending it again. Ledger COMMITTED via reconcile; provider ref <caf06228d53a7548b4eeca642014bd80d553d7e4c3fefb64c83f04173ea2a81b@amber.local>. Provider rows with this key: 1.",
+      "badges": [
+        "reconciled"
+      ],
+      "evidence": {
+        "idem_key": "aa8af74b0637ae709e74604581666960f51dac0bd53817c31492b03f94a1141c",
+        "node_id": "remind:V-B",
+        "connector": "email",
+        "action": "send_email",
+        "mode": "COMMIT",
+        "ledger_status": "COMMITTED",
+        "via": "reconcile",
+        "prepared_at": "2026-12-08T10:17:24.368Z",
+        "committed_at": "2026-12-08T10:17:25.150Z",
+        "external_ref": "<caf06228d53a7548b4eeca642014bd80d553d7e4c3fefb64c83f04173ea2a81b@amber.local>",
+        "receipt": {
+          "receipt_id": "rcpt_6b852c40bdc513b36af9d0d2",
+          "hitl_id": "hitl_D5FRRK5XT4KGBH6T8RNX9W9QXS",
+          "approver": "script:alpha-reviewer",
+          "minted_at": "2026-12-11T10:17:24.363145Z",
+          "consumed_at": "2026-12-11T10:17:24.368241Z",
+          "expires_at": "2026-12-12T10:17:24.363145Z",
+          "request_hash": "647aa190cb55ae3fb044e4b1439bd103638eb170b64ecb04a69bf52b3cabe55d",
+          "status": "CONSUMED"
+        },
+        "approval_ticket": "hitl_D5FRRK5XT4KGBH6T8RNX9W9QXS",
+        "specialist_calls": [],
+        "provider": {
+          "table": "mail_messages",
+          "count": 1,
+          "rows": [
+            {
+              "message_id": "<caf06228d53a7548b4eeca642014bd80d553d7e4c3fefb64c83f04173ea2a81b@amber.local>",
+              "direction": "OUTBOUND",
+              "to_addrs": "[\"rfq@meridian-power-systems.sandbox.invalid\"]",
+              "subject": "Reminder: RFQ: 480V, 5000A main service switchgear lineup, UL 1558 metal-enclosed drawout LV power circuit breaker switchgear",
+              "created_at": null
+            }
+          ]
+        }
+      },
+      "ref": null,
+      "id": "s0018",
+      "sim_at": "2026-12-11T10:17:25.153910Z",
+      "clock_basis": "derived",
+      "sim_day": 3,
+      "badge_labels": [
+        "reconciled, not resent"
+      ]
+    },
+    {
+      "kind": "timer",
+      "seq": 159,
+      "wall_at": "2026-12-08T10:17:25.660Z",
+      "engine_at": "2026-12-13T10:17:25.660070Z",
+      "title": "Deadline passed for await_quote_2:V-B",
+      "detail": "Waited until 2026-12-13T10:17:25.155912Z (engine clock); no matching reply had arrived.",
+      "badges": [],
+      "evidence": {
+        "wait_id": "wait_1GATBVE5W9HS724W1JGA07CP2F",
+        "wake_at": "2026-12-13T10:17:25.155912Z",
+        "fired_at": "2026-12-13T10:17:25.660070Z"
+      },
+      "ref": null,
+      "id": "s0019",
+      "sim_at": "2026-12-13T10:17:25.660070Z",
+      "clock_basis": "engine",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 164,
+      "wall_at": "2026-12-08T10:17:25.663Z",
+      "engine_at": null,
+      "title": "Agent asked for a decision: Vendor silent: V-B has not quoted after a reminder",
+      "detail": "V-B has not answered the RFQ or the approved reminder. Keep waiting for the quote, or stop this job.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_6T9DHEN4TJYQG6YJRAZ9FHM7T8",
+        "node_id": "await_quote_final:V-B",
+        "trigger_type": "MISSING_DATA",
+        "severity": "HIGH",
+        "question": "V-B has not answered the RFQ or the approved reminder. Keep waiting for the quote, or stop this job.",
+        "options": [
+          {
+            "effect": "Continue to wait for the quote",
+            "label": "Keep waiting",
+            "option_id": "keep_waiting"
+          },
+          {
+            "effect": "Fail this step",
+            "label": "Stop",
+            "option_id": "stop"
+          }
+        ],
+        "citation_ids": [],
+        "reads": [
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "await_quote_2:V-B",
+            "version_ref": "sha256:a44e90a51055b1054d74550387f8c1cd3795ebb07e8405e7e32351818ac95341"
+          }
+        ],
+        "vendor_id": "V-B",
+        "waited": "TIMED_OUT"
+      },
+      "ref": "hitl_6T9DHEN4TJYQG6YJRAZ9FHM7T8",
+      "id": "s0020",
+      "sim_at": "2026-12-13T10:17:25.663070Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 166,
+      "wall_at": "2026-12-08T10:17:25.676Z",
+      "engine_at": null,
+      "title": "Approved by script:reliability-demo: Vendor silent: V-B has not quoted after a reminder",
+      "detail": "Option: keep_waiting. ",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_6T9DHEN4TJYQG6YJRAZ9FHM7T8",
+        "approver": "script:reliability-demo",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": "keep_waiting",
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:25.676Z",
+        "bound_effects": [],
+        "receipts": []
+      },
+      "ref": "hitl_6T9DHEN4TJYQG6YJRAZ9FHM7T8",
+      "id": "s0021",
+      "sim_at": "2026-12-13T10:17:25.676758Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "inbound",
+      "seq": 170,
+      "wall_at": "2026-12-08T10:17:25.695Z",
+      "engine_at": null,
+      "title": "Vendor email from V-B",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "event_kind": "vendor_email",
+        "dedupe_key": "email:<vb-quote-a-0001@meridian-power-systems.invalid>",
+        "actor": "external:vendor_email",
+        "message_id": "<vb-quote-a-0001@meridian-power-systems.invalid>",
+        "subject": null,
+        "artifacts": [
+          {
+            "artifact_id": "sha256:d7cdd81e88d74f21fc84f40f2a9ebeb05002683edb22dbb86e742eb2fcad66c3",
+            "logical_name": "quote:V-B",
+            "revision": "A",
+            "supersedes": null
+          }
+        ],
+        "supersedes": null
+      },
+      "ref": null,
+      "id": "s0022",
+      "sim_at": "2026-12-13T10:17:25.695241Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 222,
+      "wall_at": "2026-12-08T10:17:32.606Z",
+      "engine_at": null,
+      "title": "Agent asked for a decision: Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+      "detail": "V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on the line-item sum (reported by mcp-bid-leveler/level_bids, envelope OK). Acknowledge to continue to the award recommendation, or stop the award.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_SQP54VJQTQ3G2KMRR23W1TZXJA",
+        "node_id": "recommend",
+        "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY",
+        "severity": "MEDIUM",
+        "question": "V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on the line-item sum (reported by mcp-bid-leveler/level_bids, envelope OK). Acknowledge to continue to the award recommendation, or stop the award.",
+        "options": [
+          {
+            "effect": "Continue; no external effect",
+            "label": "Acknowledge",
+            "option_id": "approve"
+          },
+          {
+            "effect": "Stop the award",
+            "label": "Stop",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [
+          "cit_bf8974788f4118d3",
+          "cit_04b1caed210d0057",
+          "cit_4be2d23fca519b89",
+          "cit_80ffef4e1f44ee2d",
+          "cit_d724f3239d848b95",
+          "cit_6802cb8a19f4a3d4",
+          "cit_3ea22719d814e2a8"
+        ],
+        "reads": [
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "budget_cap_usd",
+            "version_ref": "ff470ee43819ce2c7472654d32a525ec1d8df1b5b44bd320a264dbcb98a6a59d"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "order_by_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "required_on_site_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "level_bids",
+            "version_ref": "sha256:fffb56d61868a95eb9b4652434c0b4953c8f5fa2b64f58d40ed92c903e281c41"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "need_date",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-A",
+            "version_ref": "sha256:02f4c80c25d3ef22377f80d238b744b83ca99e14f9cfe50d0e6f66bad4093e57"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-B",
+            "version_ref": "sha256:10cc7dd02c992fad482bc146eeed61affa457b0d73332354ed6367277013ca0c"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-C",
+            "version_ref": "sha256:a972ad152e28072c57298558a334784bfb5d16231436bf8e6e66e5a388ff1a56"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-D",
+            "version_ref": "sha256:4d53dae0bb0bca208f8ec5bb8d27bdada8243cb516b00714c0a6760311139646"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-A",
+            "version_ref": "sha256:365654db87e7acd8dafdbdf051e059a49fec69b307ef5246d3867a699292ef97"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-B",
+            "version_ref": "sha256:8a918c407c023edabcbe62f98990ba791cda8fcc98860d7c05a2f53e405a22e4"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-C",
+            "version_ref": "sha256:f96aa393b6a876c2dfead2db49117e95a57d019246bd6398c3f54d8bd4a23c45"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-D",
+            "version_ref": "sha256:ac17788c2d7a38f82a219a740d670b2331c6699360aa6dad6ebd7c774b40cc91"
+          }
+        ],
+        "escalation": {
+          "citation_ids": [
+            "cit_bf8974788f4118d3",
+            "cit_04b1caed210d0057",
+            "cit_4be2d23fca519b89",
+            "cit_80ffef4e1f44ee2d",
+            "cit_d724f3239d848b95",
+            "cit_6802cb8a19f4a3d4",
+            "cit_3ea22719d814e2a8"
+          ],
+          "envelope_blocking": false,
+          "envelope_status": "OK",
+          "message": "V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on the line-item sum",
+          "severity": "MEDIUM",
+          "source": "mcp-bid-leveler/level_bids",
+          "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY"
+        }
+      },
+      "ref": "hitl_SQP54VJQTQ3G2KMRR23W1TZXJA",
+      "id": "s0023",
+      "sim_at": "2026-12-13T10:17:32.606241Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 224,
+      "wall_at": "2026-12-08T10:17:32.704Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_SQP54VJQTQ3G2KMRR23W1TZXJA",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:32.704Z",
+        "bound_effects": [],
+        "receipts": []
+      },
+      "ref": "hitl_SQP54VJQTQ3G2KMRR23W1TZXJA",
+      "id": "s0024",
+      "sim_at": "2026-12-13T10:17:32.704923Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 227,
+      "wall_at": "2026-12-08T10:17:32.710Z",
+      "engine_at": null,
+      "title": "Agent asked for a decision: Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100",
+      "detail": "R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100 (reported by mcp-spec-compliance/check_compliance:V-B, envelope NEEDS_HUMAN). Acknowledge to continue to the award recommendation, or stop the award.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_C0FSZZ27N7APY82BHBN4QS1VC8",
+        "node_id": "recommend",
+        "trigger_type": "CRITICAL_NON_COMPLIANCE",
+        "severity": "CRITICAL",
+        "question": "R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100 (reported by mcp-spec-compliance/check_compliance:V-B, envelope NEEDS_HUMAN). Acknowledge to continue to the award recommendation, or stop the award.",
+        "options": [
+          {
+            "effect": "Continue; no external effect",
+            "label": "Acknowledge",
+            "option_id": "approve"
+          },
+          {
+            "effect": "Stop the award",
+            "label": "Stop",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [
+          "cit_fbc436f2d2a9a774",
+          "cit_d0b6e5ae0f36f5a9",
+          "cit_20ed482a44d845bb"
+        ],
+        "reads": [
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "budget_cap_usd",
+            "version_ref": "ff470ee43819ce2c7472654d32a525ec1d8df1b5b44bd320a264dbcb98a6a59d"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "order_by_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "required_on_site_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "level_bids",
+            "version_ref": "sha256:fffb56d61868a95eb9b4652434c0b4953c8f5fa2b64f58d40ed92c903e281c41"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "need_date",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-A",
+            "version_ref": "sha256:02f4c80c25d3ef22377f80d238b744b83ca99e14f9cfe50d0e6f66bad4093e57"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-B",
+            "version_ref": "sha256:10cc7dd02c992fad482bc146eeed61affa457b0d73332354ed6367277013ca0c"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-C",
+            "version_ref": "sha256:a972ad152e28072c57298558a334784bfb5d16231436bf8e6e66e5a388ff1a56"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-D",
+            "version_ref": "sha256:4d53dae0bb0bca208f8ec5bb8d27bdada8243cb516b00714c0a6760311139646"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-A",
+            "version_ref": "sha256:365654db87e7acd8dafdbdf051e059a49fec69b307ef5246d3867a699292ef97"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-B",
+            "version_ref": "sha256:8a918c407c023edabcbe62f98990ba791cda8fcc98860d7c05a2f53e405a22e4"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-C",
+            "version_ref": "sha256:f96aa393b6a876c2dfead2db49117e95a57d019246bd6398c3f54d8bd4a23c45"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-D",
+            "version_ref": "sha256:ac17788c2d7a38f82a219a740d670b2331c6699360aa6dad6ebd7c774b40cc91"
+          }
+        ],
+        "escalation": {
+          "citation_ids": [
+            "cit_fbc436f2d2a9a774",
+            "cit_d0b6e5ae0f36f5a9",
+            "cit_20ed482a44d845bb"
+          ],
+          "envelope_blocking": true,
+          "envelope_status": "NEEDS_HUMAN",
+          "message": "R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100",
+          "severity": "CRITICAL",
+          "source": "mcp-spec-compliance/check_compliance:V-B",
+          "trigger_type": "CRITICAL_NON_COMPLIANCE"
+        }
+      },
+      "ref": "hitl_C0FSZZ27N7APY82BHBN4QS1VC8",
+      "id": "s0025",
+      "sim_at": "2026-12-13T10:17:32.710923Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 229,
+      "wall_at": "2026-12-08T10:17:32.815Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Escalation: R-02 2.2.B interrupting_rating_kA_480V: offered 65 vs required >= 100",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_C0FSZZ27N7APY82BHBN4QS1VC8",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:32.815Z",
+        "bound_effects": [],
+        "receipts": []
+      },
+      "ref": "hitl_C0FSZZ27N7APY82BHBN4QS1VC8",
+      "id": "s0026",
+      "sim_at": "2026-12-13T10:17:32.815272Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 232,
+      "wall_at": "2026-12-08T10:17:32.820Z",
+      "engine_at": null,
+      "title": "Agent asked for a decision: Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited valu",
+      "detail": "R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65] and a blanket claim ('fully per plans and specs') contradicting the data; stricter reading governs eligibility; never averaged) (reported by mcp-spec-compliance/check_compliance:V-B, envelope NEEDS_HUMAN). Acknowledge to continue to the award recommendation, or stop the award.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_3G642WSVZMECPPZP9AFR3XBCYN",
+        "node_id": "recommend",
+        "trigger_type": "EVIDENCE_CONFLICT",
+        "severity": "HIGH",
+        "question": "R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65] and a blanket claim ('fully per plans and specs') contradicting the data; stricter reading governs eligibility; never averaged) (reported by mcp-spec-compliance/check_compliance:V-B, envelope NEEDS_HUMAN). Acknowledge to continue to the award recommendation, or stop the award.",
+        "options": [
+          {
+            "effect": "Continue; no external effect",
+            "label": "Acknowledge",
+            "option_id": "approve"
+          },
+          {
+            "effect": "Stop the award",
+            "label": "Stop",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [
+          "cit_fbc436f2d2a9a774",
+          "cit_d0b6e5ae0f36f5a9",
+          "cit_20ed482a44d845bb"
+        ],
+        "reads": [
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "budget_cap_usd",
+            "version_ref": "ff470ee43819ce2c7472654d32a525ec1d8df1b5b44bd320a264dbcb98a6a59d"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "order_by_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "required_on_site_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "level_bids",
+            "version_ref": "sha256:fffb56d61868a95eb9b4652434c0b4953c8f5fa2b64f58d40ed92c903e281c41"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "need_date",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-A",
+            "version_ref": "sha256:02f4c80c25d3ef22377f80d238b744b83ca99e14f9cfe50d0e6f66bad4093e57"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-B",
+            "version_ref": "sha256:10cc7dd02c992fad482bc146eeed61affa457b0d73332354ed6367277013ca0c"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-C",
+            "version_ref": "sha256:a972ad152e28072c57298558a334784bfb5d16231436bf8e6e66e5a388ff1a56"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-D",
+            "version_ref": "sha256:4d53dae0bb0bca208f8ec5bb8d27bdada8243cb516b00714c0a6760311139646"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-A",
+            "version_ref": "sha256:365654db87e7acd8dafdbdf051e059a49fec69b307ef5246d3867a699292ef97"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-B",
+            "version_ref": "sha256:8a918c407c023edabcbe62f98990ba791cda8fcc98860d7c05a2f53e405a22e4"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-C",
+            "version_ref": "sha256:f96aa393b6a876c2dfead2db49117e95a57d019246bd6398c3f54d8bd4a23c45"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-D",
+            "version_ref": "sha256:ac17788c2d7a38f82a219a740d670b2331c6699360aa6dad6ebd7c774b40cc91"
+          }
+        ],
+        "escalation": {
+          "citation_ids": [
+            "cit_fbc436f2d2a9a774",
+            "cit_d0b6e5ae0f36f5a9",
+            "cit_20ed482a44d845bb"
+          ],
+          "envelope_blocking": true,
+          "envelope_status": "NEEDS_HUMAN",
+          "message": "R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited values [65] and a blanket claim ('fully per plans and specs') contradicting the data; stricter reading governs eligibility; never averaged)",
+          "severity": "HIGH",
+          "source": "mcp-spec-compliance/check_compliance:V-B",
+          "trigger_type": "EVIDENCE_CONFLICT"
+        }
+      },
+      "ref": "hitl_3G642WSVZMECPPZP9AFR3XBCYN",
+      "id": "s0027",
+      "sim_at": "2026-12-13T10:17:32.820272Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 234,
+      "wall_at": "2026-12-08T10:17:32.925Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Escalation: R-02 interrupting_rating_kA_480V: conflicting cited evidence (EVIDENCE_CONFLICT: distinct cited valu",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_3G642WSVZMECPPZP9AFR3XBCYN",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:32.925Z",
+        "bound_effects": [],
+        "receipts": []
+      },
+      "ref": "hitl_3G642WSVZMECPPZP9AFR3XBCYN",
+      "id": "s0028",
+      "sim_at": "2026-12-13T10:17:32.925248Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 237,
+      "wall_at": "2026-12-08T10:17:32.931Z",
+      "engine_at": null,
+      "title": "Agent decision computed: recommend",
+      "detail": "Read 14 versioned inputs.",
+      "badges": [],
+      "evidence": {
+        "node_id": "recommend",
+        "node_type": "decide.recommend",
+        "reads": [
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "budget_cap_usd",
+            "version_ref": "ff470ee43819ce2c7472654d32a525ec1d8df1b5b44bd320a264dbcb98a6a59d"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "order_by_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "required_on_site_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "level_bids",
+            "version_ref": "sha256:fffb56d61868a95eb9b4652434c0b4953c8f5fa2b64f58d40ed92c903e281c41"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "need_date",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-A",
+            "version_ref": "sha256:02f4c80c25d3ef22377f80d238b744b83ca99e14f9cfe50d0e6f66bad4093e57"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-B",
+            "version_ref": "sha256:10cc7dd02c992fad482bc146eeed61affa457b0d73332354ed6367277013ca0c"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-C",
+            "version_ref": "sha256:a972ad152e28072c57298558a334784bfb5d16231436bf8e6e66e5a388ff1a56"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-D",
+            "version_ref": "sha256:4d53dae0bb0bca208f8ec5bb8d27bdada8243cb516b00714c0a6760311139646"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-A",
+            "version_ref": "sha256:365654db87e7acd8dafdbdf051e059a49fec69b307ef5246d3867a699292ef97"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-B",
+            "version_ref": "sha256:8a918c407c023edabcbe62f98990ba791cda8fcc98860d7c05a2f53e405a22e4"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-C",
+            "version_ref": "sha256:f96aa393b6a876c2dfead2db49117e95a57d019246bd6398c3f54d8bd4a23c45"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-D",
+            "version_ref": "sha256:ac17788c2d7a38f82a219a740d670b2331c6699360aa6dad6ebd7c774b40cc91"
+          }
+        ]
+      },
+      "ref": null,
+      "id": "s0029",
+      "sim_at": "2026-12-13T10:17:32.931248Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 240,
+      "wall_at": "2026-12-08T10:17:32.932Z",
+      "engine_at": null,
+      "title": "Agent asked for approval: Approve V-C Rev A",
+      "detail": "Recommends V-C Rev A at USD 1,329,000. Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-13, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q",
+        "node_id": "hitl_award",
+        "trigger_type": "IRREVERSIBLE_ACTION",
+        "severity": "HIGH",
+        "question": "Create a purchase order draft for V-C at USD 1,329,000 (vendor quote). Owner adders USD 0 give the leveled comparison total USD 1,329,000. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-13, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+        "options": [
+          {
+            "effect": "Create the draft",
+            "label": "Approve",
+            "option_id": "approve"
+          },
+          {
+            "effect": "Stop the award",
+            "label": "Reject",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [
+          "cit_5d6a8c4b4eb72c79",
+          "cit_6fd36207aac18d43",
+          "cit_b440521f49c5d0a2"
+        ],
+        "reads": [
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "recommend",
+            "version_ref": "sha256:047e95dc9b56e1c1141e0001a066a99e1fc202e9b3df2e9c48c1d59f4a4a4f7f"
+          }
+        ],
+        "recommended_vendor": "V-C",
+        "recommended_rev": "A",
+        "recommended_price_usd": 1329000,
+        "recommended_total_usd": 1329000,
+        "cheapest_leveled_vendor": "V-B",
+        "premium_vs_cheapest_usd": 63250,
+        "pct_of_budget_cap": 0.9166,
+        "flags": [
+          "V-A:quote_expires_before_award:2027-01-05<2027-01-11"
+        ],
+        "verdicts": [
+          {
+            "eligible": false,
+            "flags": [],
+            "leveled_total": 1265750,
+            "reasons": [
+              "critical_non_compliance:R-02"
+            ],
+            "rev": "A",
+            "vendor_id": "V-B"
+          },
+          {
+            "eligible": false,
+            "flags": [
+              "quote_expires_before_award:2027-01-05<2027-01-11"
+            ],
+            "leveled_total": 1304700,
+            "reasons": [
+              "p80_late:2027-12-13>2027-12-01"
+            ],
+            "rev": "A",
+            "vendor_id": "V-A"
+          },
+          {
+            "eligible": true,
+            "flags": [],
+            "leveled_total": 1329000,
+            "reasons": [],
+            "rev": "A",
+            "vendor_id": "V-C"
+          },
+          {
+            "eligible": false,
+            "flags": [],
+            "leveled_total": null,
+            "reasons": [
+              "excluded:NO_BID"
+            ],
+            "rev": null,
+            "vendor_id": "V-D"
+          }
+        ],
+        "dates": {
+          "as_of": "2026-12-13",
+          "as_of_clock": "engine clock (UTC date)",
+          "forecast_basis": "planned_award_date",
+          "need_date": "2027-12-01",
+          "order_by_date": null,
+          "order_by_sensitivity": {},
+          "order_by_status": "NOT_SET",
+          "planned_award_date": "2027-01-11"
+        },
+        "bound_effects": [
+          {
+            "node_id": "po_draft",
+            "connector": "erp",
+            "action": "create_po_draft",
+            "mode": "DRAFT",
+            "vendor_id": "V-C",
+            "amount_usd": 1329000,
+            "request_hash": "bb92fdb920a697f4ba20fe91fa0d9b26a60ef2592194e083001ed9099a5247cb"
+          }
+        ]
+      },
+      "ref": "hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q",
+      "id": "s0030",
+      "sim_at": "2026-12-13T10:17:32.932248Z",
+      "clock_basis": "derived",
+      "sim_day": 5,
+      "badge_labels": []
+    },
+    {
+      "kind": "inbound",
+      "seq": 242,
+      "wall_at": "2026-12-08T10:17:33.041Z",
+      "engine_at": null,
+      "title": "Vendor email from V-B",
+      "detail": "quote:V-B Rev B supersedes the earlier revision.",
+      "badges": [
+        "revision"
+      ],
+      "evidence": {
+        "event_kind": "vendor_email",
+        "dedupe_key": "email:<vb-quote-b-0001@meridian-power-systems.invalid>",
+        "actor": "external:vendor_email",
+        "message_id": "<vb-quote-b-0001@meridian-power-systems.invalid>",
+        "subject": null,
+        "artifacts": [
+          "sha256:c81d33d5f2612db02de5d8808779f17f4ce1ad14e736fa0e12ebcf1f91a39ea7"
+        ],
+        "supersedes": {
+          "artifact_id": "sha256:c81d33d5f2612db02de5d8808779f17f4ce1ad14e736fa0e12ebcf1f91a39ea7",
+          "logical_name": "quote:V-B",
+          "revision": "B",
+          "supersedes": "sha256:d7cdd81e88d74f21fc84f40f2a9ebeb05002683edb22dbb86e742eb2fcad66c3"
+        }
+      },
+      "ref": null,
+      "id": "s0031",
+      "sim_at": "2026-12-14T10:17:33.041551Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": [
+        "revision"
+      ]
+    },
+    {
+      "kind": "decision",
+      "seq": 242,
+      "wall_at": "2026-12-08T10:17:33.041Z",
+      "engine_at": null,
+      "title": "Revision invalidated 5 step(s); they will be recomputed",
+      "detail": "quote:V-B (SUCCEEDED -> STALE), level_bids (SUCCEEDED -> STALE), schedule_risk:V-B (SUCCEEDED -> STALE), recommend (SUCCEEDED -> STALE), hitl_award (WAITING -> STALE)",
+      "badges": [],
+      "evidence": {
+        "cause_seq": 242,
+        "invalidated": [
+          {
+            "node_id": "quote:V-B",
+            "cause": [
+              [
+                "ARTIFACT",
+                "quote:V-B"
+              ]
+            ],
+            "cause_seq": 242,
+            "node_status": "STALE",
+            "prev_status": "SUCCEEDED"
+          },
+          {
+            "node_id": "level_bids",
+            "cause": [
+              [
+                "ARTIFACT",
+                "quote:V-B"
+              ]
+            ],
+            "cause_seq": 242,
+            "node_status": "STALE",
+            "prev_status": "SUCCEEDED"
+          },
+          {
+            "node_id": "schedule_risk:V-B",
+            "cause": [
+              [
+                "ARTIFACT",
+                "quote:V-B"
+              ]
+            ],
+            "cause_seq": 242,
+            "node_status": "STALE",
+            "prev_status": "SUCCEEDED"
+          },
+          {
+            "node_id": "recommend",
+            "cause": [
+              [
+                "ARTIFACT",
+                "quote:V-B"
+              ]
+            ],
+            "cause_seq": 242,
+            "node_status": "STALE",
+            "prev_status": "SUCCEEDED"
+          },
+          {
+            "node_id": "hitl_award",
+            "cause": [
+              [
+                "ARTIFACT",
+                "quote:V-B"
+              ]
+            ],
+            "cause_seq": 242,
+            "node_status": "STALE",
+            "prev_status": "WAITING"
+          }
+        ]
+      },
+      "ref": null,
+      "id": "s0032",
+      "sim_at": "2026-12-14T10:17:33.041551Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 248,
+      "wall_at": "2026-12-08T10:17:33.041Z",
+      "engine_at": null,
+      "title": "Approval request superseded: Approve V-C Rev A",
+      "detail": "Newer evidence (event #242) made this request stale; its decision nonce is now invalid and no effect it was bound to can run.",
+      "badges": [
+        "superseded"
+      ],
+      "evidence": {
+        "hitl_id": "hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q",
+        "cause_seq": 242,
+        "bound_effects": [
+          {
+            "node_id": "po_draft",
+            "action": "create_po_draft",
+            "mode": "DRAFT",
+            "vendor_id": "V-C",
+            "amount_usd": 1329000,
+            "request_hash": "bb92fdb920a697f4ba20fe91fa0d9b26a60ef2592194e083001ed9099a5247cb"
+          }
+        ]
+      },
+      "ref": "hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q",
+      "id": "s0033",
+      "sim_at": "2026-12-14T10:17:33.041551Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": [
+        "superseded"
+      ]
+    },
+    {
+      "kind": "outage",
+      "seq": null,
+      "wall_at": "2026-12-08T10:17:33.098276Z",
+      "engine_at": null,
+      "title": "Specialist call failed: mcp-bid-leveler/extract_quote",
+      "detail": "",
+      "badges": [
+        "outage"
+      ],
+      "evidence": {
+        "span_id": "span_01M9AJH5NANMBZVD2HX7C5K3J1",
+        "node_id": "quote:V-B",
+        "name": "mcp-bid-leveler/extract_quote",
+        "status": "ERROR",
+        "duration_ms": 0,
+        "attrs": "{\"error\": \"ConnectorUnavailable: mcp-bid-leveler.extract_quote call failed: Connection closed\"}"
+      },
+      "ref": null,
+      "id": "s0034",
+      "sim_at": "2026-12-14T10:17:33.098827Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": [
+        "outage"
+      ]
+    },
+    {
+      "kind": "outage",
+      "seq": 257,
+      "wall_at": "2026-12-08T10:17:33.100Z",
+      "engine_at": null,
+      "title": "Specialist unavailable: mcp-bid-leveler",
+      "detail": "Work that needs this specialist is parked; nothing irreversible runs until it is restored and a person approves the retry.",
+      "badges": [
+        "outage"
+      ],
+      "evidence": {
+        "hitl_id": "hitl_X8XQMSNTD1DJ6E88QG2CPH4BT4",
+        "node_id": "quote:V-B",
+        "trigger_type": "MISSING_DATA",
+        "severity": "HIGH",
+        "question": "Restore the configured specialist and its pinned MCP contract, then approve a retry.",
+        "options": [
+          {
+            "effect": "Retry the specialist",
+            "label": "Retry",
+            "option_id": "approve"
+          },
+          {
+            "effect": "Fail this step",
+            "label": "Stop",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [],
+        "reads": [
+          {
+            "read_kind": "ARTIFACT",
+            "read_key": "quote:V-B",
+            "version_ref": "sha256:c81d33d5f2612db02de5d8808779f17f4ce1ad14e736fa0e12ebcf1f91a39ea7"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "spec",
+            "version_ref": "sha256:280d76209565a08ff0f337b697f6727105a051c4670826f85730dfa852c592a6"
+          }
+        ]
+      },
+      "ref": null,
+      "id": "s0035",
+      "sim_at": "2026-12-14T10:17:33.100551Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": [
+        "outage"
+      ]
+    },
+    {
+      "kind": "approval",
+      "seq": null,
+      "wall_at": "2026-12-08T10:17:33.152Z",
+      "engine_at": "2026-12-14T10:17:33.152773Z",
+      "title": "Stale approval refused: Approve V-C Rev A",
+      "detail": "STALE_NONCE: ticket hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q is SUPERSEDED; the decision nonce is no longer valid. The request was superseded at event #248. Nothing was dispatched.",
+      "badges": [
+        "stale_refused"
+      ],
+      "evidence": {
+        "code": "STALE_NONCE",
+        "decision": "approve",
+        "hitl_id": "hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q",
+        "message": "ticket hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q is SUPERSEDED; the decision nonce is no longer valid",
+        "node_id": "hitl_award",
+        "resolved_by": "script:reliability-demo",
+        "ticket_status": "SUPERSEDED",
+        "title": "Approve V-C Rev A"
+      },
+      "ref": "hitl_4QN9CF5QE5BVQZT3JTZD4WTR5Q",
+      "id": "s0036",
+      "sim_at": "2026-12-14T10:17:33.152773Z",
+      "clock_basis": "engine",
+      "sim_day": 6,
+      "badge_labels": [
+        "stale approval refused"
+      ]
+    },
+    {
+      "kind": "inbound",
+      "seq": null,
+      "wall_at": "2026-12-08T10:17:33.156Z",
+      "engine_at": "2026-12-14T10:17:33.156821Z",
+      "title": "Redelivered inbound event ignored as a duplicate",
+      "detail": "Same dedupe key as event #170 (2026-12-08T10:17:25.695Z); the event log did not change.",
+      "badges": [
+        "duplicate"
+      ],
+      "evidence": {
+        "dedupe_key": "email:<vb-quote-a-0001@meridian-power-systems.invalid>",
+        "event_kind": "vendor_email",
+        "event_seq": 170,
+        "event_log_max_seq_at_receipt": 258
+      },
+      "ref": null,
+      "id": "s0037",
+      "sim_at": "2026-12-14T10:17:33.156821Z",
+      "clock_basis": "engine",
+      "sim_day": 6,
+      "badge_labels": [
+        "duplicate ignored"
+      ]
+    },
+    {
+      "kind": "restart",
+      "seq": null,
+      "wall_at": "2026-12-08T10:17:34.032Z",
+      "engine_at": "2026-12-14T10:17:34.034073Z",
+      "title": "Daemon crashed (killed without a clean stop); restarted and recovered this job",
+      "detail": "Last event before the crash: #258. The crash instant itself is not recorded; it was detected at restart.",
+      "badges": [
+        "crash"
+      ],
+      "evidence": {
+        "boot_id": "d369190344ec48a28bc8377cad5d8766",
+        "previous_exit": "crash",
+        "last_seq_before_boot": 258,
+        "in_flight_effects": [],
+        "interrupted_calls": [],
+        "source": "story_journal"
+      },
+      "ref": null,
+      "id": "s0038",
+      "sim_at": "2026-12-14T10:17:34.034073Z",
+      "clock_basis": "engine",
+      "sim_day": 6,
+      "badge_labels": [
+        "crash"
+      ]
+    },
+    {
+      "kind": "approval",
+      "seq": 259,
+      "wall_at": "2026-12-08T10:17:37.343Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Specialist unavailable: mcp-bid-leveler",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_X8XQMSNTD1DJ6E88QG2CPH4BT4",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:37.343Z",
+        "bound_effects": [],
+        "receipts": []
+      },
+      "ref": "hitl_X8XQMSNTD1DJ6E88QG2CPH4BT4",
+      "id": "s0039",
+      "sim_at": "2026-12-14T10:17:37.343563Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 279,
+      "wall_at": "2026-12-08T10:17:37.640Z",
+      "engine_at": null,
+      "title": "Agent asked for a decision: Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+      "detail": "V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on the line-item sum (reported by mcp-bid-leveler/level_bids, envelope OK). Acknowledge to continue to the award recommendation, or stop the award.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_EC19S93EBJ285RSR1CENBP939B",
+        "node_id": "recommend",
+        "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY",
+        "severity": "MEDIUM",
+        "question": "V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on the line-item sum (reported by mcp-bid-leveler/level_bids, envelope OK). Acknowledge to continue to the award recommendation, or stop the award.",
+        "options": [
+          {
+            "effect": "Continue; no external effect",
+            "label": "Acknowledge",
+            "option_id": "approve"
+          },
+          {
+            "effect": "Stop the award",
+            "label": "Stop",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [
+          "cit_bf8974788f4118d3",
+          "cit_04b1caed210d0057",
+          "cit_4be2d23fca519b89",
+          "cit_80ffef4e1f44ee2d",
+          "cit_d724f3239d848b95",
+          "cit_6802cb8a19f4a3d4",
+          "cit_3ea22719d814e2a8"
+        ],
+        "reads": [
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "budget_cap_usd",
+            "version_ref": "ff470ee43819ce2c7472654d32a525ec1d8df1b5b44bd320a264dbcb98a6a59d"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "order_by_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "required_on_site_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "level_bids",
+            "version_ref": "sha256:fffb56d61868a95eb9b4652434c0b4953c8f5fa2b64f58d40ed92c903e281c41"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "need_date",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-A",
+            "version_ref": "sha256:02f4c80c25d3ef22377f80d238b744b83ca99e14f9cfe50d0e6f66bad4093e57"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-B",
+            "version_ref": "sha256:10cc7dd02c992fad482bc146eeed61affa457b0d73332354ed6367277013ca0c"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-C",
+            "version_ref": "sha256:a972ad152e28072c57298558a334784bfb5d16231436bf8e6e66e5a388ff1a56"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-D",
+            "version_ref": "sha256:4d53dae0bb0bca208f8ec5bb8d27bdada8243cb516b00714c0a6760311139646"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-A",
+            "version_ref": "sha256:365654db87e7acd8dafdbdf051e059a49fec69b307ef5246d3867a699292ef97"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-B",
+            "version_ref": "sha256:8a918c407c023edabcbe62f98990ba791cda8fcc98860d7c05a2f53e405a22e4"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-C",
+            "version_ref": "sha256:f96aa393b6a876c2dfead2db49117e95a57d019246bd6398c3f54d8bd4a23c45"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-D",
+            "version_ref": "sha256:ac17788c2d7a38f82a219a740d670b2331c6699360aa6dad6ebd7c774b40cc91"
+          }
+        ],
+        "escalation": {
+          "citation_ids": [
+            "cit_bf8974788f4118d3",
+            "cit_04b1caed210d0057",
+            "cit_4be2d23fca519b89",
+            "cit_80ffef4e1f44ee2d",
+            "cit_d724f3239d848b95",
+            "cit_6802cb8a19f4a3d4",
+            "cit_3ea22719d814e2a8"
+          ],
+          "envelope_blocking": false,
+          "envelope_status": "OK",
+          "message": "V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on the line-item sum",
+          "severity": "MEDIUM",
+          "source": "mcp-bid-leveler/level_bids",
+          "trigger_type": "VENDOR_ARITHMETIC_DISCREPANCY"
+        }
+      },
+      "ref": "hitl_EC19S93EBJ285RSR1CENBP939B",
+      "id": "s0040",
+      "sim_at": "2026-12-14T10:17:37.640563Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 281,
+      "wall_at": "2026-12-08T10:17:37.721Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Escalation: V-A: line items sum to $1,182,400 but the printed total is $1,128,400 (delta $+54,000); leveled on t",
+      "detail": "",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_EC19S93EBJ285RSR1CENBP939B",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:37.721Z",
+        "bound_effects": [],
+        "receipts": []
+      },
+      "ref": "hitl_EC19S93EBJ285RSR1CENBP939B",
+      "id": "s0041",
+      "sim_at": "2026-12-14T10:17:37.721266Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 284,
+      "wall_at": "2026-12-08T10:17:37.727Z",
+      "engine_at": null,
+      "title": "Agent decision computed: recommend",
+      "detail": "Read 14 versioned inputs.",
+      "badges": [],
+      "evidence": {
+        "node_id": "recommend",
+        "node_type": "decide.recommend",
+        "reads": [
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "budget_cap_usd",
+            "version_ref": "ff470ee43819ce2c7472654d32a525ec1d8df1b5b44bd320a264dbcb98a6a59d"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "order_by_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "CONSTRAINT",
+            "read_key": "required_on_site_date",
+            "version_ref": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "level_bids",
+            "version_ref": "sha256:fffb56d61868a95eb9b4652434c0b4953c8f5fa2b64f58d40ed92c903e281c41"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "need_date",
+            "version_ref": "sha256:98e94b0f6442067d38aaaf3e7eeb7ca6d05b6c101d4f8886efb4bea85abea686"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-A",
+            "version_ref": "sha256:02f4c80c25d3ef22377f80d238b744b83ca99e14f9cfe50d0e6f66bad4093e57"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-B",
+            "version_ref": "sha256:10cc7dd02c992fad482bc146eeed61affa457b0d73332354ed6367277013ca0c"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-C",
+            "version_ref": "sha256:a972ad152e28072c57298558a334784bfb5d16231436bf8e6e66e5a388ff1a56"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "quote:V-D",
+            "version_ref": "sha256:4d53dae0bb0bca208f8ec5bb8d27bdada8243cb516b00714c0a6760311139646"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-A",
+            "version_ref": "sha256:365654db87e7acd8dafdbdf051e059a49fec69b307ef5246d3867a699292ef97"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-B",
+            "version_ref": "sha256:8a918c407c023edabcbe62f98990ba791cda8fcc98860d7c05a2f53e405a22e4"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-C",
+            "version_ref": "sha256:f96aa393b6a876c2dfead2db49117e95a57d019246bd6398c3f54d8bd4a23c45"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "schedule_risk:V-D",
+            "version_ref": "sha256:ac17788c2d7a38f82a219a740d670b2331c6699360aa6dad6ebd7c774b40cc91"
+          }
+        ]
+      },
+      "ref": null,
+      "id": "s0042",
+      "sim_at": "2026-12-14T10:17:37.727266Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    },
+    {
+      "kind": "decision",
+      "seq": 287,
+      "wall_at": "2026-12-08T10:17:37.729Z",
+      "engine_at": null,
+      "title": "Agent asked for approval: Approve V-B Rev B",
+      "detail": "Recommends V-B Rev B at USD 1,294,350. Create a purchase order draft for V-B at USD 1,294,350 (vendor quote). Owner adders USD 24,000 give the leveled comparison total USD 1,318,350. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-14, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_AKRVFMZCD9ARMDZRAXCCF38XCH",
+        "node_id": "hitl_award",
+        "trigger_type": "IRREVERSIBLE_ACTION",
+        "severity": "HIGH",
+        "question": "Create a purchase order draft for V-B at USD 1,294,350 (vendor quote). Owner adders USD 24,000 give the leveled comparison total USD 1,318,350. Planned award date 2027-01-11 (order-by not set; as-of 2026-12-14, engine clock (UTC date)). Flags: V-A:quote_expires_before_award:2027-01-05<2027-01-11.",
+        "options": [
+          {
+            "effect": "Create the draft",
+            "label": "Approve",
+            "option_id": "approve"
+          },
+          {
+            "effect": "Stop the award",
+            "label": "Reject",
+            "option_id": "reject"
+          }
+        ],
+        "citation_ids": [
+          "cit_4aad10e4e3bda705",
+          "cit_4bc6bcec5b978636",
+          "cit_4dd686496135e267",
+          "cit_6c20725cc961aba7",
+          "cit_77ff1b7d67a2dbba",
+          "cit_9d634d0a15317f83",
+          "cit_c6fa0f92ae31de3b",
+          "cit_f9da6792778313f4",
+          "cit_fce93008bdd9ce8e"
+        ],
+        "reads": [
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "project_context",
+            "version_ref": "sha256:8690c5fb27681b39339dcfd1f07cecdf002215c6912ac7e701f0f85d89b1590a"
+          },
+          {
+            "read_kind": "NODE_OUTPUT",
+            "read_key": "recommend",
+            "version_ref": "sha256:047e95dc9b56e1c1141e0001a066a99e1fc202e9b3df2e9c48c1d59f4a4a4f7f"
+          }
+        ],
+        "recommended_vendor": "V-B",
+        "recommended_rev": "B",
+        "recommended_price_usd": 1294350,
+        "recommended_total_usd": 1318350,
+        "cheapest_leveled_vendor": "V-A",
+        "premium_vs_cheapest_usd": 13650,
+        "pct_of_budget_cap": 0.9092,
+        "flags": [
+          "V-A:quote_expires_before_award:2027-01-05<2027-01-11"
+        ],
+        "verdicts": [
+          {
+            "eligible": false,
+            "flags": [
+              "quote_expires_before_award:2027-01-05<2027-01-11"
+            ],
+            "leveled_total": 1304700,
+            "reasons": [
+              "p80_late:2027-12-13>2027-12-01"
+            ],
+            "rev": "A",
+            "vendor_id": "V-A"
+          },
+          {
+            "eligible": true,
+            "flags": [],
+            "leveled_total": 1318350,
+            "reasons": [],
+            "rev": "B",
+            "vendor_id": "V-B"
+          },
+          {
+            "eligible": true,
+            "flags": [],
+            "leveled_total": 1329000,
+            "reasons": [],
+            "rev": "A",
+            "vendor_id": "V-C"
+          },
+          {
+            "eligible": false,
+            "flags": [],
+            "leveled_total": null,
+            "reasons": [
+              "excluded:NO_BID"
+            ],
+            "rev": null,
+            "vendor_id": "V-D"
+          }
+        ],
+        "owner_adders": [
+          {
+            "amount": 24000,
+            "reason": "EXCLUDED",
+            "scope_item": "rigging_offload_set"
+          }
+        ],
+        "dates": {
+          "as_of": "2026-12-14",
+          "as_of_clock": "engine clock (UTC date)",
+          "forecast_basis": "planned_award_date",
+          "need_date": "2027-12-01",
+          "order_by_date": null,
+          "order_by_sensitivity": {},
+          "order_by_status": "NOT_SET",
+          "planned_award_date": "2027-01-11"
+        },
+        "bound_effects": [
+          {
+            "node_id": "po_draft",
+            "connector": "erp",
+            "action": "create_po_draft",
+            "mode": "DRAFT",
+            "vendor_id": "V-B",
+            "amount_usd": 1294350,
+            "request_hash": "34b69f931b47939e9b1ae33b11be21482b71c8b4e29380db8943c61c079a1447"
+          }
+        ]
+      },
+      "ref": "hitl_AKRVFMZCD9ARMDZRAXCCF38XCH",
+      "id": "s0043",
+      "sim_at": "2026-12-14T10:17:37.729266Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    },
+    {
+      "kind": "approval",
+      "seq": 289,
+      "wall_at": "2026-12-08T10:17:37.831Z",
+      "engine_at": null,
+      "title": "Approved by script:alpha-reviewer: Approve V-B Rev B",
+      "detail": "Bound to 1 effect(s); 1 single-use receipt(s) minted.",
+      "badges": [],
+      "evidence": {
+        "hitl_id": "hitl_AKRVFMZCD9ARMDZRAXCCF38XCH",
+        "approver": "script:alpha-reviewer",
+        "status": "APPROVED",
+        "decision": "approve",
+        "option_id": null,
+        "comment": null,
+        "resolved_at": "2026-12-08T10:17:37.831Z",
+        "bound_effects": [
+          {
+            "node_id": "po_draft",
+            "action": "create_po_draft",
+            "mode": "DRAFT",
+            "vendor_id": "V-B",
+            "amount_usd": 1294350,
+            "request_hash": "34b69f931b47939e9b1ae33b11be21482b71c8b4e29380db8943c61c079a1447"
+          }
+        ],
+        "receipts": [
+          {
+            "receipt_id": "rcpt_25b50c951c55f68add32a6b0",
+            "effect_node_id": "po_draft",
+            "approver": "script:alpha-reviewer",
+            "minted_at": "2026-12-14T10:17:37.831466Z",
+            "expires_at": "2026-12-15T10:17:37.831466Z",
+            "consumed_at": "2026-12-14T10:17:37.837732Z",
+            "status": "CONSUMED",
+            "request_hash": "34b69f931b47939e9b1ae33b11be21482b71c8b4e29380db8943c61c079a1447",
+            "consumed_idem_key": "b436b90d9dcb8eecae691504bab8515d1f08f3159ba59fc74540e76c87a24db4"
+          }
+        ]
+      },
+      "ref": "hitl_AKRVFMZCD9ARMDZRAXCCF38XCH",
+      "id": "s0044",
+      "sim_at": "2026-12-14T10:17:37.831779Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    },
+    {
+      "kind": "effect",
+      "seq": 296,
+      "wall_at": "2026-12-08T10:17:37.856Z",
+      "engine_at": null,
+      "title": "Purchase order DRAFT created: PO-DC02-000123",
+      "detail": "Ledger COMMITTED via act; provider ref PO-DC02-000123. Provider rows with this key: 1.",
+      "badges": [
+        "draft"
+      ],
+      "evidence": {
+        "idem_key": "b436b90d9dcb8eecae691504bab8515d1f08f3159ba59fc74540e76c87a24db4",
+        "node_id": "po_draft",
+        "connector": "erp",
+        "action": "create_po_draft",
+        "mode": "DRAFT",
+        "ledger_status": "COMMITTED",
+        "via": "act",
+        "prepared_at": "2026-12-08T10:17:37.837Z",
+        "committed_at": "2026-12-08T10:17:37.856Z",
+        "external_ref": "PO-DC02-000123",
+        "receipt": {
+          "receipt_id": "rcpt_25b50c951c55f68add32a6b0",
+          "hitl_id": "hitl_AKRVFMZCD9ARMDZRAXCCF38XCH",
+          "approver": "script:alpha-reviewer",
+          "minted_at": "2026-12-14T10:17:37.831466Z",
+          "consumed_at": "2026-12-14T10:17:37.837732Z",
+          "expires_at": "2026-12-15T10:17:37.831466Z",
+          "request_hash": "34b69f931b47939e9b1ae33b11be21482b71c8b4e29380db8943c61c079a1447",
+          "status": "CONSUMED"
+        },
+        "approval_ticket": "hitl_AKRVFMZCD9ARMDZRAXCCF38XCH",
+        "specialist_calls": [],
+        "provider": {
+          "table": "purchase_orders",
+          "count": 1,
+          "rows": [
+            {
+              "po_number": "PO-DC02-000123",
+              "vendor_id": "V-B",
+              "amount_usd": 1294350,
+              "status": "DRAFT",
+              "created_at": "2026-12-08T10:17:37Z"
+            }
+          ]
+        }
+      },
+      "ref": null,
+      "id": "s0045",
+      "sim_at": "2026-12-14T10:17:37.856779Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": [
+        "DRAFT"
+      ]
+    },
+    {
+      "kind": "job",
+      "seq": 298,
+      "wall_at": "2026-12-08T10:17:37.857Z",
+      "engine_at": null,
+      "title": "Job succeeded",
+      "detail": "",
+      "badges": [],
+      "evidence": {},
+      "ref": null,
+      "id": "s0046",
+      "sim_at": "2026-12-14T10:17:37.857779Z",
+      "clock_basis": "derived",
+      "sim_day": 6,
+      "badge_labels": []
+    }
+  ],
+  "cost": {
+    "status": "UNAVAILABLE",
+    "cost_usd": null,
+    "priced_subset_usd": 0.0,
+    "runs": 0,
+    "reason": "no LLM usage recorded for this job",
+    "pricing_versions": []
+  },
+  "trace_counts": {
+    "events": 298,
+    "spans": 111,
+    "tickets": 10,
+    "receipts": 6,
+    "effects": 6,
+    "committed_effects": 6,
+    "incomplete_committed_effects": 0
+  },
+  "sources": {
+    "harness_db": "read-only",
+    "story_journal": "present",
+    "mail_db": "read-only",
+    "erp_db": "read-only"
+  },
+  "clock_note": "sim_at is the job's simulated (engine) clock: 'engine' = recorded on it, 'derived' = recorded wall time plus the engine-clock offset of the nearest earlier anchor, 'recorded' = wall time (no anchor). Day 0 is the day the job opened."
+}

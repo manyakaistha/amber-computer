@@ -27,6 +27,7 @@ import { Icon } from "./shell/Icon";
 import { ActivityDock } from "./shell/ActivityDock";
 import { Conversation, type ChatAction } from "./conversation/Conversation";
 import { ReliabilityPanel } from "./panels/Reliability";
+import { StoryPanel } from "./panels/Story";
 
 type Tab =
   | "summary"
@@ -38,7 +39,8 @@ type Tab =
   | "plan"
   | "timeline"
   | "search"
-  | "audit";
+  | "audit"
+  | "story";
 type Area =
   | "chat"
   | "jobs"
@@ -67,6 +69,7 @@ const TABS: Tab[] = [
   "timeline",
   "search",
   "audit",
+  "story",
 ];
 function readRoute() {
   const q = new URLSearchParams(window.location.search);
@@ -514,6 +517,7 @@ export function App() {
                         ["dag", "Workflow", "connect"],
                         ["citations", "Evidence", "file"],
                         ["hitl", "Decisions", "inbox"],
+                        ["story", "Story", "clock"],
                       ] as [Tab, string, string][]
                     ).map(([id, label, icon]) => (
                       <button
@@ -647,6 +651,7 @@ export function App() {
                     />
                   )}
                   {route.tab === "audit" && <CompletionPanel jobId={jobId!} />}
+                  {route.tab === "story" && <StoryPanel jobId={jobId!} />}
                 </div>
               </>
             ))}

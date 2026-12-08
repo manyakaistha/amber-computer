@@ -55,6 +55,8 @@ def _deferred_plan(c: Any, hitl_id: str) -> dict[str, Any] | None:
 
 
 class Engine:
+    journal: Any = None  # optional amber_harness.story.StoryJournal (sidecar; best-effort, never read back)
+
     def __init__(self, store: HarnessStore, *, handlers: dict[str, NodeHandler], connectors: dict[str, Any] | None = None,
                  clock: Clock | None = None, pricing: Pricing | None = None, fanout: int = 4, lease_seconds: int = 300,
                  retry_base_seconds: float = 2.0, retry_max_seconds: float = 60.0) -> None:
@@ -97,6 +99,8 @@ class Engine:
 
     async def start(self) -> dict[str, Any]:
         """Resume after a crash/restart: void dead leases, verify checkpoint+replay == projections."""
+        from amber_harness.story import _wall_iso
+        started_wall = _wall_iso()
         reclaimed = await self.store.tx(core.reclaim_running)
         interrupted = await self.store.tx(interrupt_orphan_calls)  # R-35: a call with a start and no span never returned
         jobs = await self.store.read(lambda c: [r[0] for r in c.execute(
@@ -105,8 +109,11 @@ class Engine:
         for j in jobs:
             hashes[j] = await self.store.read(lambda c, j=j: core.verify_resume(c, j))
         self.started = True
+        boot = {"reclaimed": reclaimed, "interrupted_calls": interrupted, "verified_jobs": hashes}
+        if self.journal is not None:
+            await self.journal.boot(self, started_wall=started_wall, result=boot)
         self._wake.set()
-        return {"reclaimed": reclaimed, "interrupted_calls": interrupted, "verified_jobs": hashes}
+        return boot
 
     def wake(self) -> None:
         self._wake.set()
@@ -223,8 +230,11 @@ class Engine:
                                     job_id: str | None = None, artifacts: list[dict[str, Any]] | None = None,
                                     actor: str = "external") -> dict[str, Any]:
         rows = self._artifact_rows(artifacts or [])  # blobs are content-addressed: safe to write before the tx
-        return await self._tx(lambda c: core.submit_external_event(
+        out = await self._tx(lambda c: core.submit_external_event(
             c, job_id=job_id, event_kind=event_kind, dedupe_key=dedupe_key, payload=payload, artifacts=rows, actor=actor))
+        if self.journal is not None:
+            await self.journal.inbound(self, event_kind=event_kind, dedupe_key=dedupe_key, result=out)
+        return out
 
     async def resolve_hitl(self, **kw: Any) -> dict[str, Any]:
         kw.setdefault("now", iso(self.clock.now()))  # receipt expiry runs on the engine's injectable clock
@@ -238,7 +248,17 @@ class Engine:
         kw.setdefault("intake_planner", self.intake_planner)  # set by the admission layer (amberd) that owns templates
         kw.setdefault("known_types", set(self.handlers))
         kw.setdefault("side_effecting_types", self.side_effecting_types())
-        return await self._tx(lambda c: core.resolve_hitl(c, **kw))
+        try:
+            out = await self._tx(lambda c: core.resolve_hitl(c, **kw))
+        except EngineError as e:  # the refusing tx rolled back: only the journal can show a refused (e.g. stale) approval
+            if self.journal is not None and e.code in ("STALE_NONCE", "CONFLICT"):
+                await self.journal.approval(self, hitl_id=kw.get("hitl_id", ""), resolved_by=kw.get("resolved_by"),
+                                            decision=kw.get("decision"), error=e)
+            raise
+        if self.journal is not None:
+            await self.journal.approval(self, hitl_id=kw.get("hitl_id", ""), resolved_by=kw.get("resolved_by"),
+                                        decision=kw.get("decision"))
+        return out
 
     cancel_inflight_wait_seconds = 30.0
 
@@ -504,4 +524,6 @@ class Engine:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         self.started = False
+        if self.journal is not None:
+            await self.journal.stop(self)
         self.store.close()

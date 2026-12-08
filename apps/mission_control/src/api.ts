@@ -105,6 +105,7 @@ export const ws = {
   evidence: (id: string, q: string) => request<EvidenceSearch>(`/api/jobs/${id}/evidence/search?q=${encodeURIComponent(q)}`),
   completion: (id: string) => request<Completion>(`/api/jobs/${id}/completion`),
   reliability: (id: string) => request<JobReliability>(`/api/jobs/${id}/reliability`),
+  story: (id: string) => request<JobStory>(`/api/jobs/${id}/story`),
   acknowledgeIncident: (id: string, incident: string, comment: string) => request<{ incident: ReliabilityIncident }>(
     `/api/jobs/${id}/incidents/${incident}/ack`, jsonPost({ comment })),
   auditExport: async (id: string, format: "json" | "markdown"): Promise<string> => {
@@ -121,6 +122,19 @@ export type ReliabilityIncident = {
 };
 export type JobReliability = {
   job_id: string; status: string; incidents: ReliabilityIncident[]; can_acknowledge: boolean;
+};
+
+// GET /api/jobs/{id}/story (amber_harness.story): typed timeline grouped by simulated day.
+export type StoryEntry = {
+  id: string; kind: string; seq: number | null; title: string; detail: string; badges: string[]; badge_labels: string[];
+  evidence: Record<string, unknown>; sim_at: string | null; sim_day: number; clock_basis: "engine" | "derived" | "recorded";
+  wall_at: string | null; engine_at: string | null; ref: string | null;
+};
+export type JobStory = {
+  job_id: string; goal_text: string; status: string; kinds: string[]; badges: Record<string, string>;
+  counts: Record<string, number>; days: { day: number; date: string; count: number }[]; entries: StoryEntry[];
+  cost: { status: string; cost_usd: number | null; reason: string | null; runs: number };
+  sources: Record<string, string>; clock_note: string;
 };
 
 async function envelopePost(path: string, body: unknown): Promise<Envelope> {

@@ -117,6 +117,8 @@ async def serve(a: argparse.Namespace) -> None:
     clock = FileClock(a.clock_file) if a.clock_file else None  # demo: another process advances "days" through the file
     engine = Engine(store, handlers={**BUILTIN_HANDLERS, **outbound_handlers(endpoints)}, connectors=connectors,
                     clock=clock, pricing=Pricing.load(cfg / "pricing.yaml"), retry_base_seconds=a.retry_base_seconds)
+    from amber_harness.story import StoryJournal
+    engine.journal = StoryJournal.beside(a.db)  # sidecar for the judge-readable job story (restarts, duplicates, refusals)
     identity_gate = install_identity(engine)
     if identity_gate is not None:
         log.warning("amberd identity wired: per-actor plan authority, mandate gate at dispatch, project model budgets")
