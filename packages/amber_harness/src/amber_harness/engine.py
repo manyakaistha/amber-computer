@@ -29,6 +29,7 @@ from amber_harness.events import DONE, canonical, sha256_hex
 from amber_harness.ids import new_job_id, ulid
 from amber_harness.planner.compensation import compensation_summary
 from amber_harness.planner.handlers import PLANNER_HANDLERS
+from amber_harness.quote_versions import quote_metadata
 from amber_harness.store import HarnessStore
 from amber_harness.telemetry import Pricing, SpanRecorder, interrupt_orphan_calls, job_economics
 
@@ -254,9 +255,12 @@ class Engine:
             data = base64.b64decode(a["content_b64"]) if "content_b64" in a else a["content"].encode()
             aid = "sha256:" + sha256_hex(data)
             p = self.store.blobs.put(aid, data)
+            meta = a.get("meta", {})
+            if a["logical_name"].startswith("quote:"):
+                meta = quote_metadata(data, a.get("mime_type", "text/plain"), meta)
             rows.append({"artifact_id": aid, "logical_name": a["logical_name"], "kind": a.get("kind", "SOURCE_EMAIL"),
                          "mime_type": a.get("mime_type", "text/plain"), "byte_size": len(data), "uri": p.as_uri(),
-                         "revision": a.get("revision", "A"), "source_ref": a.get("source_ref"), "meta": a.get("meta", {})})
+                         "revision": a.get("revision", "A"), "source_ref": a.get("source_ref"), "meta": meta})
         return rows
 
     async def submit_external_event(self, *, event_kind: str, dedupe_key: str, payload: dict[str, Any],

@@ -20,6 +20,7 @@ from amber_harness import receipts
 from amber_harness.clock import parse_iso
 from amber_harness.graph import Dag, load_dag, validate_plan
 from amber_harness.ids import hitl_id_for, wait_id_for
+from amber_harness.quote_versions import stale_reasons
 
 CHECKPOINT_EVERY = 50
 HITL_DECISIONS = {"approve": "APPROVED", "reject": "REJECTED", "edit": "EDITED"}
@@ -683,6 +684,18 @@ def ingest_artifact(c: sqlite3.Connection, *, job_id: str | None, artifact_id: s
         if c.execute("SELECT 1 FROM artifacts WHERE artifact_id=?", (row_id,)).fetchone():
             return {"artifact_id": artifact_id, "new": False, "superseded": None}
     prev = _latest_row(c, job_id, logical_name)
+    if prev and logical_name.startswith("quote:"):
+        reasons = stale_reasons(revision, meta or {}, prev["revision"], json.loads(prev["meta"]))
+        if reasons:
+            # Keep the source blob and an audit record, without adding an arrival-ordered revision or
+            # invalidating readers/approvals. The existing artifact's predecessor remains immutable.
+            if job_id is not None:
+                emit(c, job_id, "ARTIFACT_INGESTED",
+                     payload={"artifact_id": artifact_id, "logical_name": logical_name, "revision": revision,
+                              "status": "STALE", "reasons": reasons, "current_artifact_id": prev["artifact_id"],
+                              "mime_type": mime_type, "source_ref": source_ref, "meta": meta or {}},
+                     causation_seq=cause_seq)
+            return {"artifact_id": artifact_id, "new": False, "superseded": None, "stale": True}
     c.execute("INSERT INTO artifacts(artifact_id,job_id,kind,logical_name,revision,supersedes,mime_type,byte_size,uri,"
               "source_ref,meta) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
               (row_id, job_id, kind, logical_name, revision, prev["artifact_id"] if prev else None, mime_type,

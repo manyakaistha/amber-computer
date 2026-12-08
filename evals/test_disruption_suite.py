@@ -52,3 +52,28 @@ def test_erp_outage_parks_approved_award_then_recovers(tmp_path):
     assert observed["job_status"] == "SUCCEEDED"
     assert observed["purchase_orders"] == [["V-C", 1_329_000, "DRAFT"]]
     assert observed["ledger"].count(["po_draft", "COMMITTED"]) == 1
+
+
+def test_delayed_revision_preserves_current_quote_and_open_award(tmp_path):
+    case = run_scenarios(tmp_path, "out_of_order_revision")["out_of_order_revision"]
+    observed = case["observations"]
+    assert observed["duplicate"] is False
+    assert observed["last_vb_revision"] == ["B"]
+    assert observed["open_awards"] == ["Approve V-B Rev B"]
+    assert observed["job_status"] == "WAITING_HUMAN"
+    assert observed["purchase_orders"] == []
+
+
+def test_repriced_award_waits_for_fresh_approval_before_drafting(tmp_path):
+    case = run_scenarios(tmp_path, "price_after_approval")["price_after_approval"]
+    parked = case["checkpoints"]["revised_before_approval"]
+    assert parked["job_status"] == "WAITING_HUMAN"
+    assert parked["open_awards"] == ["Approve V-B Rev C"]
+    assert parked["purchase_orders"] == []
+    assert parked["po_dispatch_receipts"] == [["Approve V-B Rev B", "ACTIVE"]]
+    observed = case["observations"]
+    assert observed["job_status"] == "SUCCEEDED"
+    assert observed["purchase_orders"] == [["V-B", 1_300_850, "DRAFT"]]
+    assert observed["po_dispatch_receipts"] == [
+        ["Approve V-B Rev B", "ACTIVE"], ["Approve V-B Rev C", "CONSUMED"],
+    ]
