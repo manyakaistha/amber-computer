@@ -166,7 +166,7 @@ def run_amber(browser) -> None:
     check(trunc_ok, "amber: long strings/deep objects should be truncated with …")
 
     page.evaluate("amber.note('Day 5 · reply from Northline Electrical Supply', {kind:'time'})")
-    page.evaluate("amber.note('Meridian and Cobalt bids parsed; Ridgeway declined', {kind:'info'})")
+    page.evaluate("amber.note('Tarnhollow and Cobalt bids parsed; Ridgeway declined', {kind:'info'})")
     page.evaluate("a => amber.request(a)", {"id": "2", "tool": "get_job_status", "args": {"job_id": "job_8c21"}, "headers": HEADERS})
     page.evaluate("""amber.response({id:'2', ok:true, ms:61,
       result:{status:'WAITING_HUMAN', gate:'award_approval', recommended:{vendor:'V-A', name:'Northline'}},

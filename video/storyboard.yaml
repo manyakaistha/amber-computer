@@ -20,12 +20,21 @@ meta:
   wpm_target: 150
   fps: 30
   size: [1920, 1080]
+  disclaimer: "All vendors, people, projects, prices and quotes in this demo are fictional. Any resemblance to real companies is coincidental."
+  # Final "Models & cost" end card. record.py fills {{CHAT_MODEL}} / {{CHAT_COST}} from what the Claude bridge answered
+  # on the take (claude_bridge.usage_summary): model id, calls, and list-price imputed cost. Nothing else is invented.
+  models_card:
+    - "Specialists and the agent: deterministic replay in this film. 0 paid model calls, $0.00."
+    - "Ask Tern chat and voice answers: {{CHAT_MODEL}}. Cost on this take: {{CHAT_COST}}."
+    - "Narration: Kokoro af_heart (local). Speech-to-text: faster-whisper tiny.en (local)."
+    - "Live planning: ESTIMATE about $1.09 per flagship run at list prices (not measured). Live measured cost: INCONCLUSIVE."
 
 beats:
   # ------------------------------------------------------------------ OPEN
   - id: open_title
     chapter: Open
     layout: stage
+    caption: {text: "Synthetic scenario: all vendors, prices and quotes are fictional.", at: 1.0, dur: 6.0}
     screen: "Title card. Warm amber glow on the left melting into Tern's sage on the right."
     camera: "Slow 3% push-in."
     vo: >-
@@ -42,6 +51,7 @@ beats:
     vo: >-
       It starts with an order in plain English:
       procure the 480-volt main switchgear for Project Alpha, a data center build.
+      It's a synthetic scenario: every vendor, price and quote is fictional.
 
   - id: flow_wire
     chapter: How an order travels
@@ -163,11 +173,11 @@ beats:
   - id: replies
     chapter: "03 · The replies"
     layout: split
-    screen: "Left: Amber forwards five vendor emails as submit_external_event calls (Northline PDF, Meridian workbook, Cobalt's scanned PDF, Apex unsolicited, Ridgeway no-bid). Right: Tern's job card moves through Collect quotes and Compare & check specs."
+    screen: "Left: Amber forwards five vendor emails as submit_external_event calls (Northline PDF, Tarnhollow workbook, Cobalt's scanned PDF, Apex unsolicited, Ridgeway no-bid). Right: Tern's job card moves through Collect quotes and Compare & check specs."
     camera: "Split screen. Waiting for parsing is sped up and badged."
     vo: >-
       Then the replies come in, and Amber forwards each one.
-      Northline's PDF. Meridian's spreadsheet. Cobalt's quote, which is a scanned image,
+      Northline's PDF. Tarnhollow's spreadsheet. Cobalt's quote, which is a scanned image,
       so it goes through OCR. An offer from a vendor nobody invited. And a no-bid.
 
   - id: escalations
@@ -192,13 +202,13 @@ beats:
   - id: recommend
     chapter: "04 · Every number has a source"
     layout: tern
-    screen: "Tern Inbox: the purchase order draft for Cobalt at $1,329,000 and 'Compared with other quotes', with the reasons Meridian and Northline are not eligible."
+    screen: "Tern Inbox: the purchase order draft for Cobalt at $1,329,000 and 'Compared with other quotes', with the reasons Tarnhollow and Northline are not eligible."
     camera: "Zoom on the draft amount, then pan to the comparison table."
     proves: "Award ticket 'Approve V-C Rev A' is open with $1,329,000."
     vo: >-
       Tern recommends Cobalt, at one million three hundred twenty-nine thousand dollars.
       The cheaper quotes aren't ignored. They're explained:
-      Meridian misses a spec requirement, and Northline would deliver after the need date.
+      Tarnhollow misses a spec requirement, and Northline would deliver after the need date.
 
   - id: citation
     chapter: "04 · Every number has a source"
@@ -212,12 +222,12 @@ beats:
   - id: compliance
     chapter: "04 · Every number has a source"
     layout: tern
-    screen: "Compliance matrix report: open the spec citation (2.2.B, not less than 100 kAIC), then Meridian's 65 kA citation; each opens its source."
+    screen: "Compliance matrix report: open the spec citation (2.2.B, not less than 100 kAIC), then Tarnhollow's 65 kA citation; each opens its source."
     camera: "Zoom on each cited region in turn."
-    proves: "The compliance report cites both the 100 kA requirement and Meridian's 65 kA rating."
+    proves: "The compliance report cites both the 100 kA requirement and Tarnhollow's 65 kA rating."
     vo: >-
       The spec asks for one hundred kiloamps of interrupting capacity.
-      Meridian's datasheet says sixty-five.
+      Tarnhollow's datasheet says sixty-five.
       That's in the compliance matrix, with both sources.
 
   # ------------------------------------------------------------------ 05 PLANS CHANGE
@@ -231,22 +241,22 @@ beats:
   - id: rev_b
     chapter: "05 · Plans change"
     layout: split
-    screen: "Left: Amber forwards Meridian's Revision B email. Right: Tern's job card goes back to work, then waits on a new decision."
+    screen: "Left: Amber forwards Tarnhollow's Revision B email. Right: Tern's job card goes back to work, then waits on a new decision."
     camera: "Split screen."
     proves: "Rev B invalidates only the dependent steps (record.py counts NODE_INVALIDATED events) and a new 'Approve V-B Rev B' ticket opens."
     vo: >-
-      While the award waits for a decision, Meridian sends a revised quote.
+      While the award waits for a decision, Tarnhollow sends a revised quote.
       Amber forwards it. Tern re-runs only the steps that depend on it,
       and leaves everything else alone.
 
   - id: rev_b_result
     chapter: "05 · Plans change"
     layout: tern
-    screen: "Tern Inbox: the new request for Meridian Revision B: draft amount $1,294,350 (vendor price), then the comparison row with the leveled total $1,318,350 (incl. $24,000 owner's costs)."
+    screen: "Tern Inbox: the new request for Tarnhollow Revision B: draft amount $1,294,350 (vendor price), then the comparison row with the leveled total $1,318,350 (incl. $24,000 owner's costs)."
     camera: "Zoom on the draft amount, then on the leveled total row."
     proves: "The award ticket shows $1,294,350, $24,000 and $1,318,350."
     vo: >-
-      The recommendation flips to Meridian's revision B:
+      The recommendation flips to Tarnhollow's revision B:
       a vendor price of one million two hundred ninety-four thousand,
       plus twenty-four thousand in owner's costs.
       The old Cobalt approval is superseded, so nobody can approve it by mistake.
@@ -308,7 +318,7 @@ beats:
   - id: award
     chapter: "08 · The decision is yours"
     layout: tern
-    screen: "Approve the Meridian Revision B award in the Inbox, confirm; the drafted PO (PO-DC02-…, unissued, supplier not notified) appears."
+    screen: "Approve the Tarnhollow Revision B award in the Inbox, confirm; the drafted PO (PO-DC02-…, unissued, supplier not notified) appears."
     camera: "Zoom on the confirm dialog, then on the drafted PO."
     proves: "A drafted PO is shown after the award."
     vo: >-
@@ -358,9 +368,10 @@ beats:
   - id: end
     chapter: Close
     layout: stage
-    screen: "End card."
+    screen: "End card: title, 'All vendors, people, projects, prices and quotes in this demo are fictional', then the Models and cost card."
     camera: "Hold."
-    min: 5.0
+    min: 14.0
+    hold_first: 6.0
     vo: >-
       Amber gives the order. Tern does the work, shows its sources,
       and waits for you when it matters.

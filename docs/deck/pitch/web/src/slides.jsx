@@ -701,7 +701,7 @@ function Slide06() {
       >
         <img
           src={shotSrc("decide-hero")}
-          alt="Mission Control purchase order draft for Meridian Power Systems ($1,294,350), quote comparisons, and verified evidence excerpts"
+          alt="Mission Control purchase order draft for Tarnhollow Power Systems ($1,294,350), quote comparisons, and verified evidence excerpts"
           style={{ width: "100%", height: "100%", objectFit: "contain", objectPosition: "top center", display: "block" }}
         />
         <div
@@ -715,6 +715,10 @@ function Slide06() {
             pointerEvents: "none",
           }}
         />
+      </div>
+
+      <div className="mono c-crimson" style={{ position: "absolute", left: 72, right: 72, top: 92, textAlign: "right", fontSize: 19, fontWeight: 600, letterSpacing: "0.06em" }}>
+        SYNTHETIC SCENARIO: fictional vendors and prices
       </div>
 
       {/* Bottom 12-col Scandinavian 3-column bar with clean breathing around vertical dividers */}
@@ -772,7 +776,7 @@ function Slide07() {
     <div className="fg light">
       {/* Top 12-col Nordic index rail matching Slide 6 */}
       <div style={{ position: "absolute", left: 72, right: 72, top: 38 }}>
-        <NordicTopRail index="07" section="LIVE ACTIVITY & STOP" right="REV A MOMENT · COBALT BEFORE MERIDIAN REV B" light mb={12} />
+        <NordicTopRail index="07" section="LIVE ACTIVITY & STOP" right="REV A MOMENT · COBALT BEFORE TARNHOLLOW REV B" light mb={12} />
         <h2 className="h1" style={{ fontSize: 46, color: "var(--ink)" }}>
           Watch it work. Stop it in one tap.
         </h2>
@@ -799,6 +803,10 @@ function Slide07() {
           alt="Live Activity page showing Waiting on you: approve the award to Cobalt Switchgear Co., Review and decide, Stop, and six-phase stepper"
           style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
         />
+      </div>
+
+      <div className="mono c-crimson" style={{ position: "absolute", left: 72, right: 72, top: 92, textAlign: "right", fontSize: 19, fontWeight: 600, letterSpacing: "0.06em" }}>
+        SYNTHETIC SCENARIO: fictional vendors and prices
       </div>
 
       {/* Bottom Col 1–4 (x=72..541, w=469): Scandinavian flush-left mechanics */}
@@ -1046,8 +1054,8 @@ function Slide09() {
         <div style={{ gridColumn: "1 / span 4", paddingRight: 16 }}>
           <div className="mono c-gilt" style={{ fontSize: 19, fontWeight: 600, letterSpacing: "0.06em", marginBottom: 8 }}>COST</div>
           <p className="body-mono" style={{ fontSize: 19, lineHeight: 1.44, color: "var(--paper)" }}>
-            Replay: <strong>0 paid model calls</strong> (Python).<br />
-            <span className="c-gilt" style={{ fontWeight: 600 }}>Live $/run: INCONCLUSIVE</span> — no prod key.
+            Replay: <strong>$0.00</strong> (0 paid calls).<br />
+            Live: <span className="c-gilt" style={{ fontWeight: 600 }}>ESTIMATE ~$1.09/flagship run</span> (list prices, not measured). Live measured: INCONCLUSIVE.
           </p>
         </div>
         <div style={{ gridColumn: "5 / span 4", borderLeft: "1px solid var(--hair-dark)", paddingLeft: 22, paddingRight: 16 }}>
@@ -1060,8 +1068,9 @@ function Slide09() {
         <div style={{ gridColumn: "9 / span 4", borderLeft: "1px solid var(--hair-dark)", paddingLeft: 22 }}>
           <div className="mono c-gilt" style={{ fontSize: 19, fontWeight: 600, letterSpacing: "0.06em", marginBottom: 8 }}>MODELS</div>
           <p className="body-mono" style={{ fontSize: 19, letterSpacing: "-0.028em", lineHeight: 1.44, color: "var(--paper)" }}>
-            Opt-in: claude-sonnet-5-5 · gpt-5.4-mini<br />
-            gpt-6.1-terra · whisper · ElevenLabs
+            claude-sonnet-5-5 · haiku-5-5 · opus-5-5<br />
+            gpt-6.1-terra · gpt-5.4-mini<br />
+            whisper tiny.en · ElevenLabs Flash v2.5
           </p>
         </div>
       </div>

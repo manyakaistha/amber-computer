@@ -8,7 +8,7 @@ Abbreviations: RFQ is request for quotation, PO is purchase order, ERP is enterp
 
 ## What the runner does before the first frame
 
-`make demo` (or `uv run --all-packages python scripts/demo.py --manual-rev-b`) does all of this before it prints the Tern URL, in about a minute:
+`make demo` (or `uv run --all-packages python scripts/demo.py --manual-rev-b`) does all of this before it prints the Tern URL, in roughly 70 s (one recorded run, 72.5 s, see `PROGRESS.md` issue #16):
 
 - starts 9 MCP servers, amberd on 8700 and the demo-control service on 8710, then Tern (the web app, formerly Mission Control) on 5173;
 - creates Job #1 (procurement) and approves its plan ticket as `script:alpha-reviewer` (scripted);

@@ -15,7 +15,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: string; hint: string
   { id: "connections", label: "Service health", icon: "connect", hint: "Services Tern uses" },
   { id: "autonomy", label: "Unrestricted mode", icon: "bolt", hint: "Act without approvals" },
   { id: "voice", label: "Voice", icon: "speaker", hint: "How Tern talks back" },
-  { id: "setup", label: "Workspace setup", icon: "settings", hint: "Project and sample data" },
+  { id: "setup", label: "Workspace setup", icon: "settings", hint: "Project and synthetic demo data" },
 ];
 
 export function Settings({

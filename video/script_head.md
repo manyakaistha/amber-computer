@@ -60,7 +60,7 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 | The "Amber" console itself | Stand-in | `video/pages/amber.html`, labelled as a stand-in. It is not Kaya's product. |
 | Tern: inbox, approvals, ledger, evidence viewer, Activity, stop dialog, demo controls | **Real app** | Tern on `:5173`, live against amberd. Clicks are real UI clicks. |
 | Specialists (doc parser + OCR, bid leveler, spec compliance, schedule risk), email/ERP/schedule/vault/vendor-intel connectors | **Real MCP servers** | Nine subprocesses, started like `scripts/demo.py`, in deterministic replay (0 paid model calls in the agent). |
-| Tern's chat and voice answers | **Real model** | `AMBER_ASSISTANT_PROVIDER=codex`: the logged-in Codex CLI on the take. The wait is sped up and badged. |
+| Tern's chat and voice answers | **Real model** | Default: Claude Sonnet (`claude-sonnet-5-5`, or `claude-haiku-5-5` via `--assistant-model`) through the Claude CLI bridge (`video/claude_bridge.py`); the id and call count of the shipped take are printed on the "Models and cost" end card and saved in `chat_usage.json`. `--assistant codex` uses the logged-in Codex CLI instead (its model id is not recorded). The wait is sped up and badged. |
 | The project manager's spoken question | Synthesised voice, real pipeline | Kokoro TTS. The WAV is fed to Chromium's microphone, recorded by Tern, transcribed by local faster-whisper, and answered. The same WAV is mixed into the film. |
 | Tern's spoken reply | **Real talkback** | The `/api/assistant/speak` audio Tern played is captured from the network and mixed in at the moment it played. |
 | The crash | **Real `kill -9`** | Demo controls → Simulate crash, then Resume restarts amberd on the same database. |

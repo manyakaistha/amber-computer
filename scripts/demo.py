@@ -4,8 +4,9 @@
     uv run --all-packages python scripts/demo.py [--fresh] [--finish] [--manual-rev-b] [--live] [--ui dev|preview|none]
     make demo
 
-Starts the nine MCP servers that exist for config/servers.yaml (doc-parser, bid-leveler, spec-compliance, schedule-risk,
-email, erp, schedule, vault, vendor-intel; no mcp-notify server exists yet) and amberd against one blob directory, the
+Starts nine MCP servers (doc-parser, bid-leveler, spec-compliance, schedule-risk, email, erp, schedule, vault,
+vendor-intel) and amberd against one blob directory. It does not start mcp-notify or mcp-gmail (the notifier and Outlook
+connectors are libraries; Slack, Jira and Linear are opt-in and run against mocks in tests), the
 Tern web app (Vite, apps/mission_control), and a demo-control service (default 127.0.0.1:8710):
 
     GET  /demo/status          POST /demo/inject-rev-b      POST /demo/crash      POST /demo/resume

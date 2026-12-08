@@ -53,7 +53,7 @@ export function Onboarding({ onJobCreated, project, setProject }: { onJobCreated
       </Panel>
 
       <Panel title="3. Try a sample project">
-        <p className="muted">Creates one real job through the same intake as any other job, so you can see plan review and decisions without connecting anything.</p>
+        <p className="muted">Creates one real job through the same intake as any other job, so you can see plan review and decisions without connecting anything. The project, vendors, prices and quotes in it are fictional (synthetic demo data).</p>
         <div className="row"><button className="btn" disabled={busy} onClick={() => void sample()}>Create sample project</button>{sampleMsg && <span role="status">{sampleMsg}</span>}</div>
       </Panel>
     </div>

@@ -40,7 +40,7 @@ Prefer each vendor's official Remote MCP Server over Streamable HTTP instead of 
 - **Gmail:** Official Google Workspace Gmail MCP Server (`https://gmailmcp.googleapis.com/mcp/v1` and `/mcp/v1self`, per [Google's official guide](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server)).
 - **Slack:** Official Slack MCP Server (`https://api.slack.com/`).
 - **Atlassian (Jira & Confluence):** Official Atlassian Rovo Remote MCP Server (`https://mcp.atlassian.com/v2/mcp`, per [Atlassian docs](https://support.atlassian.com/atlassian-ai-gateway/docs/get-started-with-the-atlassian-remote-mcp-server/)).
-- **Linear:** Official Linear Remote MCP Server ([Linear MCP guide](https://linear.app/docs/mcp-server)).
+- **Linear:** Official Linear Remote MCP Server ([Linear MCP guide](https://linear.app/docs/mcp)).
 - **Microsoft 365 / Outlook:** Official Microsoft 365 / Agent 365 MCP Servers ([Microsoft Learn MCP catalog](https://learn.microsoft.com/)).
 - **Procore / ACC / SAP / NetSuite / P6:** Connect via official/enterprise remote MCP endpoint when available; use direct REST API adapter only as fallback where no official MCP server exists.
 

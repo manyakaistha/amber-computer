@@ -5,19 +5,21 @@ paginate: true
 title: Amber Computer, Kaya AI Grand Challenge Track 01
 ---
 
-<!-- Most numbers trace to a path named in that slide's speaker notes; numbers marked ESTIMATE or INCONCLUSIVE do not. Only the team names on slide 10 are placeholders. -->
+> **SUPERSEDED by `docs/deck/pitch`.** Counts, estimates and the team placeholder in this older Marp deck are historical snapshots (test counts date from 2026-11-24), not the submission's current numbers.
+
+<!-- Most numbers trace to a path named in that slide's speaker notes; numbers marked ESTIMATE or INCONCLUSIVE do not. -->
 
 # 1. Problem: long-lead procurement runs for months
 
 - A 480V low-voltage switchgear package (UL 1558, spec 26 23 00) is bought once per data center phase.
-- The planning band for lead time is about 30 to 80 weeks. Our fixture bids quote 28 to 38 weeks after approved submittals.
+- Fixture lead times (28 to 38 weeks after approved submittals) are synthetic. Our planning band of roughly 30 to 80 weeks for UL 1558 low-voltage switchgear is an assumption, not a cited public statistic.
 - The work spans email, scanned and native PDFs, spreadsheets, an enterprise resource planning (ERP) system and a P6 schedule. It runs for weeks.
 - A missed required-on-site date (2027-12-01 in our scenario) delays the whole phase.
 - Agents that hold state in memory repeat sends and lose context when the process restarts.
 
 <!--
 Speaker notes
-- Sources: kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md section 1 (premise correction 3) for the 30 to 80 week band. The blueprint marks that band [Inferred] and the fixture lead times as synthetic. State that on the call.
+- Sources: kaya-track01-blueprint/IMPLEMENTATION_BLUEPRINT.md section 1 (premise correction 3) for the 30 to 80 week band. The blueprint marks that band [Inferred] and the fixture lead times as synthetic. It is an assumption, not a public statistic. State that on the call.
 - The scenario dates and the 28 to 38 week range come from fixtures/scenario_alpha.json and blueprint section 2.2.
 - Say "switchgear" and "required-on-site date" in plain words. Do not claim a dollar cost for a slip. No source in the repo gives one.
 -->
@@ -176,7 +178,7 @@ Speaker notes
 | Quote extraction, spec requirements, parameter mapping | Deterministic extractors by default. An LLM extractor is opt-in through `AMBER_QUOTE_EXTRACTOR`, `AMBER_SPEC_EXTRACTOR`, `AMBER_PARAM_MAPPER` and `AMBER_LLM_PROVIDERS`. |
 | Models named in code | `claude-sonnet-5-5` (specialist extractor, `servers/specialist_common/.../llm.py`); `gpt-5.4-mini` (default `AMBER_OPENAI_MODEL`, `packages/amber_harness/src/amber_harness/llm.py`); `openai/gpt-oss-120b` (Groq provider default, test-only) |
 
-The default run makes 0 paid model calls. Opt-in, local-testing-only subscription providers (`claude_code`, `codex_cli`, `evals/test_r1_cli_providers.py`) report `TOKENS_MEASURED_COST_IMPUTED`, never MEASURED cost. Planned, not built: the blueprint routes inbound triage to Haiku 5.5, extraction to Sonnet 5.5 and plan compile and award memo to Opus 5.5. No `config/routing.yaml` exists.
+The default run makes 0 paid model calls. Opt-in, local-testing-only subscription providers (`claude_code`, `codex_cli`, `evals/test_r1_cli_providers.py`) report `TOKENS_MEASURED_COST_IMPUTED`, never MEASURED cost. Planned, not built: the blueprint routes inbound triage to Haiku 5.5, extraction to Sonnet 5.5 and plan compile and award memo to Opus 5.5. No `config/routing.yaml` exists. (Later change: Ask Tern Unrestricted mode routes to `claude-opus-5-5` or `gpt-5.4`, and the Ask Tern default is `gpt-6.1-terra`; see the README table.)
 
 - **ESTIMATE, not measured.** The blueprint's planning figure is $1.09 of LLM cost per flagship run and about 2.5 minutes of demo wall-clock at 1 simulated day per 10 s.
 - **T-17 is INCONCLUSIVE.** The only key available is a Groq free-tier key capped at 8,000 tokens per minute. The quote requests are about 17,000 tokens, so the live call returned HTTP 413. No Anthropic or OpenAI production key was available.
@@ -236,8 +238,8 @@ Speaker notes
   2. Run T-17 live with a production key and replace the ESTIMATE label.
   3. Parse vendor replies in Job #2 and move submittal updates from DRAFT to COMMIT.
   4. Count specialist LLM cost against the per-job guard.
-- Team: `{{TBD: team names and affiliations}}`.
-- Scope: MCP-compatible; independent implementation; not connected to or endorsed by Kaya's Amber / Amber Computer product. Fixture lead times (28 to 38 weeks) are synthetic and optimistic against public 44 to 80+ week figures.
+- Team: Team Terner (Manya Kaistha and P J Vishal), as stated in `docs/devpost_submission.md`. All vendors, people, projects, prices and quotes in this demo are fictional. Any resemblance to real companies is coincidental.
+- Scope: MCP-compatible; independent implementation; not connected to or endorsed by Kaya's Amber / Amber Computer product. Fixture lead times (28 to 38 weeks after approved submittals) are synthetic. Our planning band of roughly 30 to 80 weeks for UL 1558 low-voltage switchgear is an assumption, not a cited public statistic.
 
 <!--
 Speaker notes
@@ -246,4 +248,4 @@ Speaker notes
 - The final test count replaces 288 once the Wave 4 gate has run.
 -->
 
-<!-- Placeholders: only `{{TBD: team names and affiliations}}` on slide 10 remains. -->
+<!-- SUPERSEDED deck: see the banner at the top. -->

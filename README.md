@@ -22,7 +22,7 @@
 
 <p align="center">
   <code>Kaya AI Grand Challenge · Track 01</code> &nbsp;
-  <code>Python 3.13 · uv</code> &nbsp;
+  <code>Python 3.12 or 3.13 · uv</code> &nbsp;
   <code>Node 20+</code> &nbsp;
   <code>MCP · Streamable HTTP</code> &nbsp;
   <code>SQLite WAL</code>
@@ -30,7 +30,7 @@
 
 > [!NOTE]
 > MCP-compatible, independent implementation. Not affiliated with or endorsed by Kaya or its Amber product. No Kaya API,
-> SDK or credentials were used. All project data is synthetic.
+> SDK or credentials were used. All project data is synthetic. All vendors, people, projects, prices and quotes in this demo are fictional. Any resemblance to real companies is coincidental.
 
 **Names used here:**
 - **Amber** is the agent that delegates the work (in the Kaya setting, Kaya's agent).
@@ -157,7 +157,7 @@ The Tern web app (`apps/mission_control`, formerly "Mission Control") is where p
 Amber can do everything over MCP.
 
 <p align="center">
-  <img src="docs/readme/tern-decide.jpg" alt="Tern Decisions tab: the purchase order draft for Meridian Power Systems at $1,294,350, compared with the other quotes, with cited evidence excerpts" width="100%">
+  <img src="docs/readme/tern-decide.jpg" alt="Tern Decisions tab: the purchase order draft for Tarnhollow Power Systems at $1,294,350, compared with the other quotes, with cited evidence excerpts" width="100%">
 </p>
 <p align="center"><em><b>Decide.</b> The award draft, every bid compared, every figure cited: $10,650 below the next eligible quote, $131,650 under the cap.</em></p>
 
@@ -217,7 +217,7 @@ uv run --all-packages python scripts/demo.py --fresh --token demo-token
 # same thing where make exists: make demo ARGS="--fresh --token demo-token"
 ```
 
-In about 20 seconds (on an M-series Mac with warm caches) it starts 9 MCP servers, `amberd` and the web app, then drives
+In roughly 70 s (one recorded run of 72.5 s, `scripts/demo.py --fresh --no-hold --ui none`, see `PROGRESS.md` issue #16; no other timing is recorded) it starts 9 MCP servers, `amberd` and the web app, then drives
 two real jobs:
 
 ```text
@@ -243,7 +243,7 @@ Open **http://127.0.0.1:5173**. It stays up until Ctrl+C, which stops every chil
    the ledger shows each RFQ sent once.
 4. **Activity → Stop** on a running job: it stops at once, and Amber sees `CANCELLED` / `KILLED_BY_USER`.
 5. Run `uv run --all-packages python scripts/demo.py --fresh --manual-rev-b` and click **Sandbox demo → Add Revision B**
-   yourself to watch the recommendation flip from Cobalt (Revision A) to Meridian (Revision B).
+   yourself to watch the recommendation flip from Cobalt (Revision A) to Tarnhollow (Revision B).
 
 | Flag (`scripts/demo.py`) | Effect |
 |---|---|
@@ -316,7 +316,7 @@ uv run --all-packages python scripts/codegen.py && git status --short
 make verify
 ```
 
-Last recorded run of the non-live suite: **1020 passed, 8 deselected in 389 s** (Mac mini, Apple silicon, macOS 27, one run, 2026-12-07). The 8 deselected are `live` tests that spend real model credit; run them by hand with `-m live`.
+Last recorded run of the non-live suite: **1058 passed, 8 deselected in 425 s (`uv run --all-packages python -m pytest -m "not live" -p no:cacheprovider -q`, one run on 2026-12-08, Mac mini, macOS)**. The 8 deselected are `live` tests that spend real model credit; run them by hand with `-m live`.
 
 ---
 
@@ -348,11 +348,13 @@ acknowledges these as `script:alpha-reviewer`, a scripted identity, never presen
 - **Not "any job".** The workflows come from shipped YAML templates and the demo seeds `goal_overrides`; it does not
   compile arbitrary free text into a plan. Both official goal sentences plan; an unknown goal opens one capability-gap
   ticket (`evals/test_r1_intake.py`).
-- **Live cost per run is INCONCLUSIVE.** No production-key run is recorded. The `$5` per-job budget in
-  `config/policy.yaml` is stored but not enforced.
+- **Live cost per run is INCONCLUSIVE (not measured).** No production-key run is recorded. The only dollar figure is an
+  ESTIMATE of about $1.09 per flagship run (see [Models and cost per run](#models-and-cost-per-run)). The `$5` per-job
+  budget in `config/policy.yaml` is stored but not enforced.
 - **The default demo shows no reminder.** Every Alpha quote arrives before the deadline. `POST /demo/advance` moves the
   clock and the proof export shows it; the reminder and escalation are proven by the days scenario test.
-- **Fixture lead times (28–38 weeks) are synthetic and optimistic** against public 44–80+ week figures for switchgear.
+- **Lead times are synthetic.** Fixture lead times (28 to 38 weeks after approved submittals) are synthetic. Our planning band of roughly 30 to 80 weeks for UL 1558 low-voltage switchgear is an assumption, not a cited public statistic.
+- **Connectors are mocked.** Gmail, Outlook, Slack, Jira, Linear, Procore and SAP connectors are verified only against local mock servers and sandbox systems of record. No live Gmail, Jira, Linear or other external endpoint is exercised in tests or in the demo, and no production Procore or SAP adapter exists. The Jira and Linear tool names follow the vendors' public docs and are untested against the live servers.
 - **No variant-suite accuracy numbers.** The blueprint plans 30 generated variants; they do not exist yet.
 - **Standalone `amberd serve` is not a full agent.** See [Reference](#reference).
 
@@ -410,20 +412,36 @@ Copy `.env.example` to `.env` (git-ignored). The default demo needs none of them
 
 </details>
 
-<details>
+<details id="models-and-cost-per-run">
 <summary><b>Models and cost per run</b></summary>
 
-- **Default (deterministic replay): 0 paid model calls.** Totals, dates, percentiles, the exclusion sweep and citation
-  checks are Python. Extractors are deterministic unless you opt in with `AMBER_*_EXTRACTOR`. `--live` only passes env
-  through.
-- **Models configured in code:** `claude-sonnet-5-5` (specialist extractor, `servers/specialist_common/.../llm.py`),
-  `gpt-5.4-mini` (default `AMBER_OPENAI_MODEL`, `packages/amber_harness/src/amber_harness/llm.py`),
-  `openai/gpt-oss-120b` (Groq provider default; test-only, free tier) and `gpt-6.1-terra` (Ask Tern via `codex`,
-  overridable with `AMBER_ASSISTANT_MODEL`). `config/pricing.yaml` also prices `claude-opus-5-5` and
-  `claude-haiku-5-5`, but nothing routes to them.
-- **Live cost per run: INCONCLUSIVE.** No production-key run is recorded; the one Groq free-tier attempt hit HTTP 413.
+- **Default (deterministic replay): $0.00, 0 paid model calls.** Totals, dates, percentiles, the exclusion sweep and
+  citation checks are Python. Extractors are deterministic unless you opt in with `AMBER_*_EXTRACTOR`. `--live` only
+  passes env through. Command: `scripts/demo.py` (replay mode).
+- **Live cost per run: ESTIMATE about $1.09 per flagship run. Not measured.** Produced by
+  `python3 kaya-track01-blueprint/tools/estimate_cost.py` (re-run 2026-12-08) at the list prices in
+  `config/pricing.yaml` (`pricing_version: anthropic-2026-11-03`). The estimator routes Sonnet 5.5 to extraction,
+  compliance and drafts, Haiku 5.5 to tickets and entity leftovers, and Opus 5.5 to the recommendation memo and award
+  packet. That routing is the blueprint's plan; the code does not route that way today. Live measured cost:
+  INCONCLUSIVE. No production-key run is recorded; the one Groq free-tier attempt hit HTTP 413.
   `uv run --all-packages python evals/report_economics.py --runs 10 --live` produces a MEASURED verdict given a
   production key.
+
+| Role | Model id | Where configured | Cost basis |
+|---|---|---|---|
+| Specialist LLM router (opt-in extractors, planner) | `claude-sonnet-5-5` | `servers/specialist_common/src/amber_specialist_common/llm.py` `MODEL` | List $2.00 in / $10.00 out per MTok (`config/pricing.yaml`, not confirmed against a bill) |
+| Ask Tern, Codex CLI provider (default) | `gpt-6.1-terra` | `apps/amberd/src/amberd/assistant_providers.py` `MODEL`; env `AMBER_ASSISTANT_MODEL` | Subscription CLI. Not in `pricing.yaml`: unpriced |
+| Ask Tern, OpenAI provider (standard) | `gpt-5.4-mini` | env `AMBER_OPENAI_MODEL` | $0.75 in / $4.50 out per MTok, marked ASSUMPTION (unverified) in `pricing.yaml` |
+| Ask Tern, Anthropic provider (standard) | `claude-sonnet-5-5` (router model) | env `AMBER_ANTHROPIC_MODEL` | As above |
+| Ask Tern, Unrestricted mode, Anthropic | `claude-opus-5-5` | `UNRESTRICTED_DEFAULTS`; env `AMBER_ANTHROPIC_MODEL_UNRESTRICTED` | List $4.00 in / $20.00 out per MTok |
+| Ask Tern, Unrestricted mode, OpenAI | `gpt-5.4` | `UNRESTRICTED_DEFAULTS`; env `AMBER_OPENAI_MODEL_UNRESTRICTED` | Not in `pricing.yaml`: unpriced |
+| Cost estimator only | `claude-haiku-5-5` | `config/pricing.yaml` (priced, not routed in code) | List $0.10 in / $0.50 out per MTok |
+| Groq test provider (test-only, free tier) | `openai/gpt-oss-120b` | `AMBER_LLM_PROVIDERS=groq`, `AMBER_LLM_MODEL` | $0.15 in / $0.60 out per MTok, marked ASSUMPTION (unverified); feeds no reported number |
+| Speech-to-text (local) | faster-whisper `tiny.en` | env `AMBER_WHISPER_MODEL` | Runs locally, no API charge |
+| Talkback | ElevenLabs Flash v2.5 (`eleven_flash_v2_5`) when keyed, else Kokoro if installed, else macOS `say` | `ELEVENLABS_API_KEY`, `ELEVENLABS_MODEL_ID` (`apps/amberd/src/amberd/assistant_tts.py`) | Billed by the ElevenLabs plan, not priced here. Fallbacks are local |
+
+Unrestricted-mode Ask Tern is the only path that reaches `claude-opus-5-5` or `gpt-5.4`. No per-run cost was measured
+for any model above.
 
 **Subscription-backed providers (`claude_code`, `codex_cli`): opt-in, local testing only.** These drive the official,
 logged-in `claude` and `codex` CLIs so long local runs use subscription quota instead of API credit. They are never

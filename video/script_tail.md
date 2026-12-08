@@ -39,7 +39,7 @@ uv run --no-project --with pyyaml python -I video/make_script.py --run var/video
 
 - [ ] Ports 8700, 8710 and 5173 are free. `record.py` refuses to start otherwise; stop any `scripts/demo.py` first.
 - [ ] `tesseract --version` works. Cobalt's scanned quote needs OCR.
-- [ ] `codex` is installed and logged in, for Tern's chat and voice answers. Without it those two beats fail their checks. Pass `--assistant router` with `AMBER_LLM_PROVIDERS` and a key to use an API model instead.
+- [ ] The `claude` CLI is installed and logged in (default `--assistant claude`), for Tern's chat and voice answers. Without it those two beats fail their checks. Pass `--assistant codex` to use the Codex CLI instead; its model id is then not recorded and the end card says INCONCLUSIVE.
 - [ ] About 10 GB is free under `var/video/`. The frames are 2× JPEGs.
 - [ ] Nothing CPU-heavy is running. OCR and the screencast share the machine.
 

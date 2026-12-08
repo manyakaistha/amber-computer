@@ -27,6 +27,30 @@ ALLOWED = ("claude-sonnet-5-5", "claude-haiku-5-5", "sonnet", "haiku")
 DEFAULT_MODEL = "claude-sonnet-5-5"
 
 
+# Token usage of every real call the bridge answered on this take. record.py reads it for the "Models & cost" end card.
+USAGE: dict = {"model": None, "calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0,
+               "cache_write_tokens": 0}
+_USAGE_LOCK = threading.Lock()
+
+
+def usage_summary() -> dict:
+    """Calls, tokens and the LIST-PRICE cost imputed from config/pricing.yaml (the CLI runs on a subscription, so this is
+    not a bill). cost_usd is None when no call was answered or the model is not priced."""
+    with _USAGE_LOCK:
+        u = dict(USAGE)
+    cost = None
+    if u["calls"] and u["model"]:
+        try:
+            from amber_specialist_common.llm import LlmUsage, Pricing
+            cost = Pricing.default().cost_usd(LlmUsage(
+                calls=u["calls"], input_tokens=u["input_tokens"], output_tokens=u["output_tokens"],
+                cache_read_tokens=u["cache_read_tokens"], cache_write_tokens=u["cache_write_tokens"],
+                models=[u["model"]]))
+        except Exception:  # pricing file missing: report the tokens, not a made-up number
+            cost = None
+    return {**u, "cost_usd": cost, "cost_basis": "list-price imputed from config/pricing.yaml; subscription CLI, not billed"}
+
+
 POOL_VARS = ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR")
 
 
@@ -83,6 +107,12 @@ def make_handler(llm, model: str, log):
                 log(f"claude call failed after {time.time() - t:.1f}s: {type(exc).__name__}: {str(exc)[:200]}")
                 return self._send(503, {"error": {"message": str(exc)[:300]}})
             u = result.usage
+            with _USAGE_LOCK:
+                USAGE["model"] = model
+                USAGE["calls"] += 1
+                for k, a in (("input_tokens", "input_tokens"), ("output_tokens", "output_tokens"),
+                             ("cache_read_tokens", "cache_read_tokens"), ("cache_write_tokens", "cache_write_tokens")):
+                    USAGE[k] += int(getattr(u, a, 0) or 0)
             log(f"answered with {model} in {time.time() - t:.1f}s")
             self._send(200, {"id": f"bridge-{int(t * 1000)}", "object": "chat.completion", "model": model,
                              "choices": [{"index": 0, "finish_reason": "stop",

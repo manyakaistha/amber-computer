@@ -60,7 +60,7 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 | The "Amber" console itself | Stand-in | `video/pages/amber.html`, labelled as a stand-in. It is not Kaya's product. |
 | Tern: inbox, approvals, ledger, evidence viewer, Activity, stop dialog, demo controls | **Real app** | Tern on `:5173`, live against amberd. Clicks are real UI clicks. |
 | Specialists (doc parser + OCR, bid leveler, spec compliance, schedule risk), email/ERP/schedule/vault/vendor-intel connectors | **Real MCP servers** | Nine subprocesses, started like `scripts/demo.py`, in deterministic replay (0 paid model calls in the agent). |
-| Tern's chat and voice answers | **Real model** | `AMBER_ASSISTANT_PROVIDER=codex`: the logged-in Codex CLI on the take. The wait is sped up and badged. |
+| Tern's chat and voice answers | **Real model** | Default: Claude Sonnet (`claude-sonnet-5-5`, or `claude-haiku-5-5` via `--assistant-model`) through the Claude CLI bridge (`video/claude_bridge.py`); the id and call count of the shipped take are printed on the "Models and cost" end card and saved in `chat_usage.json`. `--assistant codex` uses the logged-in Codex CLI instead (its model id is not recorded). The wait is sped up and badged. |
 | The project manager's spoken question | Synthesised voice, real pipeline | Kokoro TTS. The WAV is fed to Chromium's microphone, recorded by Tern, transcribed by local faster-whisper, and answered. The same WAV is mixed into the film. |
 | Tern's spoken reply | **Real talkback** | The `/api/assistant/speak` audio Tern played is captured from the network and mixed in at the moment it played. |
 | The crash | **Real `kill -9`** | Demo controls → Simulate crash, then Resume restarts amberd on the same database. |
@@ -68,7 +68,7 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 ## Shot list
 
-35 beats, 731 narration words (timecodes appear after a take: `make_script.py --run var/video/latest`).
+35 beats, 742 narration words (timecodes appear after a take: `make_script.py --run var/video/latest`).
 
 ### Open
 
@@ -76,6 +76,7 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 - **Screen:** Title card. Warm amber glow on the left melting into Tern's sage on the right.
 - **Camera:** Slow 3% push-in.
+- **On-screen text:** “Synthetic scenario: all vendors, prices and quotes are fictional.” (at +1.0 s for 6.0 s)
 - **Narration**:
 
   > Kaya's Amber coordinates procurement on big construction projects, like data centers. It doesn't do every job itself. It hands each job to the agent best suited for it. This is what happens when Amber hands a job to Tern.
@@ -88,7 +89,7 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 - **Camera:** Static; the diagram animates.
 - **Narration**:
 
-  > It starts with an order in plain English: procure the 480-volt main switchgear for Project Alpha, a data center build.
+  > It starts with an order in plain English: procure the 480-volt main switchgear for Project Alpha, a data center build. It's a synthetic scenario: every vendor, price and quote is fictional.
 
 **3. `flow_wire`** · Explainer page · —
 
@@ -133,8 +134,7 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 **8. `order_send`** · Split: Amber | Tern · —
 
 - **Screen:** Left: the Amber console types the order and sends tools/call create_procurement_job; the response returns a job id. Right: Tern's Activity page; the new job card appears at the top within about a second.
-- **Camera:** Split screen. Labels: AMBER · sends the order / TERN · does the work.
-- **On-screen text:** “Real MCP call · create_procurement_job” (at +4.0 s for 4.5 s)
+- **Camera:** Split screen. Labels: AMBER · sends the order / TERN · does the work. No caption: the console names the call.
 - **Checked on the take:** The job created over MCP appears on Tern's Activity page (record.py waits for the card with the job id).
 - **Narration**:
 
@@ -193,11 +193,11 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 **15. `replies`** · Split: Amber | Tern · —
 
-- **Screen:** Left: Amber forwards five vendor emails as submit_external_event calls (Northline PDF, Meridian workbook, Cobalt's scanned PDF, Apex unsolicited, Ridgeway no-bid). Right: Tern's job card moves through Collect quotes and Compare & check specs.
+- **Screen:** Left: Amber forwards five vendor emails as submit_external_event calls (Northline PDF, Tarnhollow workbook, Cobalt's scanned PDF, Apex unsolicited, Ridgeway no-bid). Right: Tern's job card moves through Collect quotes and Compare & check specs.
 - **Camera:** Split screen. Waiting for parsing is sped up and badged.
 - **Narration**:
 
-  > Then the replies come in, and Amber forwards each one. Northline's PDF. Meridian's spreadsheet. Cobalt's quote, which is a scanned image, so it goes through OCR. An offer from a vendor nobody invited. And a no-bid.
+  > Then the replies come in, and Amber forwards each one. Northline's PDF. Tarnhollow's spreadsheet. Cobalt's quote, which is a scanned image, so it goes through OCR. An offer from a vendor nobody invited. And a no-bid.
 
 **16. `escalations`** · Tern, full frame · —
 
@@ -218,12 +218,12 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 **18. `recommend`** · Tern, full frame · —
 
-- **Screen:** Tern Inbox: the purchase order draft for Cobalt at $1,329,000 and 'Compared with other quotes', with the reasons Meridian and Northline are not eligible.
+- **Screen:** Tern Inbox: the purchase order draft for Cobalt at $1,329,000 and 'Compared with other quotes', with the reasons Tarnhollow and Northline are not eligible.
 - **Camera:** Zoom on the draft amount, then pan to the comparison table.
 - **Checked on the take:** Award ticket 'Approve V-C Rev A' is open with $1,329,000.
 - **Narration**:
 
-  > Tern recommends Cobalt, at one million three hundred twenty-nine thousand dollars. The cheaper quotes aren't ignored. They're explained: Meridian misses a spec requirement, and Northline would deliver after the need date.
+  > Tern recommends Cobalt, at one million three hundred twenty-nine thousand dollars. The cheaper quotes aren't ignored. They're explained: Tarnhollow misses a spec requirement, and Northline would deliver after the need date.
 
 **19. `citation`** · Tern, full frame · —
 
@@ -235,11 +235,12 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 **20. `compliance`** · Tern, full frame · —
 
-- **Screen:** Compliance matrix: requirement R-02, 100 kA specified against Meridian's 65 kA data.
-- **Camera:** Zoom on the R-02 row.
+- **Screen:** Compliance matrix report: open the spec citation (2.2.B, not less than 100 kAIC), then Tarnhollow's 65 kA citation; each opens its source.
+- **Camera:** Zoom on each cited region in turn.
+- **Checked on the take:** The compliance report cites both the 100 kA requirement and Tarnhollow's 65 kA rating.
 - **Narration**:
 
-  > The spec asks for one hundred kiloamps of interrupting capacity. Meridian's datasheet says sixty-five. That's in the compliance matrix, with both sources.
+  > The spec asks for one hundred kiloamps of interrupting capacity. Tarnhollow's datasheet says sixty-five. That's in the compliance matrix, with both sources.
 
 ### 05 · Plans change
 
@@ -251,21 +252,21 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 **22. `rev_b`** · Split: Amber | Tern · —
 
-- **Screen:** Left: Amber forwards Meridian's Revision B email. Right: Tern's job card goes back to work, then waits on a new decision.
+- **Screen:** Left: Amber forwards Tarnhollow's Revision B email. Right: Tern's job card goes back to work, then waits on a new decision.
 - **Camera:** Split screen.
 - **Checked on the take:** Rev B invalidates only the dependent steps (record.py counts NODE_INVALIDATED events) and a new 'Approve V-B Rev B' ticket opens.
 - **Narration**:
 
-  > While the award waits for a decision, Meridian sends a revised quote. Amber forwards it. Tern re-runs only the steps that depend on it, and leaves everything else alone.
+  > While the award waits for a decision, Tarnhollow sends a revised quote. Amber forwards it. Tern re-runs only the steps that depend on it, and leaves everything else alone.
 
 **23. `rev_b_result`** · Tern, full frame · —
 
-- **Screen:** Tern Inbox: the new request for Meridian Revision B with three figures: vendor price $1,294,350, owner's extra costs $24,000, total $1,318,350.
-- **Camera:** Zoom on the three figures.
+- **Screen:** Tern Inbox: the new request for Tarnhollow Revision B: draft amount $1,294,350 (vendor price), then the comparison row with the leveled total $1,318,350 (incl. $24,000 owner's costs).
+- **Camera:** Zoom on the draft amount, then on the leveled total row.
 - **Checked on the take:** The award ticket shows $1,294,350, $24,000 and $1,318,350.
 - **Narration**:
 
-  > The recommendation flips to Meridian's revision B: a vendor price of one million two hundred ninety-four thousand, plus twenty-four thousand in owner's costs. The old Cobalt approval is superseded, so nobody can approve it by mistake.
+  > The recommendation flips to Tarnhollow's revision B: a vendor price of one million two hundred ninety-four thousand, plus twenty-four thousand in owner's costs. The old Cobalt approval is superseded, so nobody can approve it by mistake.
 
 ### 06 · Just ask
 
@@ -320,8 +321,9 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 **30. `award`** · Tern, full frame · —
 
-- **Screen:** Approve the Meridian Revision B award in the Inbox, confirm; the Activity card reaches Draft the PO.
-- **Camera:** Zoom on the confirm dialog.
+- **Screen:** Approve the Tarnhollow Revision B award in the Inbox, confirm; the drafted PO (PO-DC02-…, unissued, supplier not notified) appears.
+- **Camera:** Zoom on the confirm dialog, then on the drafted PO.
+- **Checked on the take:** A drafted PO is shown after the award.
 - **Narration**:
 
   > The award is a human decision, so I make it. Tern drafts the purchase order at the vendor's quoted price, and stops there. A person issues it in the ERP.
@@ -364,7 +366,7 @@ The film's promise: **nothing is mocked**. Every order on the left is a real MCP
 
 **35. `end`** · Explainer page · —
 
-- **Screen:** End card.
+- **Screen:** End card: title, 'All vendors, people, projects, prices and quotes in this demo are fictional', then the Models and cost card.
 - **Camera:** Hold.
 - **Narration**:
 
@@ -411,7 +413,7 @@ uv run --no-project --with pyyaml python -I video/make_script.py --run var/video
 
 - [ ] Ports 8700, 8710 and 5173 are free. `record.py` refuses to start otherwise; stop any `scripts/demo.py` first.
 - [ ] `tesseract --version` works. Cobalt's scanned quote needs OCR.
-- [ ] `codex` is installed and logged in, for Tern's chat and voice answers. Without it those two beats fail their checks. Pass `--assistant router` with `AMBER_LLM_PROVIDERS` and a key to use an API model instead.
+- [ ] The `claude` CLI is installed and logged in (default `--assistant claude`), for Tern's chat and voice answers. Without it those two beats fail their checks. Pass `--assistant codex` to use the Codex CLI instead; its model id is then not recorded and the end card says INCONCLUSIVE.
 - [ ] About 10 GB is free under `var/video/`. The frames are 2× JPEGs.
 - [ ] Nothing CPU-heavy is running. OCR and the screencast share the machine.
 

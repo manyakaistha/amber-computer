@@ -18,6 +18,9 @@ export function Switch({ checked, onChange, label, describedBy, disabled }: {
 }
 
 const model = (name: string | null | undefined) => name ?? "the default model";
+/** Name both models only when both are configured and differ; otherwise do not render a self-referential "X becomes X". */
+const distinctModels = (standard: string | null | undefined, larger: string | null | undefined) =>
+  !!standard && !!larger && standard !== larger;
 
 function ConfirmDialog({ open, onClose, onConfirm, busy, error, standard, unrestricted }: {
   open: boolean; onClose: () => void; onConfirm: () => void; busy: boolean; error: string | null;
@@ -46,7 +49,9 @@ function ConfirmDialog({ open, onClose, onConfirm, busy, error, standard, unrest
           </header>
           <ul className="unrestricted-points">
             <li>{PRODUCT_NAME} will <strong>stop asking for approvals</strong> and do what it judges right, including sending messages and starting jobs.</li>
-            <li><strong>This increases API usage.</strong> A larger model ({model(unrestricted)} instead of {model(standard)}) is used so it reasons better.</li>
+            <li><strong>This increases API usage.</strong> {distinctModels(standard, unrestricted)
+              ? <>A larger model ({model(unrestricted)} instead of {model(standard)}) is used so it reasons better.</>
+              : <>A larger model than the default (model not configured in this run) is used so it reasons better.</>}</li>
             <li>Every automatic decision is recorded as made by Unrestricted mode, so you can review it later.</li>
           </ul>
           {error && <div className="banner banner-err" role="alert">{error}</div>}
@@ -100,7 +105,9 @@ export function UnrestrictedMode() {
         <div className="unrestricted-warning">
           <Icon name="warning" />
           <p><strong>This increases API usage.</strong> Unrestricted mode uses a larger model so the agent reasons better
-            {autonomy ? <>: <span className="mono">{model(standard)}</span> becomes <span className="mono">{model(larger)}</span></> : ""}. Each reply costs more than in the default mode.</p>
+            {autonomy && distinctModels(standard, larger)
+              ? <>: <span className="mono">{model(standard)}</span> becomes <span className="mono">{model(larger)}</span></>
+              : " (a larger model than the default; model not configured in this run)"}. Each reply costs more than in the default mode; a per-reply figure has not been measured.</p>
         </div>
         <ul className="unrestricted-list">
           <li>{PRODUCT_NAME} does not ask for approvals. It approves, answers, starts jobs and calls connected apps (including write actions) on its own judgement.</li>

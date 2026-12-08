@@ -597,12 +597,44 @@ async def s_chapter(r: Recorder, b):
     await r.stage.evaluate("d => stage.show('chapter', d)", b["card"])
 
 
+def chat_models_values(args) -> dict:
+    """Values for the {{CHAT_MODEL}} / {{CHAT_COST}} tokens of the storyboard's "Models & cost" end card, taken from
+    what the Claude bridge actually answered on this take. Anything not recorded says so; nothing is invented."""
+    if args.assistant == "claude":
+        import claude_bridge
+        u = claude_bridge.usage_summary()
+        if u["calls"] and u["model"]:
+            cost = f"${u['cost_usd']:.4f} list-price imputed" if u["cost_usd"] is not None else "cost not priced"
+            return {"CHAT_MODEL": f"{u['model']} via the Claude CLI bridge ({u['calls']} calls)",
+                    "CHAT_COST": f"{cost}, not billed", "_usage": u}
+        return {"CHAT_MODEL": f"{args.assistant_model} via the Claude CLI bridge (no calls recorded)",
+                "CHAT_COST": "INCONCLUSIVE", "_usage": u}
+    return {"CHAT_MODEL": f"Codex CLI (model id not recorded; provider '{args.assistant}')",
+            "CHAT_COST": "INCONCLUSIVE", "_usage": None}
+
+
+def fill_tokens(text: str, values: dict) -> str:
+    for k, v in values.items():
+        if not k.startswith("_"):
+            text = text.replace("{{" + k + "}}", v)
+    return text
+
+
 async def s_end(r: Recorder, b):
+    meta = r.sb["meta"]
     await r.stage.evaluate("d => stage.show('end', d)", {
-        "title": r.sb["meta"]["title"],
+        "title": meta["title"],
         "lines": ["Amber Computer · durable, long-horizon procurement", "Tern · the app your team works in",
-                  "Built for the Kaya AI Grand Challenge, Track 01"],
+                  "Built for the Kaya AI Grand Challenge, Track 01", meta["disclaimer"]],
         "url": "github.com/manyakaistha/amber-computer"})
+    await asyncio.sleep(float(b.get("hold_first", 6.0)))
+    vals = chat_models_values(r.args)
+    lines = [fill_tokens(t, vals) for t in meta["models_card"]]
+    left = [t for t in lines if "{{" in t]
+    r.check("end card: every {{TOKEN}} filled", not left, left)
+    (r.run / "chat_usage.json").write_text(json.dumps({"usage": vals["_usage"], "end_card_lines": lines}, indent=1))
+    await r.stage.evaluate("d => stage.show('end', d)", {"title": "Models and cost.", "lines": lines,
+                                                         "url": "github.com/manyakaistha/amber-computer"})
 
 
 # 01 · the order ------------------------------------------------------------------
@@ -718,7 +750,7 @@ async def a_replies(r: Recorder, b):
     from test_wave2_procurement_e2e import RENDERED, artifact
     job = r.jobs["job1"]
     mails = [("V-A", "email_VA_quote.eml", "Northline Electrical Supply", "Northline's PDF", {}),
-             ("V-B", "email_VB_quote.eml", "Meridian Power Systems", "Meridian's spreadsheet", {}),
+             ("V-B", "email_VB_quote.eml", "Tarnhollow Power Systems", "Tarnhollow's spreadsheet", {}),
              ("V-C", "email_VC_quote.eml", "Cobalt Switchgear Co. (scanned PDF → OCR)", "Cobalt's quote", {}),
              ("V-X", "email_VX_unsolicited.eml", "Apex Gear Partners (not invited)", "An offer from a vendor", {}),
              ("V-D", "email_VD_nobid.eml", "Ridgeway Electric Mfg. (no-bid)", "And a no-bid", {"disposition": "NO_BID"})]
@@ -830,10 +862,10 @@ async def a_compliance(r: Recorder, b):
     await r.cue(0.6)
     spec = r.tern.locator(".cite-btn").filter(has_text=re.compile(r"100\s*kA", re.I)).first
     await show(spec, "the 100 kA requirement")
-    await r.cue_phrase("Meridian's datasheet")
+    await r.cue_phrase("Tarnhollow's datasheet")
     await r.unzoom(dur=0.6)
     vb = r.tern.locator(".cite-btn").filter(has_text=re.compile(r"(?<![\d.])65(?![\d,])")).first
-    await show(vb, "Meridian's 65 kA rating")
+    await show(vb, "Tarnhollow's 65 kA rating")
 
 
 # 05 · plans change -----------------------------------------------------------------
@@ -851,7 +883,7 @@ async def a_rev_b(r: Recorder, b):
     args = {"job_id": job, "event_kind": "vendor_email", "dedupe_key": f"email:{hdr['Message-ID']}",
             "payload": {"vendor_id": "V-B", "kind": "vendor_response", "message_id": hdr["Message-ID"],
                         "artifacts": [artifact("quote:V-B", raw, "SOURCE_EMAIL", "message/rfc822", "B")]}}
-    await r.amber.evaluate("n => amber.note(n, {kind: 'warn'})", "Revised quote · Meridian Power Systems, Revision B")
+    await r.amber.evaluate("n => amber.note(n, {kind: 'warn'})", "Revised quote · Tarnhollow Power Systems, Revision B")
     await r.amber_call("submit_external_event", args, preview={"job_id": job, "event_kind": "vendor_email", "payload": {
         "vendor_id": "V-B", "subject": str(hdr["Subject"])[:60], "revision": "B"}}, summary="Revision B forwarded to Tern")
     card = r.tern.locator(f'.act-card[data-job="{job}"]').first

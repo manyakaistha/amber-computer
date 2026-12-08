@@ -135,6 +135,13 @@ def main() -> int:
     checks = json.loads((run / "checks.json").read_text())
     failed = [f"[{c['beat']}] {c['check']}: {c['detail']}" for c in checks if not c["ok"]]
     check(f"record.py fact checks ({len(checks)})", not failed, "; ".join(failed))
+    # 5b. honesty: the film says its data is fictional and names its models and cost (hackathon rules)
+    srt = (out / "captions.srt").read_text().lower() if (out / "captions.srt").exists() else ""
+    check("captions say the scenario is synthetic/fictional", "synthetic" in srt or "fictional" in srt)
+    cu = run / "chat_usage.json"
+    card = json.loads(cu.read_text())["end_card_lines"] if cu.exists() else []
+    check("Models & cost end card was recorded, no unfilled {{TOKEN}}",
+          bool(card) and not any("{{" in t for t in card), card)
     errs = [b["id"] for b in json.loads((run / "timeline.json").read_text())["beats"] if b.get("error")]
     check("every beat ran without error", not errs, errs)
 

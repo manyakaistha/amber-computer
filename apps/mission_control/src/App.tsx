@@ -18,7 +18,7 @@ import {
 import { Settings, SETTINGS_SECTIONS, type SettingsSection } from "./settings/Settings";
 import type { Citation, Job } from "./types";
 import type { NextAction } from "./workspaceTypes";
-import { humanize, Panel, Segmented, StatusPill, workspaceTime } from "./ui";
+import { DemoDataChip, humanize, Panel, Segmented, StatusPill, workspaceTime } from "./ui";
 import { useJob } from "./useJob";
 import { UploadEvidence } from "./panels/UploadEvidence";
 import { JobFiles } from "./panels/JobFiles";
@@ -342,6 +342,7 @@ export function App() {
           />
           <div className="topbar-tools">
             <div ref={setHistorySlot} className="topbar-history-slot" />
+            <DemoDataChip />
             <UnrestrictedBadge className="topbar-unrestricted" onClick={() => go("settings", route.job, "summary", null, "autonomy")} />
             <button
               className="topbar-search"
