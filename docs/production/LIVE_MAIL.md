@@ -19,6 +19,10 @@ What single mode does:
 * Before the server first polls, the script records the INBOX's current top UID (UIDNEXT-1) as Amber's high-water mark
   (`ids.inbox_hwm_seed` in the report). Amber therefore never downloads or lists your existing mail. It only reads
   messages that arrive during the run (`BODY.PEEK[]`, nothing is marked read).
+* Any unrelated mail that arrives in the INBOX **during** the run is fetched like any inbound mail. It is stored under
+  `<out-dir>/state/blobs` and in `state/mail.live.db`, so treat the out-dir as private and delete it when done.
+* C13 compares the high-water mark across a restart about 1 s apart. An unrelated message arriving in exactly that
+  window can make C13 fail spuriously; re-run if its detail shows the mark moved for a message that is not part of the run.
 * The run leaves two synthetic messages in your mailbox: the RFQ (INBOX + Sent) and the vendor reply (INBOX + Sent).
   Delete them by hand afterwards if you like; the script deletes nothing.
 * The plus-address is the vendor's registered `rfq_email` in the run's own seeded ERP copy (`state/erp.db`), so the
@@ -116,7 +120,7 @@ chaos file (`{"kill_after_smtp_accept": 1}`), and drives it over MCP/HTTP. The s
 | C08 | vendor_inbox_has_exactly_one_rfq | the vendor's real INBOX holds **exactly 1** copy of the RFQ (selected by the run's key **and** an exact `To:` match on the vendor address; in single mode that is the shared INBOX) and A's Sent holds exactly 1 |
 | C09 | message_id_preserved_by_provider | (same key + `To:` selection) the provider kept Amber's client-supplied Message-ID (this is what makes it a usable idempotency key; not known for Gmail until the first live run) |
 | C10 | vendor_reply_sent | the vendor replies with `quote_VB_revB.pdf` attached, `In-Reply-To`/`References` = the Message-ID it actually received (as read in C09). Single: sent with the same login, `From:` and `Reply-To:` = the plus-address (Gmail may rewrite `From:` to the base address; C11 does not depend on it) |
-| C11 | inbound_exactly_once_when_polled_twice | (paging through all of A's inbox) the reply is stored once; a second poll and a poll from the returned cursor add nothing; thread and `In-Reply-To` correlate to the RFQ; `list_inbound(thread_id=<RFQ thread>)` returns **only** the reply; the journal has **0** inbound rows for Amber's own RFQ. Single: Amber's RFQ copy in the shared INBOX was passed over (high-water mark >= its UID), the only listed message is the reply (no pre-existing mail), and the `From:` the reply arrived with is recorded (`counts.reply_from_as_received`) |
+| C11 | inbound_exactly_once_when_polled_twice | (paging through all of A's inbox) the reply is stored once; a second poll and a poll from the returned cursor add nothing; thread and `In-Reply-To` correlate to the RFQ; `list_inbound(thread_id=<RFQ thread>)` returns **only** the reply; the journal has **0** inbound rows for Amber's own RFQ. Single: Amber's RFQ copy in the shared INBOX was passed over (high-water mark >= its UID), no row has a UID at or below the seeded high-water mark (no pre-existing mail ingested), unrelated mail that arrives during the run is reported (`counts.unrelated_arrivals_during_run`) but does not fail the check, and the `From:` the reply arrived with is recorded (`counts.reply_from_as_received`) |
 | C12 | quote_attachment_roundtrip | the stored `.eml` carries the PDF byte for byte (sha256 equal) |
 | C13 | restart_keeps_high_water_mark | after another restart the reply is still stored once and the UID high-water mark is unchanged |
 | C14 | server_side_witness | **dry-run only**: the SMTP server counted exactly 2 DATA transactions and nothing was marked `\Seen` |

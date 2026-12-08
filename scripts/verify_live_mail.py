@@ -506,11 +506,16 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
         second, _ = poll()  # polled twice: a full re-read from the start
         hits2 = [m for m in second if m["message_id"] == reply_id]
         third, _ = drain(s2, cur)
+        if single:  # the owner's real inbox may receive unrelated mail mid-run; only this run's messages count here
+            third = [m for m in third if m["message_id"] == reply_id or m["thread_id"] == st["thread_id"]]
         st["reply"] = hits[0] if hits else None
         on_thread = s2.rpc("list_inbound", {"thread_id": st["thread_id"], "limit": 200}).get("result", {}).get("messages", [])
         with closing(journal(work)) as j:
             own_rows = j.execute("SELECT count(*) FROM inbound WHERE message_id=?", (st["message_id"],)).fetchone()[0]
             hwm = j.execute("SELECT last_uid FROM hwm WHERE folder='INBOX'").fetchone()
+            seed = st.get("hwm_seed") or {}
+            old_rows = j.execute("SELECT count(*) FROM inbound WHERE uidvalidity=? AND uid<=?",
+                                 (seed.get("uidvalidity", -1), seed.get("last_uid", -1))).fetchone()[0] if single else 0
         run.counts.update({"inbound_reply_poll1": len(hits), "inbound_reply_poll2": len(hits2),
                            "inbound_new_after_cursor": len(third), "inbound_total_messages_in_A": len(second),
                            "inbound_on_rfq_thread": len(on_thread), "inbound_rows_for_own_rfq": own_rows})
@@ -522,12 +527,16 @@ def _flow(a: argparse.Namespace, out: Path, work: Path, sim: Any, agent_f: Path,
         if single:  # Amber's own RFQ copy sits in this INBOX: the poll must have passed over it without listing it
             rfq_uid = st.get("rfq_inbox_uid")
             passed = rfq_uid is not None and hwm is not None and hwm[0] >= rfq_uid
-            pre = len(second) == 1  # nothing from before the run, nothing of Amber's own: only the vendor reply
-            ok = ok and passed and pre
-            run.counts["reply_from_as_received"] = hits[0]["from_addr"] if hits else None
+            # nothing from before the run was ingested (the hwm seed held); unrelated mail that ARRIVED during the run is
+            # legitimately inbound and only reported, since a real inbox is not quiet
+            unrelated = sum(1 for m in second if m["message_id"] != reply_id)
+            ok = ok and passed and old_rows == 0
+            run.counts.update({"reply_from_as_received": hits[0]["from_addr"] if hits else None,
+                               "inbound_rows_from_before_run": old_rows, "unrelated_arrivals_during_run": unrelated})
             extra = (f"; single: own RFQ copy at INBOX uid {rfq_uid}, hwm {hwm[0] if hwm else None} (passed over: {passed}), "
-                     f"rows for own RFQ={own_rows} (must be 0), only the reply listed: {pre}; reply From as received "
-                     f"{hits[0]['from_addr'] if hits else None!r}")
+                     f"rows for own RFQ={own_rows} (must be 0), rows at/below the seed uid {seed.get('last_uid')}="
+                     f"{old_rows} (must be 0), unrelated arrivals during the run={unrelated} (info); reply From as "
+                     f"received {hits[0]['from_addr'] if hits else None!r}")
         return ok, (f"reply seen {len(hits)}x then {len(hits2)}x on two full polls (must be 1 and 1; A holds {len(second)} "
                     f"message(s)); new after cursor {len(third)} (must be 0); on the RFQ thread "
                     f"{[m['message_id'] for m in on_thread]} (must be just the reply); thread/in_reply_to correlate to the "
