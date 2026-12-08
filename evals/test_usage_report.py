@@ -269,3 +269,37 @@ def test_prices_persist_and_reprice_imputed_usage(world):
         assert json.loads(audit[0][2]) == update["models"] and json.loads(audit[0][3]) == update["mappings"]
         reset = http.put(PRICES, json={"reset": [MODEL, "my-alias"]}, headers=admin).json()
         assert reset == base | {"pricing_version": base["pricing_version"] + "+overrides-2"}
+
+
+def test_invalid_price_updates_are_422_and_leave_catalog_unchanged(world):
+    rates = {"input": 1, "output": 2, "cache_read": 0.1}
+    with world.daemon() as http:
+        headers = bearer(world.admin_key)
+        before = http.get(PRICES, headers=headers).json()
+        for rate in (-1, True, "1", None, [], {}):
+            response = http.put(PRICES, json={"models": {MODEL: rates | {"input": rate}}}, headers=headers)
+            assert response.status_code == 422, (rate, response.text)
+        for rate in ("NaN", "Infinity", "-Infinity", "1e999"):
+            response = http.put(PRICES, content='{"models":{"' + MODEL + '":{"input":' + rate
+                                + ',"output":2,"cache_read":0.1}}}', headers=headers)
+            assert response.status_code == 422, (rate, response.text)
+        for body in ("{", "[]", "null", '{"models":{" ":{}}}'):
+            response = http.put(PRICES, content=body, headers=headers)
+            assert response.status_code == 422, (body, response.text)
+        assert http.get(PRICES, headers=headers).json() == before
+
+
+def test_story_export_requires_job_read_access(world):
+    with world.daemon() as http:
+        for suffix in ("", "?format=html"):
+            path = f"/api/jobs/{world.jobs[0]}/story{suffix}"
+            assert http.get(path).status_code == 401
+            visible = http.get(path, headers=bearer(world.reader_key))
+            assert visible.status_code == 200, visible.text
+            assert "Visible job" in visible.text and "Other project job" not in visible.text
+            assert "Other workspace job" not in visible.text
+            assert http.get(f"/api/jobs/{world.jobs[1]}/story{suffix}",
+                            headers=bearer(world.reader_key)).status_code == 403
+            assert http.get(f"/api/jobs/{world.jobs[2]}/story{suffix}",
+                            headers=bearer(world.admin_key)).status_code == 404
+            assert http.get(path, headers=bearer(world.other_key)).status_code == 404

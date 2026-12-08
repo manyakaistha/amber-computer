@@ -6,7 +6,11 @@ The connected, multi-process version of the same behaviour is steps 11-12 of ``s
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -137,3 +141,27 @@ async def test_an_edit_on_the_delegated_ticket_reopens_a_delegated_ticket(world)
     await decide(eng, again[0], again[2], BACKUP)
     await eng.run_until_quiescent()
     assert (await eng.job_state(job_id))["status"] == "SUCCEEDED"
+
+
+@pytest.mark.parametrize("setting", ["timeout_hours: .nan", "timeout_hours: .inf", "enabled: 'false'"])
+def test_invalid_delegation_policy_refuses_daemon_startup(tmp_path, setting):
+    config = tmp_path / "config"
+    config.mkdir()
+    shutil.copyfile(Path(__file__).resolve().parents[1] / "config/pricing.yaml", config / "pricing.yaml")
+    field, value = setting.split(": ", 1)
+    policy = {"enabled": "true", "timeout_hours": "48", "backup_approver": BACKUP}
+    policy[field] = value
+    (config / "policy.yaml").write_text("approval_delegation:\n" + "".join(
+        f"  {key}: {value}\n" for key, value in policy.items()))
+    env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "TMPDIR") if key in os.environ}
+    proc = subprocess.Popen([sys.executable, "-m", "amberd.cli", "serve", "--config", str(config),
+                             "--db", str(tmp_path / "harness.db"), "--mail-db", str(tmp_path / "mail.db"),
+                             "--port", "0"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        output, _ = proc.communicate(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        output, _ = proc.communicate(timeout=10)
+        pytest.fail(f"invalid {setting} was admitted at startup:\n{output}")
+    assert proc.returncode != 0 and "approval_delegation" in output, output
+    assert "amberd up:" not in output
