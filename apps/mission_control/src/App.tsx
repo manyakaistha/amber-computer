@@ -734,7 +734,7 @@ export function App() {
               <ConnectionsPanel />
             </>
           )}
-          {route.area === "usage" && <UsagePage />}
+          {route.area === "usage" && <UsagePage headingRef={first} />}
           {route.area === "new" && (
             <>
               <div className="page-heading">

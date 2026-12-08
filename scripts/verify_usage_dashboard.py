@@ -67,6 +67,13 @@ class Mock:
     def usage(self, q: dict[str, str]) -> dict:
         bucket = q.get("bucket", "day")
         doc = copy.deepcopy(load("usage_empty.json" if self.mode == "empty" else f"usage_{bucket}.json"))
+        if self.mode == "unpriced_only":  # the same fixture, restricted to the unpriced model's provider
+            keep = {u["provider"] for u in doc["unpriced"]}
+            doc["by_model"] = [m for m in doc["by_model"] if m["provider"] in keep]
+            doc["by_provider"] = [p for p in doc["by_provider"] if p["provider"] in keep]
+            doc["series"] = [s for s in doc["series"] if s["provider"] in keep]
+            doc["by_job"] = []
+            doc["totals"] = {k: v for k, v in doc["by_provider"][0].items() if k != "provider"}
         # Re-base the recorded window onto the requested one so the fixture lines up with "now" in the browser.
         shift = parse(q["to"]) - parse(doc["window"]["to"])
         doc["window"] = {"from": q["from"], "to": q["to"], "bucket": bucket}
@@ -151,9 +158,11 @@ def serve_mock(port: int) -> tuple[ThreadingHTTPServer, Mock]:
     return server, mock
 
 
-def wait_http(url: str, timeout: float = 60) -> None:
+def wait_http(url: str, proc: subprocess.Popen, timeout: float = 60) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
+        if proc.poll() is not None:  # e.g. the port is taken: never test against someone else's server
+            raise RuntimeError(f"vite exited with {proc.returncode} before serving {url}")
         try:
             with urllib.request.urlopen(url, timeout=2):
                 return
@@ -178,11 +187,11 @@ def main() -> int:
     server, mock = serve_mock(args.mock_port)
     mock_url = f"http://127.0.0.1:{args.mock_port}"
     env = {**os.environ, "VITE_AMBERD_URL": mock_url, "VITE_DEMO_URL": mock_url, "VITE_AMBER_TOKEN": ""}
-    vite = subprocess.Popen(["npx", "vite", "--port", str(args.vite_port), "--strictPort", "--host", "127.0.0.1"],
+    vite = subprocess.Popen(["node", "node_modules/vite/bin/vite.js", "--port", str(args.vite_port), "--strictPort", "--host", "127.0.0.1"],
                             cwd=APP, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     base = f"http://127.0.0.1:{args.vite_port}"
     try:
-        wait_http(base + "/")
+        wait_http(base + "/", vite)
         if args.serve_only:
             print(f"Usage page: {base}/?view=usage   mock: {mock_url}   (Ctrl+C to stop)")
             vite.wait()
@@ -295,6 +304,16 @@ def drive(base: str, mock: Mock, args) -> int:
         prices.get_by_role("combobox", name="Map llama-4-scout to").fill("")
         prices.get_by_role("textbox", name="Input price for llama-4-scout").fill("")
         expect(prices.get_by_role("alert")).to_have_text("Input is required.")
+        # Refresh re-reads usage and prices but keeps an unsaved draft.
+        n_before = len(usage_requests(mock))
+        page.get_by_role("button", name="Refresh usage").click()
+        deadline = time.time() + 10
+        while len(usage_requests(mock)) == n_before and time.time() < deadline:
+            time.sleep(0.1)
+        assert len(usage_requests(mock)) > n_before
+        expect(page.get_by_role("button", name="Refresh usage")).to_be_enabled()
+        expect(prices.get_by_role("combobox", name="New model ID")).to_have_value("llama-4-scout")
+        expect(page.locator(".usage-savebar")).to_contain_text("Not saved")
         # Discard restores the saved state.
         page.get_by_role("button", name="Discard changes").click()
         expect(prices.get_by_role("combobox", name="New model ID")).to_have_count(0)
@@ -321,10 +340,28 @@ def drive(base: str, mock: Mock, args) -> int:
         report["checks"]["price_editor"] = {"invalid_blocks_save": True, "messages": ["Use non-negative numbers for prices.", "Map to a different model.", "Input is required."],
                                             "put_body": put[0]["body"], "server_422_surfaces_as_ApiError": True}
 
+        # 3b. A window whose only usage is unpriced must not read as $0. Prices were reset above, so restore the fixture's.
+        mock.prices = load("prices.json")
+        urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{args.mock_port}/__mock/mode", data=b'{"mode":"unpriced_only"}', method="POST",
+                                                      headers={"Content-Type": "application/json"}))
+        page.get_by_role("radiogroup", name="Usage period").get_by_role("radio", name="Daily").click()
+        page.get_by_role("button", name="Refresh usage").click()
+        expect(page.get_by_test_id("usage-total")).to_have_text("Unpriced")
+        expect(page.locator(".usage-basis")).to_contain_text("No priced usage")
+        expect(page.locator(".usage-empty")).to_contain_text("No priced usage in this window.")
+        # Prices changed on the server (the fixture was restored): a clean editor follows them, with no phantom draft.
+        expect(page.locator(".usage-savebar")).to_contain_text("All prices saved")
+        expect(page.get_by_role("table", name="Model prices")).not_to_contain_text("llama-4-scout")
+        expect(page.locator(".usage-stat", has_text="Cost")).to_contain_text("Unpriced")
+        assert "$0.00" not in page.get_by_test_id("usage-total").inner_text()
+        page.evaluate("window.scrollTo(0,0)")
+        page.screenshot(path=str(out / "unpriced-only.png"), full_page=False)
+        report["screenshots"].append("unpriced-only.png")
+        report["checks"]["unpriced_only_window"] = {"headline": "Unpriced", "never_zero_dollars": True}
+
         # 4. Empty window.
         urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{args.mock_port}/__mock/mode", data=b'{"mode":"empty"}', method="POST",
                                                       headers={"Content-Type": "application/json"}))
-        page.get_by_role("radiogroup", name="Usage period").get_by_role("radio", name="Daily").click()
         page.get_by_role("button", name="Refresh usage").click()
         expect(page.locator(".usage-empty")).to_contain_text("No activity in this window.")
         expect(page.get_by_role("table", name="Usage breakdown")).to_contain_text("No activity in this window.")
@@ -340,7 +377,8 @@ def drive(base: str, mock: Mock, args) -> int:
         page.goto(base + "/?view=jobs")
         page.get_by_role("navigation", name="Workspace").get_by_role("button", name="Usage").click()
         expect(page.get_by_role("heading", name="Usage", exact=True)).to_be_visible()
-        report["checks"]["nav_entry"] = True
+        expect(page.get_by_role("heading", name="Usage", exact=True)).to_be_focused()
+        report["checks"]["nav_entry"] = {"heading_focused": True}
         browser.close()
     report["page_errors"] = errors
     assert not errors, errors

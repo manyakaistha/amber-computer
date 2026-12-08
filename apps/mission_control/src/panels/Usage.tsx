@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ApiError, usage, type UsageBucket, type UsageModelRow, type UsagePrices, type UsageReport, type UsageTotals } from "../api";
 import { Panel } from "../ui";
@@ -30,7 +30,11 @@ export function UsageIcon() {
   </svg>;
 }
 
-export function UsagePage() {
+/** Cost with its basis: usage that is entirely unpriced is labelled, never shown as $0. */
+const onlyUnpriced = (t: UsageTotals) => t.cost_usd === 0 && t.unpriced_calls > 0 && t.unpriced_calls + t.replay_calls >= t.calls;
+const costText = (t: UsageTotals) => (onlyUnpriced(t) ? "Unpriced" : money(t.cost_usd));
+
+export function UsagePage({ headingRef }: { headingRef?: Ref<HTMLHeadingElement> }) {
   const [bucket, setBucket] = useState<UsageBucket>("day");
   const [metric, setMetric] = useState<UsageMetric>("cost");
   const [report, setReport] = useState<UsageReport | null>(null);
@@ -70,7 +74,7 @@ export function UsagePage() {
     <div className="page-heading usage-heading">
       <div>
         <div className="overline">Workspace</div>
-        <h1 tabIndex={-1}>Usage</h1>
+        <h1 ref={headingRef} tabIndex={-1}>Usage</h1>
         <p>Model spend and tokens across Amber's jobs, with the basis of every figure.</p>
       </div>
       <div className="usage-controls">
@@ -116,7 +120,7 @@ function BasisLine({ totals, metric }: { totals: UsageTotals; metric: UsageMetri
   const parts: string[] = [];
   if (totals.billed_usd > 0) parts.push(`Billed ${money(totals.billed_usd)}`);
   if (totals.imputed_usd > 0) parts.push(`API estimate ${money(totals.imputed_usd)}`);
-  if (!parts.length) parts.push(totals.replay_calls > 0 && totals.cost_usd === 0 ? "Replay" : "Billed");
+  if (!parts.length) parts.push(onlyUnpriced(totals) ? "No priced usage" : totals.replay_calls > 0 && totals.cost_usd === 0 ? "Replay" : "Billed");
   return <p className="usage-basis">
     <span>{parts.join(" + ")}</span>
     {totals.reported_usd > 0 && <span title={BASIS_HELP.reported}> · Provider reported {money(totals.reported_usd)} (not added)</span>}
@@ -134,15 +138,16 @@ function ChartPanel({ report, metric, providers, hidden, empty, onToggle }: {
     : metric === "tokens" ? "Daily processed tokens by provider" : "Daily cost by provider";
   const shown = providers.filter((p) => !hidden.has(p));
   const rows = useMemo(() => chartRows(report, providers, metric), [report, providers, metric]);
-  const total = metric === "cost" ? report.totals.cost_usd : report.totals.total_tokens;
   const fmt = (v: number) => (metric === "cost" ? money(v) : tokens(v));
   const byProvider = (p: string) => report.by_provider.find((r) => r.provider === p);
   return <Panel title={title} aside={<span className="usage-kicker">{hourly ? "Last 24 hours" : "Last 30 days"}</span>}>
     <div className="usage-headline">
-      <b className="num" data-testid="usage-total">{fmt(total)}</b>
+      <b className="num" data-testid="usage-total">{metric === "cost" ? costText(report.totals) : fmt(report.totals.total_tokens)}</b>
       <BasisLine totals={report.totals} metric={metric} />
     </div>
-    {empty ? <div className="usage-empty" role="status"><strong>No activity in this window.</strong><span>Model calls made by Amber's jobs will appear here.</span></div> : <>
+    {empty ? <div className="usage-empty" role="status"><strong>No activity in this window.</strong><span>Model calls made by Amber's jobs will appear here.</span></div>
+      : metric === "cost" && onlyUnpriced(report.totals) ? <div className="usage-empty" role="status"><strong>No priced usage in this window.</strong>
+        <span>{tokens(report.totals.total_tokens)} tokens were used by models without a price. Switch to Tokens to see them, or set a price below.</span></div> : <>
       <figure className="usage-chart" aria-label={title}>
         <ResponsiveContainer width="100%" height={230}>
           <BarChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap={hourly ? "18%" : "22%"}>
@@ -202,7 +207,7 @@ function TotalsPanel({ totals, metric }: { totals: UsageTotals; metric: UsageMet
   const costSegments = tokenSegments.map((s) => ({ ...s, label: s.key === "input" ? "Input" : s.label, value: totals.cost_by_type[s.key as keyof UsageTotals["cost_by_type"]] }));
   return <Panel title="Totals">
     <dl className="usage-stats">
-      <Stat label="Cost" value={money(totals.cost_usd)} note={totals.calls === 0 ? "No calls" : totals.imputed_usd > 0 ? (totals.billed_usd > 0 ? "Billed + API estimate" : "API estimate") : "Billed"} />
+      <Stat label="Cost" value={costText(totals)} note={totals.calls === 0 ? "No calls" : onlyUnpriced(totals) ? "Tokens have no known price" : totals.imputed_usd > 0 ? (totals.billed_usd > 0 ? "Billed + API estimate" : "API estimate") : "Billed"} />
       <Stat label="Processed tokens" value={tokens(totals.total_tokens)} title={fullNumber(totals.total_tokens)} />
       <Stat label="Cached input" value={tokens(totals.cache_read_tokens)} title={fullNumber(totals.cache_read_tokens)} />
       <Stat label="Uncached input" value={tokens(totals.input_tokens)} title={fullNumber(totals.input_tokens)} />
@@ -288,7 +293,22 @@ function PricesPanel({ prices, error, pendingModel, onPendingTaken, onSaved }: {
   const [saved, setSaved] = useState(false);
   const [readOnly, setReadOnly] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (prices) setRows(rowsFromPrices(prices)); }, [prices]);
+  // Rows follow the server's prices unless they hold a draft relative to the prices they were built from.
+  const reseed = useRef(true);
+  const basis = useRef<UsagePrices | null>(null);
+  const rowsNow = useRef(rows);
+  rowsNow.current = rows;
+  useEffect(() => {
+    if (!prices) return;
+    const before = basis.current;
+    const drafted = before !== null && (() => { const p = planPrices(before, rowsNow.current); return p.changed.size > 0 || p.errors.size > 0; })();
+    if (reseed.current || !drafted) {
+      setRows(rowsFromPrices(prices));
+      if (!reseed.current && before?.pricing_version !== prices.pricing_version) setSaved(false);
+      reseed.current = false;
+    }
+    basis.current = prices;
+  }, [prices]);
   useEffect(() => {
     if (!pendingModel || !prices) return;
     setRows((rs) => rs.some((r) => r.model === pendingModel) ? rs : [...rs, newRow(pendingModel)]);
@@ -305,7 +325,7 @@ function PricesPanel({ prices, error, pendingModel, onPendingTaken, onSaved }: {
   const save = async () => {
     if (!plan || plan.errors.size || plan.empty) return;
     setSaving(true); setSaveError("");
-    try { await usage.savePrices(plan.update); setSaved(true); onSaved(); }
+    try { await usage.savePrices(plan.update); reseed.current = true; setSaved(true); onSaved(); }
     catch (reason) {
       if (reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) { setReadOnly(true); setSaveError("Only workspace administrators can change model prices."); }
       else if (reason instanceof ApiError && reason.status === 422) setSaveError(`The server refused these prices: ${reason.message}`);

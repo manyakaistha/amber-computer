@@ -60,7 +60,7 @@ export function chartRows(report: UsageReport, providers: string[], metric: Usag
 function blankRow(t: number, bucket: UsageBucket, providers: string[]): ChartRow {
   const d = new Date(t);
   const label = bucket === "hour"
-    ? d.toLocaleTimeString(undefined, { hour: "numeric" })
+    ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: d.getMinutes() ? "2-digit" : undefined })
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
   const full = bucket === "hour"
     ? d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })

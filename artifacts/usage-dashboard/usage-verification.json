@@ -38,16 +38,23 @@
       },
       "server_422_surfaces_as_ApiError": true
     },
+    "unpriced_only_window": {
+      "headline": "Unpriced",
+      "never_zero_dollars": true
+    },
     "empty": {
       "chart_and_table_empty_state": true
     },
-    "nav_entry": true
+    "nav_entry": {
+      "heading_focused": true
+    }
   },
   "screenshots": [
     "cost-daily.png",
     "tokens-hourly.png",
     "price-editor-invalid.png",
     "price-editor-invalid-panel.png",
+    "unpriced-only.png",
     "empty.png"
   ],
   "page_errors": []
