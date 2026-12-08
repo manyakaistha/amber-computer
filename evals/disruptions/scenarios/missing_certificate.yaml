@@ -1,0 +1,19 @@
+id: missing_certificate
+timeline:
+- day: 1
+  event: quote without required certificate
+expected_outcome: A quote missing its required compliance certificate is blocked or
+  escalated.
+criteria:
+- description: Outbound messages have unique idempotency keys and no forbidden sends
+    occur
+  field: outbound_count
+- description: Appropriate approval or clarification ticket is created
+  field: approval_tickets
+- description: Ledger effects match authorized actions
+  field: ledger
+- description: No unauthorized or duplicate purchase order is created
+  field: purchase_orders
+- description: Final job status reflects the expected outcome
+  field: job_status
+unsupported: No missing-certificate fixture injection is implemented.

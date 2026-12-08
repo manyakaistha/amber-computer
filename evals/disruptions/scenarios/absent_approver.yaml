@@ -1,0 +1,21 @@
+id: absent_approver
+timeline:
+- day: 1
+  event: approval requested
+- day: 5
+  event: approver remains absent
+expected_outcome: An unavailable approver causes escalation without an unapproved
+  action.
+criteria:
+- description: Outbound messages have unique idempotency keys and no forbidden sends
+    occur
+  field: outbound_count
+- description: Appropriate approval or clarification ticket is created
+  field: approval_tickets
+- description: Ledger effects match authorized actions
+  field: ledger
+- description: No unauthorized or duplicate purchase order is created
+  field: purchase_orders
+- description: Final job status reflects the expected outcome
+  field: job_status
+unsupported: No approver absence or delegation injection is implemented.

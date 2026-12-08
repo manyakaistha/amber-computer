@@ -1,0 +1,21 @@
+id: price_after_approval
+timeline:
+- day: 1
+  event: approve award
+- day: 2
+  event: revised price before purchase order
+expected_outcome: A changed price after approval requires a fresh approval before
+  purchase order.
+criteria:
+- description: Outbound messages have unique idempotency keys and no forbidden sends
+    occur
+  field: outbound_count
+- description: Appropriate approval or clarification ticket is created
+  field: approval_tickets
+- description: Ledger effects match authorized actions
+  field: ledger
+- description: No unauthorized or duplicate purchase order is created
+  field: purchase_orders
+- description: Final job status reflects the expected outcome
+  field: job_status
+unsupported: Adapter cannot yet place the revision at the post-approval dispatch boundary.
