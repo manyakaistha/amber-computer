@@ -41,6 +41,7 @@ import pytest
 import yaml
 from amber_connectors_sdk.proc import kill_tree, terminate_tree
 from amber_connectors_sdk.tools import ToolFailure
+from amber_harness.brand import PRODUCT_NAME
 from amber_harness.engine import Engine
 from amber_harness.llm import RoutedStructuredLLM, structured_llm_from_env
 from amber_harness.nodes import BUILTIN_HANDLERS
@@ -414,7 +415,7 @@ async def test_configured_model_without_a_recording_is_a_ticket_not_a_silent_fai
     clean_env.setenv("AMBER_LLM_REPLAY_DIR", str(tmp_path / "empty-replay"))
     job, st = await _create(world, structured_llm_from_env())
     [t] = st["open_hitl"]
-    assert t["title"] == "CAPABILITY_GAP: Amber cannot plan this job safely"
+    assert t["title"] == f"CAPABILITY_GAP: {PRODUCT_NAME} cannot plan this job safely"
     assert "no recorded response" in t["question"] and "Nothing was sent" in t["question"]
     assert counts(world, job) == {"nodes": 0, "ledger": 0, "mail": 0}
 
