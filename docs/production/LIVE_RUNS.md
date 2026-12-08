@@ -87,6 +87,46 @@ Costs are labelled by basis:
 
 `results.json` holds every run. `results.md` has one table per model (pass rate, mean/min/max tokens by type, $ per run, wall time) and one row per run with the span-vs-transcript and stdout-vs-transcript differences.
 
+## Results on the development workstation, 2026-12-08
+
+`scripts/live_model_runs.py --scenarios heldout,demo --heldout a_unfamiliar_job_waits_and_loop --repeats 1
+--concurrency 1 --state-timeout-s 600`, one model per invocation, each from a frozen detached worktree at the commit in the
+last column. Codex ran from an isolated, freshly logged-in `CODEX_HOME` (no user config or instructions). Claude ran
+through `claude -p` with the isolation flags. **One run per row**: these are single observations, not averages.
+Dollars are list price for subscription calls (imputed), never a bill. "CLI $" is Claude's own `total_cost_usd`.
+
+| Model | Scenario | Outcome | Pass | Calls | Uncached in | Cache read | Cache write | Output | Total tokens | Imputed $ | CLI $ | Wall s | Commit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| gpt-6.1-terra (low) | heldout | CAPABILITY_GAP | no | 1 | 25,996 | 0 | 0 | 244 | 26,240 | $0.0272 | – | 17 | 1643380 |
+| gpt-6.1-terra (low) | demo | PASSED (14 steps) | yes | 6 | 115,919 | 71,808 | 0 | 6,029 | 193,756 | $0.1497 | – | 170 | 1643380 |
+| claude-sonnet-5-5 | heldout | PLANNED | yes | 1 | 1,285 | 2,993 | 742 | 3,171 | 8,191 | $0.0349 | $0.0349 | 25 | 1643380 |
+| claude-sonnet-5-5 | demo | PASSED (14 steps) | yes | 6 | 68,857 | 10,883 | 65,623 | 12,262 | 157,625 | $0.3840 | $0.3840 | 105 | 1643380 |
+| claude-haiku-5-5 | heldout | REJECTED by the plan validator | no | 1 | 1,285 | 3,373 | 386 | 5,664 | 10,708 | $0.0031 | $0.0031 | 27 | 1643380 |
+| claude-haiku-5-5 | demo | parked: "no eligible vendor" escalation | no | 4 | 61,652 | 9,231 | 57,288 | 17,988 | 146,159 | $0.0267 | $0.0267 | 680 | 1643380 |
+| gpt-6.1-sol (low) | heldout | CAPABILITY_GAP | no | 1 | 25,642 | 0 | 0 | 267 | 25,909 | $0.0540 | – | 22 | 49ef68c |
+| gpt-6.1-sol (low) | demo | FAILED (before the revision fix) | no | 5 | 161,401 | 0 | 0 | 6,599 | 168,000 | $0.3888 | – | 771 | 49ef68c |
+
+How to read it:
+
+- **Three independent counts agree.** For every row, the CLI's own stdout usage, Amber's `telemetry_spans` and the CLI
+  transcripts gave the same token totals (difference 0), and for Claude the imputed list price equals the CLI's
+  `total_cost_usd` to 1e-8. That match needed two fixes made the same day: count Claude tokens from `modelUsage` (the
+  top-level `usage` block holds only the last turn) and price each model inside a call at its own rate (a Sonnet call
+  also makes a small internal Haiku call).
+- **Codex carries about 25.6-26K input tokens per call of its own.** An isolated `CODEX_HOME` removed only about 2K, so
+  the rest is the CLI's built-in instructions, not user configuration.
+- **gpt-6.1-sol was not rerun on the final commit**: the Codex subscription hit its usage limit (reset 20:36 IST), and
+  Amber reported `LLM_RATE_LIMITED` and parked the quotes for a human instead of guessing. Its row is from the earlier
+  commit, before the quote-revision fix that made the live demo pass.
+- **Demo failures before the fix were one product bug**: the live quote merge kept a superseded revision's 65 kAIC
+  rating next to the current 100 kAIC one, so compliance excluded the right vendor
+  (`docs/production/LIVE_DEMO_REVISION_FIX.md`). Haiku's demo failure is a separate misreading (R-08); Amber refused
+  to award and escalated, which is the safe outcome.
+- **Unfamiliar goal after `loop.until_event` (commit 3a7e27c)**: the reminder loop can now stop on a confirmation.
+  On one rerun each, claude-haiku-5-5 planned it and the job succeeded (9,894 tokens, $0.0031), while
+  claude-sonnet-5-5 used `until_event` but wrote an unbounded wait and was rejected by the validator (7,484 tokens,
+  $0.0353). Codex models were not rerun (usage limit).
+
 ## Smoke run on the development Mac, 2026-12-08
 
 The evidence is in `live-runs-smoke-2026-12-08/`, produced by this command:
